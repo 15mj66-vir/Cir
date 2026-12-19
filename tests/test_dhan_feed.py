@@ -215,3 +215,39 @@ def test_dhan_feed_rejects_unsafe_configuration(kwargs):
     params.update(kwargs)
     with pytest.raises(ValueError):
         DhanRestQuoteFeed(**params)
+
+
+def test_mcx_commodity_segment_maps_and_routes_depth_snapshot():
+    response = {
+        "status": "success",
+        "data": {
+            "MCX_COMM": {
+                "123456": {
+                    "depth": {
+                        "buy": [{"price": 7200, "quantity": 10}],
+                        "sell": [{"price": 7201, "quantity": 12}],
+                    }
+                }
+            }
+        },
+    }
+    transport = FakeTransport(response)
+    source = DhanRestQuoteFeed(
+        client_id="client-test",
+        access_token="secret-test-token",
+        instruments={
+            "CRUDEOIL-NEAR-MONTH": DhanInstrumentRef(
+                security_id="123456",
+                exchange_segment="MCX_COMM",
+                venue=Venue.MCX,
+            )
+        },
+        entitlement_verified=True,
+        transport=transport,
+        clock=lambda: NOW.timestamp(),
+    )
+    events = list(source.events("CRUDEOIL-NEAR-MONTH", NOW))
+    assert len(events) == 1
+    assert events[0].metadata.venue is Venue.MCX
+    assert events[0].metadata.instrument_id == "CRUDEOIL-NEAR-MONTH"
+    assert transport.calls[0][2] == {"MCX_COMM": [123456]}
