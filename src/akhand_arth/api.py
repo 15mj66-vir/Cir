@@ -20,8 +20,8 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field
 
-from .audit import AuditLog
 from .agents import initial_cohort
+from .audit import AuditLog
 from .contracts import (
     ApprovalDecision,
     ApprovalRecord,
@@ -174,12 +174,13 @@ def create_app(
             created = task_store.enqueue(body)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
+        saved = task_store.get(body.task_id)
         return {
             "accepted": True,
             "duplicate": not created,
             "task_id": body.task_id,
             "correlation_id": body.correlation_id,
-            "status": "queued",
+            "status": saved["status"] if saved else "unknown",
         }
 
     @app.get("/v1/departments/tasks/{task_id}", dependencies=secure)
