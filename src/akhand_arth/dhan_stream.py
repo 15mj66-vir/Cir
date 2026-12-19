@@ -60,6 +60,20 @@ class DhanStreamPump:
         captured = self._clock()
         instrument, packet, snapshot = await self._client.receive(received_at=captured)
         now = self._clock()
+        # Rebuild the canonical depth snapshot from the parsed vendor packet.
+        # The injected client is a boundary: never trust that its tuple members
+        # refer to the same instrument or that the snapshot matches the packet.
+        canonical = packet.to_depth_snapshot(
+            instrument,
+            sequence_id=snapshot.metadata.sequence_id,
+            received_at=snapshot.metadata.received_at,
+            entitled=snapshot.metadata.entitled,
+        )
+        if snapshot != canonical:
+            raise ValueError(
+                "Dhan packet and normalized snapshot identity/content do not match"
+            )
+
         quality = check_events(
             [snapshot],
             now,
