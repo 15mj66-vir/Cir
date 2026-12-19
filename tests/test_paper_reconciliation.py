@@ -169,3 +169,45 @@ def test_paper_broker_recovers_reconciliation_gap_after_restart(
     reopened_paper.close()
     ledger.close()
 
+def test_reconciliation_identity_conflict_trips_paper_kill_switch_on_restart(
+    costs, clock, make, tmp_path
+):
+    from akhand_arth.audit import AuditLog
+    from akhand_arth.paper import GateError, PaperBroker, PortfolioLimits
+    from akhand_arth.store import SqliteStore
+
+    paper_path = tmp_path / "paper-conflict.db"
+    ledger_path = tmp_path / "ledger-conflict.db"
+    limits = PortfolioLimits(
+        max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000
+    )
+    paper_store = SqliteStore(paper_path)
+    proposal, approval = make(instrument="CONFLICT")
+    original = PaperBroker(
+        2_000_000, costs, limits, AuditLog(tmp_path / "audit-original.jsonl"),
+        clock=clock, store=paper_store,
+    )
+    original.submit(proposal, approval, QualityReport())
+    paper_store.close()
+
+    ledger = SqliteBrokerReconciliationStore(ledger_path)
+    ledger.register(
+        BrokerOrderRecord(
+            client_order_id=proposal.proposal_id,
+            broker_order_id="unexpected-broker-id",
+            requested_units=proposal.lots * proposal.lot_size,
+        )
+    )
+    reopened = SqliteStore(paper_path)
+    with pytest.raises(GateError, match="identity mismatch"):
+        PaperBroker(
+            2_000_000, costs, limits, AuditLog(tmp_path / "audit-conflict.jsonl"),
+            clock=clock, store=reopened,
+            reconciliation_adapter=PaperReconciliationAdapter(ledger, lambda: clock.now),
+        )
+    saved = reopened.load()
+    assert saved["killed"] is True
+    assert saved["orders"][proposal.proposal_id][2] == OrderState.CANCELLED.value
+    reopened.close()
+    ledger.close()
+
