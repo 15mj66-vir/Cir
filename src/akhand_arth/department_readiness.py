@@ -14,6 +14,7 @@ from .department_registry import DepartmentRegistry, DepartmentSpec
 ImplementationState = Literal["catalogued", "in_progress", "implemented"]
 RuntimeHealth = Literal["unknown", "starting", "healthy", "degraded", "unavailable"]
 ReadinessStatus = Literal[
+    "intake_disabled",
     "implementation_pending",
     "orchestrator_pending",
     "permissions_pending",
@@ -96,7 +97,7 @@ def evaluate_department_readiness(
 
     if not spec.enabled:
         blockers.append("department is not enabled for intake")
-        status = "implementation_pending"
+        status = "intake_disabled"
     elif evidence.implementation_state != "implemented":
         blockers.append("department implementation is not complete")
         status = "implementation_pending"
@@ -117,6 +118,9 @@ def evaluate_department_readiness(
         status = "unavailable"
     elif evidence.runtime_health != "healthy" or heartbeat is None:
         blockers.append("healthy runtime heartbeat has not been observed")
+        status = "health_unverified"
+    elif heartbeat > now:
+        blockers.append("runtime heartbeat timestamp is in the future")
         status = "health_unverified"
     elif now - heartbeat > timedelta(seconds=heartbeat_max_age_seconds):
         blockers.append("runtime heartbeat is stale")
