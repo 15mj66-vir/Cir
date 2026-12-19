@@ -288,6 +288,42 @@ def test_preview_approval_rejects_expired_preview(client, clock):
 
 
 
+def test_preview_and_approval_survive_api_restart(start, client, clock):
+    preview = make_order_preview(client, clock, "durable-preview")
+    restarted_client = start()
+    response = restarted_client.post(
+        f"/v1/order-preview/{preview['preview_id']}/approval",
+        json={"preview_hash": preview["preview_hash"], "decision": "yes"},
+    )
+    assert response.status_code == 200
+    assert response.json()["decision"] == "yes"
+    replay = restarted_client.post(
+        f"/v1/order-preview/{preview['preview_id']}/approval",
+        json={"preview_hash": preview["preview_hash"], "decision": "yes"},
+    )
+    assert replay.status_code == 409
+
+
+def test_duplicate_preview_id_is_rejected(client, clock):
+    make_order_preview(client, clock, "duplicate-preview")
+    quote(client, clock, sequence_id=2)
+    response = client.post(
+        "/v1/order-preview",
+        json={
+            "preview_id": "duplicate-preview",
+            "instrument": "X",
+            "side": "buy",
+            "entry_price": 100,
+            "stop_price": 95,
+            "lot_size": 50,
+            "strategy": "breakout",
+            "strategy_version": "v1",
+        },
+    )
+    assert response.status_code == 409
+
+
+
 def test_preview_approval_rejects_unknown_preview(client):
     response = client.post(
         "/v1/order-preview/not-created/approval",
