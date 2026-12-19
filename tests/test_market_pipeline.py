@@ -137,6 +137,48 @@ def test_unknown_regime_does_not_reach_risk():
     assert result.risk is None
 
 
+def test_future_dated_bar_window_fails_closed_before_risk():
+    bars = trend_bars()
+    bars[-1] = bars[-1].model_copy(update={"time": NOW + timedelta(seconds=1)})
+    feed = MemoryFeed([book(0), book(1), book(2)])
+    router = FeedRouter({Venue.NSE: feed}, max_age=timedelta(seconds=5))
+    result = evaluate_market_pipeline(
+        router,
+        venue=Venue.NSE,
+        instrument_id="ABC",
+        since=NOW - timedelta(seconds=5),
+        now=NOW,
+        bars=bars,
+        risk_request=risk_request(),
+    )
+    assert result.data_eligible
+    assert not result.risk_ready
+    assert result.regime is Regime.UNKNOWN
+    assert result.risk is None
+    assert result.reasons == ("bar window contains a future-dated bar",)
+
+
+def test_unordered_bar_window_fails_closed_before_risk():
+    bars = trend_bars()
+    bars[-1], bars[-2] = bars[-2], bars[-1]
+    feed = MemoryFeed([book(0), book(1), book(2)])
+    router = FeedRouter({Venue.NSE: feed}, max_age=timedelta(seconds=5))
+    result = evaluate_market_pipeline(
+        router,
+        venue=Venue.NSE,
+        instrument_id="ABC",
+        since=NOW - timedelta(seconds=5),
+        now=NOW,
+        bars=bars,
+        risk_request=risk_request(),
+    )
+    assert result.data_eligible
+    assert not result.risk_ready
+    assert result.regime is Regime.UNKNOWN
+    assert result.risk is None
+    assert result.reasons == ("bar window timestamps must be strictly increasing",)
+
+
 def test_clean_pipeline_requires_explicit_human_yes_before_paper_submit(
     costs, clock
 ):
