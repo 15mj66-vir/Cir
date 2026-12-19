@@ -1,0 +1,234 @@
+"""Durable SQLite task ledger for department envelopes.
+
+SQLite serializes claims with BEGIN IMMEDIATE. This is a single-database queue,
+not a distributed message broker; workers must still use bounded leases.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from .contracts import DepartmentTaskEnvelope, TaskStatus
+
+
+class SqliteDepartmentTaskStore:
+    def __init__(self, path: str | Path) -> None:
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(target, isolation_level=None, timeout=10)
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=FULL")
+        self._db.execute("PRAGMA busy_timeout=10000")
+        self._db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS department_tasks (
+                task_id TEXT PRIMARY KEY,
+                correlation_id TEXT NOT NULL,
+                department_id TEXT NOT NULL,
+                schema_version TEXT NOT NULL,
+                envelope_json TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (
+                    status IN ('queued','running','completed','failed','cancelled','expired')
+                ),
+                attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+                lease_until TEXT,
+                result_json TEXT,
+                last_error TEXT,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            )
+            """
+        )
+        self._db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_department_tasks_ready "
+            "ON department_tasks(status, lease_until, created_at)"
+        )
+
+    @staticmethod
+    def _iso(value: datetime) -> str:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("timestamps must be timezone-aware")
+        return value.astimezone(UTC).isoformat()
+
+    @staticmethod
+    def _json(value: Any) -> str:
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+    @staticmethod
+    def _load_json(value: str) -> Any:
+        def reject_constant(constant: str) -> None:
+            raise ValueError(f"invalid JSON numeric constant: {constant}")
+        return json.loads(value, parse_constant=reject_constant)
+
+    def enqueue(self, envelope: DepartmentTaskEnvelope) -> bool:
+        if envelope.status is not TaskStatus.QUEUED:
+            raise ValueError("only queued envelopes may be enqueued")
+        body = self._json(envelope.model_dump(mode="json"))
+        values = (
+            envelope.task_id,
+            envelope.correlation_id,
+            envelope.department_id,
+            envelope.schema_version,
+            body,
+            TaskStatus.QUEUED.value,
+            self._iso(envelope.created_at),
+            self._iso(envelope.expires_at),
+        )
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            row = self._db.execute(
+                "SELECT envelope_json FROM department_tasks WHERE task_id = ?",
+                (envelope.task_id,),
+            ).fetchone()
+            if row:
+                if row[0] != body:
+                    raise ValueError("task_id already exists with a different envelope")
+                self._db.execute("COMMIT")
+                return False
+            self._db.execute(
+                """
+                INSERT INTO department_tasks (
+                    task_id, correlation_id, department_id, schema_version,
+                    envelope_json, status, created_at, expires_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                values,
+            )
+            self._db.execute("COMMIT")
+            return True
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
+
+    def claim_next(
+        self,
+        *,
+        now: datetime | None = None,
+        lease_seconds: int = 30,
+    ) -> DepartmentTaskEnvelope | None:
+        current = now or datetime.now(UTC)
+        current_iso = self._iso(current)
+        if not 1 <= lease_seconds <= 3600:
+            raise ValueError("lease_seconds must be between 1 and 3600")
+        lease_until = self._iso(current + timedelta(seconds=lease_seconds))
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            self._db.execute(
+                """
+                UPDATE department_tasks
+                SET status = 'expired', lease_until = NULL
+                WHERE status IN ('queued','running') AND expires_at <= ?
+                """,
+                (current_iso,),
+            )
+            row = self._db.execute(
+                """
+                SELECT task_id, envelope_json FROM department_tasks
+                WHERE expires_at > ? AND (
+                    status = 'queued' OR
+                    (status = 'running' AND lease_until <= ?)
+                )
+                ORDER BY created_at, task_id LIMIT 1
+                """,
+                (current_iso, current_iso),
+            ).fetchone()
+            if row is None:
+                self._db.execute("COMMIT")
+                return None
+            task_id, body = row
+            self._db.execute(
+                """
+                UPDATE department_tasks
+                SET status = 'running', attempts = attempts + 1, lease_until = ?
+                WHERE task_id = ?
+                """,
+                (lease_until, task_id),
+            )
+            self._db.execute("COMMIT")
+            data = self._load_json(body)
+            data["status"] = TaskStatus.RUNNING.value
+            return DepartmentTaskEnvelope.model_validate(data)
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
+
+    def complete(self, task_id: str, result: dict[str, Any]) -> None:
+        result_json = self._json(result)
+        cursor = self._db.execute(
+            """
+            UPDATE department_tasks
+            SET status = 'completed', result_json = ?, lease_until = NULL, last_error = NULL
+            WHERE task_id = ? AND status = 'running'
+            """,
+            (result_json, task_id),
+        )
+        if cursor.rowcount != 1:
+            raise ValueError("task is not currently leased for completion")
+
+    def fail(
+        self,
+        task_id: str,
+        error: str,
+        *,
+        retry: bool = True,
+        max_attempts: int = 3,
+    ) -> TaskStatus:
+        if not error.strip():
+            raise ValueError("error must be non-empty")
+        if not 1 <= max_attempts <= 20:
+            raise ValueError("max_attempts must be between 1 and 20")
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            row = self._db.execute(
+                "SELECT attempts, status FROM department_tasks WHERE task_id = ?",
+                (task_id,),
+            ).fetchone()
+            if row is None or row[1] != TaskStatus.RUNNING.value:
+                raise ValueError("task is not currently leased for failure")
+            attempts = row[0]
+            next_status = (
+                TaskStatus.QUEUED
+                if retry and attempts < max_attempts
+                else TaskStatus.FAILED
+            )
+            self._db.execute(
+                """
+                UPDATE department_tasks
+                SET status = ?, lease_until = NULL, last_error = ?
+                WHERE task_id = ?
+                """,
+                (next_status.value, error[:2000], task_id),
+            )
+            self._db.execute("COMMIT")
+            return next_status
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
+
+    def get(self, task_id: str) -> dict[str, Any] | None:
+        row = self._db.execute(
+            """
+            SELECT task_id, correlation_id, department_id, schema_version, status,
+                   attempts, lease_until, result_json, last_error, created_at, expires_at
+            FROM department_tasks WHERE task_id = ?
+            """,
+            (task_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        keys = (
+            "task_id", "correlation_id", "department_id", "schema_version", "status",
+            "attempts", "lease_until", "result_json", "last_error", "created_at", "expires_at",
+        )
+        item = dict(zip(keys, row, strict=True))
+        if item["result_json"] is not None:
+            item["result"] = self._load_json(item.pop("result_json"))
+        else:
+            item.pop("result_json")
+        return item
+
+    def close(self) -> None:
+        self._db.close()
