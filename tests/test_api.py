@@ -563,3 +563,15 @@ def test_quantitative_research_api_rejects_unknown_order_fields(client):
         "broker_order": {"side": "buy"},
     }
     assert client.post("/v1/quantitative-research/assess", json=body).status_code == 422
+
+
+def test_department_implementation_snapshot_reports_registered_vs_pending(client):
+    response = client.get("/v1/departments/implementations")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["catalogue_count"] == 20
+    assert result["orchestrator_registered_count"] == 5
+    assert result["pending_implementation_count"] == 15
+    assert result["operational_readiness_asserted"] is False
+    assert result["departments"]["fundamental-analysis"]["orchestrator_registered"] is True
+    assert result["departments"]["quantitative-research"]["agent_runner_count"] == 1
