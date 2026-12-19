@@ -333,15 +333,38 @@ def create_app(
         # Dispatch has its own cryptographic workload credential. The general
         # application bearer token is deliberately not accepted on this route.
         if department_workload_credentials is None:
+            broker.audit.record(
+                "workload_auth_denied", "department-dispatch",
+                actor="system", reason="credentials_not_configured",
+            )
             raise HTTPException(503, "department worker credentials are not configured")
         if sent is None:
+            broker.audit.record(
+                "workload_auth_denied", "department-dispatch",
+                actor="system", reason="credential_missing",
+            )
             raise HTTPException(401, "missing department worker credential")
         try:
             identity = department_workload_credentials.authenticate(sent.credentials)
         except PermissionError as exc:
+            # Never write the supplied bearer token or key material to the audit log.
+            broker.audit.record(
+                "workload_auth_denied", "department-dispatch",
+                actor="system", reason="credential_invalid_or_revoked",
+            )
             raise HTTPException(401, "invalid department worker credential") from exc
         if identity.principal_id != "department-worker":
+            broker.audit.record(
+                "workload_auth_denied", "department-dispatch",
+                actor=identity.principal_id, credential_id=identity.credential_id,
+                reason="wrong_principal",
+            )
             raise HTTPException(403, "credential is not assigned to department-worker")
+        broker.audit.record(
+            "workload_auth_success", "department-dispatch",
+            actor=identity.principal_id, credential_id=identity.credential_id,
+            key_id=identity.key_id,
+        )
         try:
             worker = department_access.authorize(
                 identity.principal_id, "core-research", TASK_DISPATCH
