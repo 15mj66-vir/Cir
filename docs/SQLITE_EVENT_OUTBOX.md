@@ -12,6 +12,7 @@ Status: implementation branch prototype; no production deployment.
 - Recovery of abandoned inflight deliveries after the lease expires.
 - Backfill for subscribers that register after an event was persisted.
 - Expired event cleanup with foreign-key cascade.
+- Persisted payload fingerprint verification before delivery; corrupt or tampered envelopes are dead-lettered.
 - Sanitized failure records: exception type only, not raw callback error text.
 
 ## Delivery semantics
