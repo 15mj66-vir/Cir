@@ -151,7 +151,13 @@ class DispatchOutcome:
 class ProviderGateway:
     """Bounded dispatch registry; no implicit fallback and no secret handling."""
 
-    def __init__(self, *, max_concurrency: int = 4, usage_budget: UsageBudgetProtocol | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        max_concurrency: int = 4,
+        usage_budget: UsageBudgetProtocol | None = None,
+        circuit_breaker: ProviderCircuitBreaker | None = None,
+    ) -> None:
         if max_concurrency < 1 or max_concurrency > 32:
             raise ValueError("max_concurrency must be in [1, 32]")
         self._providers: dict[ProviderName, ProviderRegistration] = {}
