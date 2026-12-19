@@ -10,6 +10,8 @@ from dataclasses import dataclass
 
 from .department_registry import DepartmentRegistry
 
+DATA_READ_PREFIX = "data.read:"
+
 _FORBIDDEN_SCOPES = frozenset(
     {
         "broker.order.place",
@@ -62,6 +64,33 @@ class DepartmentAccessController:
         self._registry = registry
         self._principals = by_id
 
+    def authorize_input(
+        self, principal_id: str, department_id: str, input_scope: str
+    ) -> DepartmentPrincipal:
+        """Authorize one declared department input scope, not a broad data category."""
+        principal = self._principals.get(principal_id)
+        if principal is None:
+            raise PermissionError("unknown department principal")
+        if not principal.active:
+            raise PermissionError("department principal is inactive")
+        if department_id not in principal.department_ids:
+            raise PermissionError("principal is not assigned to this department")
+        try:
+            spec = self._registry.require_enabled(department_id)
+        except AttributeError:
+            # Kept for registries predating the explicit input-scope API.
+            spec = self._registry.get(department_id)
+            if spec is None or department_id not in self._registry.enabled_ids:
+                raise PermissionError("department is not enabled")
+        if input_scope not in spec.input_scopes:
+            raise PermissionError(
+                f"input scope is not declared for department: {input_scope}"
+            )
+        required = f"{DATA_READ_PREFIX}{input_scope}"
+        if required not in principal.scopes:
+            raise PermissionError(f"principal lacks scope: {required}")
+        return principal
+
     def authorize(self, principal_id: str, department_id: str, scope: str) -> DepartmentPrincipal:
         principal = self._principals.get(principal_id)
         if principal is None:
@@ -83,23 +112,32 @@ def default_department_access_controller(
     registry: DepartmentRegistry,
 ) -> DepartmentAccessController:
     """Return separated API and worker identities for the enabled research gateway."""
-    return DepartmentAccessController(
-        registry,
-        (
-            DepartmentPrincipal(
-                principal_id="department-api",
-                department_ids=frozenset(registry.enabled_ids),
-                scopes=frozenset({"task.submit", "task.read"}),
-            ),
-            DepartmentPrincipal(
-                principal_id="department-worker",
-                department_ids=frozenset({"core-research"}),
-                scopes=frozenset({"task.dispatch", "finding.write"}),
-            ),
-            DepartmentPrincipal(
-                principal_id="department-auditor",
-                department_ids=frozenset(registry.enabled_ids),
-                scopes=frozenset({"task.read"}),
-            ),
+    principals = [
+        DepartmentPrincipal(
+            principal_id="department-api",
+            department_ids=frozenset(registry.enabled_ids),
+            scopes=frozenset({"task.submit", "task.read"}),
         ),
-    )
+        DepartmentPrincipal(
+            principal_id="department-worker",
+            department_ids=frozenset({"core-research"}),
+            scopes=frozenset({"task.dispatch", "finding.write"}),
+        ),
+        DepartmentPrincipal(
+            principal_id="department-auditor",
+            department_ids=frozenset(registry.enabled_ids),
+            scopes=frozenset({"task.read"}),
+        ),
+    ]
+    for department_id in registry.enabled_ids:
+        spec = registry.get(department_id)
+        principals.append(
+            DepartmentPrincipal(
+                principal_id=f"department-data-{department_id}",
+                department_ids=frozenset({department_id}),
+                scopes=frozenset(
+                    f"{DATA_READ_PREFIX}{scope}" for scope in spec.input_scopes
+                ),
+            )
+        )
+    return DepartmentAccessController(registry, tuple(principals))
