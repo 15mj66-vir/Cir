@@ -1,7 +1,7 @@
 import pytest
 
 from akhand_arth.provider_gateway import ModelTask, ProviderError, ProviderName
-from akhand_arth.usage_budget import ModelPrice, UsageBudget
+from akhand_arth.usage_budget import ModelPrice, SQLiteUsageBudget, UsageBudget
 
 
 def dec(value):
@@ -145,3 +145,65 @@ def test_completed_call_records_actual_charge_even_if_estimate_was_low():
     )
     assert charge.budget_exceeded is True
     assert ledger.daily_spend() == dec("0.003")
+
+
+def test_sqlite_budget_persists_actual_spend_across_instances(tmp_path):
+    database = str(tmp_path / "usage.sqlite3")
+    prices = {(ProviderName.OPENAI, "test-model"): PRICE}
+    first = SQLiteUsageBudget(
+        database,
+        prices=prices,
+        daily_total_cap_usd=dec("1.00"),
+    )
+    first.reserve(
+        reservation_id="persisted-call",
+        provider=ProviderName.OPENAI,
+        model="test-model",
+        task=task(),
+    )
+    first.settle("persisted-call", input_tokens=1000, output_tokens=500)
+    second = SQLiteUsageBudget(
+        database,
+        prices=prices,
+        daily_total_cap_usd=dec("1.00"),
+    )
+    assert second.daily_spend() == dec("0.002")
+    assert second.outstanding_reservations() == 0
+
+
+def test_sqlite_budget_reservations_are_shared_and_atomic(tmp_path):
+    database = str(tmp_path / "shared-usage.sqlite3")
+    prices = {(ProviderName.OPENAI, "test-model"): PRICE}
+    first = SQLiteUsageBudget(
+        database,
+        prices=prices,
+        daily_total_cap_usd=dec("0.0001"),
+    )
+    second = SQLiteUsageBudget(
+        database,
+        prices=prices,
+        daily_total_cap_usd=dec("0.0001"),
+    )
+    first.reserve(
+        reservation_id="worker-a",
+        provider=ProviderName.OPENAI,
+        model="test-model",
+        task=task(max_output_tokens=100),
+    )
+    with pytest.raises(ProviderError, match="budget"):
+        second.reserve(
+            reservation_id="worker-b",
+            provider=ProviderName.OPENAI,
+            model="test-model",
+            task=task(max_output_tokens=100),
+        )
+    assert second.outstanding_reservations() == 1
+
+
+def test_sqlite_budget_rejects_ephemeral_database():
+    with pytest.raises(ValueError, match="persistent database path"):
+        SQLiteUsageBudget(
+            ":memory:",
+            prices={(ProviderName.OPENAI, "test-model"): PRICE},
+            daily_total_cap_usd=dec("1.00"),
+        )
