@@ -3,7 +3,6 @@ from decimal import Decimal
 
 import pytest
 
-from akhand_arth.usage_budget import ModelPrice, UsageBudget
 from akhand_arth.provider_gateway import (
     ModelResult,
     ModelTask,
@@ -13,6 +12,7 @@ from akhand_arth.provider_gateway import (
     ProviderName,
     ProviderStatus,
 )
+from akhand_arth.usage_budget import ModelPrice, UsageBudget
 
 
 class FakeAdapter:
