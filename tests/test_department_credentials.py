@@ -179,3 +179,11 @@ def test_sqlite_revocation_store_rejects_naive_revocation_time(tmp_path):
     with pytest.raises(ValueError, match="timezone-aware"):
         store.revoke("credential-1", now=datetime(2026, 12, 20, 9, 30))
     store.close()
+
+
+
+def test_sqlite_revocation_store_rejects_empty_credential_id(tmp_path):
+    store = SqliteCredentialRevocationStore(tmp_path / "revocations.db")
+    with pytest.raises(ValueError, match="credential ID"):
+        store.revoke("")
+    store.close()
