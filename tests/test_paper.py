@@ -8,7 +8,8 @@ from akhand_arth.audit import AuditLog
 from akhand_arth.cli import demo, main
 from akhand_arth.contracts import ApprovalDecision, Side
 from akhand_arth.market_data import QualityReport
-from akhand_arth.paper import GateError, OrderState
+from akhand_arth.paper import GateError, OrderState, PaperBroker
+from akhand_arth.store import SqliteStore
 
 GOOD = QualityReport()
 
@@ -171,3 +172,23 @@ def test_backtest_command(tmp_path, capsys, extra):
         ]
     )
     assert json.loads(capsys.readouterr().out)["bars"] == 500
+
+
+def test_restart_keeps_positions_stops_kill_and_idempotency(tmp_path, broker, make, costs, clock):
+    path = tmp_path / "paper.db"
+
+    def start():
+        return PaperBroker(2_000_000, costs, broker.limits, clock=clock, store=SqliteStore(path))
+
+    first = start()
+    first.submit(*make(), GOOD)
+    first.on_quote("X", 99.9, 100, 100)
+    first.trail_stop("p1", 110, 5, 2)
+    second = start()
+    assert second.positions == first.positions and second.positions["p1"].stop == 100
+    assert second.submit(*make(), GOOD).filled == 100  # same order, not a new one
+    second.kill("owner", "test")
+    third = start()
+    assert third.killed and third.orders["p1"].state is OrderState.CANCELLED
+    third.on_quote("X", 99, 99.1, 1000)  # the trailed stop still works after two restarts
+    assert not start().positions and start().realised_today == third.realised_today < 0

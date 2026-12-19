@@ -134,7 +134,11 @@ def build_consensus(
     earlier_vetoes: Sequence[AgentFinding] = (),
     failed: Sequence[str] = (),
 ) -> Consensus:
-    """Confidence-weighted vote. A veto, a failed agent or too few votes means ABSTAIN."""
+    """Confidence-weighted vote. A veto, a failed agent or too few votes means ABSTAIN.
+
+    A direction needs `quorum` agents that point the same way: a neutral agent is not
+    confirmation, so one directional agent alone gives NEUTRAL.
+    """
     sign = {Stance.BULLISH: 1, Stance.BEARISH: -1, Stance.NEUTRAL: 0}
     votes = [f for f in findings if f.stance is not Stance.ABSTAIN]
     weight = sum(f.confidence for f in votes)
@@ -144,17 +148,10 @@ def build_consensus(
     reasons += [f"agent failed: {a}" for a in failed]
     if len(votes) < quorum:
         reasons.append(f"only {len(votes)} of {quorum} required votes")
-    if reasons:
-        stance = Stance.ABSTAIN
-    elif abs(score) < threshold:
-        stance = Stance.NEUTRAL
-    else:
-        stance = Stance.BULLISH if score > 0 else Stance.BEARISH
-    leader = (
-        Stance.NEUTRAL
-        if abs(score) < threshold
-        else Stance.BULLISH if score > 0 else Stance.BEARISH
-    )
+    leader = Stance.BULLISH if score > 0 else Stance.BEARISH
+    if abs(score) < threshold or sum(f.stance is leader for f in votes) < quorum:
+        leader = Stance.NEUTRAL
+    stance = Stance.ABSTAIN if reasons else leader
     agreeing = sum(f.confidence for f in votes if f.stance is leader)
     return Consensus(
         stance=stance,

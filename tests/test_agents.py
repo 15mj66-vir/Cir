@@ -70,15 +70,21 @@ def test_bad_data_missing_risk_or_disagreement_vetoes():
 
 
 def test_consensus_rules():
-    up, down = finding("a"), finding("b", Stance.BEARISH, 0.3)
-    c = build_consensus([up, down])
-    assert c.stance is Stance.BULLISH and c.dissent and c.agreement == pytest.approx(0.8 / 1.1)
+    up, up2, down = finding("a"), finding("c"), finding("b", Stance.BEARISH, 0.3)
+    c = build_consensus([up, up2, down])
+    assert c.stance is Stance.BULLISH and c.dissent
+    assert c.agreement == pytest.approx(1.6 / 1.9)
     assert build_consensus([up]).stance is Stance.ABSTAIN
-    assert build_consensus([up, finding("c")], failed=["x"]).stance is Stance.ABSTAIN
-    assert build_consensus([up, finding("b", Stance.BEARISH)]).stance is Stance.NEUTRAL
+    assert build_consensus([up, up2], failed=["x"]).stance is Stance.ABSTAIN
+    assert build_consensus([up, up2, finding("b", Stance.BEARISH, 1)]).stance is Stance.BULLISH
+
+
+def test_one_directional_agent_is_not_confirmed_by_a_neutral_one():
+    assert build_consensus([finding("a"), finding("b", Stance.NEUTRAL)]).stance is Stance.NEUTRAL
 
 
 def test_benchmark_runs():
     report = run_benchmark(20)
     assert report["failure_rate"] == 0
+    assert report["scenarios"]["mixed"]["wrong_direction"] <= 2
     assert sum(r["wrong_direction"] for k, r in report["scenarios"].items() if k != "mixed") == 0

@@ -14,13 +14,13 @@ from .orchestration import AdvisoryOrchestrator
 SCENARIOS = (("up", 1, Stance.BULLISH), ("down", -1, Stance.BEARISH), ("mixed", 0, None))
 
 
-def run_benchmark(cases: int = 100, timeout: float = 5.0) -> dict[str, Any]:
+def run_benchmark(cases: int = 100, timeout: float = 5.0, first_seed: int = 0) -> dict[str, Any]:
     orchestrator = AdvisoryOrchestrator(initial_cohort(), timeout)
     rows: dict[str, dict[str, int]] = {}
     seconds, failures, runs = [], 0, 0
     for name, sign, expected in SCENARIOS:
         row = {"cases": cases, "correct": 0, "wrong_direction": 0, "no_call": 0}
-        for seed in range(cases):
+        for seed in range(first_seed, first_seed + cases):
             books, trades = synthetic.order_flow(seed=seed, pressure=0.5 * sign)
             drift = 0.004 * sign
             task = AgentTask(

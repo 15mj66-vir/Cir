@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 
 from pydantic import Field
@@ -22,6 +22,7 @@ from .contracts import (
 from .costs import CostSchedule
 from .market_data import QualityReport
 from .risk import evaluate_risk
+from .store import SqliteStore
 
 
 class OrderState(StrEnum):
@@ -73,6 +74,7 @@ class PaperBroker:
         audit: AuditLog | None = None,
         clock: Callable[[], datetime] = utc_now,
         max_approval_age: timedelta = timedelta(minutes=5),
+        store: SqliteStore | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -81,6 +83,36 @@ class PaperBroker:
         self.realised_today = 0.0
         self._day = clock().date()
         self._killed = False
+        self._store = store
+        saved = store.load() if store else None
+        if saved:
+            self._restore(saved)
+
+    # --- storage ----------------------------------------------------------
+    def _save(self) -> None:
+        if not self._store:
+            return
+        orders = {
+            k: [o.proposal.model_dump(mode="json"), o.units, o.state, o.filled, o.average]
+            for k, o in self.orders.items()
+        }
+        positions = {k: [p.units, p.average, p.stop] for k, p in self.positions.items()}
+        self._store.save(
+            {
+                "orders": orders, "positions": positions, "killed": self._killed,
+                "day": self._day.isoformat(), "realised_today": self.realised_today,
+            }
+        )
+
+    def _restore(self, saved: dict) -> None:
+        for key, (proposal, units, state, filled, average) in saved["orders"].items():
+            parsed = TradeProposal.model_validate(proposal)
+            self.orders[key] = Order(key, parsed, units, OrderState(state), filled, average)
+        for key, (units, average, stop) in saved["positions"].items():
+            self.positions[key] = Position(self.orders[key].proposal, units, average, stop)
+        self._killed = saved["killed"]
+        self._day = date.fromisoformat(saved["day"])
+        self.realised_today = saved["realised_today"]
 
     # --- controls ---------------------------------------------------------
     @property
@@ -90,6 +122,7 @@ class PaperBroker:
     def kill(self, actor: str, reason: str) -> list[str]:
         """Block new orders and cancel working ones. Positions stay open, stops stay active."""
         self._killed = True
+        self._save()
         cancelled = [k for k, o in self.orders.items() if o.state in WORKING]
         for key in cancelled:
             self.cancel(key, actor)
@@ -98,6 +131,7 @@ class PaperBroker:
 
     def resume(self, actor: str) -> None:
         self._killed = False
+        self._save()
         self.audit.record("resume", "global", actor)
 
     def _roll_day(self) -> None:
@@ -174,6 +208,7 @@ class PaperBroker:
             proposal_hash=proposal.digest,
         )
         self.orders[order.key] = order
+        self._save()
         return order
 
     def on_quote(self, instrument: str, bid: float, ask: float, available: float) -> None:
@@ -213,12 +248,14 @@ class PaperBroker:
             old = self.positions.get(order.key)
             stop = old.stop if old else p.stop_price
             self.positions[order.key] = Position(p, order.filled, order.average, stop)
+            self._save()
             self.audit.record("fill", order.key, price=price, units=size, state=order.state)
 
     def cancel(self, key: str, actor: str) -> None:
         order = self.orders[key]
         if order.state in WORKING:
             order.state = OrderState.CANCELLED
+            self._save()
             self.audit.record("cancelled", key, actor, filled=order.filled)
 
     # --- exit -------------------------------------------------------------
@@ -234,6 +271,7 @@ class PaperBroker:
         if new != pos.stop:
             self.audit.record("stop_moved", key, old=pos.stop, new=new)
             pos.stop = new
+            self._save()
         return new
 
     def close(self, key: str, price: float, actor: str) -> float:
@@ -250,6 +288,7 @@ class PaperBroker:
         fees = self.costs.fees_per_unit(buy, sell) * pos.units + self.costs.fixed_round_trip
         net = (sell - buy) * pos.units - fees
         self.realised_today += net
+        self._save()
         self.audit.record("closed", key, actor, reason=reason, price=price, net_pnl=net)
         return net
 
