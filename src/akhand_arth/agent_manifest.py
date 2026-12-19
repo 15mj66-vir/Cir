@@ -11,7 +11,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-FORBIDDEN_PERMISSIONS = ("risk_override", "broker_order", "live_execution")
+FORBIDDEN_PERMISSIONS = ("risk_override", "live_execution")
+REQUIRED_ENABLED_PERMISSIONS = ("broker_api_connect", "paper_order")
 
 
 class AgentManifest(BaseModel):
@@ -48,6 +49,9 @@ class AgentManifest(BaseModel):
         for permission in FORBIDDEN_PERMISSIONS:
             if value.get(permission) is not False:
                 raise ValueError(f"{permission} must be explicitly false")
+        for permission in REQUIRED_ENABLED_PERMISSIONS:
+            if value.get(permission) is not True:
+                raise ValueError(f"{permission} must be explicitly true")
         return value
 
 
