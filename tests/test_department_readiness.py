@@ -58,6 +58,10 @@ def test_fully_verified_fresh_runtime_is_operational():
             {"last_heartbeat_at": NOW - timedelta(minutes=2)},
             "heartbeat_stale",
         ),
+        (
+            {"last_heartbeat_at": NOW + timedelta(seconds=5)},
+            "health_unverified",
+        ),
     ],
 )
 def test_each_missing_readiness_gate_blocks_operational_status(changes, expected):
@@ -105,5 +109,5 @@ def test_unenabled_department_cannot_become_operational():
     result = evaluate_department_readiness(
         replace(spec, enabled=False), evidence(), now=NOW
     )
-    assert result.status != "operational"
+    assert result.status == "intake_disabled"
     assert "not enabled" in result.blockers[0]
