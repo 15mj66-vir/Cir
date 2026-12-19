@@ -5,6 +5,7 @@ the issuer and verifier share a secret from a secret manager. They are not
 human login tokens, broker credentials, or a substitute for mTLS/KMS-backed
 key custody in production.
 """
+# isort: skip_file
 from __future__ import annotations
 
 import base64
@@ -24,6 +25,8 @@ import threading
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
 _TOKEN_VERSION = "AAW1"
 _MIN_KEY_BYTES = 32
+_DEFAULT_MAX_LIFETIME = datetime.timedelta(minutes=15)
+_DEFAULT_CREDENTIAL_LIFETIME = datetime.timedelta(minutes=5)
 
 
 def _b64encode(value: bytes) -> str:
@@ -120,7 +123,7 @@ class WorkloadCredentialManager:
         audience: str = "akhand-arth-department-services",
         revoked_ids: set[str] | SqliteCredentialRevocationStore | None = None,
         clock: collections.abc.Callable[[], datetime.datetime] | None = None,
-        max_lifetime: datetime.timedelta = datetime.timedelta(minutes=15),
+        max_lifetime: datetime.timedelta = _DEFAULT_MAX_LIFETIME,
     ) -> None:
         if not audience.strip():
             raise ValueError("credential audience is required")
@@ -149,7 +152,7 @@ class WorkloadCredentialManager:
         self,
         principal_id: str,
         *,
-        lifetime: datetime.timedelta = datetime.timedelta(minutes=5),
+        lifetime: datetime.timedelta = _DEFAULT_CREDENTIAL_LIFETIME,
     ) -> str:
         """Issue a compact signed credential for a known principal ID."""
         if not principal_id.strip():
