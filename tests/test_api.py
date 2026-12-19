@@ -184,6 +184,22 @@ def department_task(clock, task_id="research-001", **changes):
     return body | changes
 
 
+def test_department_readiness_reports_all_enabled_departments_without_fake_health(client):
+    response = client.get("/v1/departments/readiness")
+
+    assert response.status_code == 200
+    report = response.json()
+    assert report["total_departments"] == 20
+    assert report["enabled_departments"] == 20
+    assert report["operational_departments"] == 0
+
+    departments = {row["department_id"]: row for row in report["departments"]}
+    assert departments["core-research"]["status"] == "permissions_pending"
+    assert departments["core-research"]["orchestrator_registered"] is True
+    assert departments["core-research"]["runtime_health"] == "unknown"
+    assert sum(row["status"] == "implementation_pending" for row in departments.values()) == 19
+
+
 def test_department_task_api_requires_authentication(client):
     response = client.post(
         "/v1/departments/tasks",
