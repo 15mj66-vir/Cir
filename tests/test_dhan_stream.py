@@ -1,4 +1,5 @@
 import asyncio
+import struct
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -8,7 +9,23 @@ from akhand_arth.dhan_websocket import DhanWsInstrument, parse_full_packet
 from akhand_arth.event_bus import InMemoryEventBus
 from akhand_arth.market_data import Venue
 
-from test_dhan_websocket import make_packet
+
+
+def make_packet():
+    depth = b"".join(
+        struct.pack("<IIHHff", 10, 11, 2, 3, bid, ask)
+        for bid, ask in zip(
+            (100.4, 100.3, 100.2, 100.1, 100.0),
+            (100.6, 100.7, 100.8, 100.9, 101.0),
+            strict=True,
+        )
+    )
+    return struct.pack(
+        "<BHBIfHIfIIIIIIffff100s",
+        8, 162, 1, 12345, 100.5, 4, 1_700_000_000, 100.25,
+        100_000, 40_000, 60_000, 12_000, 15_000, 5_000,
+        98.0, 99.0, 103.0, 97.0, depth,
+    )
 
 
 NOW = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
