@@ -88,6 +88,30 @@ class DepartmentAccessController:
             raise PermissionError(f"principal lacks scope: {required}")
         return principal
 
+    def authorize_output(
+        self, principal_id: str, department_id: str, output_scope: str
+    ) -> DepartmentPrincipal:
+        """Authorize one declared department output scope."""
+        principal = self._principals.get(principal_id)
+        if principal is None:
+            raise PermissionError("unknown department principal")
+        if not principal.active:
+            raise PermissionError("department principal is inactive")
+        if department_id not in principal.department_ids:
+            raise PermissionError("principal is not assigned to this department")
+        try:
+            spec = self._registry.require_enabled(department_id)
+        except ValueError as exc:
+            raise PermissionError(str(exc)) from exc
+        if output_scope not in spec.output_scopes:
+            raise PermissionError(
+                f"output scope is not declared for department: {output_scope}"
+            )
+        required = f"data.write:{output_scope}"
+        if required not in principal.scopes:
+            raise PermissionError(f"principal lacks scope: {required}")
+        return principal
+
     def authorize(self, principal_id: str, department_id: str, scope: str) -> DepartmentPrincipal:
         principal = self._principals.get(principal_id)
         if principal is None:
@@ -133,7 +157,8 @@ def default_department_access_controller(
                 principal_id=f"department-data-{department_id}",
                 department_ids=frozenset({department_id}),
                 scopes=frozenset(
-                    f"{DATA_READ_PREFIX}{scope}" for scope in spec.input_scopes
+                    {f"{DATA_READ_PREFIX}{scope}" for scope in spec.input_scopes}
+                    | {f"data.write:{scope}" for scope in spec.output_scopes}
                 ),
             )
         )
