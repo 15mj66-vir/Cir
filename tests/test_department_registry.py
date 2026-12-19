@@ -18,11 +18,13 @@ def test_catalogue_contains_exactly_twenty_unique_departments():
     assert all(item.input_scopes and item.output_scopes for item in departments)
 
 
-def test_only_core_research_is_enabled_by_default():
-    assert DEFAULT_DEPARTMENT_REGISTRY.enabled_ids == frozenset({"core-research"})
-    DEFAULT_DEPARTMENT_REGISTRY.require_access("core-research", TASK_SUBMIT)
-    with pytest.raises(ValueError, match="disabled"):
-        DEFAULT_DEPARTMENT_REGISTRY.require_access("options-intelligence", TASK_SUBMIT)
+def test_all_twenty_departments_are_enabled_for_task_intake():
+    assert len(DEFAULT_DEPARTMENT_REGISTRY.enabled_ids) == 20
+    assert DEFAULT_DEPARTMENT_REGISTRY.enabled_ids == frozenset(
+        item.department_id for item in DEFAULT_DEPARTMENT_REGISTRY.departments
+    )
+    for department_id in DEFAULT_DEPARTMENT_REGISTRY.enabled_ids:
+        DEFAULT_DEPARTMENT_REGISTRY.require_access(department_id, TASK_SUBMIT)
 
 
 def test_enabled_department_must_have_explicit_permission():
