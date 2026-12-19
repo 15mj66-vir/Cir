@@ -3,7 +3,7 @@
 This module deliberately exposes no order, portfolio mutation, or execution methods.
 The REST snapshot timestamp is the local receive time: Dhan's quote response does not
 provide a distinct exchange event timestamp for each depth level. Use the WebSocket
-feed adapter for event-time streaming; do not label these snapshots as tick-by-tick.
+a separate WebSocket adapter for event streaming; no WebSocket adapter is implemented in this PR.
 """
 from __future__ import annotations
 
