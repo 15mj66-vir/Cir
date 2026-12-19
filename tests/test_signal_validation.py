@@ -241,4 +241,4 @@ def test_signal_to_human_yes_to_paper_order_and_audit(costs, clock):
     assert order.key == proposal.proposal_id
     assert order.units == validated.risk.units
     assert broker.audit.verify()
-    assert any(entry.action == "paper_approval_decided" for entry in audit.entries)
+    assert any(entry["action"] == "paper_approval_decided" for entry in audit.entries)
