@@ -91,11 +91,11 @@ def test_complete_persists_result_and_prevents_second_completion(tmp_path):
     store = make_store(tmp_path)
     store.enqueue(make_envelope())
     lease = store.claim_next(now=NOW)
-    store.complete("task-001", {"finding_count": 2}, lease_token=lease.lease_token)
+    store.complete("task-001", {"finding_count": 2}, lease_token=lease.lease_token, now=NOW)
     assert store.get("task-001")["status"] == "completed"
     assert store.get("task-001")["result"] == {"finding_count": 2}
     with pytest.raises(ValueError, match="not currently leased"):
-        store.complete("task-001", {}, lease_token=lease.lease_token)
+        store.complete("task-001", {}, lease_token=lease.lease_token, now=NOW)
     store.close()
 
 
@@ -104,11 +104,12 @@ def test_fail_retries_then_stops_at_attempt_limit(tmp_path):
     store.enqueue(make_envelope())
     first = store.claim_next(now=NOW)
     assert store.fail(
-        "task-001", "temporary", max_attempts=2, lease_token=first.lease_token
+        "task-001", "temporary", max_attempts=2, lease_token=first.lease_token, now=NOW
     ) is TaskStatus.QUEUED
     second = store.claim_next(now=NOW + timedelta(seconds=1))
     assert store.fail(
-        "task-001", "again", max_attempts=2, lease_token=second.lease_token
+        "task-001", "again", max_attempts=2, lease_token=second.lease_token,
+        now=NOW + timedelta(seconds=1)
     ) is TaskStatus.FAILED
     assert store.get("task-001")["status"] == "failed"
     store.close()
@@ -119,7 +120,7 @@ def test_result_rejects_non_finite_json(tmp_path):
     store.enqueue(make_envelope())
     lease = store.claim_next(now=NOW)
     with pytest.raises(ValueError):
-        store.complete("task-001", {"bad": float("nan")}, lease_token=lease.lease_token)
+        store.complete("task-001", {"bad": float("nan")}, lease_token=lease.lease_token, now=NOW)
     store.close()
 
 
@@ -137,8 +138,10 @@ def test_stale_worker_cannot_complete_after_lease_is_reclaimed(tmp_path):
     first = store.claim_next(now=NOW, lease_seconds=5)
     second = store.claim_next(now=NOW + timedelta(seconds=6), lease_seconds=5)
     with pytest.raises(ValueError, match="not currently leased"):
-        store.complete("task-001", {"stale": True}, lease_token=first.lease_token)
-    store.complete("task-001", {"current": True}, lease_token=second.lease_token)
+        store.complete("task-001", {"stale": True}, lease_token=first.lease_token,
+                       now=NOW + timedelta(seconds=6))
+    store.complete("task-001", {"current": True}, lease_token=second.lease_token,
+                   now=NOW + timedelta(seconds=6))
     assert store.get("task-001")["result"] == {"current": True}
     store.close()
 
@@ -149,9 +152,11 @@ def test_stale_worker_cannot_fail_reclaimed_task(tmp_path):
     first = store.claim_next(now=NOW, lease_seconds=5)
     second = store.claim_next(now=NOW + timedelta(seconds=6), lease_seconds=5)
     with pytest.raises(ValueError, match="stale"):
-        store.fail("task-001", "late failure", lease_token=first.lease_token)
+        store.fail("task-001", "late failure", lease_token=first.lease_token,
+                       now=NOW + timedelta(seconds=6))
     assert store.get("task-001")["status"] == "running"
     assert store.fail(
-        "task-001", "current failure", lease_token=second.lease_token, max_attempts=2
+        "task-001", "current failure", lease_token=second.lease_token, max_attempts=2,
+        now=NOW + timedelta(seconds=6)
     ) is TaskStatus.QUEUED
     store.close()
