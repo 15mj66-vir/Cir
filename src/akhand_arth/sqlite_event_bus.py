@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import sqlite3
 import threading
-from contextlib import closing
 from collections import defaultdict
 from collections.abc import Callable
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -62,6 +62,7 @@ class SqliteEventBus:
         connection = sqlite3.connect(self._path, timeout=30.0, isolation_level=None)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA synchronous=FULL")
         connection.execute("PRAGMA busy_timeout=30000")
         return connection
 
@@ -209,7 +210,7 @@ class SqliteEventBus:
                 with closing(self._connect()) as connection:
                     connection.execute("BEGIN IMMEDIATE")
                     query = """
-                        SELECT d.event_id, e.event_json
+                        SELECT d.event_id, e.event_json, e.fingerprint
                         FROM deliveries AS d
                         JOIN events AS e ON e.event_id=d.event_id
                         WHERE e.event_type=?
@@ -227,7 +228,7 @@ class SqliteEventBus:
                     query += " ORDER BY e.created_at LIMIT ?"
                     params.append(remaining)
                     rows = connection.execute(query, params).fetchall()
-                    claimed: list[tuple[str, str]] = []
+                    claimed: list[tuple[str, str, str]] = []
                     for row in rows:
                         changed = connection.execute(
                             """
@@ -249,17 +250,19 @@ class SqliteEventBus:
                             ),
                         ).rowcount
                         if changed == 1:
-                            claimed.append((row["event_id"], row["event_json"]))
+                            claimed.append((row["event_id"], row["event_json"], row["fingerprint"]))
                     connection.commit()
 
-                for claimed_id, event_json in claimed:
+                for claimed_id, event_json, expected_fingerprint in claimed:
                     bucket = outcomes.setdefault(
                         claimed_id, {"delivered": [], "failures": []}
                     )
                     try:
                         envelope = EventEnvelope.model_validate_json(event_json)
+                        if envelope.fingerprint != expected_fingerprint:
+                            raise ValueError("persisted event fingerprint mismatch")
                     except Exception:
-                        error = "invalid persisted event"
+                        error = "invalid persisted event or fingerprint mismatch"
                         with closing(self._connect()) as connection:
                             connection.execute(
                                 """
