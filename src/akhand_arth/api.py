@@ -35,11 +35,8 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
-from .department_registry import (
-    DEFAULT_DEPARTMENT_REGISTRY,
-    TASK_READ,
-    TASK_SUBMIT,
-)
+from .department_registry import DEFAULT_DEPARTMENT_REGISTRY, TASK_DISPATCH, TASK_READ, TASK_SUBMIT
+from .department_identity import default_department_access_controller
 from .department_router import DepartmentRouter
 from .department_task_store import SqliteDepartmentTaskStore
 from .instruments import InstrumentMaster
@@ -131,6 +128,7 @@ def create_app(
     folder = Path(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
     task_store = SqliteDepartmentTaskStore(folder / "department_tasks.db")
+    department_access = default_department_access_controller(DEFAULT_DEPARTMENT_REGISTRY)
     department_router = DepartmentRouter(
         {"core-research": AdvisoryOrchestrator(initial_cohort())},
         clock=clock,
@@ -176,9 +174,9 @@ def create_app(
         if body.expires_at <= clock():
             raise HTTPException(422, "department task is already expired")
         try:
-            DEFAULT_DEPARTMENT_REGISTRY.require_access(body.department_id, TASK_SUBMIT)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
+            department_access.authorize("department-api", body.department_id, TASK_SUBMIT)
+        except PermissionError as exc:
+            raise HTTPException(403, str(exc)) from exc
         try:
             created = task_store.enqueue(body)
         except ValueError as exc:
@@ -198,13 +196,17 @@ def create_app(
         if result is None:
             raise HTTPException(404, "department task not found")
         try:
-            DEFAULT_DEPARTMENT_REGISTRY.require_access(result["department_id"], TASK_READ)
-        except ValueError as exc:
+            department_access.authorize("department-api", result["department_id"], TASK_READ)
+        except PermissionError as exc:
             raise HTTPException(403, str(exc)) from exc
         return result
 
     @app.post("/v1/departments/dispatch-next", dependencies=secure)
     def dispatch_department_task(body: DepartmentDispatchIn) -> dict[str, Any]:
+        try:
+            department_access.authorize("department-worker", "core-research", TASK_DISPATCH)
+        except PermissionError as exc:
+            raise HTTPException(403, str(exc)) from exc
         result = department_router.dispatch_next(
             task_store,
             lease_seconds=body.lease_seconds,
