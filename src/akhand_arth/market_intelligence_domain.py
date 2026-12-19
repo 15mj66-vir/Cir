@@ -50,7 +50,7 @@ class MarketIntelligenceRequest(Contract):
     venue: Venue
     timeframe: str = Field(min_length=1, max_length=20)
     observed_at: datetime
-    bars: list[Bar] = Field(min_length=20, max_length=500)
+    bars: list[Bar] = Field(min_length=21, max_length=500)
     breadth: MarketBreadth | None = None
     sector_relative_strength: list[SectorRelativeStrength] = Field(
         default_factory=list, max_length=100
