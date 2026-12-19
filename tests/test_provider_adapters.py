@@ -192,3 +192,174 @@ def test_from_env_requires_server_side_credential(monkeypatch):
             env_var="OPENAI_API_KEY",
             transport=FakeTransport({}),
         )
+
+
+
+class _FakeResponse:
+    def __init__(self, body):
+        self.body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self):
+        return self.body
+
+
+class _FakeOpener:
+    def __init__(self, response=None, error=None):
+        self.response = response
+        self.error = error
+        self.request = None
+        self.timeout = None
+
+    def open(self, request, timeout):
+        self.request = request
+        self.timeout = timeout
+        if self.error:
+            raise self.error
+        return self.response
+
+
+def test_transport_decodes_json_and_caps_timeout(monkeypatch):
+    import akhand_arth.provider_adapters as module
+
+    opener = _FakeOpener(_FakeResponse(b'{"ok": true}'))
+    monkeypatch.setattr(module, "build_opener", lambda *handlers: opener)
+    result = UrllibJsonTransport().post(
+        "https://api.openai.com/v1/responses",
+        headers={"Authorization": "Bearer test"},
+        payload={"input": "hello"},
+        timeout_seconds=90,
+    )
+    assert result == {"ok": True}
+    assert opener.timeout == 25
+    assert opener.request.get_method() == "POST"
+    assert opener.request.get_header("Content-type") == "application/json"
+
+
+def test_transport_sanitizes_http_error_body(monkeypatch):
+    import io
+
+    import akhand_arth.provider_adapters as module
+
+    error = __import__("urllib.error", fromlist=["HTTPError"]).HTTPError(
+        "https://api.openai.com/v1/responses",
+        401,
+        "Unauthorized",
+        {},
+        io.BytesIO(b"secret-response-body"),
+    )
+    opener = _FakeOpener(error=error)
+    monkeypatch.setattr(module, "build_opener", lambda *handlers: opener)
+    with pytest.raises(ProviderError, match="HTTP 401") as caught:
+        UrllibJsonTransport().post(
+            "https://api.openai.com/v1/responses",
+            headers={},
+            payload={},
+            timeout_seconds=5,
+        )
+    assert "secret-response-body" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        __import__("urllib.error", fromlist=["URLError"]).URLError("private detail"),
+        TimeoutError("private timeout detail"),
+        OSError("private socket detail"),
+    ],
+)
+def test_transport_sanitizes_network_failures(monkeypatch, error):
+    import akhand_arth.provider_adapters as module
+
+    monkeypatch.setattr(
+        module, "build_opener", lambda *handlers: _FakeOpener(error=error)
+    )
+    with pytest.raises(ProviderError, match="transport failed") as caught:
+        UrllibJsonTransport().post(
+            "https://api.openai.com/v1/responses",
+            headers={},
+            payload={},
+            timeout_seconds=5,
+        )
+    assert "private" not in str(caught.value)
+
+
+@pytest.mark.parametrize("body", [b"not-json", b"[]", b'"string"'])
+def test_transport_rejects_invalid_json_or_non_object(monkeypatch, body):
+    import akhand_arth.provider_adapters as module
+
+    monkeypatch.setattr(
+        module,
+        "build_opener",
+        lambda *handlers: _FakeOpener(_FakeResponse(body)),
+    )
+    with pytest.raises(ProviderError):
+        UrllibJsonTransport().post(
+            "https://api.openai.com/v1/responses",
+            headers={},
+            payload={},
+            timeout_seconds=5,
+        )
+
+
+def test_openai_adapter_omits_empty_system_prompt():
+    transport = FakeTransport(
+        {
+            "output": [
+                {"type": "message", "content": [{"type": "output_text", "text": "ok"}]}
+            ]
+        }
+    )
+    adapter = OpenAIResponsesAdapter(
+        api_key="test-secret",
+        model="test-model",
+        transport=transport,
+    )
+    asyncio.run(adapter.generate(task().model_copy(update={"system_prompt": ""})))
+    assert "instructions" not in transport.calls[0]["payload"]
+
+
+def test_anthropic_adapter_rejects_empty_or_malformed_content():
+    adapter = AnthropicMessagesAdapter(
+        api_key="test-secret",
+        model="claude-test",
+        transport=FakeTransport({"content": [{"type": "image"}]}),
+    )
+    with pytest.raises(ProviderError, match="no text output"):
+        asyncio.run(adapter.generate(task()))
+
+
+def test_gemini_adapter_ignores_malformed_candidates_and_rejects_empty_output():
+    adapter = GeminiGenerateContentAdapter(
+        api_key="test-secret",
+        model="gemini-test",
+        transport=FakeTransport(
+            {"candidates": [None, {"content": None}, {"content": {"parts": [None]}}]}
+        ),
+    )
+    with pytest.raises(ProviderError, match="no text output"):
+        asyncio.run(adapter.generate(task()))
+
+
+def test_provider_adapters_accept_missing_usage_and_optional_ids():
+    transport = FakeTransport(
+        {
+            "output": [
+                {"type": "message", "content": [{"type": "output_text", "text": "ok"}]}
+            ]
+        }
+    )
+    result = asyncio.run(
+        OpenAIResponsesAdapter(
+            api_key="test-secret", model="test-model", transport=transport
+        ).generate(task())
+    )
+    assert result.request_id is None
+    assert result.input_tokens is None
+    assert result.output_tokens is None
+    assert result.latency_ms >= 0
