@@ -8,10 +8,21 @@ from __future__ import annotations
 import json
 import sqlite3
 from datetime import UTC, datetime, timedelta
+from functools import wraps
 from pathlib import Path
-from typing import Any
+from threading import RLock
+from typing import Any, Callable
 
 from .contracts import Contract, DepartmentTaskEnvelope, TaskStatus
+
+
+def _serialized(method: Callable[..., Any]) -> Callable[..., Any]:
+    @wraps(method)
+    def wrapped(self: SqliteDepartmentTaskStore, *args: Any, **kwargs: Any) -> Any:
+        with self._lock:
+            return method(self, *args, **kwargs)
+
+    return wrapped
 
 
 class DepartmentTaskLease(Contract):
@@ -23,7 +34,10 @@ class SqliteDepartmentTaskStore:
     def __init__(self, path: str | Path) -> None:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(target, isolation_level=None, timeout=10)
+        self._lock = RLock()
+        self._db = sqlite3.connect(
+            target, isolation_level=None, timeout=10, check_same_thread=False
+        )
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=FULL")
         self._db.execute("PRAGMA busy_timeout=10000")
@@ -68,6 +82,7 @@ class SqliteDepartmentTaskStore:
             raise ValueError(f"invalid JSON numeric constant: {constant}")
         return json.loads(value, parse_constant=reject_constant)
 
+    @_serialized
     def enqueue(self, envelope: DepartmentTaskEnvelope) -> bool:
         if envelope.status is not TaskStatus.QUEUED:
             raise ValueError("only queued envelopes may be enqueued")
@@ -108,6 +123,7 @@ class SqliteDepartmentTaskStore:
             self._db.execute("ROLLBACK")
             raise
 
+    @_serialized
     def claim_next(
         self,
         *,
@@ -167,6 +183,7 @@ class SqliteDepartmentTaskStore:
             lease_token=lease_token,
         )
 
+    @_serialized
     def complete(
         self,
         task_id: str,
@@ -188,6 +205,7 @@ class SqliteDepartmentTaskStore:
         if cursor.rowcount != 1:
             raise ValueError("task is not currently leased for completion")
 
+    @_serialized
     def fail(
         self,
         task_id: str,
@@ -237,6 +255,7 @@ class SqliteDepartmentTaskStore:
             self._db.execute("ROLLBACK")
             raise
 
+    @_serialized
     def get(self, task_id: str) -> dict[str, Any] | None:
         row = self._db.execute(
             """
@@ -259,5 +278,6 @@ class SqliteDepartmentTaskStore:
             item.pop("result_json")
         return item
 
+    @_serialized
     def close(self) -> None:
         self._db.close()
