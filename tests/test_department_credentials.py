@@ -2,7 +2,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from akhand_arth.department_credentials import WorkloadCredentialManager
+from akhand_arth.department_credentials import (
+    SqliteCredentialRevocationStore,
+    WorkloadCredentialManager,
+)
 
 NOW = datetime(2026, 12, 20, 9, 30, tzinfo=UTC)
 KEY_A = b"a" * 32
@@ -143,3 +146,36 @@ def test_revocation_ledger_can_be_shared_across_manager_restarts():
     )
     with pytest.raises(PermissionError, match="invalid"):
         restarted.authenticate(token)
+
+
+
+def test_sqlite_revocation_store_survives_manager_restart(tmp_path):
+    path = tmp_path / "revocations.db"
+    store = SqliteCredentialRevocationStore(path)
+    first = WorkloadCredentialManager(
+        {"key-1": KEY_A},
+        "key-1",
+        clock=lambda: NOW,
+        revoked_ids=store,
+    )
+    token = first.issue("department-worker")
+    first.revoke(token)
+    store.close()
+
+    restarted_store = SqliteCredentialRevocationStore(path)
+    restarted = WorkloadCredentialManager(
+        {"key-1": KEY_A},
+        "key-1",
+        clock=lambda: NOW,
+        revoked_ids=restarted_store,
+    )
+    with pytest.raises(PermissionError, match="invalid"):
+        restarted.authenticate(token)
+    restarted_store.close()
+
+
+def test_sqlite_revocation_store_rejects_naive_revocation_time(tmp_path):
+    store = SqliteCredentialRevocationStore(tmp_path / "revocations.db")
+    with pytest.raises(ValueError, match="timezone-aware"):
+        store.revoke("credential-1", now=datetime(2026, 12, 20, 9, 30))
+    store.close()
