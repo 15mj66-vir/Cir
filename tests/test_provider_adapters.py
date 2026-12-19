@@ -7,6 +7,7 @@ from akhand_arth.provider_adapters import (
     GeminiGenerateContentAdapter,
     OpenAIResponsesAdapter,
     PerplexityAgentAdapter,
+    UrllibJsonTransport,
     XAIResponsesAdapter,
 )
 from akhand_arth.provider_gateway import ModelTask, ProviderError, ProviderName
@@ -162,3 +163,32 @@ def test_perplexity_agent_adapter_maps_output_and_uses_agent_endpoint():
     assert result.input_tokens == 17
     assert transport.calls[0]["url"] == "https://api.perplexity.ai/v1/agent"
     assert transport.calls[0]["payload"]["instructions"] == "Be concise"
+
+
+
+def test_transport_rejects_non_allowlisted_or_non_https_endpoints():
+    transport = UrllibJsonTransport()
+    with pytest.raises(ProviderError, match="not allowlisted"):
+        transport.post(
+            "http://api.openai.com/v1/responses",
+            headers={},
+            payload={},
+            timeout_seconds=1,
+        )
+    with pytest.raises(ProviderError, match="not allowlisted"):
+        transport.post(
+            "https://example.com/v1/responses",
+            headers={},
+            payload={},
+            timeout_seconds=1,
+        )
+
+
+def test_from_env_requires_server_side_credential(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(ProviderError, match="missing server-side credential"):
+        OpenAIResponsesAdapter.from_env(
+            model="test-model",
+            env_var="OPENAI_API_KEY",
+            transport=FakeTransport({}),
+        )
