@@ -122,19 +122,23 @@ class InMemoryEventBus:
         delivered: list[str] = []
         failures: list[DeliveryFailure] = []
         for subscriber_id, callback in targets:
+            succeeded = False
             try:
                 callback(event)
+                succeeded = True
+                delivered.append(subscriber_id)
             except Exception as exc:
                 failures.append(
                     DeliveryFailure(subscriber_id, f"{type(exc).__name__}: {exc}")
                 )
-            else:
-                delivered.append(subscriber_id)
             finally:
                 with self._lock:
-                    self._inflight[event.event_id].discard(subscriber_id)
-                    if subscriber_id in delivered:
-                        self._delivered[event.event_id].add(subscriber_id)
+                    in_flight = self._inflight.get(event.event_id)
+                    completed = self._delivered.get(event.event_id)
+                    if in_flight is not None:
+                        in_flight.discard(subscriber_id)
+                    if succeeded and completed is not None:
+                        completed.add(subscriber_id)
         return DispatchResult(
             event.event_id, tuple(delivered), tuple(failures), duplicate=duplicate
         )
