@@ -413,3 +413,65 @@ def test_market_intelligence_api_rejects_future_bar(client, clock):
 def test_market_intelligence_api_rejects_unknown_order_fields(client, clock):
     body = market_intelligence_body(clock) | {"broker_order": {"side": "buy"}}
     assert client.post("/v1/market-intelligence/assess", json=body).status_code == 422
+
+
+def technical_analysis_body(clock, *, age_minutes=0, breakout=False):
+    observed = clock.now
+    start = observed - timedelta(minutes=50 + age_minutes)
+    bars = []
+    for index in range(51):
+        close = 100 + index
+        if breakout and index == 50:
+            close = 160
+        at = start + timedelta(minutes=index)
+        bars.append(
+            {
+                "time": at.isoformat(),
+                "open": close - 0.2,
+                "high": close + 0.5,
+                "low": close - 0.5,
+                "close": close,
+                "volume": 2500 if breakout and index == 50 else 1000,
+            }
+        )
+    return {
+        "instrument_id": "NSE:NIFTY",
+        "symbol": "NIFTY",
+        "venue": "NSE",
+        "timeframe": "1m",
+        "observed_at": observed.isoformat(),
+        "bars": bars,
+    }
+
+
+def test_technical_analysis_api_returns_completed_bar_features(client, clock):
+    response = client.post(
+        "/v1/technical-analysis/assess",
+        json=technical_analysis_body(clock, breakout=True),
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["sma20"] > 0
+    assert result["sma50"] > 0
+    assert result["atr14"] > 0
+    assert result["breakout_candidate"] == "up"
+    assert result["volume_confirmed"] is True
+    assert result["advisory_only"] is True
+
+
+def test_technical_analysis_api_abstains_on_stale_data(client, clock):
+    response = client.post(
+        "/v1/technical-analysis/assess",
+        json=technical_analysis_body(clock, age_minutes=60),
+    )
+    assert response.status_code == 200
+    assert response.json()["stance"] == "abstain"
+    assert "stale bar data" in response.json()["warnings"]
+
+
+def test_technical_analysis_api_rejects_invalid_and_unknown_order_fields(client, clock):
+    body = technical_analysis_body(clock)
+    body["bars"][-1]["time"] = (clock.now + timedelta(minutes=1)).isoformat()
+    assert client.post("/v1/technical-analysis/assess", json=body).status_code == 422
+    body = technical_analysis_body(clock) | {"broker_order": {"side": "buy"}}
+    assert client.post("/v1/technical-analysis/assess", json=body).status_code == 422
