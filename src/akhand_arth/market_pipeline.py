@@ -11,7 +11,6 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from .contracts import RiskDecision, RiskRequest
-from .data_quality import QualityReport
 from .feeds import FeedRouter
 from .indicators import Regime, classify_regime
 from .market_data import DepthSnapshot, TradeEvent, Venue
