@@ -14,6 +14,7 @@ from .contracts import (
     TaskStatus,
 )
 from .orchestration import AdvisoryOrchestrator, AgentRun
+from .department_task_store import SqliteDepartmentTaskStore
 
 
 class DepartmentDispatch(Contract):
@@ -43,12 +44,49 @@ class DepartmentRouter:
         *,
         now: datetime | None = None,
     ) -> DepartmentDispatch:
+        return self._dispatch(envelope, now=now, required_status=TaskStatus.QUEUED)
+
+    def dispatch_next(
+        self,
+        store: SqliteDepartmentTaskStore,
+        *,
+        now: datetime | None = None,
+        lease_seconds: int = 30,
+        max_attempts: int = 3,
+    ) -> DepartmentDispatch | None:
+        """Claim one durable task, route it, and persist its advisory result."""
+        current = now or datetime.now(UTC)
+        envelope = store.claim_next(now=current, lease_seconds=lease_seconds)
+        if envelope is None:
+            return None
+        try:
+            result = self._dispatch(
+                envelope, now=current, required_status=TaskStatus.RUNNING
+            )
+            store.complete(envelope.task_id, result.model_dump(mode="json"))
+            return result
+        except Exception as exc:
+            store.fail(
+                envelope.task_id,
+                f"{type(exc).__name__}: {exc}",
+                retry=True,
+                max_attempts=max_attempts,
+            )
+            raise
+
+    def _dispatch(
+        self,
+        envelope: DepartmentTaskEnvelope,
+        *,
+        now: datetime | None,
+        required_status: TaskStatus,
+    ) -> DepartmentDispatch:
         current = now or datetime.now(UTC)
         if current.tzinfo is None or current.utcoffset() is None:
             raise ValueError("now must be timezone-aware")
         if envelope.schema_version != self.SUPPORTED_SCHEMA:
             raise ValueError(f"unsupported department task schema: {envelope.schema_version}")
-        if envelope.status is not TaskStatus.QUEUED:
+        if envelope.status is not required_status:
             raise ValueError(f"task status is not dispatchable: {envelope.status}")
         if envelope.expires_at <= current:
             raise ValueError("department task envelope has expired")
