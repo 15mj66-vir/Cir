@@ -576,3 +576,23 @@ def test_department_implementation_snapshot_reports_registered_vs_pending(client
     assert result["operational_readiness_asserted"] is False
     assert result["departments"]["fundamental-analysis"]["orchestrator_registered"] is True
     assert result["departments"]["quantitative-research"]["agent_runner_count"] == 1
+
+
+def test_department_worker_cannot_claim_another_registered_department(client, clock):
+    body = department_task(
+        clock,
+        task_id="market-intelligence-001",
+        department_id="market-intelligence",
+    )
+    accepted = client.post("/v1/departments/tasks", json=body)
+    assert accepted.status_code == 200
+
+    # The API worker principal is scoped to core-research only. Even though a
+    # market-intelligence orchestrator is registered, its task must stay queued.
+    dispatched = client.post("/v1/departments/dispatch-next", json={})
+    assert dispatched.status_code == 200
+    assert dispatched.json() == {"state": "idle"}
+    status = client.get("/v1/departments/tasks/market-intelligence-001")
+    assert status.status_code == 200
+    assert status.json()["status"] == "queued"
+    assert status.json()["attempts"] == 0
