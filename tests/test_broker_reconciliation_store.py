@@ -1,6 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
+import pytest
+
 from akhand_arth.broker_reconciliation import (
     BrokerOrderEvent,
     BrokerOrderRecord,
@@ -77,4 +79,23 @@ def test_competing_events_do_not_overwrite_newer_cumulative_fill(tmp_path):
     assert saved is not None
     assert saved.cumulative_filled_units in (20, 60)
     assert all(result.accepted or result.requires_kill_switch for result in results)
+    store.close()
+
+
+def test_event_id_cannot_be_reused_for_another_order(tmp_path):
+    store = SqliteBrokerReconciliationStore(tmp_path / "broker.db")
+    store.register(BrokerOrderRecord(client_order_id="client-A", requested_units=100))
+    store.register(BrokerOrderRecord(client_order_id="client-B", requested_units=100))
+    event = BrokerOrderEvent(
+        event_id="globally-unique-event",
+        broker_order_id="broker-A",
+        status=Status.ACKNOWLEDGED,
+        cumulative_filled_units=0,
+        average_fill_price=0,
+        event_at=datetime(2026, 12, 20, 10, 0, tzinfo=UTC),
+    )
+    assert store.apply("client-A", event).accepted
+    with pytest.raises(ValueError, match="reused for a different client order"):
+        store.apply("client-B", event)
+    assert store.get("client-B").status is Status.SUBMIT_PENDING
     store.close()
