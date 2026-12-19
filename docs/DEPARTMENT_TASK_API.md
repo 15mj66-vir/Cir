@@ -82,5 +82,5 @@ Both fields are optional and bounded by server-side validation. This is a synchr
 - Agent findings are advisory only. This endpoint cannot create proposals, approve trades, place broker orders or bypass the paper risk gate.
 - SQLite persists tasks in `department_tasks.db` beside the existing paper database; access is serialized across FastAPI worker threads.
 - The queue is a single-database durable ledger, not a distributed broker. Lease fencing and expiry checks protect state writes, but leases are not renewed during long-running work. Keep work bounded; add heartbeat/renewal before production worker deployment.
-- Queue delivery is at-least-once after lease expiry. Agent tasks should remain idempotent.
+- Queue delivery is at-least-once after lease expiry. Agent tasks should remain idempotent. If the heartbeat loses its lease, the worker does not overwrite the newer owner's state.
 - CI and exact-head test verification are required before merge or deployment.
