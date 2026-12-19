@@ -3,6 +3,7 @@ from pydantic import ValidationError
 
 from akhand_arth.agent_manifest import (
     AgentManifest,
+    is_runtime_eligible,
     migrate_legacy_role,
     validate_manifest_catalogue,
 )
@@ -97,3 +98,58 @@ def test_manifest_rejects_paper_order_for_non_simulator_role():
     manifest["permissions"]["paper_order"] = True
     with pytest.raises(ValidationError, match="paper_order may be true only"):
         AgentManifest.model_validate(manifest)
+
+
+
+def test_definition_only_role_is_never_dispatchable():
+    manifest = migrate_legacy_role(legacy_role())
+    assert not is_runtime_eligible(
+        manifest,
+        worker_deployed=True,
+        provider_ready=True,
+        role_tests_passed=True,
+    )
+
+
+def test_runtime_dispatch_requires_all_evidence_and_provider_budget():
+    manifest = migrate_legacy_role(legacy_role()).model_copy(
+        update={
+            "evidence_status": "integration_tested",
+            "test_case_ids": ("AAP-001-TEST-01",),
+            "model_prompt_version": "1.0.0",
+            "cost_budget_usd": 1.0,
+        }
+    )
+    assert is_runtime_eligible(
+        manifest,
+        worker_deployed=True,
+        provider_ready=True,
+        role_tests_passed=True,
+        external_provider=True,
+    )
+    assert not is_runtime_eligible(
+        manifest,
+        worker_deployed=False,
+        provider_ready=True,
+        role_tests_passed=True,
+    )
+    assert not is_runtime_eligible(
+        manifest,
+        worker_deployed=True,
+        provider_ready=False,
+        role_tests_passed=True,
+    )
+    assert not is_runtime_eligible(
+        manifest,
+        worker_deployed=True,
+        provider_ready=True,
+        role_tests_passed=False,
+    )
+    zero_budget = manifest.model_copy(update={"cost_budget_usd": 0.0})
+    assert not is_runtime_eligible(
+        zero_budget,
+        worker_deployed=True,
+        provider_ready=True,
+        role_tests_passed=True,
+        external_provider=True,
+    )
