@@ -54,12 +54,12 @@ from .department_validation import load_verified_department_results
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
-from .technical_analysis_domain import TechnicalAnalysisRequest, assess_technical
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, PaperBroker, PortfolioLimits
 from .risk import evaluate_risk
 from .store import SqliteStore
+from .technical_analysis_domain import TechnicalAnalysisRequest, assess_technical
 
 Positive = Annotated[float, Field(gt=0)]
 
