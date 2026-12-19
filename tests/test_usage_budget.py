@@ -1,0 +1,126 @@
+from decimal import Decimal
+
+import pytest
+
+from akhand_arth.provider_gateway import ModelTask, ProviderError, ProviderName
+from akhand_arth.usage_budget import ModelPrice, UsageBudget
+
+
+PRICE = ModelPrice(
+    input_usd_per_million=Decimal("1.00"),
+    output_usd_per_million=Decimal("2.00"),
+)
+
+
+def task(*, max_output_tokens=100):
+    return ModelTask(
+        task_id="budget-test",
+        purpose="research",
+        system_prompt="Be precise",
+        user_prompt="Review the supplied market data",
+        max_output_tokens=max_output_tokens,
+    )
+
+
+def budget(*, total="1.00", provider="1.00"):
+    return UsageBudget(
+        prices={(ProviderName.OPENAI, "test-model"): PRICE},
+        daily_total_cap_usd=Decimal(total),
+        daily_provider_caps_usd={ProviderName.OPENAI: Decimal(provider)},
+    )
+
+
+def test_reserve_and_settle_records_actual_cost():
+    ledger = budget()
+    reservation = ledger.reserve(
+        reservation_id="call-1",
+        provider=ProviderName.OPENAI,
+        model="test-model",
+        task=task(),
+    )
+    assert reservation.reserved_usd > 0
+    charge = ledger.settle(
+        "call-1",
+        input_tokens=1000,
+        output_tokens=500,
+    )
+    assert charge.charged_usd == Decimal("0.002")
+    assert ledger.daily_spend() == Decimal("0.002")
+    assert ledger.outstanding_reservations() == 0
+
+
+def test_preflight_rejects_call_that_exceeds_daily_cap():
+    ledger = budget(total="0.00001", provider="1.00")
+    with pytest.raises(ProviderError, match="total AI usage budget"):
+        ledger.reserve(
+            reservation_id="too-large",
+            provider=ProviderName.OPENAI,
+            model="test-model",
+            task=task(max_output_tokens=1000),
+        )
+
+
+def test_provider_specific_cap_is_enforced():
+    ledger = budget(total="1.00", provider="0.00001")
+    with pytest.raises(ProviderError, match="provider budget"):
+        ledger.reserve(
+            reservation_id="provider-cap",
+            provider=ProviderName.OPENAI,
+            model="test-model",
+            task=task(max_output_tokens=1000),
+        )
+
+
+def test_duplicate_reservation_is_rejected():
+    ledger = budget()
+    args = {
+        "reservation_id": "same-id",
+        "provider": ProviderName.OPENAI,
+        "model": "test-model",
+        "task": task(),
+    }
+    ledger.reserve(**args)
+    with pytest.raises(ProviderError, match="duplicate"):
+        ledger.reserve(**args)
+
+
+def test_failed_call_can_release_reserved_budget():
+    ledger = budget()
+    ledger.reserve(
+        reservation_id="failed-call",
+        provider=ProviderName.OPENAI,
+        model="test-model",
+        task=task(),
+    )
+    ledger.release("failed-call")
+    assert ledger.outstanding_reservations() == 0
+    assert ledger.daily_spend() == 0
+
+
+def test_missing_usage_fields_use_conservative_input_estimate():
+    ledger = budget()
+    reservation = ledger.reserve(
+        reservation_id="missing-usage",
+        provider=ProviderName.OPENAI,
+        model="test-model",
+        task=task(),
+    )
+    charge = ledger.settle(
+        "missing-usage",
+        input_tokens=None,
+        output_tokens=None,
+    )
+    assert charge.input_tokens == reservation.estimated_input_tokens
+    assert charge.output_tokens == 0
+    assert charge.charged_usd > 0
+
+
+def test_unknown_model_price_fails_closed():
+    ledger = budget()
+    with pytest.raises(ProviderError, match="no configured price"):
+        ledger.reserve(
+            reservation_id="unknown-model",
+            provider=ProviderName.OPENAI,
+            model="not-priced",
+            task=task(),
+        )
