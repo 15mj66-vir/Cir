@@ -35,7 +35,10 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
-from .department_credentials import WorkloadCredentialManager
+from .department_credentials import (
+    SqliteCredentialRevocationStore,
+    WorkloadCredentialManager,
+)
 from .department_identity import default_department_access_controller
 from .department_orchestrators import DepartmentOrchestratorRegistry
 from .department_readiness import (
@@ -550,8 +553,9 @@ def from_env() -> FastAPI:
         if len(worker_key) < 32:
             raise RuntimeError("department worker key must contain at least 32 bytes")
         worker_credentials = WorkloadCredentialManager(
-            {worker_key_id: worker_key}, worker_key_id,
-            revoked_ids=__import__("akhand_arth.department_credentials", fromlist=["SqliteCredentialRevocationStore"]).SqliteCredentialRevocationStore(
+            {worker_key_id: worker_key},
+            worker_key_id,
+            revoked_ids=SqliteCredentialRevocationStore(
                 folder / "department_worker_revocations.db"
             ),
         )
