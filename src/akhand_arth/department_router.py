@@ -16,6 +16,7 @@ from .contracts import (
     TaskStatus,
 )
 from .department_output_access import ScopedDepartmentOutputAdapter
+from .department_orchestrators import DepartmentOrchestratorRegistry
 from .department_registry import DEFAULT_DEPARTMENT_REGISTRY, TASK_DISPATCH, DepartmentRegistry
 from .department_task_store import SqliteDepartmentTaskStore
 from .orchestration import AdvisoryOrchestrator, AgentRun
@@ -38,14 +39,18 @@ class DepartmentRouter:
 
     def __init__(
         self,
-        departments: dict[str, AdvisoryOrchestrator],
+        departments: dict[str, AdvisoryOrchestrator] | DepartmentOrchestratorRegistry,
         clock: Callable[[], datetime] | None = None,
         registry: DepartmentRegistry = DEFAULT_DEPARTMENT_REGISTRY,
         output_adapter: ScopedDepartmentOutputAdapter | None = None,
         output_credential: str | None = None,
         output_scopes: dict[str, str] | None = None,
     ) -> None:
-        self._departments = dict(departments)
+        self._departments = (
+            departments
+            if isinstance(departments, DepartmentOrchestratorRegistry)
+            else DepartmentOrchestratorRegistry(departments, departments=registry)
+        )
         self._clock = clock or (lambda: datetime.now(UTC))
         self._registry = registry
         self._output_adapter = output_adapter
@@ -53,17 +58,15 @@ class DepartmentRouter:
         self._output_scopes = dict(output_scopes or {})
         if (output_adapter is None) != (output_credential is None):
             raise ValueError("output adapter and workload credential must be configured together")
-        if output_adapter is not None and set(self._output_scopes) != set(self._departments):
+        if output_adapter is not None and set(self._output_scopes) != set(self._departments.department_ids):
             raise ValueError("every registered department needs an explicit output scope")
-        if not self._departments:
+        if not self._departments.department_ids:
             raise ValueError("at least one department must be registered")
-        if any(not key.strip() for key in self._departments):
-            raise ValueError("department identifiers must be non-empty")
 
     @property
     def registered_department_ids(self) -> frozenset[str]:
         """Department IDs this router can actually dispatch."""
-        return frozenset(self._departments)
+        return self._departments.department_ids
 
     def current_time(self) -> datetime:
         """Return the router's configured timezone-aware clock value."""
@@ -91,7 +94,7 @@ class DepartmentRouter:
         lease = store.claim_next(
             now=current,
             lease_seconds=lease_seconds,
-            department_ids=frozenset(self._departments),
+            department_ids=self._departments.department_ids,
         )
         if lease is None:
             return None
