@@ -56,7 +56,7 @@ class DepartmentTaskEnvelope(Contract):
     department_id: str = Field(min_length=1, max_length=100)
     task_id: str = Field(min_length=1, max_length=128)
     correlation_id: str = Field(min_length=1, max_length=128)
-    schema_version: str = Field(default="1.0", pattern=r"^\\d+\\.\\d+$")
+    schema_version: str = Field(default="1.0", pattern=r"^\d+\.\d+$")
     source_refs: list[str] = Field(default_factory=list, max_length=100)
     created_at: AwareDatetime = Field(default_factory=utc_now)
     expires_at: AwareDatetime
