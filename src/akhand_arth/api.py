@@ -35,8 +35,8 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
-from .department_registry import DEFAULT_DEPARTMENT_REGISTRY, TASK_DISPATCH, TASK_READ, TASK_SUBMIT
 from .department_identity import default_department_access_controller
+from .department_registry import DEFAULT_DEPARTMENT_REGISTRY, TASK_DISPATCH, TASK_READ, TASK_SUBMIT
 from .department_router import DepartmentRouter
 from .department_task_store import SqliteDepartmentTaskStore
 from .instruments import InstrumentMaster
