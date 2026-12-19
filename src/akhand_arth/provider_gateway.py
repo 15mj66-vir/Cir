@@ -83,11 +83,23 @@ class ProviderRegistration:
     timeout_seconds: float = 30.0
 
 
+@dataclass(frozen=True)
+class DispatchOutcome:
+    """One provider's result in a fan-out; failures do not erase other findings."""
+
+    provider: ProviderName
+    result: ModelResult | None
+    error: str | None
+
+
 class ProviderGateway:
     """Bounded dispatch registry; no implicit fallback and no secret handling."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, max_concurrency: int = 4) -> None:
+        if max_concurrency < 1 or max_concurrency > 32:
+            raise ValueError("max_concurrency must be in [1, 32]")
         self._providers: dict[ProviderName, ProviderRegistration] = {}
+        self._max_concurrency = max_concurrency
 
     def register(
         self,
@@ -145,3 +157,33 @@ class ProviderGateway:
         if result.provider != provider or not result.advisory_only:
             raise ProviderError("provider response failed identity/safety validation")
         return result
+
+
+    async def dispatch_many(
+        self,
+        providers: list[ProviderName],
+        task: ModelTask,
+    ) -> list[DispatchOutcome]:
+        """Fan out one advisory task with a concurrency cap and isolated failures.
+
+        Results preserve the caller's provider order. Duplicate provider requests
+        are rejected because they would not represent independent reviewers.
+        No implicit fallback, trade ranking, or execution action is performed.
+        """
+        if len(set(providers)) != len(providers):
+            raise ValueError("provider fan-out must contain unique providers")
+        semaphore = asyncio.Semaphore(self._max_concurrency)
+
+        async def run_one(provider: ProviderName) -> DispatchOutcome:
+            async with semaphore:
+                try:
+                    result = await self.dispatch(provider, task)
+                except ProviderError as exc:
+                    return DispatchOutcome(
+                        provider=provider,
+                        result=None,
+                        error=str(exc),
+                    )
+                return DispatchOutcome(provider=provider, result=result, error=None)
+
+        return list(await asyncio.gather(*(run_one(provider) for provider in providers)))
