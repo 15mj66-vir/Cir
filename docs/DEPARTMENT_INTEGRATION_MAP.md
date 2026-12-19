@@ -1,6 +1,6 @@
 # Department Integration Map — Akhand Arth Param AI
 
-**Engineering branch:** `chatgpt/department-worker-heartbeat`  
+**Engineering branch:** `chatgpt/department-continuous-worker`  
 **Catalogue baseline:** 500 roles across 20 departments (25 roles each).  
 **Important:** catalogue roles are definitions, not 500 running agents. The current code contains a three-agent initial cohort; the catalogue is disabled by default.
 
@@ -85,8 +85,9 @@ The Central Super Brain may coordinate research at any stage, but it cannot skip
 ### Track B — Department API contracts
 - **Implemented and CI-passed in PR #32:** typed `DepartmentTaskEnvelope`, in-process `DepartmentRouter` and SQLite task ledger with idempotent enqueue, atomic claims, expiry, retry limits, persisted results and stale-worker fencing.
 - **Implemented in PR #33 (CI-passed):** authenticated task submission, status and synchronous dispatch endpoints. Only `core-research` is registered in the API; the other 19 departments remain disabled.
-- **Implemented in PR #34 (CI pending):** bounded lease renewal and a heartbeat thread during synchronous advisory dispatch. Heartbeat loss cannot overwrite a newer worker's state.
-- **Still required:** per-department ownership and read/write scopes, a continuously polling worker service, distributed broker decision, and production deployment/observability.
+- **Implemented and CI-passed in PR #34:** bounded lease renewal and heartbeat during synchronous advisory dispatch. Heartbeat loss cannot overwrite a newer worker's state.
+- **Implemented in PR #35 (CI pending):** optional standalone polling worker, bounded polling/lease/retry settings, graceful SIGINT/SIGTERM shutdown, operational counters and failure logging.
+- **Still required:** per-department ownership and read/write scopes, multi-host distributed broker decision, production deployment/observability, and repeatable operational smoke tests.
 - Domain payloads remain allow-listed (`objective`, `instrument`, `context`); agent findings remain advisory and cannot authorize trades.
 
 ### Track C — Floot connection
