@@ -13,7 +13,7 @@ def _write_new_private_file(path: Path, content: str) -> None:
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(content)
-        handle.write("\\n")
+        handle.write("\n")
     os.chmod(path, 0o600)
 
 
