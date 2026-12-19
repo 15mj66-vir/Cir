@@ -63,6 +63,7 @@ from .market_data import QuoteEvent
 from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .order_preview import OrderPreviewRequest, build_order_preview
+from .order_preview_store import PreviewLedgerError, SqliteOrderPreviewStore
 from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, IST, PaperBroker, PortfolioLimits
 from .quant_research_domain import QuantResearchRequest, assess_quant_research
@@ -194,8 +195,7 @@ def create_app(
     )
     lock = Lock()  # FastAPI runs these handlers in threads; the broker is single-threaded
     proposals: dict[str, TradeProposal] = {}
-    order_previews: dict[str, Any] = {}
-    preview_decisions: dict[str, ApprovalDecision] = {}
+    preview_ledger = SqliteOrderPreviewStore(folder / "order_previews.db")
     quotes: dict[str, QuoteEvent] = {}
     age = timedelta(seconds=settings.quote_max_age_seconds)
 
@@ -582,49 +582,53 @@ def create_app(
             mode="preview_only",
             executable=False,
         )
-        order_previews[body.preview_id] = preview
+        try:
+            preview_ledger.save_preview(preview)
+        except PreviewLedgerError as exc:
+            raise HTTPException(409, str(exc)) from exc
         return preview.model_dump(mode="json")
 
     @app.post("/v1/order-preview/{preview_id}/approval", dependencies=secure)
     def approve_order_preview(preview_id: str, body: PreviewApprovalIn) -> dict[str, Any]:
-        """Bind one human YES/NO decision to one exact, unexpired preview hash."""
+        """Atomically persist one YES/NO decision against one exact preview hash."""
         with lock:
-            preview = order_previews.get(preview_id)
-            if preview is None:
-                raise HTTPException(404, "order preview not found or server restarted")
-            if not hmac.compare_digest(preview.preview_hash, body.preview_hash):
-                broker.audit.record(
-                    "order_preview_approval_denied",
-                    preview_id,
-                    settings.owner,
-                    reason="preview_hash_mismatch",
-                )
-                raise HTTPException(409, "approval hash does not match this preview")
-            if clock() >= preview.expires_at:
-                broker.audit.record(
-                    "order_preview_approval_denied",
-                    preview_id,
-                    settings.owner,
-                    reason="preview_expired",
-                )
-                raise HTTPException(409, "order preview expired; create a new preview")
-            if preview_id in preview_decisions:
-                raise HTTPException(409, "this preview already has a final decision")
-            if preview.executable or preview.execution_mode != "preview_only":
+            saved = preview_ledger.get_preview(preview_id)
+            if saved is None:
+                raise HTTPException(404, "order preview not found")
+            if saved["execution_mode"] != "preview_only" or saved["executable"]:
                 raise HTTPException(409, "preview is not eligible for approval binding")
-            preview_decisions[preview_id] = body.decision
+            try:
+                outcome = preview_ledger.decide(
+                    preview_id, body.preview_hash, body.decision, clock()
+                )
+            except PreviewLedgerError as exc:
+                broker.audit.record(
+                    "order_preview_approval_denied",
+                    preview_id,
+                    settings.owner,
+                    reason=exc.code,
+                )
+                status = {
+                    "not_found": 404,
+                    "hash_mismatch": 409,
+                    "expired": 409,
+                    "already_decided": 409,
+                }.get(exc.code, 409)
+                raise HTTPException(status, str(exc)) from exc
             broker.audit.record(
                 "order_preview_approval_bound",
                 preview_id,
                 settings.owner,
-                preview_hash=preview.preview_hash,
-                decision=body.decision.value,
+                preview_hash=body.preview_hash,
+                decision=outcome["decision"],
+                decided_at=outcome["decided_at"],
                 execution_performed=False,
             )
             return {
                 "preview_id": preview_id,
-                "preview_hash": preview.preview_hash,
-                "decision": body.decision.value,
+                "preview_hash": body.preview_hash,
+                "decision": outcome["decision"],
+                "decided_at": outcome["decided_at"],
                 "approval_bound": True,
                 "execution_performed": False,
                 "execution_mode": "preview_only",
