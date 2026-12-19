@@ -10,7 +10,6 @@ from akhand_arth.event_bus import InMemoryEventBus
 from akhand_arth.market_data import Venue
 
 
-
 def make_packet():
     depth = b"".join(
         struct.pack("<IIHHff", 10, 11, 2, 3, bid, ask)
