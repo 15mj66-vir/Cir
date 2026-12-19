@@ -54,6 +54,7 @@ from .department_validation import load_verified_department_results
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
+from .technical_analysis_domain import TechnicalAnalysisRequest, assess_technical
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, PaperBroker, PortfolioLimits
@@ -305,6 +306,15 @@ def create_app(
         """Return a deterministic, research-only market assessment."""
         try:
             return assess_market(body, now=clock()).model_dump(mode="json")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+
+    @app.post("/v1/technical-analysis/assess", dependencies=secure)
+    def technical_analysis_assess(body: TechnicalAnalysisRequest) -> Any:
+        """Return deterministic completed-bar technical features, not trade advice."""
+        try:
+            return assess_technical(body, now=clock()).model_dump(mode="json")
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
