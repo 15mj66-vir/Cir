@@ -7,17 +7,11 @@
   "required": [
     "task_id",
     "agent_id",
-    "role_version",
-    "input_hash",
-    "data_as_of",
-    "decision",
+    "conclusion",
     "confidence",
-    "evidence",
-    "risks",
-    "limitations",
-    "source_refs",
-    "output_schema_version",
-    "created_at"
+    "data_as_of",
+    "created_at",
+    "output_schema_version"
   ],
   "properties": {
     "task_id": {
@@ -26,7 +20,45 @@
     },
     "agent_id": {
       "type": "string",
-      "pattern": "^agent\\.[a-z0-9_]+\\.[a-z0-9_]+$"
+      "pattern": "^AAP-(00[1-9]|0[1-9][0-9]|[1-4][0-9]{2}|500)$"
+    },
+    "conclusion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "model_version": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "insufficient_data",
+        "error"
+      ]
     },
     "role_version": {
       "type": "string",
@@ -50,44 +82,7 @@
         "INSUFFICIENT_DATA"
       ]
     },
-    "confidence": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
-    "evidence": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": [
-          "claim",
-          "basis"
-        ],
-        "properties": {
-          "claim": {
-            "type": "string"
-          },
-          "basis": {
-            "type": "string"
-          },
-          "metric": {
-            "type": [
-              "number",
-              "string",
-              "null"
-            ]
-          }
-        },
-        "additionalProperties": false
-      }
-    },
     "risks": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "limitations": {
       "type": "array",
       "items": {
         "type": "string"
@@ -100,7 +95,6 @@
       }
     },
     "output_schema_version": {
-      "type": "string",
       "const": "1.0.0"
     },
     "created_at": {
