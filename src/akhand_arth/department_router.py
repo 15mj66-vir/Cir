@@ -15,8 +15,8 @@ from .contracts import (
     DepartmentTaskEnvelope,
     TaskStatus,
 )
-from .department_task_store import SqliteDepartmentTaskStore
 from .department_registry import DEFAULT_DEPARTMENT_REGISTRY, TASK_DISPATCH, DepartmentRegistry
+from .department_task_store import SqliteDepartmentTaskStore
 from .orchestration import AdvisoryOrchestrator, AgentRun
 
 
