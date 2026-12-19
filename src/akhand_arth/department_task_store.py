@@ -165,16 +165,22 @@ class SqliteDepartmentTaskStore:
         )
 
     def complete(
-        self, task_id: str, result: dict[str, Any], *, lease_token: int
+        self,
+        task_id: str,
+        result: dict[str, Any],
+        *,
+        lease_token: int,
+        now: datetime | None = None,
     ) -> None:
         result_json = self._json(result)
+        current_iso = self._iso(now or datetime.now(UTC))
         cursor = self._db.execute(
             """
             UPDATE department_tasks
             SET status = 'completed', result_json = ?, lease_until = NULL, last_error = NULL
-            WHERE task_id = ? AND status = 'running' AND attempts = ?
+            WHERE task_id = ? AND status = 'running' AND attempts = ? AND lease_until > ?
             """,
-            (result_json, task_id, lease_token),
+            (result_json, task_id, lease_token, current_iso),
         )
         if cursor.rowcount != 1:
             raise ValueError("task is not currently leased for completion")
@@ -187,7 +193,9 @@ class SqliteDepartmentTaskStore:
         retry: bool = True,
         max_attempts: int = 3,
         lease_token: int,
+        now: datetime | None = None,
     ) -> TaskStatus:
+        current_iso = self._iso(now or datetime.now(UTC))
         if not error.strip():
             raise ValueError("error must be non-empty")
         if not 1 <= max_attempts <= 20:
@@ -214,9 +222,9 @@ class SqliteDepartmentTaskStore:
                 """
                 UPDATE department_tasks
                 SET status = ?, lease_until = NULL, last_error = ?
-                WHERE task_id = ? AND attempts = ?
+                WHERE task_id = ? AND attempts = ? AND lease_until > ?
                 """,
-                (next_status.value, error[:2000], task_id, lease_token),
+                (next_status.value, error[:2000], task_id, lease_token, current_iso),
             )
             self._db.execute("COMMIT")
             return next_status
