@@ -475,3 +475,63 @@ def test_technical_analysis_api_rejects_invalid_and_unknown_order_fields(client,
     assert client.post("/v1/technical-analysis/assess", json=body).status_code == 422
     body = technical_analysis_body(clock) | {"broker_order": {"side": "buy"}}
     assert client.post("/v1/technical-analysis/assess", json=body).status_code == 422
+
+
+def fundamental_analysis_body():
+    return {
+        "issuer_id": "INE123",
+        "symbol": "EXAMPLE",
+        "currency": "INR",
+        "data_as_of": "2025-03-31",
+        "market_cap": 2000,
+        "source_refs": ["annual-report:2025"],
+        "periods": [
+            {
+                "period_end": "2024-03-31",
+                "revenue": 800,
+                "operating_income": 140,
+                "net_income": 80,
+                "total_assets": 1400,
+                "total_equity": 850,
+                "total_debt": 300,
+                "current_assets": 450,
+                "current_liabilities": 250,
+                "operating_cash_flow": 100,
+                "capital_expenditure": 35,
+                "diluted_shares": 100,
+            },
+            {
+                "period_end": "2025-03-31",
+                "revenue": 1000,
+                "operating_income": 180,
+                "net_income": 100,
+                "total_assets": 1500,
+                "total_equity": 900,
+                "total_debt": 300,
+                "current_assets": 500,
+                "current_liabilities": 250,
+                "operating_cash_flow": 130,
+                "capital_expenditure": 40,
+                "diluted_shares": 100,
+            },
+        ],
+    }
+
+
+def test_fundamental_analysis_api_returns_financial_ratios(client):
+    response = client.post(
+        "/v1/fundamental-analysis/assess",
+        json=fundamental_analysis_body(),
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["revenue_growth_pct"] == pytest.approx(25)
+    assert result["operating_margin_pct"] == pytest.approx(18)
+    assert result["free_cash_flow"] == pytest.approx(90)
+    assert result["price_to_earnings"] == pytest.approx(20)
+    assert result["advisory_only"] is True
+
+
+def test_fundamental_analysis_api_rejects_unknown_order_fields(client):
+    body = fundamental_analysis_body() | {"broker_order": {"side": "buy"}}
+    assert client.post("/v1/fundamental-analysis/assess", json=body).status_code == 422
