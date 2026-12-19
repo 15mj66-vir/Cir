@@ -96,8 +96,8 @@ class WorkloadCredential:
     principal_id: str
     credential_id: str
     key_id: str
-    issued_at: datetime
-    expires_at: datetime
+    issued_at: datetime.datetime
+    expires_at: datetime.datetime
 
 
 class WorkloadCredentialManager:
@@ -116,7 +116,7 @@ class WorkloadCredentialManager:
         audience: str = "akhand-arth-department-services",
         revoked_ids: set[str] | SqliteCredentialRevocationStore | None = None,
         clock: collections.abc.Callable[[], datetime.datetime] | None = None,
-        max_lifetime: datetime.timedelta = datetime.datetime.timedelta(minutes=15),
+        max_lifetime: datetime.timedelta = datetime.timedelta(minutes=15),
     ) -> None:
         if not audience.strip():
             raise ValueError("credential audience is required")
@@ -256,7 +256,7 @@ class WorkloadCredentialManager:
             raise ValueError("credential key is unknown")
         del self._keys[key_id]
 
-    def _now(self) -> datetime:
+    def _now(self) -> datetime.datetime:
         value = self._clock()
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("credential clock must return timezone-aware time")
