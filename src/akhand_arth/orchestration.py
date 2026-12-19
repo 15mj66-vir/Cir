@@ -79,6 +79,7 @@ class AdvisoryOrchestrator:
         lock = threading.Lock()
         changed = threading.Condition(lock)
         work_queue: Queue[tuple[str, AgentRunner] | None] = Queue()
+        stop_event = threading.Event()
         started = time.perf_counter()
 
         def work(agent_id: str, runner: AgentRunner) -> None:
@@ -104,7 +105,7 @@ class AdvisoryOrchestrator:
             while True:
                 item = work_queue.get()
                 try:
-                    if item is None:
+                    if item is None or stop_event.is_set():
                         return
                     work(*item)
                 finally:
@@ -138,7 +139,8 @@ class AdvisoryOrchestrator:
             ]
 
         # Hung provider calls cannot be killed safely; daemon workers must not block
-        # application shutdown. Completed workers consume sentinels and exit.
+        # shutdown. After the deadline, workers must not start queued work.
+        stop_event.set()
         for _ in threads:
             work_queue.put(None)
         return results
