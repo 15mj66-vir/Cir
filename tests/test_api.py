@@ -535,3 +535,31 @@ def test_fundamental_analysis_api_returns_financial_ratios(client):
 def test_fundamental_analysis_api_rejects_unknown_order_fields(client):
     body = fundamental_analysis_body() | {"broker_order": {"side": "buy"}}
     assert client.post("/v1/fundamental-analysis/assess", json=body).status_code == 422
+
+
+def test_quantitative_research_api_returns_risk_and_benchmark_statistics(client):
+    response = client.post(
+        "/v1/quantitative-research/assess",
+        json={
+            "instrument_id": "NSE:NIFTY",
+            "prices": [100, 101, 99, 103, 102, 106, 104],
+            "benchmark_prices": [200, 201, 200, 202, 201, 203, 204],
+            "periods_per_year": 252,
+            "annual_risk_free_rate": 0.05,
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["annualized_volatility_pct"] > 0
+    assert result["maximum_drawdown_pct"] > 0
+    assert result["benchmark_beta"] is not None
+    assert result["advisory_only"] is True
+
+
+def test_quantitative_research_api_rejects_unknown_order_fields(client):
+    body = {
+        "instrument_id": "NSE:NIFTY",
+        "prices": [100, 101, 99],
+        "broker_order": {"side": "buy"},
+    }
+    assert client.post("/v1/quantitative-research/assess", json=body).status_code == 422
