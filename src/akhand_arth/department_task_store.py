@@ -148,12 +148,12 @@ class SqliteDepartmentTaskStore:
                 (lease_until, task_id),
             )
             self._db.execute("COMMIT")
-            data = self._load_json(body)
-            data["status"] = TaskStatus.RUNNING.value
-            return DepartmentTaskEnvelope.model_validate(data)
         except Exception:
             self._db.execute("ROLLBACK")
             raise
+        data = self._load_json(body)
+        data["status"] = TaskStatus.RUNNING.value
+        return DepartmentTaskEnvelope.model_validate(data)
 
     def complete(self, task_id: str, result: dict[str, Any]) -> None:
         result_json = self._json(result)
