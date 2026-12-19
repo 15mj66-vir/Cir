@@ -31,6 +31,21 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 These PRs are stacked/dependency-sensitive. Do not merge later work ahead of its dependencies. Do not describe any of the above as merged into main unless GitHub confirms the merge.
 
+## Fresh review audit — 2026-12-20
+
+A direct diff audit retrieved all ten PRs #20–#29 and recorded their changed paths:
+
+- #20: Dhan WebSocket adapter, stream bridge, tests and adapter documentation.
+- #21: SQLite event bus/outbox, stream publisher integration, tests and durability documentation.
+- #22: agent manifest/registry governance and tests.
+- #23–#25: Dhan stream durability wording, packet/snapshot identity checks, and sequence-gap/duplicate checks.
+- #26–#27: market-data-to-risk readiness pipeline, completed-bar timestamp guards, tests and CI workflow change.
+- #28–#29: signal validation, paper proposal workflow/API retry behavior and regression tests.
+
+Formal GitHub review submissions: **0 of 10** for PRs #20–#29 at the time of this audit. This is a review-state observation, not a code-quality verdict.
+
+CI evidence must be checked against each PR's exact latest head SHA. The PR descriptions report earlier successful runs for #20 and #21, but those descriptions alone do not establish the current head's CI result. For the remaining PRs, do not infer CI success from the presence of tests or a workflow file. PR #30's exact head previously returned no workflow runs and no combined statuses.
+
 ## Capability status by evidence level
 
 | Capability | Status | Limitation / next proof |
@@ -65,7 +80,7 @@ These PRs are stacked/dependency-sensitive. Do not merge later work ahead of its
 
 ## Next sequence
 
-1. Complete a fresh CI audit for PRs #20–29 against their exact current head SHAs.
+1. Retrieve exact head SHAs for PRs #20–#29 and audit CI workflow runs/status checks against each current head; record unknown where GitHub returns no evidence.
 2. Review the stacked dependency chain and identify the earliest mergeable, independently validated PR; do not merge without explicit owner approval.
 3. Add department task-envelope fields and contract tests: department/task/correlation IDs, schema version, source references, creation/expiry and status.
 4. Extend risk readiness with instrument lot/tick, liquidity, portfolio exposure and execution-cost inputs; fail closed on missing data.
