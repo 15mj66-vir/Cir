@@ -396,6 +396,36 @@ def test_reconciliation_api_rejects_unregistered_order_and_bad_fill(client):
     assert bad.status_code == 422
 
 
+
+def test_reconciliation_api_rejects_event_id_reuse_across_orders(client):
+    for order_id in ("client-A", "client-B"):
+        response = client.post(
+            "/v1/reconciliation/orders",
+            json={"client_order_id": order_id, "requested_units": 100},
+        )
+        assert response.status_code == 200
+
+    event = {
+        "event_id": "globally-unique-event",
+        "broker_order_id": "broker-A",
+        "status": "acknowledged",
+        "cumulative_filled_units": 0,
+        "average_fill_price": 0,
+        "event_at": "2026-01-05T05:00:01+00:00",
+    }
+    accepted = client.post(
+        "/v1/reconciliation/orders/client-A/events", json=event
+    )
+    assert accepted.status_code == 200
+    rejected = client.post(
+        "/v1/reconciliation/orders/client-B/events", json=event
+    )
+    assert rejected.status_code == 409
+    state = client.get("/v1/reconciliation/orders/client-B")
+    assert state.status_code == 200
+    assert state.json()["status"] == "submit_pending"
+
+
 def test_reconciliation_api_requires_authentication(client):
     response = client.post(
         "/v1/reconciliation/orders",
