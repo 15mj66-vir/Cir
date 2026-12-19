@@ -1,0 +1,78 @@
+# Department Task API V1
+
+This API exposes the bounded, advisory-only department task workflow over the existing authenticated FastAPI service.
+
+## Enabled department
+
+Only `core-research` is registered in this build. It runs the existing deterministic initial specialist cohort (market intelligence, microstructure and risk review). The other 19 planned departments are not enabled by this API milestone; 500 catalogue roles are not 500 running workers.
+
+## Authentication
+
+All endpoints require the same server-side bearer token used by the paper API:
+
+```http
+Authorization: Bearer <AKHAND_API_TOKEN>
+```
+
+Keep the token in server-side secrets. Do not put it in browser/mobile client code or commit it.
+
+## Submit a task
+
+```http
+POST /v1/departments/tasks
+Content-Type: application/json
+```
+
+Example:
+
+```json
+{
+  "department_id": "core-research",
+  "task_id": "research-2026-001",
+  "correlation_id": "request-2026-001",
+  "schema_version": "1.0",
+  "source_refs": ["licensed-feed:quote-batch-123"],
+  "created_at": "2026-12-20T10:00:00Z",
+  "expires_at": "2026-12-20T10:05:00Z",
+  "status": "queued",
+  "payload": {
+    "objective": "Assess the NIFTY market regime",
+    "instrument": "NIFTY",
+    "context": {
+      "bars": [],
+      "data_problems": ["example: replace with validated market data"]
+    }
+  }
+}
+```
+
+The accepted payload keys are `objective`, optional `instrument` and optional `context`. The current research agents may need typed bars, flow features and a risk request in `context`; absent evidence produces abstention/veto rather than a trade signal. Unsupported department IDs and expired tasks are rejected. Repeating the exact same task ID and body is idempotent; reusing an ID with different content returns HTTP 409.
+
+## Read task status
+
+```http
+GET /v1/departments/tasks/{task_id}
+```
+
+Returns lifecycle state, attempts, timestamps, correlation ID, any persisted advisory dispatch result and the last error where present. Unknown task IDs return HTTP 404.
+
+## Dispatch one queued task
+
+```http
+POST /v1/departments/dispatch-next
+Content-Type: application/json
+
+{"lease_seconds": 30, "max_attempts": 3}
+```
+
+Both fields are optional and bounded by server-side validation. This is a synchronous, manually invoked dispatch endpoint; no background worker is started by this API. Empty queue returns `{"state":"idle"}`.
+
+## Safety and operating limits
+
+- Task submission and dispatch are authenticated.
+- Only `core-research` is enabled; no arbitrary department routing.
+- Agent findings are advisory only. This endpoint cannot create proposals, approve trades, place broker orders or bypass the paper risk gate.
+- SQLite persists tasks in `department_tasks.db` beside the existing paper database.
+- The queue is a single-database durable ledger, not a distributed broker. Lease fencing and expiry checks protect state writes, but leases are not renewed during long-running work. Keep work bounded; add heartbeat/renewal before production worker deployment.
+- Queue delivery is at-least-once after lease expiry. Agent tasks should remain idempotent.
+- CI and exact-head test verification are required before merge or deployment.
