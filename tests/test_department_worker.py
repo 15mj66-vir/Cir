@@ -57,7 +57,7 @@ def test_worker_processes_one_task_and_then_reports_idle(tmp_path):
     store.close()
 
 
-def test_worker_records_failed_attempt_and_keeps_running(tmp_path):
+def test_worker_leaves_enabled_but_unimplemented_department_pending(tmp_path):
     store = make_store(tmp_path)
     store.enqueue(make_envelope())
     wrong_router = DepartmentRouter(
@@ -68,10 +68,14 @@ def test_worker_records_failed_attempt_and_keeps_running(tmp_path):
         store, wrong_router, poll_seconds=0.1, max_attempts=1
     )
 
-    assert worker.run_once() is True
-    assert worker.failed == 1
-    assert "not registered" in worker.last_error
-    assert store.get("worker-task-001")["status"] == "failed"
+    # No orchestrator is registered for this task's department. It must not be
+    # claimed or counted as a failed attempt while that department is being built.
+    assert worker.run_once() is False
+    assert worker.failed == 0
+    assert worker.idle_polls == 1
+    saved = store.get("worker-task-001")
+    assert saved["status"] == "queued"
+    assert saved["attempts"] == 0
     store.close()
 
 
