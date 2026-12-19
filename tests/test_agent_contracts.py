@@ -53,7 +53,7 @@ class AgentContractTests(unittest.TestCase):
     def test_result_rejects_bad_confidence_and_hash(self):
         with self.assertRaises(ValueError):
             validate_result(AgentResult(
-                agent_id="agent.options.analyst", task_id=TASK_ID,
+                agent_id="AAP-125", task_id=TASK_ID,
                 conclusion="bad", confidence=1.1, data_as_of="2026-12-20T00:00:00Z", created_at="2026-12-20T00:01:00Z",
             ))
         with self.assertRaises(ValueError):
