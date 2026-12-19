@@ -7,15 +7,16 @@ key custody in production.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
 import base64
 import hashlib
 import hmac
 import json
 import re
 import secrets
-from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 
 
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
