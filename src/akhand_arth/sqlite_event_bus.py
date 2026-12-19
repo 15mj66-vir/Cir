@@ -258,13 +258,26 @@ class SqliteEventBus:
                     )
                     try:
                         envelope = EventEnvelope.model_validate_json(event_json)
+                    except Exception:
+                        error = "invalid persisted event"
+                        with closing(self._connect()) as connection:
+                            connection.execute(
+                                """
+                                UPDATE deliveries
+                                SET status='dead', lease_owner=NULL,
+                                    lease_until=NULL, last_error=?
+                                WHERE event_id=? AND subscriber_id=? AND lease_owner=?
+                                """,
+                                (error, claimed_id, subscriber_id, self._worker_id),
+                            )
+                        bucket["failures"].append(DeliveryFailure(subscriber_id, error))
+                        delivered_count += 1
+                        continue
+
+                    try:
                         callback(envelope)
                     except Exception as exc:
-                        error = (
-                            "invalid persisted event"
-                            if "envelope" not in locals()
-                            else type(exc).__name__
-                        )
+                        error = type(exc).__name__
                         with closing(self._connect()) as connection:
                             connection.execute(
                                 """
