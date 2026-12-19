@@ -172,3 +172,14 @@ def test_stale_worker_cannot_fail_reclaimed_task(tmp_path):
         now=NOW + timedelta(seconds=6)
     ) is TaskStatus.QUEUED
     store.close()
+
+
+
+def test_lease_is_capped_at_task_expiry(tmp_path):
+    store = make_store(tmp_path)
+    expiry = NOW + timedelta(seconds=4)
+    store.enqueue(make_envelope(expires_at=expiry))
+    lease = store.claim_next(now=NOW, lease_seconds=60)
+    assert lease is not None
+    assert store.get("task-001")["lease_until"] == expiry.isoformat()
+    store.close()
