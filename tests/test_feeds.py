@@ -26,7 +26,7 @@ def recorded(tmp_path, name="a", shift=0.0):
         for b in books
     ]
     save_events(tmp_path / name, moved)
-    return RecordedFeed(tmp_path / name, name, SIM)
+    return RecordedFeed(tmp_path / name, moved[0].metadata.source_id, SIM)
 
 
 class Broken:
@@ -117,7 +117,7 @@ def test_trading_day_rolls_at_indian_midnight(broker, clock):
 
 
 class MislabelledFeed:
-    source_id, venues = "registered-source", SIM
+    source_id, venues = "synthetic", SIM
 
     def __init__(self, event):
         self.event = event
