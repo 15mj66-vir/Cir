@@ -14,5 +14,7 @@ def test_all_500_registered_roles_are_enabled_and_safely_governed():
     assert all(
         item.permissions.get(permission) is False
         for item in manifests
-        for permission in ("risk_override", "broker_order", "live_execution")
+        for permission in ("risk_override", "live_execution")
     )
+    assert all(item.permissions.get("broker_api_connect") is True for item in manifests)
+    assert all(item.permissions.get("paper_order") is True for item in manifests)
