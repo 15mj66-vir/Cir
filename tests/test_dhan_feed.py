@@ -12,7 +12,6 @@ from akhand_arth.dhan_feed import (
 from akhand_arth.feeds import FeedRouter
 from akhand_arth.market_data import Venue
 
-
 NOW = datetime(2026, 12, 20, 9, 15, tzinfo=UTC)
 
 
