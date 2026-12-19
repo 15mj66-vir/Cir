@@ -69,6 +69,7 @@ class DepartmentRouter:
                 envelope.task_id,
                 result.model_dump(mode="json"),
                 lease_token=lease.lease_token,
+                now=current,
             )
             return result
         except Exception as exc:
@@ -78,6 +79,7 @@ class DepartmentRouter:
                 retry=True,
                 max_attempts=max_attempts,
                 lease_token=lease.lease_token,
+                now=current,
             )
             raise
 
