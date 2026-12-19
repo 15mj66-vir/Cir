@@ -344,3 +344,72 @@ def test_department_task_api_concurrent_enqueue_is_idempotent(client, clock):
     assert sum(reply["duplicate"] is False for reply in replies) == 1
     assert sum(reply["duplicate"] is True for reply in replies) == 7
     assert client.get("/v1/departments/tasks/research-001").json()["status"] == "queued"
+
+
+def market_intelligence_body(clock, *, direction=1, age_minutes=0):
+    observed = clock.now
+    start = observed - timedelta(minutes=20 + age_minutes)
+    bars = []
+    for index in range(21):
+        close = 100 + direction * index
+        at = start + timedelta(minutes=index)
+        bars.append(
+            {
+                "time": at.isoformat(),
+                "open": close - 0.2 * direction,
+                "high": close + 0.5,
+                "low": close - 0.5,
+                "close": close,
+                "volume": 1000 + index,
+            }
+        )
+    return {
+        "instrument_id": "NSE:NIFTY",
+        "symbol": "NIFTY",
+        "venue": "NSE",
+        "timeframe": "1m",
+        "observed_at": observed.isoformat(),
+        "bars": bars,
+        "breadth": {"advancers": 120, "decliners": 30, "unchanged": 10},
+        "sector_relative_strength": [
+            {"sector": "IT", "return_pct": 1.8},
+            {"sector": "Auto", "return_pct": 2.1},
+        ],
+        "benchmark_return_pct": 0.7,
+    }
+
+
+def test_market_intelligence_api_returns_advisory_assessment(client, clock):
+    response = client.post(
+        "/v1/market-intelligence/assess",
+        json=market_intelligence_body(clock),
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["regime"] == "trend_up"
+    assert result["stance"] == "bullish"
+    assert result["advisory_only"] is True
+    assert result["leading_sectors"] == ["Auto", "IT"]
+    assert "broker_order" not in result
+
+
+def test_market_intelligence_api_abstains_on_stale_bars(client, clock):
+    response = client.post(
+        "/v1/market-intelligence/assess",
+        json=market_intelligence_body(clock, age_minutes=60),
+    )
+    assert response.status_code == 200
+    assert response.json()["stance"] == "abstain"
+    assert response.json()["confidence"] == 0
+    assert "stale bar data" in response.json()["warnings"]
+
+
+def test_market_intelligence_api_rejects_future_bar(client, clock):
+    body = market_intelligence_body(clock)
+    body["bars"][-1]["time"] = (clock.now + timedelta(minutes=1)).isoformat()
+    assert client.post("/v1/market-intelligence/assess", json=body).status_code == 422
+
+
+def test_market_intelligence_api_rejects_unknown_order_fields(client, clock):
+    body = market_intelligence_body(clock) | {"broker_order": {"side": "buy"}}
+    assert client.post("/v1/market-intelligence/assess", json=body).status_code == 422
