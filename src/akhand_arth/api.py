@@ -573,6 +573,10 @@ def create_app(
                 409,
                 {"reason": "order preview denied", "risk_reasons": decision.reasons},
             )
+        try:
+            preview_ledger.save_preview(preview)
+        except PreviewLedgerError as exc:
+            raise HTTPException(409, str(exc)) from exc
         broker.audit.record(
             "order_preview_created",
             body.preview_id,
@@ -582,10 +586,6 @@ def create_app(
             mode="preview_only",
             executable=False,
         )
-        try:
-            preview_ledger.save_preview(preview)
-        except PreviewLedgerError as exc:
-            raise HTTPException(409, str(exc)) from exc
         return preview.model_dump(mode="json")
 
     @app.post("/v1/order-preview/{preview_id}/approval", dependencies=secure)
