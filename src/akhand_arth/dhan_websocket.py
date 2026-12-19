@@ -155,6 +155,8 @@ def parse_full_packet(data: bytes) -> DhanFullPacket:
         raise DhanWebSocketError("malformed Dhan full packet") from exc
     if values[0] != FULL_RESPONSE_CODE:
         raise DhanWebSocketError("unsupported Dhan feed response packet")
+    if values[1] != _FULL_SIZE:
+        raise DhanWebSocketError("Dhan full packet header length is inconsistent")
     depth_blob = values[18]
     levels: list[DhanDepthLevel] = []
     for index in range(5):
