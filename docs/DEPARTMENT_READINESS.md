@@ -161,3 +161,43 @@ authorization injection for isolated tests and local fixtures. Production
 entrypoints use the strict bootstrap above. This is still a single-host SQLite
 commit boundary, not a multi-host distributed transaction or broker execution
 path. The worker remains advisory-only and has no order-placement permissions.
+
+
+## Signed, revision-bound validation evidence
+
+The readiness HTTP endpoint now sets `tests_passed=true` only when it can
+verify a signed validation record for that department and the exact deployed
+40-character Git commit SHA. The verifier is read-only: it does not turn a
+workflow's green status into evidence and it does not sign its own test result.
+
+Runtime configuration (all four values are required for any validation pass):
+
+- `AKHAND_DEPARTMENT_VALIDATION_EVIDENCE_PATH`: path to a JSON file containing
+  an array of signed validation records.
+- `AKHAND_DEPARTMENT_VALIDATION_KEY_ID`: the trusted CI issuer key identifier.
+- `AKHAND_DEPARTMENT_VALIDATION_KEY_HEX`: at least 32 bytes of HMAC key in hex.
+- `AKHAND_IMPLEMENTATION_REVISION`: the exact deployed 40-character commit SHA.
+
+Each record contains exactly these signed claims: `department_id`,
+`implementation_revision`, `test_suite_id`, `result` (must be `passed`),
+`issued_at`, `expires_at`, and `key_id`, plus a base64url `signature`.
+The signature is HMAC-SHA256 over UTF-8 canonical JSON (sorted keys, compact
+separators) of the claims without the signature field. Records are rejected if
+the signature/key is unknown, the department is not registered, the revision
+does not match the running deployment, timestamps are naive/future/expired,
+the evidence is older than 24 hours, or its validity window exceeds 24 hours.
+Duplicate department records invalidate the evidence file rather than choosing
+one arbitrarily. Missing or invalid configuration yields no passed departments.
+
+The `sign_validation_evidence` helper is for a trusted issuer in a protected
+CI environment only. The HMAC signing key must never be placed in the runtime
+application's browser bundle, repository, or general worker environment. A
+proper deployment should keep the issuer key in GitHub Actions Secrets or a
+managed secret service and deliver only signed evidence to the runtime. This
+repository does not yet configure a CI signing secret, generate signed
+attestations in a workflow, or publish evidence artifacts automatically.
+Therefore the current CI green checks do not themselves make readiness
+operational; until the external issuer and evidence delivery are configured,
+`tests_passed` remains false. HMAC is a shared-secret transitional design;
+asymmetric signing with a CI-held private key and runtime-held public key is
+preferred before production.
