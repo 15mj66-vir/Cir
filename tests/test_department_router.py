@@ -12,7 +12,6 @@ from akhand_arth.department_router import DepartmentRouter
 from akhand_arth.department_task_store import SqliteDepartmentTaskStore
 from akhand_arth.orchestration import AdvisoryOrchestrator
 
-
 NOW = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
 
 
