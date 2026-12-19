@@ -22,6 +22,7 @@ class DepartmentDispatch(Contract):
     task_id: str
     correlation_id: str
     schema_version: str
+    source_refs: list[str]
     dispatched_at: datetime
     runs: list[AgentRun]
 
@@ -122,6 +123,7 @@ class DepartmentRouter:
             task_id=envelope.task_id,
             correlation_id=envelope.correlation_id,
             schema_version=envelope.schema_version,
+            source_refs=envelope.source_refs,
             dispatched_at=current,
             runs=runs,
         )
