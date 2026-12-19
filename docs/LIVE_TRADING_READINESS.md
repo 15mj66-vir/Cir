@@ -12,6 +12,7 @@
 - The department worker credential is separate from the application bearer token and is not a Dhan credential.
 - A successful GitHub CI run is software-test evidence only. It does not prove broker authentication, exchange connectivity, order permissions, or live-trading readiness.
 - No Dhan live order has been submitted by this service.
+- Broker-neutral reconciliation reducers and a durable SQLite event ledger have been added. They model acknowledgement, cumulative partial/full fills, cancel-pending/cancelled states, duplicate events, timeouts, and contradictory observations. They are not wired to a broker transport or API route; no broker polling, webhook, cancel request, or order submission is performed.
 - Broker-neutral reconciliation state reducers and a durable SQLite event ledger have been added. They validate acknowledgements, cumulative partial/full fills, cancel-pending/cancelled states, duplicate event IDs, timeouts, and contradictory broker observations. The reducer/store are not wired to a broker transport or public API route; no broker polling, webhook, cancel request, or order submission is performed.
 
 ## Activation must remain blocked
