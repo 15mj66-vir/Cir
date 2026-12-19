@@ -7,8 +7,8 @@ This module never approves or submits an order.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import isclose, isfinite
 from datetime import datetime
+from math import isclose, isfinite
 
 from .contracts import RiskDecision, RiskRequest, Side, TradeProposal
 from .indicators import Regime
