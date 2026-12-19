@@ -17,7 +17,7 @@ Fail-closed validation of completed-bar timestamps at the market-data-to-risk-re
 The pipeline is advisory risk readiness only. A clean data window is not a trading signal or evidence of predictive edge. A risk-ready result does not authorize an order. Paper proposals still require the separate exact-proposal human YES/NO gate. Risk limits, kill switch, entitlement and freshness checks remain mandatory.
 
 ## Validation blocker
-The GitHub connector returned no workflow runs for head `e2f2d7f81390e49d5f9ad0925c95f2d9d0b2434b` when queried for pull-request events. No local runner is available in this session. Do not mark the new tests passed until Actions reports completion.
+The workflow originally filtered pull requests to `main` and `claude/**`, so stacked PRs targeting `chatgpt/**` did not match the pull_request trigger. Updated `.github/workflows/python-ci.yml` to include `chatgpt/**`. The connector still returned no workflow runs for the latest head `38471576b4e73792618a6cdf09d08bb08ee25216`; no local runner is available in this session. Do not mark the new tests passed until Actions reports completion.
 
 ## Next steps
 1. Confirm Actions trigger for the stacked branch/PR.
