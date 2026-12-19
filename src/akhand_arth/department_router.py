@@ -13,8 +13,8 @@ from .contracts import (
     DepartmentTaskEnvelope,
     TaskStatus,
 )
-from .orchestration import AdvisoryOrchestrator, AgentRun
 from .department_task_store import SqliteDepartmentTaskStore
+from .orchestration import AdvisoryOrchestrator, AgentRun
 
 
 class DepartmentDispatch(Contract):
