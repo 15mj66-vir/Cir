@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable
-from uuid import uuid4
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
+from uuid import uuid4
 
 from .data_quality import check_events
 from .dhan_websocket import (
