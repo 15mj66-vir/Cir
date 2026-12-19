@@ -53,6 +53,7 @@ from .department_task_store import SqliteDepartmentTaskStore
 from .department_validation import load_verified_department_results
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
+from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, PaperBroker, PortfolioLimits
@@ -298,6 +299,14 @@ def create_app(
         if result is None:
             return {"state": "idle"}
         return {"state": "completed", "dispatch": result}
+
+    @app.post("/v1/market-intelligence/assess", dependencies=secure)
+    def market_intelligence_assess(body: MarketIntelligenceRequest) -> Any:
+        """Return a deterministic, research-only market assessment."""
+        try:
+            return assess_market(body, now=clock()).model_dump(mode="json")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @app.post("/v1/risk", dependencies=secure)
     def risk(body: RiskRequest) -> RiskDecision:
