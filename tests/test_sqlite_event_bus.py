@@ -149,7 +149,9 @@ def test_corrupt_persisted_envelope_is_dead_lettered(tmp_path):
 
 def test_subscriber_ids_are_unique_per_event_type(tmp_path):
     bus = SqliteEventBus(tmp_path / "events.sqlite3", clock=lambda: NOW)
-    callback = lambda _: None
+    def callback(_):
+        return None
+
     bus.subscribe("market.depth.snapshot.v1", "consumer", callback)
     with pytest.raises(ValueError, match="duplicate subscriber"):
         bus.subscribe("market.depth.snapshot.v1", "consumer", callback)
