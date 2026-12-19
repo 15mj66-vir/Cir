@@ -19,7 +19,6 @@ from uuid import uuid4
 from .contracts import utc_now
 from .event_bus import DeliveryFailure, DispatchResult, EventEnvelope
 
-
 Subscriber = Callable[[EventEnvelope], None]
 
 
