@@ -62,6 +62,7 @@ from .live_readiness import LiveReadinessEvidence, evaluate_live_readiness
 from .market_data import QuoteEvent
 from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
+from .order_preview import OrderPreviewRequest, build_order_preview
 from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, PaperBroker, PortfolioLimits
 from .quant_research_domain import QuantResearchRequest, assess_quant_research
@@ -524,6 +525,56 @@ def create_app(
         with lock:
             broker.resume(settings.owner)
         return {"killed": False}
+
+    @app.post("/v1/order-preview", dependencies=secure)
+    def order_preview(body: OrderPreviewRequest) -> Any:
+        """Build a short-lived, risk-bounded preview; never submits an order."""
+        report = quality(body.instrument)
+        if not report.eligible:
+            raise HTTPException(409, "; ".join(report.reasons))
+        if instruments is not None:
+            problems = instruments.problems(
+                body.instrument,
+                body.lot_size,
+                [body.entry_price, body.stop_price],
+                clock().astimezone().date(),
+            )
+            if problems:
+                raise HTTPException(409, "; ".join(problems))
+        risk_request = RiskRequest(
+            capital=settings.capital,
+            entry_price=body.entry_price,
+            stop_price=body.stop_price,
+            side=body.side,
+            quantity_multiplier=body.lot_size,
+            estimated_round_trip_cost=settings.costs.fixed_round_trip,
+            estimated_cost_per_unit=settings.costs.planned_per_unit(
+                body.entry_price, body.stop_price
+            ),
+        )
+        preview, decision = build_order_preview(
+            body,
+            risk_request,
+            cost_schedule_source=settings.costs.source,
+            cost_schedule_as_of=settings.costs.as_of.isoformat(),
+            data_quality_verified=report.eligible,
+            now=clock(),
+        )
+        if preview is None:
+            raise HTTPException(
+                409,
+                {"reason": "order preview denied", "risk_reasons": decision.reasons},
+            )
+        broker.audit.record(
+            "order_preview_created",
+            body.preview_id,
+            settings.owner,
+            preview_hash=preview.preview_hash,
+            instrument=body.instrument,
+            mode="preview_only",
+            executable=False,
+        )
+        return preview.model_dump(mode="json")
 
     @app.post("/v1/live/readiness", dependencies=secure)
     def live_readiness(body: LiveReadinessEvidence) -> Any:
