@@ -275,6 +275,19 @@ def test_preview_approval_is_one_time_and_no_is_recorded(client, clock):
     assert client.get("/v1/paper/state").json()["orders"] == []
 
 
+
+def test_preview_approval_rejects_expired_preview(client, clock):
+    preview = make_order_preview(client, clock, "preview-expired")
+    clock.now += timedelta(minutes=2)
+    response = client.post(
+        f"/v1/order-preview/{preview['preview_id']}/approval",
+        json={"preview_hash": preview["preview_hash"], "decision": "yes"},
+    )
+    assert response.status_code == 409
+    assert "expired" in response.text
+
+
+
 def test_preview_approval_rejects_unknown_preview(client):
     response = client.post(
         "/v1/order-preview/not-created/approval",
