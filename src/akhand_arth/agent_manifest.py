@@ -10,10 +10,10 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-FORBIDDEN_PERMISSIONS = ("risk_override", "live_execution")
-REQUIRED_ENABLED_PERMISSIONS = ("broker_api_connect", "paper_order")
+FORBIDDEN_PERMISSIONS = ("risk_override", "live_execution", "broker_api_connect")
+PAPER_EXECUTOR_AGENT_ID = "AAP-321"
 
 
 class AgentManifest(BaseModel):
@@ -50,10 +50,18 @@ class AgentManifest(BaseModel):
         for permission in FORBIDDEN_PERMISSIONS:
             if value.get(permission) is not False:
                 raise ValueError(f"{permission} must be explicitly false")
-        for permission in REQUIRED_ENABLED_PERMISSIONS:
-            if value.get(permission) is not True:
-                raise ValueError(f"{permission} must be explicitly true")
+        if value.get("paper_order") not in (True, False):
+            raise ValueError("paper_order must be explicitly false or true")
         return value
+
+    @model_validator(mode="after")
+    def scope_paper_order_to_simulator(self) -> AgentManifest:
+        expected = self.agent_id == PAPER_EXECUTOR_AGENT_ID
+        if self.permissions.get("paper_order") is not expected:
+            raise ValueError(
+                "paper_order may be true only for the dedicated Paper Execution Simulator"
+            )
+        return self
 
 
 def migrate_legacy_role(item: dict[str, object]) -> AgentManifest:
@@ -78,6 +86,11 @@ def migrate_legacy_role(item: dict[str, object]) -> AgentManifest:
         "zero external AI spend until a budget is explicitly configured",
         "role-specific test cases and prompt version are not yet assigned",
     )
+    safe_permissions = {str(k): v is True for k, v in permissions.items()}
+    # Credentials belong to the isolated broker adapter, never to agent workers.
+    safe_permissions["broker_api_connect"] = False
+    # Only the dedicated simulator can submit into the internal PaperBroker.
+    safe_permissions["paper_order"] = str(item["id"]) == PAPER_EXECUTOR_AGENT_ID
     return AgentManifest(
         manifest_version="1.0",
         agent_id=str(item["id"]),
@@ -95,7 +108,7 @@ def migrate_legacy_role(item: dict[str, object]) -> AgentManifest:
         evidence_status="definition_only",
         activation="on_demand",
         enabled=True,
-        permissions={str(k): v is True for k, v in permissions.items()},
+        permissions=safe_permissions,
         requires_evidence=True,
         requires_independent_review=True,
         migration_notes=notes,
