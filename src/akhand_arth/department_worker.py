@@ -29,6 +29,7 @@ class DepartmentTaskWorker:
         poll_seconds: float = 1.0,
         lease_seconds: int = 30,
         max_attempts: int = 3,
+        worker_id: str = "department-worker",
     ) -> None:
         if not 0.05 <= poll_seconds <= 60:
             raise ValueError("poll_seconds must be between 0.05 and 60")
@@ -40,6 +41,9 @@ class DepartmentTaskWorker:
         self.router = router
         self.poll_seconds = poll_seconds
         self.lease_seconds = lease_seconds
+        if not worker_id.strip():
+            raise ValueError("worker_id must be non-empty")
+        self.worker_id = worker_id
         self.max_attempts = max_attempts
         self.completed = 0
         self.failed = 0
@@ -49,6 +53,12 @@ class DepartmentTaskWorker:
     def run_once(self) -> bool:
         """Attempt one queue item; return False only when the queue is idle."""
         try:
+            self.store.record_worker_heartbeat(
+                self.worker_id,
+                self.router.registered_department_ids,
+                status="running",
+                now=self.router.current_time(),
+            )
             result = self.router.dispatch_next(
                 self.store,
                 lease_seconds=self.lease_seconds,
@@ -87,6 +97,16 @@ class DepartmentTaskWorker:
             self.run_once()
             if stopping.wait(self.poll_seconds):
                 break
+        try:
+            self.store.record_worker_heartbeat(
+                self.worker_id,
+                self.router.registered_department_ids,
+                status="stopped",
+                now=self.router.current_time(),
+                last_error=self.last_error,
+            )
+        except Exception:
+            logger.exception("Could not persist worker shutdown heartbeat")
         logger.info(
             "Department worker stopped: completed=%s failed=%s idle_polls=%s",
             self.completed,
