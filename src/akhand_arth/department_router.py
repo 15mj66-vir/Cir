@@ -52,7 +52,11 @@ class DepartmentRouter:
             else DepartmentOrchestratorRegistry(departments, departments=registry)
         )
         self._clock = clock or (lambda: datetime.now(UTC))
-        self._registry = registry
+        self._registry = (
+            self._departments.department_registry
+            if isinstance(departments, DepartmentOrchestratorRegistry)
+            else registry
+        )
         self._output_adapter = output_adapter
         self._output_credential = output_credential
         self._output_scopes = dict(output_scopes or {})
