@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
 
+from .department_credentials import WorkloadCredentialManager
 from .department_identity import DepartmentAccessController
 from .market_data import (
     DepthSnapshot,
@@ -77,14 +78,17 @@ class ScopedMarketDataAdapter:
     def __init__(
         self,
         access: DepartmentAccessController,
+        credentials: WorkloadCredentialManager,
         verifier: EntitlementVerifier | None = None,
     ) -> None:
         self._access = access
+        self._credentials = credentials
         self._verifier = verifier
 
     def accept(
         self,
         *,
+        workload_credential: str,
         principal_id: str,
         department_id: str,
         input_scope: str,
@@ -97,6 +101,9 @@ class ScopedMarketDataAdapter:
         if current.tzinfo is None or current.utcoffset() is None:
             raise ValueError("now must be timezone-aware")
 
+        identity = self._credentials.authenticate(workload_credential)
+        if identity.principal_id != principal_id:
+            raise PermissionError("workload credential does not identify the requested principal")
         self._access.authorize_input(principal_id, department_id, input_scope)
 
         allowed_types = _SCOPE_EVENT_TYPES.get(input_scope)
