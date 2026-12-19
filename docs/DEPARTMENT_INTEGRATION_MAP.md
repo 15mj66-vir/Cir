@@ -112,3 +112,8 @@ The Central Super Brain may coordinate research at any stage, but it cannot skip
 - Agent failure, timeout, disagreement or budget exhaustion degrades to abstention, not automatic trade approval.
 - A kill switch blocks new entries and records cancellation/reconciliation outcomes.
 - No department is marked integrated until a repeatable end-to-end test passes.
+
+
+## Department dependency graph validation
+
+The canonical registry validates dependency references at startup. Every dependency must resolve to one of the 20 registered departments; self-dependencies and directed cycles are rejected. This prevents a task-routing or future orchestration plan from silently depending on a missing department or entering a circular prerequisite chain. This check validates catalogue topology only; it does not claim that dependencies are deployed, healthy, or operational.
