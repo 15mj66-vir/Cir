@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from .agent_manifest import migrate_legacy_catalogue
 from .contracts import AgentFinding, AgentTask
 
 FORBIDDEN = ("risk_override", "broker_order", "live_execution")
@@ -81,4 +82,5 @@ def load_catalogue(path: str | Path, agents: int = 500, per_department: int = 25
     sizes = Counter(a.department for a in registry.list_all())
     if set(sizes.values()) != {per_department}:
         raise ValueError("departments are not the expected size")
+    migrate_legacy_catalogue(path, expected_count=agents, per_department=per_department)
     return registry
