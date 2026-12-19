@@ -1,0 +1,106 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from akhand_arth.contracts import (
+    AgentFinding,
+    DepartmentTaskEnvelope,
+    Stance,
+    TaskStatus,
+)
+from akhand_arth.department_router import DepartmentRouter
+from akhand_arth.orchestration import AdvisoryOrchestrator
+
+
+NOW = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
+
+
+def envelope(**changes):
+    body = {
+        "department_id": "market-intelligence",
+        "task_id": "task-001",
+        "correlation_id": "corr-001",
+        "schema_version": "1.0",
+        "created_at": NOW - timedelta(seconds=1),
+        "expires_at": NOW + timedelta(minutes=5),
+        "status": TaskStatus.QUEUED,
+        "payload": {
+            "objective": "Assess NIFTY market regime",
+            "instrument": "NIFTY",
+            "context": {"sample": True},
+        },
+    }
+    return DepartmentTaskEnvelope(**(body | changes))
+
+
+def orchestrator():
+    def runner(task):
+        assert task.task_id == "task-001"
+        assert task.objective == "Assess NIFTY market regime"
+        assert task.instrument == "NIFTY"
+        assert task.context == {"sample": True}
+        return AgentFinding(
+            agent_id="market-intelligence",
+            summary="advisory only",
+            stance=Stance.NEUTRAL,
+            confidence=0.5,
+        )
+
+    return AdvisoryOrchestrator({"market-intelligence": runner})
+
+
+def test_router_dispatches_only_to_registered_department_and_preserves_correlation():
+    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    result = router.dispatch(envelope(), now=NOW)
+    assert result.department_id == "market-intelligence"
+    assert result.task_id == "task-001"
+    assert result.correlation_id == "corr-001"
+    assert result.runs[0].finding.advisory_only is True
+
+
+@pytest.mark.parametrize("status", [
+    TaskStatus.RUNNING,
+    TaskStatus.COMPLETED,
+    TaskStatus.FAILED,
+    TaskStatus.CANCELLED,
+    TaskStatus.EXPIRED,
+])
+def test_router_rejects_non_queued_tasks(status):
+    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    with pytest.raises(ValueError, match="not dispatchable"):
+        router.dispatch(envelope(status=status), now=NOW)
+
+
+def test_router_rejects_expired_envelope():
+    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    with pytest.raises(ValueError, match="expired"):
+        router.dispatch(envelope(expires_at=NOW), now=NOW)
+
+
+def test_router_rejects_unknown_department():
+    router = DepartmentRouter({"technical-analysis": orchestrator()})
+    with pytest.raises(ValueError, match="not registered"):
+        router.dispatch(envelope(), now=NOW)
+
+
+def test_router_rejects_unknown_schema_version():
+    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    with pytest.raises(ValueError, match="unsupported department task schema"):
+        router.dispatch(envelope(schema_version="2.0"), now=NOW)
+
+
+def test_router_rejects_undeclared_payload_keys():
+    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    body = envelope().model_dump()
+    body["payload"]["broker_order"] = {"side": "BUY"}
+    bad = DepartmentTaskEnvelope.model_validate(body)
+    with pytest.raises(ValueError, match="unsupported task payload keys"):
+        router.dispatch(bad, now=NOW)
+
+
+def test_router_requires_objective_and_object_context():
+    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    with pytest.raises(ValueError, match="objective"):
+        router.dispatch(envelope(payload={"objective": " "}), now=NOW)
+    with pytest.raises(ValueError, match="context"):
+        router.dispatch(envelope(payload={"objective": "research", "context": []}), now=NOW)
