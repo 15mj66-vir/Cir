@@ -8,6 +8,7 @@ from akhand_arth.provider_gateway import (
     ModelResult,
     ModelTask,
     ProviderError,
+    ProviderCircuitBreaker,
     ProviderGateway,
     ProviderName,
     ProviderStatus,
@@ -148,3 +149,32 @@ def test_dispatch_fails_before_provider_call_when_budget_is_too_low():
     with pytest.raises(ProviderError, match="budget"):
         asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
     assert ledger.outstanding_reservations() == 0
+
+
+def test_circuit_breaker_opens_after_repeated_failures_and_allows_one_probe():
+    now = [100.0]
+    breaker = ProviderCircuitBreaker(
+        failure_threshold=2,
+        cooldown_seconds=10,
+        clock=lambda: now[0],
+    )
+    breaker.record_failure(ProviderName.OPENAI)
+    breaker.record_failure(ProviderName.OPENAI)
+    with pytest.raises(ProviderError, match="circuit is open"):
+        breaker.before_call(ProviderName.OPENAI)
+    now[0] = 111.0
+    breaker.before_call(ProviderName.OPENAI)
+    with pytest.raises(ProviderError, match="circuit is open"):
+        breaker.before_call(ProviderName.OPENAI)
+    breaker.record_success(ProviderName.OPENAI)
+    breaker.before_call(ProviderName.OPENAI)
+
+
+def test_gateway_circuit_breaker_stops_repeated_provider_failures():
+    breaker = ProviderCircuitBreaker(failure_threshold=1, cooldown_seconds=60)
+    gateway = ProviderGateway(circuit_breaker=breaker)
+    gateway.register(FakeAdapter(delay=0.05), timeout_seconds=0.001)
+    with pytest.raises(ProviderError, match="timed out"):
+        asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
+    with pytest.raises(ProviderError, match="circuit is open"):
+        asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
