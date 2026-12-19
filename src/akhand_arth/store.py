@@ -53,10 +53,16 @@ class SqliteStore:
             cls._finite_number(units, f"order {key} units", positive=True)
             cls._finite_number(filled, f"order {key} filled")
             cls._finite_number(average, f"order {key} average")
-            if filled < 0 or filled > units or average < 0:
+            if proposal.get("proposal_id") != key:
+                raise ValueError(f"paper state is corrupt: proposal/order ID mismatch for {key}")
+            if filled < 0 or filled > units or average < 0 or (filled == 0) != (average == 0):
                 raise ValueError(f"paper state is corrupt: invalid order quantities for {key}")
-            if status not in {"open", "partial", "filled", "cancelled"}:
+            if not isinstance(status, str) or status not in {"open", "partial", "filled", "cancelled"}:
                 raise ValueError(f"paper state is corrupt: invalid order state for {key}")
+            if (status == "open" and filled != 0) or (status == "partial" and not 0 < filled < units):
+                raise ValueError(f"paper state is corrupt: order state/quantity mismatch for {key}")
+            if status == "filled" and filled != units:
+                raise ValueError(f"paper state is corrupt: filled order quantity mismatch for {key}")
 
         for key, record in state["positions"].items():
             if not isinstance(key, str) or key not in state["orders"]:
@@ -68,7 +74,7 @@ class SqliteStore:
             cls._finite_number(average, f"position {key} average", positive=True)
             cls._finite_number(stop, f"position {key} stop", positive=True)
             order = state["orders"][key]
-            if units > order[3] or order[3] <= 0:
+            if units != order[3] or order[3] <= 0:
                 raise ValueError(f"paper state is corrupt: position/order mismatch for {key}")
         return state
 
