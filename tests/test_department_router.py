@@ -9,6 +9,7 @@ from akhand_arth.contracts import (
     TaskStatus,
 )
 from akhand_arth.department_router import DepartmentRouter
+from akhand_arth.department_task_store import SqliteDepartmentTaskStore
 from akhand_arth.orchestration import AdvisoryOrchestrator
 
 
@@ -104,3 +105,28 @@ def test_router_requires_objective_and_object_context():
         router.dispatch(envelope(payload={"objective": " "}), now=NOW)
     with pytest.raises(ValueError, match="context"):
         router.dispatch(envelope(payload={"objective": "research", "context": []}), now=NOW)
+
+
+
+def test_router_claims_and_completes_persisted_task(tmp_path):
+    store = SqliteDepartmentTaskStore(tmp_path / "tasks.db")
+    store.enqueue(envelope())
+    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    result = router.dispatch_next(store, now=NOW)
+    assert result.correlation_id == "corr-001"
+    saved = store.get("task-001")
+    assert saved["status"] == "completed"
+    assert saved["result"]["correlation_id"] == "corr-001"
+    store.close()
+
+
+def test_router_failure_is_recorded_and_retried_or_failed_by_policy(tmp_path):
+    store = SqliteDepartmentTaskStore(tmp_path / "tasks.db")
+    store.enqueue(envelope())
+    router = DepartmentRouter({"technical-analysis": orchestrator()})
+    with pytest.raises(ValueError, match="not registered"):
+        router.dispatch_next(store, now=NOW, max_attempts=1)
+    saved = store.get("task-001")
+    assert saved["status"] == "failed"
+    assert "not registered" in saved["last_error"]
+    store.close()
