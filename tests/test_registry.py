@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from akhand_arth.agent_registry import AgentDefinition, build_initial_registry, load_catalogue
+from akhand_arth.agent_registry import AgentDefinition, AgentRegistry, build_initial_registry, load_catalogue
 
 
 def test_initial_registry_contains_three_specialists():
@@ -47,9 +47,15 @@ def test_registry_lookup_and_department_selection_edges():
     with pytest.raises(KeyError):
         registry.get("not-registered")
     assert registry.cohort("not-a-department") == []
-    assert len(registry.cohort("Market Intelligence", 1)) == 0
     with pytest.raises(ValueError, match="between 1 and 25"):
         registry.cohort("Risk Management", 0)
+
+    grouped = AgentRegistry()
+    grouped.register(AgentDefinition("risk-a", "Risk A", "risk", department="Risk"))
+    grouped.register(AgentDefinition("risk-b", "Risk B", "risk", department="Risk"))
+    grouped.register(AgentDefinition("market-a", "Market A", "market", department="Market"))
+    assert [item.agent_id for item in grouped.cohort("Risk", 1)] == ["risk-a"]
+    assert [item.agent_id for item in grouped.cohort("Risk", 5)] == ["risk-a", "risk-b"]
 
 
 def _write_catalogue(tmp_path, mutate):
