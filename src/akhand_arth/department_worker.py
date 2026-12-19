@@ -12,6 +12,7 @@ from typing import NoReturn
 
 from .agents import initial_cohort
 from .department_router import DepartmentRouter
+from .department_runtime import CORE_RESEARCH_OUTPUT_SCOPE, load_department_output_runtime
 from .department_task_store import SqliteDepartmentTaskStore
 from .orchestration import AdvisoryOrchestrator
 
@@ -147,8 +148,12 @@ def main() -> NoReturn:
     max_attempts = _positive_int_env("AKHAND_WORKER_MAX_ATTEMPTS", 3, 20)
 
     store = SqliteDepartmentTaskStore(os.path.join(folder, "department_tasks.db"))
+    output_adapter, output_credential = load_department_output_runtime(folder)
     router = DepartmentRouter(
-        {"core-research": AdvisoryOrchestrator(initial_cohort())}
+        {"core-research": AdvisoryOrchestrator(initial_cohort())},
+        output_adapter=output_adapter,
+        output_credential=output_credential,
+        output_scopes={"core-research": CORE_RESEARCH_OUTPUT_SCOPE},
     )
     stop_event = Event()
 
