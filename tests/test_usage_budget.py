@@ -124,3 +124,20 @@ def test_unknown_model_price_fails_closed():
             model="not-priced",
             task=task(),
         )
+
+
+def test_completed_call_records_actual_charge_even_if_estimate_was_low():
+    ledger = budget(total="0.0001", provider="0.0001")
+    ledger.reserve(
+        reservation_id="underestimated-call",
+        provider=ProviderName.OPENAI,
+        model="test-model",
+        task=task(max_output_tokens=1),
+    )
+    charge = ledger.settle(
+        "underestimated-call",
+        input_tokens=1000,
+        output_tokens=1000,
+    )
+    assert charge.budget_exceeded is True
+    assert ledger.daily_spend() == Decimal("0.003")
