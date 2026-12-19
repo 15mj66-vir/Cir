@@ -74,20 +74,26 @@ def test_preview_ledger_allows_exactly_one_concurrent_decision(tmp_path):
     store.save_preview(preview)
     now = datetime(2026, 12, 20, 10, 1, tzinfo=UTC)
 
-    def decide(decision):
+    second_connection = SqliteOrderPreviewStore(tmp_path / "ledger.db")
+
+    def decide(pair):
+        ledger, decision = pair
         try:
-            return store.decide(
+            return ledger.decide(
                 preview.preview_id, preview.preview_hash, decision, now
             )["decision"]
         except PreviewLedgerError as exc:
             return exc.code
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        outcomes = list(pool.map(decide, [ApprovalDecision.YES, ApprovalDecision.NO]))
-    assert sorted(outcomes) == ["already_decided", "no"] or sorted(outcomes) == [
-        "already_decided", "yes"
-    ]
+        outcomes = list(pool.map(
+            decide,
+            [(store, ApprovalDecision.YES), (second_connection, ApprovalDecision.NO)],
+        ))
+    assert outcomes.count("already_decided") == 1
+    assert outcomes.count("yes") + outcomes.count("no") == 1
     store.close()
+    second_connection.close()
 
 
 def test_preview_ledger_rejects_expired_and_wrong_hash(tmp_path):
