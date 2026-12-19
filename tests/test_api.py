@@ -166,6 +166,62 @@ def test_kill_blocks_and_resume_allows(client, clock):
     assert decide(client, propose(client, "p2").json()).status_code == 200
 
 
+
+def test_order_preview_requires_fresh_market_data(client):
+    response = client.post(
+        "/v1/order-preview",
+        json={
+            "preview_id": "preview-no-quote",
+            "instrument": "X",
+            "side": "buy",
+            "entry_price": 100,
+            "stop_price": 95,
+            "lot_size": 50,
+            "strategy": "breakout",
+            "strategy_version": "v1",
+        },
+    )
+    assert response.status_code == 409
+
+
+def test_order_preview_returns_non_executable_risk_bounded_preview(client, clock, tmp_path):
+    assert quote(client, clock).status_code == 200
+    response = client.post(
+        "/v1/order-preview",
+        json={
+            "preview_id": "preview-001",
+            "instrument": "X",
+            "side": "buy",
+            "entry_price": 100,
+            "stop_price": 95,
+            "lot_size": 50,
+            "strategy": "breakout",
+            "strategy_version": "v1",
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["execution_mode"] == "preview_only"
+    assert result["executable"] is False
+    assert result["data_quality_verified"] is True
+    assert result["estimated_loss"] <= result["max_planned_loss"] == 10_000
+    assert result["lots"] > 0
+    assert len(result["preview_hash"]) == 64
+    audit_text = (tmp_path / "audit.jsonl").read_text()
+    assert "order_preview_created" in audit_text
+
+
+def test_order_preview_requires_authentication(client):
+    response = client.post(
+        "/v1/order-preview",
+        json={"preview_id": "p", "instrument": "X", "side": "buy",
+              "entry_price": 100, "stop_price": 95, "lot_size": 50,
+              "strategy": "s", "strategy_version": "1"},
+        headers={"Authorization": "Bearer wrong"},
+    )
+    assert response.status_code == 401
+
+
 def test_calculators(client):
     body = {"kind": "call", "spot": 42, "strike": 40, "years": 0.5, "rate": 0.1, "vol": 0.2}
     assert client.post("/v1/options/greeks", json=body).json()["price"] == pytest.approx(
