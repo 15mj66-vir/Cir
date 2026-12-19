@@ -186,3 +186,35 @@ def test_run_requires_positive_message_limit():
 
     with pytest.raises(ValueError, match="must be positive"):
         asyncio.run(pump.run(max_messages=0))
+
+
+def test_production_bus_warning_describes_current_durable_option():
+    from akhand_arth.dhan_stream import production_data_bus_warning
+
+    warning = production_data_bus_warning()
+    assert "SqliteEventBus" in warning
+    assert "InMemoryEventBus" in warning
+    assert "not a distributed broker" in warning
+
+
+def test_dhan_pump_event_survives_restart_and_replays_to_late_department(tmp_path):
+    database = tmp_path / "dhan-market-events.sqlite3"
+    first_bus = SqliteEventBus(database, clock=lambda: NOW)
+    pump = DhanStreamPump(FakeStreamClient(), first_bus, clock=lambda: NOW)
+
+    published = asyncio.run(pump.pump_once())
+
+    assert published.delivered_to == ()
+    assert first_bus.pending_count() == 0
+
+    restarted_bus = SqliteEventBus(database, clock=lambda: NOW)
+    received = []
+    replay = restarted_bus.subscribe(
+        "market.depth.snapshot.v1", "risk-engine", received.append
+    )
+
+    assert len(replay) == 1
+    assert replay[0].delivered_to == ("risk-engine",)
+    assert received[0].payload["instrument_id"] == "NSE:RELIANCE"
+    assert received[0].payload["last_price"] == 100.5
+    assert restarted_bus.pending_count() == 0

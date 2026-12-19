@@ -1,6 +1,6 @@
 # Department Integration Map — Akhand Arth Param AI
 
-**Engineering branch:** `chatgpt/dhan-adapter-ci-validated`  
+**Engineering integration stack:** PR #20 (Dhan WebSocket), PR #21 (SQLite outbox), PR #23 (readiness/replay verification).  
 **Catalogue baseline:** 500 roles across 20 departments (25 roles each).  
 **Important:** catalogue roles are definitions, not 500 running agents. The current code contains a three-agent initial cohort; the catalogue is disabled by default.
 
@@ -41,7 +41,7 @@ All departments exchange typed, versioned messages. No department calls a broker
 | 15 | Probability Intelligence | Validated distributions, samples, regime and strategy results | Probability/uncertainty report with calibration | `options.py`, `backtest.py` provide components | 12-module probability center not yet verified |
 | 16 | Market Cycle Intelligence | Long history, event calendar and multi-timeframe features | Cycle hypotheses and confidence bounds | No dedicated cycle engine verified | Not implemented as a validated engine |
 | 17 | News & Event Intelligence | Licensed news, filings, event calendar and timestamps | Event classification and affected-instrument context | No dedicated news ingestion/classifier verified | Not implemented |
-| 18 | Data Engineering | Vendor/broker events, instrument master and entitlement | Normalized, quality-checked canonical events | `market_data.py`, `feeds.py`, `data_quality.py`, `instruments.py`, `dhan_feed.py` | Strong foundation; real licensed feeds not connected |
+| 18 | Data Engineering | Vendor/broker events, instrument master and entitlement | Normalized, quality-checked canonical events | `market_data.py`, `feeds.py`, `data_quality.py`, `instruments.py`, `dhan_feed.py`, `dhan_websocket.py`, `dhan_stream.py`, `sqlite_event_bus.py` | REST/WebSocket adapters and durable local outbox code present on integration stack; live Dhan entitlement/connection unverified |
 | 19 | Audit & Self-Correction | API/agent/strategy decisions, failures and evaluation results | Audit chain, error reports and controlled test proposals | `audit.py`, `store.py`, `benchmark.py` | Audit foundation; autonomous self-modification not allowed |
 | 20 | Security & Governance | Identity, roles, secrets, permissions, policy and incidents | Access decisions, kill state and compliance evidence | `api.py`, `approval_gate.py`, `audit.py`, `agent_registry.py` | Core controls; production security/deployment review remains |
 
@@ -96,7 +96,7 @@ The Central Super Brain may coordinate research at any stage, but it cannot skip
 
 ### Track D — data and strategy expansion
 - Connect only entitled data providers; verify each segment and instrument mapping.
-- Add WebSocket streaming separately; REST snapshots must not be labelled tick-by-tick.
+- Dhan WebSocket adapter and Dhan-to-SQLite outbox bridge are implemented on the integration stack; validate captured frames against provider documentation and run an entitled read-only connection before production. REST snapshots and Dhan WebSocket event snapshots must not be labelled exchange tick-by-tick.
 - Implement benchmark setups and walk-forward validation with costs, point-in-time data and no look-ahead.
 - Keep all live execution disabled until compliance, broker verification and explicit owner authorization.
 

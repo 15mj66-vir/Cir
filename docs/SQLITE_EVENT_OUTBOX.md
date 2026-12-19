@@ -28,8 +28,8 @@ The lease is not renewed while a callback runs. A callback that takes longer tha
 - SQLite file locking coordinates local processes on a suitable shared filesystem, but a network filesystem or multi-host deployment needs a dedicated database/queue and operational validation.
 - Expired events are not delivered. Call `purge_expired()` periodically to remove expired records.
 - No market-data or broker credentials are stored in event envelopes.
-- The Dhan stream pump can publish through either the in-memory bus or this SQLite bus via the same `EventPublisher` protocol.
+- `DhanStreamPump` can publish through either `InMemoryEventBus` or `SqliteEventBus` via the shared `EventPublisher` protocol; select SQLite explicitly in the hosting service.
 
 ## Validation
 
-Offline tests cover persistence across instances, late subscriber replay, idempotent publish, changed-content ID rejection, failed-callback retry, sanitized errors, expired-event purge, lease recovery, corrupt-envelope dead-lettering and Dhan stream integration. No live Dhan connection was used.
+Offline tests cover persistence across instances, late subscriber replay, idempotent publish, changed-content ID rejection, failed-callback retry, sanitized errors, expired-event purge, lease recovery, corrupt-envelope dead-lettering and Dhan stream integration with both publisher types. No live Dhan connection was used.
