@@ -88,7 +88,12 @@ def test_router_rejects_expired_envelope():
 
 
 def test_router_rejects_catalogued_but_disabled_department():
-    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    disabled_registry = DepartmentRegistry(
+        enabled_departments=frozenset({"technical-analysis"})
+    )
+    router = DepartmentRouter(
+        {"market-intelligence": orchestrator()}, registry=disabled_registry
+    )
     with pytest.raises(ValueError, match="disabled"):
         router.dispatch(envelope(), now=NOW)
 
@@ -134,15 +139,18 @@ def test_router_claims_and_completes_persisted_task(tmp_path):
     store.close()
 
 
-def test_router_failure_is_recorded_and_retried_or_failed_by_policy(tmp_path):
+def test_router_leaves_enabled_but_unimplemented_department_queued(tmp_path):
     store = SqliteDepartmentTaskStore(tmp_path / "tasks.db")
     store.enqueue(envelope())
-    router = DepartmentRouter({"technical-analysis": orchestrator()}, registry=test_registry())
-    with pytest.raises(ValueError, match="not registered"):
-        router.dispatch_next(store, now=NOW, max_attempts=1)
+    router = DepartmentRouter(
+        {"technical-analysis": orchestrator()}, registry=test_registry()
+    )
+    # A worker only claims departments with a registered orchestrator. An enabled
+    # department awaiting implementation must remain queued, not be marked failed.
+    assert router.dispatch_next(store, now=NOW, max_attempts=1) is None
     saved = store.get("task-001")
-    assert saved["status"] == "failed"
-    assert "not registered" in saved["last_error"]
+    assert saved["status"] == "queued"
+    assert saved["attempts"] == 0
     store.close()
 
 
