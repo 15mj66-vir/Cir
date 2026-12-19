@@ -12,6 +12,7 @@
 - The department worker credential is separate from the application bearer token and is not a Dhan credential.
 - A successful GitHub CI run is software-test evidence only. It does not prove broker authentication, exchange connectivity, order permissions, or live-trading readiness.
 - No Dhan live order has been submitted by this service.
+- Broker-neutral reconciliation state reducers and a durable SQLite event ledger have been added. They validate acknowledgements, cumulative partial/full fills, cancel-pending/cancelled states, duplicate event IDs, timeouts, and contradictory broker observations. The reducer/store are not wired to a broker transport or public API route; no broker polling, webhook, cancel request, or order submission is performed.
 
 ## Activation must remain blocked
 
@@ -46,7 +47,7 @@ Do not add or enable a live order path until every gate below has verifiable evi
 
 ## Immediate next implementation milestone
 
-The broker-neutral live-readiness evaluator and authenticated API route are implemented. `/v1/order-preview` checks fresh data, applies the 0.5% risk ceiling and dated cost schedule, returns a two-minute preview hash, and records an audit event. `/v1/order-preview/{preview_id}/approval` now binds one YES/NO decision to that exact hash, rejects expired/mismatched/replayed decisions, and records the outcome. Approval binding is durable across API restarts and serialized transactionally. It remains non-executing; broker reconciliation, cross-service deployment validation, and a separately reviewed Dhan adapter remain outstanding.
+The broker-neutral live-readiness evaluator and authenticated API route are implemented. `/v1/order-preview` checks fresh data, applies the 0.5% risk ceiling and dated cost schedule, returns a two-minute preview hash, and records an audit event. `/v1/order-preview/{preview_id}/approval` now binds one YES/NO decision to that exact hash, rejects expired/mismatched/replayed decisions, and records the outcome. Approval binding is durable across API restarts and serialized transactionally. It remains non-executing. The broker reconciliation reducer and durable event ledger are implemented as isolated primitives, but broker transport integration, end-to-end reconciliation against real broker responses, cross-service deployment validation, and a separately reviewed Dhan adapter remain outstanding.
 
 ## Status
 
