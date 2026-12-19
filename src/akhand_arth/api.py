@@ -35,6 +35,7 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
+from .department_credentials import WorkloadCredentialManager
 from .department_identity import default_department_access_controller
 from .department_orchestrators import DepartmentOrchestratorRegistry
 from .department_readiness import (
@@ -141,6 +142,7 @@ def create_app(
     clock: Callable[[], datetime] = utc_now,
     department_output_adapter: Any | None = None,
     department_output_credential: str | None = None,
+    department_workload_credentials: WorkloadCredentialManager | None = None,
 ) -> FastAPI:
     if len(token) < 32:
         raise ValueError("the API token must have at least 32 characters")
@@ -317,11 +319,29 @@ def create_app(
             raise HTTPException(403, str(exc)) from exc
         return result
 
-    @app.post("/v1/departments/dispatch-next", dependencies=secure)
-    def dispatch_department_task(body: DepartmentDispatchIn) -> dict[str, Any]:
+    @app.post("/v1/departments/dispatch-next")
+    def dispatch_department_task(
+        body: DepartmentDispatchIn,
+        sent: Annotated[
+            HTTPAuthorizationCredentials | None,
+            Depends(HTTPBearer(auto_error=False)),
+        ],
+    ) -> dict[str, Any]:
+        # Dispatch has its own cryptographic workload credential. The general
+        # application bearer token is deliberately not accepted on this route.
+        if department_workload_credentials is None:
+            raise HTTPException(503, "department worker credentials are not configured")
+        if sent is None:
+            raise HTTPException(401, "missing department worker credential")
+        try:
+            identity = department_workload_credentials.authenticate(sent.credentials)
+        except PermissionError as exc:
+            raise HTTPException(401, "invalid department worker credential") from exc
+        if identity.principal_id != "department-worker":
+            raise HTTPException(403, "credential is not assigned to department-worker")
         try:
             worker = department_access.authorize(
-                "department-worker", "core-research", TASK_DISPATCH
+                identity.principal_id, "core-research", TASK_DISPATCH
             )
         except PermissionError as exc:
             raise HTTPException(403, str(exc)) from exc
@@ -518,10 +538,28 @@ def from_env() -> FastAPI:
     folder = Path(os.environ["AKHAND_DATA_DIR"])
     settings = Settings.model_validate_json((folder / "settings.json").read_text("utf-8"))
     output_adapter, output_credential = load_department_output_runtime(folder)
+    worker_key_id = os.environ.get("AKHAND_DEPARTMENT_WORKER_KEY_ID", "").strip()
+    worker_key_hex = os.environ.get("AKHAND_DEPARTMENT_WORKER_KEY_HEX", "").strip()
+    if not worker_key_id or not worker_key_hex:
+        worker_credentials = None
+    else:
+        try:
+            worker_key = bytes.fromhex(worker_key_hex)
+        except ValueError as exc:
+            raise RuntimeError("department worker key must be hexadecimal") from exc
+        if len(worker_key) < 32:
+            raise RuntimeError("department worker key must contain at least 32 bytes")
+        worker_credentials = WorkloadCredentialManager(
+            {worker_key_id: worker_key}, worker_key_id,
+            revoked_ids=__import__("akhand_arth.department_credentials", fromlist=["SqliteCredentialRevocationStore"]).SqliteCredentialRevocationStore(
+                folder / "department_worker_revocations.db"
+            ),
+        )
     return create_app(
         settings,
         os.environ["AKHAND_API_TOKEN"],
         folder,
         department_output_adapter=output_adapter,
         department_output_credential=output_credential,
+        department_workload_credentials=worker_credentials,
     )
