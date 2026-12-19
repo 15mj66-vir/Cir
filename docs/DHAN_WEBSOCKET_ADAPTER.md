@@ -37,4 +37,4 @@ Offline tests use a fake socket and synthetic binary packets. They cover packet 
 - [DhanHQ Python SDK marketfeed implementation](https://github.com/dhan-oss/DhanHQ-py/blob/main/src/dhanhq/marketfeed.py)
 - [Dhan support clarification: WebSocket is not tick-by-tick](https://blog.dhan.co/support/platforms/dhanhq-api/does-dhan-websockets-and-api-s-provide-tick-by-tick-market-data/)
 
-The next integration gate is to validate this parser against provider-approved captured frames, connect only with a server-side token and confirmed Data API entitlement, and route snapshots through data-quality checks.
+The next integration gates are a durable event outbox/replay layer, provider-approved captured-frame verification, and a live connection test using only a server-side token with confirmed Data API entitlement. The current event bus is in-process and is not a production durable queue.
