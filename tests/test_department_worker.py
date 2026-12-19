@@ -79,6 +79,24 @@ def test_worker_leaves_enabled_but_unimplemented_department_pending(tmp_path):
     store.close()
 
 
+def test_worker_persists_running_and_stopped_heartbeats(tmp_path):
+    store = make_store(tmp_path)
+    worker = DepartmentTaskWorker(store, make_router(), worker_id="core-worker")
+
+    assert worker.run_once() is False
+    running = store.get_worker_heartbeats()[0]
+    assert running["worker_id"] == "core-worker"
+    assert running["department_ids"] == ["core-research"]
+    assert running["status"] == "running"
+
+    stop = Event()
+    stop.set()
+    worker.run_forever(stop)
+    stopped = store.get_worker_heartbeats()[0]
+    assert stopped["status"] == "stopped"
+    store.close()
+
+
 def test_worker_respects_stop_event_before_polling(tmp_path):
     store = make_store(tmp_path)
     worker = DepartmentTaskWorker(store, make_router())
