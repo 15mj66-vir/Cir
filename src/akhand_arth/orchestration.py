@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import threading
 import time
-from queue import Queue
 from collections.abc import Callable, Sequence
+from queue import Queue
 from typing import Any
 
 from pydantic import Field
