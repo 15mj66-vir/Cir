@@ -125,3 +125,39 @@ stream. Production should place the same authorization adapter in front of the
 approved durable sink, add retention and audit export controls, and provision
 credentials from a managed secret system. This implementation does not grant
 broker order permissions or make any trading decision.
+
+## Atomic result publication in the worker path
+
+The department router can now be configured with a
+`ScopedDepartmentOutputAdapter`, a short-lived signed workload credential,
+and an explicit output-scope map. When configured, a successful orchestrator
+result is first authenticated and authorized for its exact department output
+scope. The task store then commits the output ledger row and the task's
+`completed` result in one SQLite `BEGIN IMMEDIATE` transaction.
+
+The atomic commit rechecks the task's department, running state, fencing
+attempt number, live lease deadline, and envelope expiry. The output record ID
+must equal the task ID. A stale worker cannot publish after lease expiry or
+after a newer worker has acquired the task. Output and task completion either
+commit together or roll back together. The output row records the principal,
+credential ID, scope, payload and timestamp for audit. A read-only
+`get_department_output` store method exposes committed rows to internal
+auditors.
+
+The production API factory (`from_env`) and standalone worker bootstrap now
+require an externally issued `department-data-core-research` credential and
+a verifier key supplied through protected environment variables:
+`AKHAND_DEPARTMENT_CREDENTIAL_KEY_ID`,
+`AKHAND_DEPARTMENT_CREDENTIAL_KEY_HEX` (at least 32 bytes, hex encoded),
+and `AKHAND_DEPARTMENT_WORKLOAD_CREDENTIAL`. The application does not create
+or self-issue production credentials. The configured credential is checked at
+startup and on each output publication; expired or revoked credentials fail
+closed. The external identity issuer must refresh the short-lived credential
+and restart/reload the service before expiry. A future refresh-provider
+integration is still required for uninterrupted long-running service.
+
+The lower-level `create_app` and router constructors retain optional
+authorization injection for isolated tests and local fixtures. Production
+entrypoints use the strict bootstrap above. This is still a single-host SQLite
+commit boundary, not a multi-host distributed transaction or broker execution
+path. The worker remains advisory-only and has no order-placement permissions.
