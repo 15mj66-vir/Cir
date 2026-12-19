@@ -63,13 +63,11 @@ def test_worker_processes_one_task_and_then_reports_idle(tmp_path):
 
 def test_worker_leaves_enabled_but_unimplemented_department_pending(tmp_path):
     store = make_store(tmp_path)
-    store.enqueue(make_envelope())
-    wrong_router = DepartmentRouter(
-        {"another-department": AdvisoryOrchestrator(initial_cohort())},
-        clock=lambda: NOW,
-    )
+    store.enqueue(make_envelope(department_id="market-intelligence"))
+    # Only core-research has a registered orchestrator. The other catalogue
+    # departments remain queued and are not claimed by this worker.
     worker = DepartmentTaskWorker(
-        store, wrong_router, poll_seconds=0.1, max_attempts=1
+        store, make_router(), poll_seconds=0.1, max_attempts=1
     )
 
     # No orchestrator is registered for this task's department. It must not be
