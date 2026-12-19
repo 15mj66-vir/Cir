@@ -10,7 +10,6 @@ from typing import Protocol
 from .data_quality import check_events
 from .dhan_websocket import (
     DhanFullPacket,
-    DhanWebSocketClient,
     DhanWebSocketError,
     DhanWsInstrument,
 )
