@@ -130,8 +130,11 @@ class SqliteDepartmentTaskStore:
         *,
         now: datetime | None = None,
         lease_seconds: int = 30,
+        department_ids: frozenset[str] | None = None,
     ) -> DepartmentTaskLease | None:
         current = now or datetime.now(UTC)
+        if department_ids is not None and not department_ids:
+            return None
         current_iso = self._iso(current)
         if not 1 <= lease_seconds <= 3600:
             raise ValueError("lease_seconds must be between 1 and 3600")
@@ -145,16 +148,22 @@ class SqliteDepartmentTaskStore:
                 """,
                 (current_iso,),
             )
+            department_filter = ""
+            parameters: tuple[Any, ...] = (current_iso, current_iso)
+            if department_ids is not None:
+                placeholders = ",".join("?" for _ in department_ids)
+                department_filter = f" AND department_id IN ({placeholders})"
+                parameters += tuple(sorted(department_ids))
             row = self._db.execute(
-                """
+                f"""
                 SELECT task_id, envelope_json, attempts, expires_at FROM department_tasks
                 WHERE expires_at > ? AND (
                     status = 'queued' OR
                     (status = 'running' AND lease_until <= ?)
-                )
+                ){department_filter}
                 ORDER BY created_at, task_id LIMIT 1
                 """,
-                (current_iso, current_iso),
+                parameters,
             ).fetchone()
             if row is None:
                 self._db.execute("COMMIT")
