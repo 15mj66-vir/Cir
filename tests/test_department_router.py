@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from time import sleep
 
 import pytest
 
@@ -129,4 +130,40 @@ def test_router_failure_is_recorded_and_retried_or_failed_by_policy(tmp_path):
     saved = store.get("task-001")
     assert saved["status"] == "failed"
     assert "not registered" in saved["last_error"]
+    store.close()
+
+
+
+def test_router_renews_lease_during_long_running_agent_dispatch(tmp_path):
+    store = SqliteDepartmentTaskStore(tmp_path / "tasks.db")
+    started = datetime.now(UTC)
+    store.enqueue(
+        envelope(
+            created_at=started - timedelta(seconds=1),
+            expires_at=started + timedelta(seconds=20),
+        )
+    )
+    observed_deadlines = []
+
+    def slow_runner(task):
+        sleep(1.3)
+        observed_deadlines.append(
+            datetime.fromisoformat(store.get(task.task_id)["lease_until"])
+        )
+        return AgentFinding(
+            agent_id="market-intelligence",
+            summary="long-running advisory analysis",
+            stance=Stance.NEUTRAL,
+            confidence=0.5,
+        )
+
+    router = DepartmentRouter(
+        {"market-intelligence": AdvisoryOrchestrator({"market-intelligence": slow_runner})}
+    )
+    result = router.dispatch_next(store, lease_seconds=1)
+    assert result is not None
+    assert result.task_id == "task-001"
+    assert observed_deadlines[0] > started + timedelta(seconds=1)
+    assert store.get("task-001")["status"] == "completed"
+    assert store.get("task-001")["attempts"] == 1
     store.close()
