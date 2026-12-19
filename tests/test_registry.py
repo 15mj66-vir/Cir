@@ -39,3 +39,49 @@ def test_catalogue_rejects_dangerous_permissions(tmp_path, permission):
     path.write_text(json.dumps(data))
     with pytest.raises(ValueError):
         load_catalogue(path)
+
+
+
+def test_registry_lookup_and_department_selection_edges():
+    registry = build_initial_registry()
+    with pytest.raises(KeyError):
+        registry.get("not-registered")
+    assert registry.cohort("not-a-department") == []
+    assert len(registry.cohort("Market Intelligence", 1)) == 0
+    with pytest.raises(ValueError, match="between 1 and 25"):
+        registry.cohort("Risk Management", 0)
+
+
+def _write_catalogue(tmp_path, mutate):
+    data = json.loads(CATALOGUE.read_text(encoding="utf-8"))
+    mutate(data)
+    path = tmp_path / "catalogue.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_catalogue_rejects_wrong_role_count(tmp_path):
+    path = _write_catalogue(tmp_path, lambda data: data.pop())
+    with pytest.raises(ValueError, match="expected 500 roles"):
+        load_catalogue(path)
+
+
+def test_catalogue_rejects_enabled_role(tmp_path):
+    path = _write_catalogue(tmp_path, lambda data: data[0].update(enabled=True))
+    with pytest.raises(ValueError, match="must be disabled"):
+        load_catalogue(path)
+
+
+def test_catalogue_rejects_missing_or_unstated_permission(tmp_path):
+    path = _write_catalogue(tmp_path, lambda data: data[0]["permissions"].pop("live_execution"))
+    with pytest.raises(ValueError, match="prohibited or unstated"):
+        load_catalogue(path)
+
+
+def test_catalogue_rejects_unbalanced_departments(tmp_path):
+    path = _write_catalogue(
+        tmp_path,
+        lambda data: data[0].update(department="A different department"),
+    )
+    with pytest.raises(ValueError, match="departments are not the expected size"):
+        load_catalogue(path)
