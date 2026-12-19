@@ -37,7 +37,7 @@ class DepartmentOrchestratorRegistry:
             raise TypeError("orchestrator must be an AdvisoryOrchestrator")
         if department_id in self._orchestrators:
             raise ValueError(f"orchestrator already registered: {department_id}")
-        if not orchestrator._runners:
+        if not orchestrator.agent_ids:
             raise ValueError(f"orchestrator has no agent runners: {department_id}")
         self._orchestrators[department_id] = orchestrator
 
@@ -56,7 +56,7 @@ class DepartmentOrchestratorRegistry:
                 "enabled_for_intake": spec.department_id in self._departments.enabled_ids,
                 "orchestrator_registered": spec.department_id in self._orchestrators,
                 "agent_runner_count": (
-                    len(self._orchestrators[spec.department_id]._runners)
+                    len(self._orchestrators[spec.department_id].agent_ids)
                     if spec.department_id in self._orchestrators
                     else 0
                 ),
