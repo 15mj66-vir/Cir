@@ -165,42 +165,38 @@ path. The worker remains advisory-only and has no order-placement permissions.
 
 ## Signed, revision-bound validation evidence
 
-The readiness HTTP endpoint now sets `tests_passed=true` only when it can
-verify a signed validation record for that department and the exact deployed
-40-character Git commit SHA. The verifier is read-only: it does not turn a
-workflow's green status into evidence and it does not sign its own test result.
+The readiness HTTP endpoint sets `tests_passed=true` only when it verifies
+an Ed25519-signed validation record for that department and the exact deployed
+40-character Git commit SHA. The runtime verifier receives public keys only;
+it never receives the CI private signing key.
 
 Runtime configuration (all four values are required for any validation pass):
 
 - `AKHAND_DEPARTMENT_VALIDATION_EVIDENCE_PATH`: path to a JSON file containing
   an array of signed validation records.
-- `AKHAND_DEPARTMENT_VALIDATION_KEY_ID`: the trusted CI issuer key identifier.
-- `AKHAND_DEPARTMENT_VALIDATION_KEY_HEX`: at least 32 bytes of HMAC key in hex.
-- `AKHAND_IMPLEMENTATION_REVISION`: the exact deployed 40-character commit SHA.
+- `AKHAND_DEPARTMENT_VALIDATION_KEY_ID`: trusted CI issuer key identifier.
+- `AKHAND_DEPARTMENT_VALIDATION_PUBLIC_KEY_HEX`: 32-byte Ed25519 public key in hex.
+- `AKHAND_IMPLEMENTATION_REVISION`: exact deployed 40-character commit SHA.
 
 Each record contains exactly these signed claims: `department_id`,
 `implementation_revision`, `test_suite_id`, `result` (must be `passed`),
 `issued_at`, `expires_at`, and `key_id`, plus a base64url `signature`.
-The signature is HMAC-SHA256 over UTF-8 canonical JSON (sorted keys, compact
+The signature is Ed25519 over UTF-8 canonical JSON (sorted keys, compact
 separators) of the claims without the signature field. Records are rejected if
 the signature/key is unknown, the department is not registered, the revision
-does not match the running deployment, timestamps are naive/future/expired,
-the evidence is older than 24 hours, or its validity window exceeds 24 hours.
-Duplicate department records invalidate the evidence file rather than choosing
-one arbitrarily. Missing or invalid configuration yields no passed departments.
+does not match the runtime, timestamps are naive/future/expired, evidence is
+older than 24 hours, or its validity window exceeds 24 hours. Duplicate
+department records invalidate the evidence file. Missing or invalid
+configuration yields no passed departments.
 
-The `sign_validation_evidence` helper is for a trusted issuer in a protected
-CI environment only. HMAC requires the same secret at issuer and verifier,
-so the key must be available to the readiness API runtime and a compromised
-verifier can forge evidence. Keep it only in protected server-side secret
-storage, never in a browser bundle, repository, or untrusted worker. A stronger
-deployment should replace this transitional design with asymmetric signatures:
-keep the private key in GitHub Actions Secrets or a managed signing service,
-and place only the public key in the runtime. This repository does not yet
-configure a CI signing secret, generate signed attestations in a workflow, or
-publish evidence artifacts automatically.
-Therefore the current CI green checks do not themselves make readiness
-operational; until the external issuer and evidence delivery are configured,
-`tests_passed` remains false. HMAC is a shared-secret transitional design;
-asymmetric signing with a CI-held private key and runtime-held public key is
-preferred before production.
+The `sign_validation_evidence` helper and private-key derivation helper are
+for a trusted issuer in a protected CI environment only. Keep the raw 32-byte
+Ed25519 private key in GitHub Actions Secrets or a managed signing service.
+Only the corresponding public key belongs in the readiness API runtime.
+This repository does not yet configure a CI signing secret, generate signed
+attestations in a workflow, or publish evidence artifacts automatically.
+Therefore green CI checks do not themselves make readiness operational;
+until an external issuer and evidence delivery are configured,
+`tests_passed` remains false. Rotate keys by adding a new key ID and public
+key, switching the CI issuer to the new private key, then retiring the old
+public key after existing evidence expires.
