@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from akhand_arth.agents import initial_cohort
 from akhand_arth.api import Settings, create_app
+from akhand_arth.department_credentials import WorkloadCredentialManager
 from akhand_arth.department_router import DepartmentRouter
 from akhand_arth.department_task_store import SqliteDepartmentTaskStore
 from akhand_arth.department_worker import DepartmentTaskWorker
@@ -13,6 +14,9 @@ from akhand_arth.orchestration import AdvisoryOrchestrator
 
 TOKEN = "t" * 32
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
+WORKER_KEY = b"w" * 32
+WORKER_CREDENTIALS = WorkloadCredentialManager({"test-worker-key": WORKER_KEY}, "test-worker-key")
+WORKER_AUTH = {"Authorization": f"Bearer {WORKER_CREDENTIALS.issue('department-worker')}"}
 
 
 @pytest.fixture
@@ -20,7 +24,13 @@ def start(tmp_path, costs, clock):
     def build():
         limits = {"max_open_risk": 20_000, "max_open_trades": 2, "max_daily_loss": 10_000}
         settings = Settings(capital=2_000_000, costs=costs, limits=limits, owner="owner")
-        return TestClient(create_app(settings, TOKEN, tmp_path, clock=clock), headers=AUTH)
+        return TestClient(
+            create_app(
+                settings, TOKEN, tmp_path, clock=clock,
+                department_workload_credentials=WORKER_CREDENTIALS,
+            ),
+            headers=AUTH,
+        )
 
     return build
 
@@ -280,7 +290,7 @@ def test_enabled_non_operational_department_task_stays_queued(client, clock):
     assert accepted.status_code == 200
     assert accepted.json()["accepted"] is True
 
-    dispatched = client.post("/v1/departments/dispatch-next", json={})
+    dispatched = client.post("/v1/departments/dispatch-next", json={}, headers=WORKER_AUTH)
     assert dispatched.status_code == 200
     assert dispatched.json() == {"state": "idle"}
     status = client.get("/v1/departments/tasks/options-001")
@@ -596,3 +606,31 @@ def test_department_worker_cannot_claim_another_registered_department(client, cl
     assert status.status_code == 200
     assert status.json()["status"] == "queued"
     assert status.json()["attempts"] == 0
+
+
+def test_department_dispatch_rejects_application_token(client):
+    response = client.post(
+        "/v1/departments/dispatch-next", json={}, headers=AUTH
+    )
+    assert response.status_code == 401
+
+
+def test_department_dispatch_rejects_wrong_workload_principal(client):
+    token = WORKER_CREDENTIALS.issue("department-auditor")
+    response = client.post(
+        "/v1/departments/dispatch-next",
+        json={},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
+
+
+def test_department_dispatch_rejects_revoked_worker_credential(client):
+    token = WORKER_CREDENTIALS.issue("department-worker")
+    WORKER_CREDENTIALS.revoke(token)
+    response = client.post(
+        "/v1/departments/dispatch-next",
+        json={},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 401
