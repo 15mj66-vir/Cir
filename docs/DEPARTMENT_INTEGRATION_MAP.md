@@ -160,3 +160,12 @@ data, timestamp order, naive/future timestamps, minimum history, event risk,
 and strict unknown-field rejection. This domain module is not yet registered
 as a separately deployed Market Intelligence department worker; registration
 remains gated on CI and runtime integration.
+
+
+The first authenticated API integration is available at
+`POST /v1/market-intelligence/assess`. It accepts the strict domain request
+contract and returns a research-only assessment. The route uses the service
+clock, rejects invalid/future bar timestamps, and forces abstention when the
+latest completed bar is stale. It is not a market-data feed: callers must
+supply their own validated bar/breadth/sector snapshot. The route does not
+create proposals, approve trades, or invoke broker execution.
