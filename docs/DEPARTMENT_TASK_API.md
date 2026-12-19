@@ -126,3 +126,8 @@ The API now calls a separate authorization policy for three internal workload id
 The policy checks principal activity, department assignment, registry enabled state and exact scope. A principal cannot gain access merely because a department is present in the catalogue. Forbidden live broker, trade approval, risk override and kill-switch bypass scopes are rejected at principal-manifest construction.
 
 **Authentication boundary:** the HTTP API still uses the existing single application bearer token. These workload IDs are internal policy identities selected by the server route; they are not yet mapped to separate cryptographic credentials, Floot service identities, or authenticated human users. Do not expose the API token in a browser. The next security milestone must bind distinct secrets or workload credentials to principal IDs, rotate/revoke them safely, and add per-principal audit events before treating this as production identity management.
+
+
+## Department enablement policy
+
+All 20 departments are enabled in the master registry for task intake, status visibility and build-workstream coordination. This does **not** mean all 20 execution services are implemented or running. The API workload identity can submit/read tasks across the enabled catalogue. The worker is restricted to departments with a registered orchestrator; currently that is only `core-research`. Tasks for the other 19 departments remain queued and are not claimed by the worker until their specialist orchestrator, tests, data permissions and operational readiness are added. No department receives live broker execution authority.
