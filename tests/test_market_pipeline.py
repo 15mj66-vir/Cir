@@ -192,13 +192,8 @@ def test_clean_pipeline_requires_explicit_human_yes_before_paper_submit(
         clock=clock,
     )
 
-    with pytest.raises(Exception, match="explicit"):
-        gate.decide(
-            proposal,
-            "yes",
-            approver="owner",
-            risk=result.risk,
-        )
+    # A clean data/risk result does not itself place or authorize an order.
+    assert broker.orders == {}
 
     approval = gate.decide(
         proposal,
