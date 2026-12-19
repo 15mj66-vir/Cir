@@ -218,3 +218,45 @@ def test_dhan_pump_event_survives_restart_and_replays_to_late_department(tmp_pat
     assert received[0].payload["instrument_id"] == "NSE:RELIANCE"
     assert received[0].payload["last_price"] == 100.5
     assert restarted_bus.pending_count() == 0
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    ["instrument", "venue", "source", "provenance", "depth"],
+)
+def test_pump_rejects_snapshot_that_does_not_match_vendor_packet(tamper):
+    client = FakeStreamClient()
+    snapshot = client.snapshot
+    if tamper in {"instrument", "venue", "source", "provenance"}:
+        changes = {
+            "instrument": {"instrument_id": "NSE:FAKE"},
+            "venue": {"venue": Venue.BSE},
+            "source": {"source_id": "untrusted-feed"},
+            "provenance": {"provenance": "synthetic"},
+        }[tamper]
+        metadata = snapshot.metadata.model_copy(update=changes)
+        client.snapshot = snapshot.model_copy(update={"metadata": metadata})
+    else:
+        client.snapshot = snapshot.model_copy(update={"bids": []})
+
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    received = []
+    bus.subscribe("market.depth.snapshot.v1", "consumer", received.append)
+    pump = DhanStreamPump(client, bus, clock=lambda: NOW)
+
+    with pytest.raises(ValueError, match="packet and normalized snapshot"):
+        asyncio.run(pump.pump_once())
+    assert received == []
+
+
+def test_pump_rejects_packet_for_a_different_security_id():
+    client = FakeStreamClient()
+    client.packet = client.packet.__class__(
+        **{**client.packet.__dict__, "security_id": "99999"}
+    )
+    pump = DhanStreamPump(
+        client, InMemoryEventBus(clock=lambda: NOW), clock=lambda: NOW
+    )
+
+    with pytest.raises(DhanWebSocketError, match="security ID"):
+        asyncio.run(pump.pump_once())
