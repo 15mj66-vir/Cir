@@ -101,7 +101,9 @@ class ScopedMarketDataAdapter:
 
         allowed_types = _SCOPE_EVENT_TYPES.get(input_scope)
         if allowed_types is None:
-            raise PermissionError(f"no market-event adapter is defined for input scope: {input_scope}")
+            raise PermissionError(
+                f"no market-event adapter is defined for input scope: {input_scope}"
+            )
         if not isinstance(event, allowed_types):
             raise PermissionError("event type does not match the authorized input scope")
 
@@ -115,7 +117,9 @@ class ScopedMarketDataAdapter:
             or grant.venue != metadata.venue
             or grant.instrument_id != metadata.instrument_id
         ):
-            raise PermissionError("entitlement grant does not cover this event source or instrument")
+            raise PermissionError(
+                "entitlement grant does not cover this event source or instrument"
+            )
         if not grant.valid_from <= current < grant.expires_at:
             raise PermissionError("entitlement grant is not currently valid")
         if metadata.provenance not in {"exchange", "vendor"} or not metadata.entitled:
