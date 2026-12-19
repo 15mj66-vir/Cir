@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
+from queue import Queue
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -59,15 +60,25 @@ class AdvisoryOrchestrator:
         runners: dict[str, AgentRunner],
         timeout: float = 30.0,
         memory: SharedMemory | None = None,
+        max_workers: int = 8,
     ) -> None:
+        if timeout <= 0:
+            raise ValueError("timeout must be positive")
+        if max_workers < 1:
+            raise ValueError("max_workers must be at least one")
         self._runners = dict(runners)
         self._timeout = timeout
+        self._max_workers = max_workers
         self.memory = memory or SharedMemory()
 
     def run(self, task: AgentTask) -> list[AgentRun]:
-        """Run all agents in parallel. A failed or slow agent is reported, not fatal."""
+        """Run a bounded worker pool; failures and overdue work are isolated."""
+        if not self._runners:
+            return []
         done: dict[str, AgentRun] = {}
         lock = threading.Lock()
+        changed = threading.Condition(lock)
+        work_queue: Queue[tuple[str, AgentRunner] | None] = Queue()
         started = time.perf_counter()
 
         def work(agent_id: str, runner: AgentRunner) -> None:
@@ -80,26 +91,57 @@ class AdvisoryOrchestrator:
                     finding, error = None, "agent findings must remain advisory"
             except Exception as exc:  # one agent must not stop the others
                 finding, error = None, f"{type(exc).__name__}: {exc}"
-            seconds = time.perf_counter() - started
-            with lock:
+            with changed:
                 done[agent_id] = AgentRun(
-                    agent_id=agent_id, seconds=seconds, finding=finding, error=error
+                    agent_id=agent_id,
+                    seconds=time.perf_counter() - started,
+                    finding=finding,
+                    error=error,
                 )
+                changed.notify_all()
 
-        # Daemon threads: Python cannot kill a hung call, but it must not block shutdown.
+        def worker() -> None:
+            while True:
+                item = work_queue.get()
+                try:
+                    if item is None:
+                        return
+                    work(*item)
+                finally:
+                    work_queue.task_done()
+
+        for item in self._runners.items():
+            work_queue.put(item)
+        worker_count = min(self._max_workers, len(self._runners))
         threads = [
-            threading.Thread(target=work, args=item, daemon=True) for item in self._runners.items()
+            threading.Thread(target=worker, daemon=True, name=f"agent-worker-{i}")
+            for i in range(worker_count)
         ]
         for thread in threads:
             thread.start()
+
         deadline = started + self._timeout
-        for thread in threads:
-            thread.join(max(0.0, deadline - time.perf_counter()))
-        with lock:
-            return [
-                done.get(a) or AgentRun(agent_id=a, seconds=self._timeout, error="timeout")
-                for a in self._runners
+        with changed:
+            while len(done) < len(self._runners):
+                remaining = deadline - time.perf_counter()
+                if remaining <= 0:
+                    break
+                changed.wait(remaining)
+            results = [
+                done.get(agent_id)
+                or AgentRun(
+                    agent_id=agent_id,
+                    seconds=self._timeout,
+                    error="timeout",
+                )
+                for agent_id in self._runners
             ]
+
+        # Hung provider calls cannot be killed safely; daemon workers must not block
+        # application shutdown. Completed workers consume sentinels and exit.
+        for _ in threads:
+            work_queue.put(None)
+        return results
 
     def analyze(self, task: AgentTask) -> list[AgentFinding]:
         return [r.finding for r in self.run(task) if r.finding]
