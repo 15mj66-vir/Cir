@@ -6,9 +6,9 @@ local workers, while subscriber callbacks must remain idempotent.
 """
 from __future__ import annotations
 
+import collections
 import sqlite3
 import threading
-from collections import defaultdict
 from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -52,7 +52,7 @@ class SqliteEventBus:
         self._lease = timedelta(seconds=lease_seconds)
         self._worker_id = uuid4().hex
         self._lock = threading.RLock()
-        self._subscribers: dict[str, dict[str, Subscriber]] = defaultdict(dict)
+        self._subscribers: dict[str, dict[str, Subscriber]] = collections.defaultdict(dict)
         self._initialize()
 
     def __repr__(self) -> str:
