@@ -41,6 +41,35 @@ class Stance(StrEnum):
     ABSTAIN = "abstain"
 
 
+class TaskStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
+
+
+class DepartmentTaskEnvelope(Contract):
+    """Versioned cross-department hand-off with traceable provenance."""
+
+    department_id: str = Field(min_length=1, max_length=100)
+    task_id: str = Field(min_length=1, max_length=128)
+    correlation_id: str = Field(min_length=1, max_length=128)
+    schema_version: str = Field(default="1.0", pattern=r"^\d+\.\d+$")
+    source_refs: list[str] = Field(default_factory=list, max_length=100)
+    created_at: AwareDatetime = Field(default_factory=utc_now)
+    expires_at: AwareDatetime
+    status: TaskStatus = TaskStatus.QUEUED
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def expiry_after_creation(self) -> DepartmentTaskEnvelope:
+        if self.expires_at <= self.created_at:
+            raise ValueError("expires_at must be later than created_at")
+        return self
+
+
 class AgentTask(Contract):
     task_id: str
     objective: str
