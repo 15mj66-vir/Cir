@@ -6,8 +6,8 @@ import pytest
 from akhand_arth.provider_gateway import (
     ModelResult,
     ModelTask,
-    ProviderError,
     ProviderCircuitBreaker,
+    ProviderError,
     ProviderGateway,
     ProviderName,
     ProviderStatus,
