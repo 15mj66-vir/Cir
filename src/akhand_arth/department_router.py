@@ -99,13 +99,17 @@ class DepartmentRouter:
         lease_seconds: int = 30,
         max_attempts: int = 3,
         worker_id: str | None = None,
+        allowed_department_ids: frozenset[str] | None = None,
     ) -> DepartmentDispatch | None:
-        """Claim one task; renew its lease while advisory agents are running."""
+        """Claim only tasks allowed to this worker; renew the lease during dispatch."""
         current = now or self._clock()
+        claimable_department_ids = self._departments.department_ids
+        if allowed_department_ids is not None:
+            claimable_department_ids &= allowed_department_ids
         lease = store.claim_next(
             now=current,
             lease_seconds=lease_seconds,
-            department_ids=self._departments.department_ids,
+            department_ids=claimable_department_ids,
         )
         if lease is None:
             return None
@@ -129,7 +133,7 @@ class DepartmentRouter:
                         if worker_id is not None:
                             store.record_worker_heartbeat(
                                 worker_id,
-                                self.registered_department_ids,
+                                claimable_department_ids,
                                 status="running",
                                 now=self._clock(),
                             )
