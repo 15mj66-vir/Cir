@@ -73,3 +73,58 @@ def test_paper_adapter_rejects_mismatched_existing_record(tmp_path, make, clock)
     else:
         raise AssertionError("mismatched paper order must be rejected")
     store.close()
+
+
+
+def test_paper_broker_automatically_mirrors_submit_partial_and_full_fill(
+    costs, clock, make, tmp_path
+):
+    from akhand_arth.paper import PaperBroker, PortfolioLimits
+
+    ledger = SqliteBrokerReconciliationStore(tmp_path / "integrated-paper.db")
+    adapter = PaperReconciliationAdapter(ledger, lambda: clock.now)
+    broker = PaperBroker(
+        2_000_000,
+        costs,
+        PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000),
+        clock=clock,
+        reconciliation_adapter=adapter,
+    )
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, __import__(
+        "akhand_arth.data_quality", fromlist=["QualityReport"]
+    ).QualityReport())
+    assert ledger.get(order.key).status is Status.ACKNOWLEDGED
+
+    broker.on_quote("X", 99.9, 100, 100)
+    assert order.state is OrderState.PARTIAL
+    assert ledger.get(order.key).status is Status.PARTIALLY_FILLED
+    assert ledger.get(order.key).cumulative_filled_units == 100
+
+    broker.on_quote("X", 99.9, 100, 400)
+    assert order.state is OrderState.FILLED
+    assert ledger.get(order.key).status is Status.FILLED
+    assert ledger.get(order.key).cumulative_filled_units == order.units
+    ledger.close()
+
+
+def test_paper_broker_automatically_mirrors_cancelled_order(costs, clock, make, tmp_path):
+    from akhand_arth.data_quality import QualityReport
+    from akhand_arth.paper import PaperBroker, PortfolioLimits
+
+    ledger = SqliteBrokerReconciliationStore(tmp_path / "integrated-cancel.db")
+    adapter = PaperReconciliationAdapter(ledger, lambda: clock.now)
+    broker = PaperBroker(
+        2_000_000,
+        costs,
+        PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000),
+        clock=clock,
+        reconciliation_adapter=adapter,
+    )
+    proposal, approval = make(instrument="Y")
+    order = broker.submit(proposal, approval, QualityReport())
+    broker.cancel(order.key, "owner")
+    saved = ledger.get(order.key)
+    assert saved.status is Status.CANCELLED
+    assert saved.cumulative_filled_units == 0
+    ledger.close()
