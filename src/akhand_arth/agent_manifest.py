@@ -125,6 +125,12 @@ def validate_manifest_catalogue(
     ids = [manifest.agent_id for manifest in manifests]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate agent ids in manifest catalogue")
+    names = [manifest.name.casefold() for manifest in manifests]
+    if len(names) != len(set(names)):
+        raise ValueError("duplicate agent names in manifest catalogue")
+    roles = [manifest.role.casefold() for manifest in manifests]
+    if len(roles) != len(set(roles)):
+        raise ValueError("duplicate agent roles in manifest catalogue")
     return manifests
 
 
@@ -140,6 +146,12 @@ def migrate_legacy_catalogue(
     ids = [manifest.agent_id for manifest in manifests]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate agent ids in legacy catalogue")
+    names = [manifest.name.casefold() for manifest in manifests]
+    if len(names) != len(set(names)):
+        raise ValueError("duplicate agent names in legacy catalogue")
+    roles = [manifest.role.casefold() for manifest in manifests]
+    if len(roles) != len(set(roles)):
+        raise ValueError("duplicate agent roles in legacy catalogue")
     return manifests
 
 
