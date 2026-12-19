@@ -224,7 +224,8 @@ def test_department_readiness_reports_all_enabled_departments_without_fake_healt
     assert departments["core-research"]["orchestrator_registered"] is True
     assert departments["core-research"]["runtime_health"] == "unknown"
     assert departments["core-research"]["tests_passed"] is False
-    assert sum(row["status"] == "implementation_pending" for row in departments.values()) == 19
+    assert sum(row["status"] == "implementation_pending" for row in departments.values()) == 15
+    assert sum(row["orchestrator_registered"] for row in departments.values()) == 5
 
 
 def test_department_task_api_requires_authentication(client):
