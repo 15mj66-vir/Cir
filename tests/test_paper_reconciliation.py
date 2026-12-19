@@ -127,3 +127,45 @@ def test_paper_broker_automatically_mirrors_cancelled_order(costs, clock, make, 
     assert saved.status is Status.CANCELLED
     assert saved.cumulative_filled_units == 0
     ledger.close()
+
+def test_paper_broker_recovers_reconciliation_gap_after_restart(
+    costs, clock, make, tmp_path
+):
+    """Paper state is authoritative for simulator recovery after a cross-DB crash."""
+    from akhand_arth.audit import AuditLog
+    from akhand_arth.paper import PaperBroker, PortfolioLimits
+    from akhand_arth.store import SqliteStore
+
+    paper_path = tmp_path / "paper-state.db"
+    ledger_path = tmp_path / "reconciliation.db"
+    limits = PortfolioLimits(
+        max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000
+    )
+    paper_store = SqliteStore(paper_path)
+    proposal, approval = make(instrument="RECOVERY")
+    first = PaperBroker(
+        2_000_000, costs, limits, AuditLog(tmp_path / "audit-first.jsonl"),
+        clock=clock, store=paper_store,
+    )
+    order = first.submit(proposal, approval, QualityReport())
+    first.on_quote("RECOVERY", 99.9, 100, 100)
+    assert order.state is OrderState.PARTIAL
+    paper_store.close()
+
+    # Simulate a process restart after paper.db committed but before the
+    # separate reconciliation database received the corresponding observation.
+    reopened_paper = SqliteStore(paper_path)
+    ledger = SqliteBrokerReconciliationStore(ledger_path)
+    recovered = PaperBroker(
+        2_000_000, costs, limits, AuditLog(tmp_path / "audit-restart.jsonl"),
+        clock=clock, store=reopened_paper,
+        reconciliation_adapter=PaperReconciliationAdapter(ledger, lambda: clock.now),
+    )
+    record = ledger.get(proposal.proposal_id)
+    assert record is not None
+    assert record.status is Status.PARTIALLY_FILLED
+    assert record.cumulative_filled_units == 100
+    assert recovered.orders[proposal.proposal_id].state is OrderState.PARTIAL
+    reopened_paper.close()
+    ledger.close()
+
