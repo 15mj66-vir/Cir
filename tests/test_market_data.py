@@ -14,7 +14,6 @@ from akhand_arth.market_data import (
 )
 from akhand_arth.replay import ReplayValidationError, replay_events
 
-
 NOW = datetime(2026, 12, 19, 9, 15, tzinfo=UTC)
 
 
