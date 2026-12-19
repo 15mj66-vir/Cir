@@ -65,7 +65,7 @@ The following incremental work is now present on stacked feature branches; none 
 | #26 | FeedRouter/data-quality → microstructure → completed-bar regime → advisory risk readiness | Open, ready for review; latest head CI passed Python 3.11, Python 3.13 and CrewAI |
 | #27 | Reject future-dated and unordered completed bars before risk calculation | Open, ready for review; latest head CI passed Python 3.11, Python 3.13 and CrewAI |
 | #28 | Bind strategy signal side/entry/stop/lot to a recalculated risk decision; create paper-only proposals | Open, ready for review; latest head CI passed Python 3.11, Python 3.13 and CrewAI |
-| #29 | Preserve an unexpired proposal after temporary market-data rejection; consume only on No or successful paper submit | Open, draft; latest head CI is queued/running |
+| #29 | Preserve an unexpired proposal after temporary market-data rejection; consume only on No or successful paper submit | Open, ready for review; latest head CI passed Python 3.11, Python 3.13 and CrewAI |
 
 Additional verified scope:
 - Signal validation requires eligible market data, microstructure evidence and a known regime.
