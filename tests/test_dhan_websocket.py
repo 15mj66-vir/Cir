@@ -87,6 +87,28 @@ def test_parser_rejects_wrong_packet_length(raw):
         parse_full_packet(raw)
 
 
+
+def test_parser_rejects_inconsistent_header_length():
+    raw = bytearray(make_packet())
+    raw[1:3] = struct.pack("<H", 161)
+    with pytest.raises(DhanWebSocketError, match="header length"):
+        parse_full_packet(bytes(raw))
+
+
+def test_subscription_rejects_more_than_5000_instruments():
+    instruments = [
+        DhanWsInstrument(
+            instrument_id=f"NSE:{index}",
+            security_id=str(index),
+            exchange_segment="NSE_EQ",
+            venue=Venue.NSE,
+        )
+        for index in range(1, 5002)
+    ]
+    with pytest.raises(ValueError, match="5000"):
+        subscription_messages(instruments)
+
+
 def test_parser_rejects_unknown_response_code():
     with pytest.raises(DhanWebSocketError, match="unsupported"):
         parse_full_packet(make_packet(response_code=4))
