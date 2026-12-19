@@ -183,7 +183,13 @@ Each record contains exactly these signed claims: `department_id`,
 `implementation_revision`, `test_suite_id`, `result` (must be `passed`),
 `issued_at`, `expires_at`, and `key_id`, plus a base64url `signature`.
 The signature is Ed25519 over UTF-8 canonical JSON (sorted keys, compact
-separators) of the claims without the signature field. Records are rejected if
+separators) of the claims without the signature field. In addition, the
+`test_suite_id` must match the department-specific allowlist in
+`department_validation.DEPARTMENT_VALIDATION_SUITES`; currently only
+`core-research` is authorized for `python-ci-3.11-3.13-crewai`. Adding another
+department requires a dedicated implemented orchestrator, dedicated CI test
+suite, and an explicit allowlist update. A green generic repository suite does
+not certify all 20 departments. Records are rejected if
 the signature/key is unknown, the department is not registered, the revision
 does not match the runtime, timestamps are naive/future/expired, evidence is
 older than 24 hours, or its validity window exceeds 24 hours. Duplicate
