@@ -5,6 +5,10 @@ import pytest
 
 from akhand_arth.agents import initial_cohort
 from akhand_arth.contracts import DepartmentTaskEnvelope, TaskStatus
+from akhand_arth.department_credentials import WorkloadCredentialManager
+from akhand_arth.department_identity import default_department_access_controller
+from akhand_arth.department_output_access import ScopedDepartmentOutputAdapter
+from akhand_arth.department_registry import DEFAULT_DEPARTMENT_REGISTRY
 from akhand_arth.department_router import DepartmentRouter
 from akhand_arth.department_task_store import SqliteDepartmentTaskStore
 from akhand_arth.department_worker import DepartmentTaskWorker
@@ -125,4 +129,79 @@ def test_worker_rejects_unbounded_configuration(tmp_path, kwargs):
     store = make_store(tmp_path)
     with pytest.raises(ValueError):
         DepartmentTaskWorker(store, make_router(), **kwargs)
+    store.close()
+
+
+
+def test_worker_atomically_persists_scoped_output_with_task_completion(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    credentials = WorkloadCredentialManager(
+        {"test-key": b"w" * 32},
+        "test-key",
+        clock=lambda: NOW,
+    )
+    principal_id = "department-data-core-research"
+    adapter = ScopedDepartmentOutputAdapter(
+        default_department_access_controller(DEFAULT_DEPARTMENT_REGISTRY),
+        credentials,
+        sink=None,
+    )
+    router = DepartmentRouter(
+        {"core-research": AdvisoryOrchestrator(initial_cohort())},
+        clock=lambda: NOW,
+        output_adapter=adapter,
+        output_credential=credentials.issue(principal_id),
+        output_scopes={"core-research": "cross-review.advisory"},
+    )
+    worker = DepartmentTaskWorker(store, router, worker_id="secured-core-worker")
+
+    assert worker.run_once() is True
+    task = store.get("worker-task-001")
+    output = store.get_department_output(
+        "core-research", "cross-review.advisory", "worker-task-001"
+    )
+    assert task["status"] == "completed"
+    assert output is not None
+    assert output["principal_id"] == principal_id
+    assert output["credential_id"]
+    assert output["payload"]["task_id"] == "worker-task-001"
+    store.close()
+
+
+def test_stale_lease_cannot_commit_department_output(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    lease = store.claim_next(now=NOW, lease_seconds=1)
+    assert lease is not None
+    credentials = WorkloadCredentialManager(
+        {"test-key": b"w" * 32},
+        "test-key",
+        clock=lambda: NOW,
+    )
+    adapter = ScopedDepartmentOutputAdapter(
+        default_department_access_controller(DEFAULT_DEPARTMENT_REGISTRY),
+        credentials,
+        sink=None,
+    )
+    prepared = adapter.prepare(
+        workload_credential=credentials.issue("department-data-core-research"),
+        principal_id="department-data-core-research",
+        department_id="core-research",
+        output_scope="cross-review.advisory",
+        record_id="worker-task-001",
+        payload={"task_id": "worker-task-001", "advisory_only": True},
+        now=NOW,
+    )
+    with pytest.raises(ValueError, match="stale, expired"):
+        store.complete_with_output(
+            "worker-task-001",
+            prepared,
+            lease_token=lease.lease_token,
+            now=NOW + timedelta(seconds=2),
+        )
+    assert store.get_department_output(
+        "core-research", "cross-review.advisory", "worker-task-001"
+    ) is None
+    assert store.get("worker-task-001")["status"] == "running"
     store.close()
