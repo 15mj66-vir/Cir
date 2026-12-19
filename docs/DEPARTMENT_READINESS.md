@@ -98,3 +98,27 @@ authentication or deployed worker environment. Before production, provision
 separate credentials per service, persist revocations, configure key rotation,
 and use TLS/mTLS plus a managed secret store. No exchange or broker connection
 is implied by these code changes.
+
+## Department-scoped output publication
+
+`department_output_access.ScopedDepartmentOutputAdapter` is the write-side
+counterpart to the market-data ingress adapter. It verifies a signed,
+short-lived workload credential, binds the token principal to the requested
+principal ID, calls `DepartmentAccessController.authorize_output`, and only
+then passes a bounded JSON payload to the configured sink. The department must
+be enabled, the output scope must be declared in its registry entry, and the
+principal must hold the exact `data.write:<output-scope>` permission.
+
+`SqliteDepartmentOutputStore` provides a single-host durable output ledger.
+Its primary key is department + output scope + record ID. An identical retry
+is idempotent; a replay with different content is rejected. Stored records
+retain principal ID, credential ID, and timestamp for audit. Non-finite JSON
+numbers, empty payloads, oversized payloads, naive timestamps, missing or
+revoked credentials, cross-department principals, and undeclared output scopes
+fail closed before storage.
+
+This store is a local SQLite ledger, not a multi-host database or an event
+stream. Production should place the same authorization adapter in front of the
+approved durable sink, add retention and audit export controls, and provision
+credentials from a managed secret system. This implementation does not grant
+broker order permissions or make any trading decision.
