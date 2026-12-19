@@ -186,3 +186,19 @@ holder signed the grant; it proves an exchange/vendor entitlement only when
 that key is securely provisioned and controlled by the provider or its
 authorized entitlement issuer. Test keys are fixtures only and must never be
 used in production.
+
+
+## Technical Analysis domain and API
+
+The `technical_analysis_domain` module calculates SMA-20, SMA-50, ATR-14,
+20-period efficiency ratio, completed-bar regime, prior-20-bar breakout
+candidates, and relative volume confirmation. It requires at least 51 ordered,
+timezone-aware completed bars. A stale latest bar forces the stance to abstain.
+A breakout without the configured volume multiple is explicitly labelled
+unconfirmed. The authenticated API endpoint is
+`POST /v1/technical-analysis/assess`.
+
+These are analytical features only, not trade instructions. The endpoint has no
+broker access and does not submit orders. Market Intelligence and Technical
+Analysis are implemented as domain/API components, but neither is yet
+registered as a separately deployed department worker.
