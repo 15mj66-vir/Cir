@@ -261,3 +261,20 @@ def test_renew_lease_rejects_expired_lease_and_invalid_duration(tmp_path):
             now=NOW + timedelta(seconds=3),
         )
     store.close()
+
+
+
+def test_claim_next_can_be_scoped_to_operational_department_ids(tmp_path, clock):
+    store = SqliteDepartmentTaskStore(tmp_path / "scoped.db")
+    try:
+        core = make_envelope(clock, task_id="core")
+        options = make_envelope(clock, task_id="options", department_id="options-intelligence")
+        store.enqueue(options)
+        store.enqueue(core)
+        lease = store.claim_next(now=clock.now, department_ids=frozenset({"core-research"}))
+        assert lease is not None
+        assert lease.envelope.task_id == "core"
+        assert store.get("options")["status"] == "queued"
+        assert store.claim_next(now=clock.now, department_ids=frozenset()) is None
+    finally:
+        store.close()
