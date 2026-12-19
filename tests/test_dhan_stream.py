@@ -8,6 +8,7 @@ from akhand_arth.dhan_stream import DhanStreamPump
 from akhand_arth.dhan_websocket import DhanWebSocketError, DhanWsInstrument, parse_full_packet
 from akhand_arth.event_bus import InMemoryEventBus
 from akhand_arth.market_data import Venue
+from akhand_arth.sqlite_event_bus import SqliteEventBus
 
 
 def make_packet():
@@ -154,6 +155,20 @@ def test_run_reports_dispatch_results_without_accumulating_them():
     assert count == 1
     assert len(results) == 1
     assert results[0].failures == ()
+
+
+
+def test_dhan_stream_pump_supports_durable_sqlite_event_bus(tmp_path):
+    bus = SqliteEventBus(tmp_path / "market-events.sqlite3", clock=lambda: NOW)
+    received = []
+    bus.subscribe("market.depth.snapshot.v1", "strategy-engine", received.append)
+    pump = DhanStreamPump(FakeStreamClient(), bus, clock=lambda: NOW)
+
+    result = asyncio.run(pump.pump_once())
+
+    assert result.delivered_to == ("strategy-engine",)
+    assert received[0].payload["open_interest"] == 12_000
+    assert bus.pending_count() == 0
 
 
 def test_pump_rejects_non_positive_event_windows():
