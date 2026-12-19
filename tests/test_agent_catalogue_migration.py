@@ -16,5 +16,7 @@ def test_all_500_registered_roles_are_enabled_and_safely_governed():
         for item in manifests
         for permission in ("risk_override", "live_execution")
     )
-    assert all(item.permissions.get("broker_api_connect") is True for item in manifests)
-    assert all(item.permissions.get("paper_order") is True for item in manifests)
+    assert all(item.permissions.get("broker_api_connect") is False for item in manifests)
+    assert {
+        item.agent_id for item in manifests if item.permissions.get("paper_order") is True
+    } == {"AAP-321"}
