@@ -11,7 +11,7 @@ import json
 import time
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from threading import Lock
 from typing import Protocol
 from urllib.error import HTTPError, URLError
@@ -138,7 +138,7 @@ class DhanRestQuoteFeed:
         self.venues = frozenset(item.venue for item in self._instruments.values())
 
     def __repr__(self) -> str:
-        return f"DhanRestQuoteFeed(source_id={self.source_id!r}, instruments={len(self._instruments)})"
+        return (\n            f"DhanRestQuoteFeed(source_id={self.source_id!r}, "\n            f"instruments={len(self._instruments)})"\n        )
 
     def _throttle(self) -> None:
         with self._rate_lock:
@@ -183,7 +183,7 @@ class DhanRestQuoteFeed:
         asks = self._levels(depth.get("sell"))
         if not bids or not asks:
             raise DhanFeedError("Dhan returned a one-sided or empty order book")
-        received_at = datetime.fromtimestamp(self._clock(), tz=timezone.utc)
+        received_at = datetime.fromtimestamp(self._clock(), tz=UTC)
         if received_at < since:
             return
         metadata = EventMetadata(
