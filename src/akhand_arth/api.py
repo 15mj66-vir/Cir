@@ -58,6 +58,7 @@ from .department_task_store import SqliteDepartmentTaskStore
 from .department_validation import load_verified_department_results
 from .fundamental_analysis_domain import FundamentalAnalysisRequest, assess_fundamentals
 from .instruments import InstrumentMaster
+from .live_readiness import LiveReadinessEvidence, evaluate_live_readiness
 from .market_data import QuoteEvent
 from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
@@ -523,6 +524,20 @@ def create_app(
         with lock:
             broker.resume(settings.owner)
         return {"killed": False}
+
+    @app.post("/v1/live/readiness", dependencies=secure)
+    def live_readiness(body: LiveReadinessEvidence) -> Any:
+        """Evaluate release evidence only; this route cannot activate live trading."""
+        report = evaluate_live_readiness(body)
+        broker.audit.record(
+            "live_readiness_evaluated",
+            body.broker_name,
+            settings.owner,
+            ready=report.ready,
+            missing_gates=report.missing_gates,
+            live_order_submission_available=False,
+        )
+        return report.model_dump(mode="json")
 
     @app.get("/v1/paper/state", dependencies=secure)
     def state() -> dict[str, Any]:
