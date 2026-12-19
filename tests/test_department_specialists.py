@@ -4,7 +4,6 @@ from akhand_arth.contracts import AgentTask, Stance
 from akhand_arth.department_orchestrators import DepartmentOrchestratorRegistry
 from akhand_arth.department_registry import DEFAULT_DEPARTMENT_REGISTRY
 from akhand_arth.department_specialists import research_department_runners
-from akhand_arth.fundamental_analysis_domain import FundamentalAnalysisRequest
 from akhand_arth.orchestration import AdvisoryOrchestrator
 
 NOW = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
