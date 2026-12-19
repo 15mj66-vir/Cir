@@ -50,7 +50,9 @@ three independent conditions: the department is enabled, the requested input
 scope is declared in that department's registry entry, and the principal has
 the exact `data.read:<input-scope>` permission. Default data principals are
 isolated per department; the general API and worker principals do not inherit
-these data-read scopes.
+these data scopes. `authorize_output` similarly requires an exact declared
+output scope and `data.write:<output-scope>` permission before a department
+may publish a result.
 
 `department_data_access.ScopedMarketDataAdapter` adds event-type validation
 and requires an entitlement grant matching the principal, department, input
