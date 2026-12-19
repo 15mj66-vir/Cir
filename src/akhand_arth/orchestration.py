@@ -1,5 +1,6 @@
 """Provider-neutral orchestration boundary; agent outputs can never authorize trades."""
 from collections.abc import Callable
+
 from .contracts import AgentFinding, AgentTask
 
 AgentRunner = Callable[[AgentTask], AgentFinding]
