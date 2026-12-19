@@ -9,6 +9,7 @@ Completed on branch `feat/500-agent-foundation`:
 - Added bounded `build_dispatch_plan` to `src/agent_runtime/registry.py`. It rejects unknown IDs, duplicates, over-budget cohorts and any enabled or privileged agent; it does not activate agents or call model providers.
 - Extended `tests/test_agent_registry.py` for ordered bounded plans, unknown IDs, duplicates, budget overflow and disabled state.
 - Added versioned JSON Schemas for agent task and result envelopes under `schemas/`.
+- Extended typed Python task/result contracts with fail-closed validation for UUIDs, snapshot presence, role budgets, confidence, role versions, hashes and timestamps; added contract unit tests.
 - Added an example fail-closed agent runtime policy with the runtime disabled by default.
 - Added workstream and governance documentation under `docs/`.
 
