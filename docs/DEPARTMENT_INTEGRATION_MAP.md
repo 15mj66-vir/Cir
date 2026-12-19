@@ -24,7 +24,7 @@ All departments exchange typed, versioned messages. No department calls a broker
 
 | # | Department (25 roles) | Inputs | Output / hand-off | Current code evidence | Status |
 |---:|---|---|---|---|---|
-| 1 | Central Super Brain | All task envelopes, findings, health and budgets | Task routing, cross-review packet, consensus summary | `agent_registry.py`, `orchestration.py`, `coordination.py`, `usage_budget.py` | Core prototype; 500-role catalogue only |
+| 1 | Central Super Brain | All task envelopes, findings, health and budgets | Task routing, cross-review packet, consensus summary | `agent_registry.py`, `orchestration.py`, `department_router.py`, `department_task_store.py`, `coordination.py`, `usage_budget.py` | Core prototype; 500-role catalogue only |
 | 2 | Market Intelligence | Validated market events, breadth and instrument universe | Regime/market context features | `agents.py`, `indicators.py`, `bars.py` | Initial specialist prototype; live feed absent |
 | 3 | Technical Analysis | OHLCV bars, timeframe and instrument metadata | Indicator/level/setup features | `indicators.py`, `bars.py` | Partial deterministic foundation |
 | 4 | Fundamental Analysis | Licensed issuer financials, filings and corporate actions | Point-in-time fundamental feature set | No dedicated fundamental-analysis engine verified | Not implemented |
@@ -83,10 +83,10 @@ The Central Super Brain may coordinate research at any stage, but it cannot skip
 - Production deployment still needs shared locking/transaction coordination; the current API uses a process-local lock.
 
 ### Track B — Department API contracts
-- Add explicit `department_id`, `task_id`, `correlation_id`, `schema_version`, `source_refs`, `created_at`, `expires_at` and `status` to the shared task envelope.
-- Keep domain payloads typed and versioned; reject unknown contract versions.
-- Define service ownership and permitted read/write scopes per department.
-- Add contract tests for stale events, duplicate IDs, missing provenance and invalid state transitions.
+- **Implemented in PR #32 (pending CI/review):** typed `DepartmentTaskEnvelope` with department/task/correlation IDs, schema version, source references, aware timestamps, expiry and lifecycle status.
+- **Implemented in PR #32 (pending CI/review):** in-process `DepartmentRouter` and SQLite task ledger with idempotent enqueue, atomic claims, bounded leases, expiry, retry limits, persisted results and fencing tokens against stale workers.
+- **Still required:** connect authenticated API endpoints, define per-department ownership and read/write scopes, add lease renewal/heartbeat, and decide when a shared distributed broker is justified.
+- Domain payloads remain allow-listed (`objective`, `instrument`, `context`); agent findings remain advisory and cannot authorize trades.
 
 ### Track C — Floot connection
 - Host the FastAPI service in a trusted server environment.
