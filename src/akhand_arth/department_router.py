@@ -16,6 +16,7 @@ from .contracts import (
     TaskStatus,
 )
 from .department_registry import DEFAULT_DEPARTMENT_REGISTRY, TASK_DISPATCH, DepartmentRegistry
+from .department_output_access import ScopedDepartmentOutputAdapter
 from .department_task_store import SqliteDepartmentTaskStore
 from .orchestration import AdvisoryOrchestrator, AgentRun
 
@@ -40,10 +41,20 @@ class DepartmentRouter:
         departments: dict[str, AdvisoryOrchestrator],
         clock: Callable[[], datetime] | None = None,
         registry: DepartmentRegistry = DEFAULT_DEPARTMENT_REGISTRY,
+        output_adapter: ScopedDepartmentOutputAdapter | None = None,
+        output_credential: str | None = None,
+        output_scopes: dict[str, str] | None = None,
     ) -> None:
         self._departments = dict(departments)
         self._clock = clock or (lambda: datetime.now(UTC))
         self._registry = registry
+        self._output_adapter = output_adapter
+        self._output_credential = output_credential
+        self._output_scopes = dict(output_scopes or {})
+        if (output_adapter is None) != (output_credential is None):
+            raise ValueError("output adapter and workload credential must be configured together")
+        if output_adapter is not None and set(self._output_scopes) != set(self._departments):
+            raise ValueError("every registered department needs an explicit output scope")
         if not self._departments:
             raise ValueError("at least one department must be registered")
         if any(not key.strip() for key in self._departments):
@@ -131,12 +142,30 @@ class DepartmentRouter:
                 raise RuntimeError("department task lease heartbeat failed") from (
                     heartbeat_errors[0]
                 )
-            store.complete(
-                envelope.task_id,
-                result.model_dump(mode="json"),
-                lease_token=lease.lease_token,
-                now=self._clock() if now is None else now,
-            )
+            completion_time = self._clock() if now is None else now
+            if self._output_adapter is not None and self._output_credential is not None:
+                prepared = self._output_adapter.prepare(
+                    workload_credential=self._output_credential,
+                    principal_id=f"department-data-{envelope.department_id}",
+                    department_id=envelope.department_id,
+                    output_scope=self._output_scopes[envelope.department_id],
+                    record_id=envelope.task_id,
+                    payload=result.model_dump(mode="json"),
+                    now=completion_time,
+                )
+                store.complete_with_output(
+                    envelope.task_id,
+                    prepared,
+                    lease_token=lease.lease_token,
+                    now=completion_time,
+                )
+            else:
+                store.complete(
+                    envelope.task_id,
+                    result.model_dump(mode="json"),
+                    lease_token=lease.lease_token,
+                    now=completion_time,
+                )
             return result
         except Exception as exc:
             stop_heartbeat.set()
