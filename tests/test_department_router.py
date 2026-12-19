@@ -182,10 +182,15 @@ def test_router_renews_lease_during_long_running_agent_dispatch(tmp_path):
         {"market-intelligence": AdvisoryOrchestrator({"market-intelligence": slow_runner})},
         registry=test_registry(),
     )
-    result = router.dispatch_next(store, lease_seconds=1)
+    result = router.dispatch_next(
+        store, lease_seconds=1, worker_id="long-running-worker"
+    )
     assert result is not None
     assert result.task_id == "task-001"
     assert observed_deadlines[0] > started + timedelta(seconds=1)
+    heartbeat = store.get_worker_heartbeats()[0]
+    assert heartbeat["worker_id"] == "long-running-worker"
+    assert heartbeat["status"] == "running"
     assert store.get("task-001")["status"] == "completed"
     assert store.get("task-001")["attempts"] == 1
     store.close()
