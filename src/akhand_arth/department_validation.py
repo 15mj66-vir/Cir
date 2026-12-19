@@ -1,8 +1,9 @@
 """Revision-bound signed validation evidence for department readiness.
 
 Evidence is issued by a trusted CI/validation process and verified read-only by
-runtime services. HMAC is a transitional shared-secret mechanism; do not expose
-the signing key to application workloads or browsers.
+runtime services. HMAC is transitional: issuer and verifier share the same
+secret, so a compromised verifier can also forge evidence. Never distribute
+this key to browsers or untrusted workloads.
 """
 from __future__ import annotations
 
