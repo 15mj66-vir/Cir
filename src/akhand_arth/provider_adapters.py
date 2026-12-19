@@ -12,7 +12,7 @@ import time
 from collections.abc import Mapping
 from typing import ClassVar, Protocol
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .provider_gateway import ModelResult, ModelTask, ProviderError, ProviderName
 
@@ -26,6 +26,11 @@ class JsonTransport(Protocol):
         payload: Mapping[str, object],
         timeout_seconds: float,
     ) -> Mapping[str, object]: ...
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
 
 
 class UrllibJsonTransport:
@@ -61,7 +66,9 @@ class UrllibJsonTransport:
             method="POST",
         )
         try:
-            with urlopen(request, timeout=timeout_seconds) as response:
+            with build_opener(_NoRedirectHandler).open(
+                request, timeout=min(timeout_seconds, 25)
+            ) as response:
                 decoded = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             # Never return response bodies: providers may echo sensitive request data.
