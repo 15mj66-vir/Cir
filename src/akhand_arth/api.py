@@ -58,6 +58,7 @@ from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, PaperBroker, PortfolioLimits
+from .quant_research_domain import QuantResearchRequest, assess_quant_research
 from .risk import evaluate_risk
 from .store import SqliteStore
 from .technical_analysis_domain import TechnicalAnalysisRequest, assess_technical
@@ -324,6 +325,12 @@ def create_app(
     def fundamental_analysis_assess(body: FundamentalAnalysisRequest) -> Any:
         """Return statement-derived fundamental metrics; no fair value or trade action."""
         return assess_fundamentals(body).model_dump(mode="json")
+
+
+    @app.post("/v1/quantitative-research/assess", dependencies=secure)
+    def quantitative_research_assess(body: QuantResearchRequest) -> Any:
+        """Return price-series statistics, not a strategy or trade recommendation."""
+        return assess_quant_research(body).model_dump(mode="json")
 
     @app.post("/v1/risk", dependencies=secure)
     def risk(body: RiskRequest) -> RiskDecision:
