@@ -112,6 +112,12 @@ class DecisionIn(Contract):
     decision: ApprovalDecision
 
 
+class PreviewApprovalIn(Contract):
+    preview_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    decision: ApprovalDecision
+
+
+
 class QuoteIn(Contract):
     quote: QuoteEvent
 
@@ -188,6 +194,8 @@ def create_app(
     )
     lock = Lock()  # FastAPI runs these handlers in threads; the broker is single-threaded
     proposals: dict[str, TradeProposal] = {}
+    order_previews: dict[str, Any] = {}
+    preview_decisions: dict[str, ApprovalDecision] = {}
     quotes: dict[str, QuoteEvent] = {}
     age = timedelta(seconds=settings.quote_max_age_seconds)
 
@@ -574,7 +582,53 @@ def create_app(
             mode="preview_only",
             executable=False,
         )
+        order_previews[body.preview_id] = preview
         return preview.model_dump(mode="json")
+
+    @app.post("/v1/order-preview/{preview_id}/approval", dependencies=secure)
+    def approve_order_preview(preview_id: str, body: PreviewApprovalIn) -> dict[str, Any]:
+        """Bind one human YES/NO decision to one exact, unexpired preview hash."""
+        with lock:
+            preview = order_previews.get(preview_id)
+            if preview is None:
+                raise HTTPException(404, "order preview not found or server restarted")
+            if not hmac.compare_digest(preview.preview_hash, body.preview_hash):
+                broker.audit.record(
+                    "order_preview_approval_denied",
+                    preview_id,
+                    settings.owner,
+                    reason="preview_hash_mismatch",
+                )
+                raise HTTPException(409, "approval hash does not match this preview")
+            if clock() >= preview.expires_at:
+                broker.audit.record(
+                    "order_preview_approval_denied",
+                    preview_id,
+                    settings.owner,
+                    reason="preview_expired",
+                )
+                raise HTTPException(409, "order preview expired; create a new preview")
+            if preview_id in preview_decisions:
+                raise HTTPException(409, "this preview already has a final decision")
+            if preview.executable or preview.execution_mode != "preview_only":
+                raise HTTPException(409, "preview is not eligible for approval binding")
+            preview_decisions[preview_id] = body.decision
+            broker.audit.record(
+                "order_preview_approval_bound",
+                preview_id,
+                settings.owner,
+                preview_hash=preview.preview_hash,
+                decision=body.decision.value,
+                execution_performed=False,
+            )
+            return {
+                "preview_id": preview_id,
+                "preview_hash": preview.preview_hash,
+                "decision": body.decision.value,
+                "approval_bound": True,
+                "execution_performed": False,
+                "execution_mode": "preview_only",
+            }
 
     @app.post("/v1/live/readiness", dependencies=secure)
     def live_readiness(body: LiveReadinessEvidence) -> Any:
