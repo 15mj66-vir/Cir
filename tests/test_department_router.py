@@ -10,6 +10,7 @@ from akhand_arth.contracts import (
     TaskStatus,
 )
 from akhand_arth.department_router import DepartmentRouter
+from akhand_arth.department_registry import DepartmentRegistry
 from akhand_arth.department_task_store import SqliteDepartmentTaskStore
 from akhand_arth.orchestration import AdvisoryOrchestrator
 
@@ -35,6 +36,12 @@ def envelope(**changes):
     return DepartmentTaskEnvelope(**(body | changes))
 
 
+def test_registry():
+    return DepartmentRegistry(
+        enabled_departments=frozenset({"market-intelligence", "technical-analysis"})
+    )
+
+
 def orchestrator():
     def runner(task):
         assert task.task_id == "task-001"
@@ -52,7 +59,7 @@ def orchestrator():
 
 
 def test_router_dispatches_only_to_registered_department_and_preserves_correlation():
-    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    router = DepartmentRouter({"market-intelligence": orchestrator()}, registry=test_registry())
     result = router.dispatch(envelope(), now=NOW)
     assert result.department_id == "market-intelligence"
     assert result.task_id == "task-001"
@@ -69,7 +76,7 @@ def test_router_dispatches_only_to_registered_department_and_preserves_correlati
     TaskStatus.EXPIRED,
 ])
 def test_router_rejects_non_queued_tasks(status):
-    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    router = DepartmentRouter({"market-intelligence": orchestrator()}, registry=test_registry())
     with pytest.raises(ValueError, match="not dispatchable"):
         router.dispatch(envelope(status=status), now=NOW)
 
@@ -81,7 +88,7 @@ def test_router_rejects_expired_envelope():
 
 
 def test_router_rejects_unknown_department():
-    router = DepartmentRouter({"technical-analysis": orchestrator()})
+    router = DepartmentRouter({"technical-analysis": orchestrator()}, registry=test_registry())
     with pytest.raises(ValueError, match="not registered"):
         router.dispatch(envelope(), now=NOW)
 
