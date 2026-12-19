@@ -10,7 +10,7 @@ The provider gateway and HTTP adapters are advisory-only. They do not have broke
 | Anthropic Claude | AnthropicMessagesAdapter | Messages API | ANTHROPIC_API_KEY |
 | Google Gemini | GeminiGenerateContentAdapter | generateContent | GEMINI_API_KEY |
 | xAI Grok | XAIResponsesAdapter | Responses API | XAI_API_KEY |
-| Perplexity | Not implemented yet | Current Agent API requires a separate adapter | PERPLEXITY_API_KEY (reserved) |
+| Perplexity | PerplexityAgentAdapter | Agent API | PERPLEXITY_API_KEY |
 
 Model names are deliberately explicit constructor inputs. Do not assume a model ID, account entitlement, quota, or free tier.
 
@@ -22,6 +22,7 @@ The hosting runtime must inject credentials into server-side environment variabl
         AnthropicMessagesAdapter,
         GeminiGenerateContentAdapter,
         OpenAIResponsesAdapter,
+        PerplexityAgentAdapter,
         XAIResponsesAdapter,
     )
     from akhand_arth.provider_gateway import ProviderGateway
@@ -39,6 +40,11 @@ The hosting runtime must inject credentials into server-side environment variabl
     gateway.register(
         XAIResponsesAdapter.from_env(model=GROK_MODEL, env_var="XAI_API_KEY")
     )
+    gateway.register(
+        PerplexityAgentAdapter.from_env(
+            model=PERPLEXITY_MODEL, env_var="PERPLEXITY_API_KEY"
+        )
+    )
 
 OPENAI_MODEL, CLAUDE_MODEL, GEMINI_MODEL, and GROK_MODEL above are deployment configuration values, not built-in defaults.
 
@@ -55,7 +61,7 @@ OPENAI_MODEL, CLAUDE_MODEL, GEMINI_MODEL, and GROK_MODEL above are deployment co
 
 ## Remaining work
 
-- Implement the Perplexity Agent API adapter and parse its response contract.
+- Add provider-level spend limits, cost metering, and rate-limit aware retry behavior before production fan-out.
 - Add usage/cost metering and provider-level spend limits before enabling parallel calls in production.
 - Add provider circuit breakers, retry policy for transient errors, request correlation, and redacted operational telemetry.
 - Add a deployment integration point in the actual hosting environment. Repository code alone does not connect a vendor account.
