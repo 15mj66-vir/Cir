@@ -17,7 +17,11 @@ from .contracts import (
 )
 from .department_output_access import ScopedDepartmentOutputAdapter
 from .department_orchestrators import DepartmentOrchestratorRegistry
-from .department_registry import DEFAULT_DEPARTMENT_REGISTRY, TASK_DISPATCH, DepartmentRegistry
+from .department_registry import (
+    DEFAULT_DEPARTMENT_REGISTRY,
+    TASK_DISPATCH,
+    DepartmentRegistry,
+)
 from .department_task_store import SqliteDepartmentTaskStore
 from .orchestration import AdvisoryOrchestrator, AgentRun
 
@@ -62,7 +66,10 @@ class DepartmentRouter:
         self._output_scopes = dict(output_scopes or {})
         if (output_adapter is None) != (output_credential is None):
             raise ValueError("output adapter and workload credential must be configured together")
-        if output_adapter is not None and set(self._output_scopes) != set(self._departments.department_ids):
+        if (
+            output_adapter is not None
+            and set(self._output_scopes) != set(self._departments.department_ids)
+        ):
             raise ValueError("every registered department needs an explicit output scope")
         if not self._departments.department_ids:
             raise ValueError("at least one department must be registered")
