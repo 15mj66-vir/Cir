@@ -13,15 +13,22 @@ from akhand_arth.provider_gateway import (
 
 
 class FakeAdapter:
-    def __init__(self, provider=ProviderName.OPENAI, *, delay=0):
+    def __init__(
+        self,
+        provider=ProviderName.OPENAI,
+        *,
+        result_provider=None,
+        delay=0,
+    ):
         self.provider = provider
+        self.result_provider = result_provider or provider
         self.model = "test-model"
         self.delay = delay
 
     async def generate(self, task):
         await asyncio.sleep(self.delay)
         return ModelResult(
-            provider=self.provider,
+            provider=self.result_provider,
             model=self.model,
             text=f"analysis: {task.user_prompt}",
             latency_ms=1,
@@ -69,7 +76,12 @@ def test_health_does_not_claim_live_connectivity():
 
 def test_provider_identity_mismatch_is_rejected():
     gateway = ProviderGateway()
-    gateway.register(FakeAdapter(provider=ProviderName.GEMINI))
+    gateway.register(
+        FakeAdapter(
+            provider=ProviderName.OPENAI,
+            result_provider=ProviderName.GEMINI,
+        )
+    )
     with pytest.raises(ProviderError, match="identity/safety"):
         asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
 
