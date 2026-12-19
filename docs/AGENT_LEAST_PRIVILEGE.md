@@ -26,7 +26,7 @@ Every role must explicitly keep \`risk_override=false\` and \`live_execution=fal
 
 - Catalogue has exactly 500 unique role IDs.
 - All 500 are on-demand definitions; none is treated as a deployed worker solely because \`enabled=true\`.
-- No role has broker API credentials.
+- No role has broker API credentials or direct broker-order permission.
 - Only AAP-321 has internal paper-order permission.
 - Risk override and live execution remain false for every role.
 - A definition-only role is not dispatched until runtime, provider, role tests and evidence are verified.
