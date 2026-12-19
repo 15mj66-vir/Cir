@@ -1,0 +1,117 @@
+import asyncio
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from akhand_arth.dhan_stream import DhanStreamPump
+from akhand_arth.dhan_websocket import DhanWsInstrument, parse_full_packet
+from akhand_arth.event_bus import InMemoryEventBus
+from akhand_arth.market_data import Venue
+
+from test_dhan_websocket import make_packet
+
+
+NOW = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
+INSTRUMENT = DhanWsInstrument(
+    instrument_id="NSE:RELIANCE",
+    security_id="12345",
+    exchange_segment="NSE_EQ",
+    venue=Venue.NSE,
+)
+
+
+class FakeStreamClient:
+    def __init__(self, snapshot_time=NOW, entitled=True):
+        self.packet = parse_full_packet(make_packet())
+        self.snapshot = self.packet.to_depth_snapshot(
+            INSTRUMENT,
+            sequence_id=1,
+            received_at=snapshot_time,
+            entitled=entitled,
+        )
+        self.connected = False
+        self.closed = False
+
+    async def connect(self):
+        self.connected = True
+
+    async def receive(self, *, received_at=None):
+        return INSTRUMENT, self.packet, self.snapshot
+
+    async def close(self):
+        self.closed = True
+
+
+def test_pump_publishes_only_quality_approved_depth_events():
+    client = FakeStreamClient()
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    received = []
+    bus.subscribe("market.depth.snapshot.v1", "technical-analysis", received.append)
+    pump = DhanStreamPump(client, bus, clock=lambda: NOW)
+
+    result = asyncio.run(pump.pump_once())
+
+    assert result.delivered_to == ("technical-analysis",)
+    assert result.failures == ()
+    assert received[0].source_department == "Data Engineering"
+    assert received[0].payload["instrument_id"] == "NSE:RELIANCE"
+    assert received[0].payload["last_price"] == 100.5
+    assert received[0].payload["open_interest"] == 12_000
+    assert received[0].payload["depth"]["bids"][0]["price"] == pytest.approx(100.4)
+
+
+@pytest.mark.parametrize(
+    "snapshot_time, entitled, expected",
+    [
+        (NOW - timedelta(seconds=10), True, "stale data"),
+        (NOW, False, "data entitlement not verified"),
+    ],
+)
+def test_pump_rejects_stale_or_unentitled_data(snapshot_time, entitled, expected):
+    client = FakeStreamClient(snapshot_time=snapshot_time, entitled=entitled)
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    received = []
+    bus.subscribe("market.depth.snapshot.v1", "consumer", received.append)
+    pump = DhanStreamPump(client, bus, clock=lambda: NOW)
+
+    with pytest.raises(ValueError, match=expected):
+        asyncio.run(pump.pump_once())
+    assert received == []
+
+
+def test_run_connects_and_closes_after_bounded_message_batch():
+    client = FakeStreamClient()
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    pump = DhanStreamPump(client, bus, clock=lambda: NOW)
+
+    results = asyncio.run(pump.run(max_messages=1))
+
+    assert client.connected is True
+    assert client.closed is True
+    assert len(results) == 1
+
+
+def test_run_closes_client_when_quality_gate_fails():
+    client = FakeStreamClient(snapshot_time=NOW - timedelta(seconds=10))
+    pump = DhanStreamPump(client, InMemoryEventBus(clock=lambda: NOW), clock=lambda: NOW)
+
+    with pytest.raises(ValueError, match="stale data"):
+        asyncio.run(pump.run(max_messages=1))
+    assert client.closed is True
+
+
+def test_pump_rejects_non_positive_event_windows():
+    client = FakeStreamClient()
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    with pytest.raises(ValueError, match="must be positive"):
+        DhanStreamPump(client, bus, max_age=timedelta(0))
+    with pytest.raises(ValueError, match="must be positive"):
+        DhanStreamPump(client, bus, event_ttl=timedelta(0))
+
+
+def test_run_requires_positive_message_limit():
+    client = FakeStreamClient()
+    pump = DhanStreamPump(client, InMemoryEventBus(clock=lambda: NOW), clock=lambda: NOW)
+
+    with pytest.raises(ValueError, match="must be positive"):
+        asyncio.run(pump.run(max_messages=0))
