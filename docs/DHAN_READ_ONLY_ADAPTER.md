@@ -27,7 +27,7 @@ All tests use an injected fake transport. They verify response normalization, en
 
 ## Important data limitations
 
-Dhan's WebSocket live feed is a separate streaming interface. Dhan support describes its feed as event-based snapshot data delivered second-by-second, not exchange tick-by-tick data. The REST quote endpoint is a point-in-time snapshot and must not be represented as tick-by-tick or a continuous event archive.
+Dhan's WebSocket live feed is a separate streaming interface and needs its own adapter, packet parser, sequence handling and reconnect tests. This PR does not implement it. The REST quote endpoint is a point-in-time snapshot and must not be represented as tick-by-tick or a continuous event archive.
 
 ## References checked 20 Dec 2026
 
