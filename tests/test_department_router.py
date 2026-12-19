@@ -56,6 +56,7 @@ def test_router_dispatches_only_to_registered_department_and_preserves_correlati
     assert result.department_id == "market-intelligence"
     assert result.task_id == "task-001"
     assert result.correlation_id == "corr-001"
+    assert result.source_refs == []
     assert result.runs[0].finding.advisory_only is True
 
 
