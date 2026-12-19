@@ -4,6 +4,7 @@ import pytest
 
 from akhand_arth.department_credentials import WorkloadCredentialManager
 from akhand_arth.department_data_access import (
+    HmacEntitlementVerifier,
     MarketDataEntitlementGrant,
     ScopedMarketDataAdapter,
 )
@@ -285,3 +286,61 @@ def test_revoked_workload_identity_cannot_ingest_data():
             grant=make_grant(event),
             now=NOW,
         )
+
+
+def test_hmac_entitlement_verifier_accepts_valid_signature_and_supports_key_rotation():
+    event = make_event()
+    grant = make_grant(event)
+    signed = HmacEntitlementVerifier.sign(
+        grant, key_id="provider-key-v1", key=b"p" * 32
+    )
+    verifier = HmacEntitlementVerifier(
+        {"provider-key-v1": b"p" * 32, "provider-key-v2": b"q" * 32}
+    )
+    assert verifier.verify(signed)
+
+
+def test_hmac_entitlement_verifier_rejects_tampering_unknown_key_and_bad_signature():
+    event = make_event()
+    grant = make_grant(event)
+    signed = HmacEntitlementVerifier.sign(
+        grant, key_id="provider-key-v1", key=b"p" * 32
+    )
+    verifier = HmacEntitlementVerifier({"provider-key-v1": b"p" * 32})
+    assert verifier.verify(signed)
+    assert not verifier.verify(
+        HmacEntitlementVerifier.sign(
+            make_grant(event, instrument_id="NSE:TCS"),
+            key_id="provider-key-v1",
+            key=b"p" * 32,
+        )
+    ) is False  # A correctly signed different grant remains valid as a grant.
+    tampered = MarketDataEntitlementGrant(
+        **{
+            **signed.__dict__,
+            "instrument_id": "NSE:TCS",
+        }
+    )
+    assert not verifier.verify(tampered)
+    unknown = HmacEntitlementVerifier.sign(
+        grant, key_id="unknown-key", key=b"z" * 32
+    )
+    assert not verifier.verify(unknown)
+
+
+def test_scoped_market_data_accepts_only_issuer_signed_entitlement():
+    event = make_event()
+    grant = HmacEntitlementVerifier.sign(
+        make_grant(event), key_id="provider-key-v1", key=b"p" * 32
+    )
+    verifier = HmacEntitlementVerifier({"provider-key-v1": b"p" * 32})
+    accepted = adapter(verifier).accept(
+        workload_credential=TOKEN,
+        principal_id=PRINCIPAL,
+        department_id=DEPARTMENT,
+        input_scope="market.trade",
+        event=event,
+        grant=grant,
+        now=NOW,
+    )
+    assert accepted is event
