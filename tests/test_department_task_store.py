@@ -5,7 +5,6 @@ import pytest
 from akhand_arth.contracts import DepartmentTaskEnvelope, TaskStatus
 from akhand_arth.department_task_store import SqliteDepartmentTaskStore
 
-
 NOW = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
 
 
