@@ -108,9 +108,18 @@ def test_full_paper_trade_survives_restart(start, clock):
     assert made["proposal"]["estimated_loss"] <= made["max_planned_loss"] == 10_000
     assert quote(client, clock).status_code == 200
     assert decide(client, made).json()["state"] == "open"
+    submitted = client.get("/v1/reconciliation/orders/p1")
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "acknowledged"
     clock.now += timedelta(seconds=1)
     quote(client, clock)
+    filled = client.get("/v1/reconciliation/orders/p1")
+    assert filled.status_code == 200
+    assert filled.json()["status"] == "filled"
     again = start()
+    recovered = again.get("/v1/reconciliation/orders/p1")
+    assert recovered.status_code == 200
+    assert recovered.json()["status"] == "filled"
     position = again.get("/v1/paper/state").json()["positions"][0]
     assert position["units"] == made["units"] and position["stop"] == 95
     assert again.post("/v1/paper/positions/p1/close", json={}).status_code == 409  # no quote yet
