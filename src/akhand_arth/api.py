@@ -21,6 +21,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field
 
 from .agents import initial_cohort
+from .broker_reconciliation import BrokerOrderEvent, BrokerOrderRecord
+from .broker_reconciliation_store import SqliteBrokerReconciliationStore
 from .audit import AuditLog
 from .contracts import (
     ApprovalDecision,
@@ -196,6 +198,7 @@ def create_app(
     lock = Lock()  # FastAPI runs these handlers in threads; the broker is single-threaded
     proposals: dict[str, TradeProposal] = {}
     preview_ledger = SqliteOrderPreviewStore(folder / "order_previews.db")
+    reconciliation_store = SqliteBrokerReconciliationStore(folder / "broker_reconciliation.db")
     quotes: dict[str, QuoteEvent] = {}
     age = timedelta(seconds=settings.quote_max_age_seconds)
 
@@ -633,6 +636,54 @@ def create_app(
                 "execution_performed": False,
                 "execution_mode": "preview_only",
             }
+
+    @app.post("/v1/reconciliation/orders", dependencies=secure)
+    def register_reconciliation_order(body: BrokerOrderRecord) -> dict[str, Any]:
+        """Register an expected order for later broker-observation reconciliation only."""
+        try:
+            reconciliation_store.register(body)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        broker.audit.record(
+            "reconciliation_order_registered",
+            body.client_order_id,
+            settings.owner,
+            requested_units=body.requested_units,
+            broker_order_id=body.broker_order_id,
+        )
+        return {"registered": True, "client_order_id": body.client_order_id}
+
+    @app.post("/v1/reconciliation/orders/{client_order_id}/events", dependencies=secure)
+    def ingest_reconciliation_event(
+        client_order_id: str, body: BrokerOrderEvent
+    ) -> dict[str, Any]:
+        """Ingest a broker observation; this endpoint never sends broker commands."""
+        try:
+            result = reconciliation_store.apply(client_order_id, body)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        broker.audit.record(
+            "reconciliation_event_processed",
+            client_order_id,
+            settings.owner,
+            event_id=body.event_id,
+            accepted=result.accepted,
+            duplicate=result.duplicate,
+            requires_kill_switch=result.requires_kill_switch,
+            reason=result.reason,
+            status=result.record.status.value,
+            cumulative_filled_units=result.record.cumulative_filled_units,
+        )
+        return result.model_dump(mode="json")
+
+    @app.get("/v1/reconciliation/orders/{client_order_id}", dependencies=secure)
+    def get_reconciliation_order(client_order_id: str) -> dict[str, Any]:
+        record = reconciliation_store.get(client_order_id)
+        if record is None:
+            raise HTTPException(404, "reconciliation order not found")
+        return record.model_dump(mode="json")
 
     @app.post("/v1/live/readiness", dependencies=secure)
     def live_readiness(body: LiveReadinessEvidence) -> Any:
