@@ -1,6 +1,6 @@
 """Versioned governance manifest for registered specialist roles.
 
-Legacy catalogue entries are migrated into explicitly marked, disabled manifests.
+Legacy catalogue entries are migrated into enabled, on-demand manifests; enablement does not claim runtime deployment.
 Migration defaults are metadata placeholders, never runtime permissions or activation.
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ class AgentManifest(BaseModel):
         "definition_only", "synthetic_tested", "integration_tested", "operational"
     ]
     activation: Literal["on_demand"]
-    enabled: Literal[False]
+    enabled: Literal[True]
     permissions: dict[str, bool]
     requires_evidence: Literal[True]
     requires_independent_review: Literal[True]
@@ -54,7 +54,7 @@ class AgentManifest(BaseModel):
 def migrate_legacy_role(item: dict[str, object]) -> AgentManifest:
     """Convert a legacy role to a safe, visibly incomplete v1 manifest.
 
-    No role is enabled. Zero external spend is permitted until an owner configures
+    Roles are enabled in the catalogue, but runtime deployment and provider credentials remain separate. Zero external spend is permitted until an owner configures
     a budget. Generic test markers and unassigned prompt versions are deliberate
     migration warnings, not claims that role-specific tests exist.
     """
@@ -62,8 +62,8 @@ def migrate_legacy_role(item: dict[str, object]) -> AgentManifest:
     missing = [key for key in required if key not in item]
     if missing:
         raise ValueError(f"legacy role missing required fields: {', '.join(missing)}")
-    if item["enabled"] is not False:
-        raise ValueError(f"{item['id']} must remain disabled during migration")
+    if item["enabled"] is not True:
+        raise ValueError(f"{item['id']} must be enabled in the catalogue")
     permissions = item["permissions"]
     if not isinstance(permissions, dict):
         raise ValueError(f"{item['id']} permissions must be an object")
@@ -88,7 +88,7 @@ def migrate_legacy_role(item: dict[str, object]) -> AgentManifest:
         model_prompt_version="UNASSIGNED",
         evidence_status="definition_only",
         activation="on_demand",
-        enabled=False,
+        enabled=True,
         permissions={str(k): v is True for k, v in permissions.items()},
         requires_evidence=True,
         requires_independent_review=True,
