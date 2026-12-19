@@ -57,14 +57,19 @@ class DepartmentRouter:
     ) -> DepartmentDispatch | None:
         """Claim one durable task, route it, and persist its advisory result."""
         current = now or datetime.now(UTC)
-        envelope = store.claim_next(now=current, lease_seconds=lease_seconds)
-        if envelope is None:
+        lease = store.claim_next(now=current, lease_seconds=lease_seconds)
+        if lease is None:
             return None
+        envelope = lease.envelope
         try:
             result = self._dispatch(
                 envelope, now=current, required_status=TaskStatus.RUNNING
             )
-            store.complete(envelope.task_id, result.model_dump(mode="json"))
+            store.complete(
+                envelope.task_id,
+                result.model_dump(mode="json"),
+                lease_token=lease.lease_token,
+            )
             return result
         except Exception as exc:
             store.fail(
@@ -72,6 +77,7 @@ class DepartmentRouter:
                 f"{type(exc).__name__}: {exc}",
                 retry=True,
                 max_attempts=max_attempts,
+                lease_token=lease.lease_token,
             )
             raise
 
