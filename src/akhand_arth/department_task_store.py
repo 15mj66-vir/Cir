@@ -66,6 +66,17 @@ class SqliteDepartmentTaskStore:
             "CREATE INDEX IF NOT EXISTS idx_department_tasks_ready "
             "ON department_tasks(status, lease_until, created_at)"
         )
+        self._db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS department_worker_heartbeats (
+                worker_id TEXT PRIMARY KEY,
+                department_ids_json TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('running','stopped','degraded')),
+                last_heartbeat_at TEXT NOT NULL,
+                last_error TEXT
+            )
+            """
+        )
 
     @staticmethod
     def _iso(value: datetime) -> str:
@@ -337,6 +348,64 @@ class SqliteDepartmentTaskStore:
         else:
             item.pop("result_json")
         return item
+
+    @_serialized
+    def record_worker_heartbeat(
+        self,
+        worker_id: str,
+        department_ids: frozenset[str],
+        *,
+        status: str = "running",
+        last_error: str | None = None,
+        now: datetime | None = None,
+    ) -> None:
+        """Persist a worker's current liveness and the departments it can serve."""
+        if not worker_id.strip():
+            raise ValueError("worker_id must be non-empty")
+        if not department_ids or any(not item.strip() for item in department_ids):
+            raise ValueError("department_ids must contain non-empty identifiers")
+        if status not in {"running", "stopped", "degraded"}:
+            raise ValueError("invalid worker heartbeat status")
+        self._db.execute(
+            """
+            INSERT INTO department_worker_heartbeats (
+                worker_id, department_ids_json, status, last_heartbeat_at, last_error
+            ) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(worker_id) DO UPDATE SET
+                department_ids_json = excluded.department_ids_json,
+                status = excluded.status,
+                last_heartbeat_at = excluded.last_heartbeat_at,
+                last_error = excluded.last_error
+            """,
+            (
+                worker_id,
+                self._json(sorted(department_ids)),
+                status,
+                self._iso(now or datetime.now(UTC)),
+                last_error[:2000] if last_error else None,
+            ),
+        )
+
+    @_serialized
+    def get_worker_heartbeats(self) -> list[dict[str, Any]]:
+        """Return persisted worker liveness snapshots, newest first."""
+        rows = self._db.execute(
+            """
+            SELECT worker_id, department_ids_json, status, last_heartbeat_at, last_error
+            FROM department_worker_heartbeats
+            ORDER BY last_heartbeat_at DESC, worker_id
+            """
+        ).fetchall()
+        return [
+            {
+                "worker_id": worker_id,
+                "department_ids": self._load_json(department_ids),
+                "status": status,
+                "last_heartbeat_at": last_heartbeat_at,
+                "last_error": last_error,
+            }
+            for worker_id, department_ids, status, last_heartbeat_at, last_error in rows
+        ]
 
     @_serialized
     def close(self) -> None:
