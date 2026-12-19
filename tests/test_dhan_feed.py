@@ -119,3 +119,9 @@ def test_missing_or_one_sided_depth_fails_closed():
 def test_invalid_segment_or_venue_mapping_is_rejected():
     with pytest.raises(ValueError, match="unsupported or mismatched"):
         DhanInstrumentRef("49081", "MCX_COMM", Venue.NSE)
+
+
+
+def test_dhan_feed_rejects_naive_since_timestamp():
+    with pytest.raises(DhanFeedError, match="timezone-aware"):
+        list(feed().events("NIFTY-DEC-FUT", datetime(2026, 12, 20, 9, 15)))
