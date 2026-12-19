@@ -13,9 +13,9 @@ import hmac
 import json
 import re
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Callable
 
 
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
