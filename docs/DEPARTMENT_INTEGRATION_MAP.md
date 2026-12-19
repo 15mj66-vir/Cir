@@ -137,3 +137,26 @@ data-entitled, test-validated, or production-ready.
 The API explicitly registers only `core-research`. Other 19 departments remain
 intake-enabled but unimplemented and unclaimed by the worker. A task for an
 unimplemented department remains queued; it is not marked as failed or running.
+
+
+## Market Intelligence domain contract (first specialist boundary)
+
+The `market_intelligence_domain` module defines strict, immutable request and
+assessment contracts for timestamped completed OHLCV bars, market breadth,
+sector relative strength, benchmark return, venue, timeframe, and event-risk
+context. It validates timezone-aware observation times, strictly increasing bar
+timestamps, bars not later than the observation, and the minimum 21-bar window
+required by the current 20-period regime/efficiency calculation.
+
+The deterministic `assess_market` function returns regime, advisory stance,
+efficiency ratio, breadth ratio, top sector leaders, confidence, evidence, and
+warnings. Stale bars force an abstention and zero confidence; event risk is
+explicitly surfaced and discounts confidence. It is a research-only contract:
+unknown fields (including broker/order payloads) are rejected and the result
+cannot approve or submit an order.
+
+Dedicated tests cover bullish/bearish regimes, breadth, sector ranking, stale
+data, timestamp order, naive/future timestamps, minimum history, event risk,
+and strict unknown-field rejection. This domain module is not yet registered
+as a separately deployed Market Intelligence department worker; registration
+remains gated on CI and runtime integration.
