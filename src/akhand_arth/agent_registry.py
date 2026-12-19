@@ -1,0 +1,84 @@
+"""Agent definitions: the 500-role catalogue and the small cohort that really runs."""
+from __future__ import annotations
+
+import json
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from .contracts import AgentFinding, AgentTask
+
+FORBIDDEN = ("risk_override", "broker_order", "live_execution")
+
+
+@dataclass(frozen=True)
+class AgentDefinition:
+    agent_id: str
+    role: str
+    specialty: str
+    enabled: bool = True
+    department: str = ""
+
+
+class SpecialistAgent(Protocol):
+    definition: AgentDefinition
+
+    def analyze(self, task: AgentTask) -> AgentFinding: ...
+
+
+class AgentRegistry:
+    def __init__(self) -> None:
+        self._agents: dict[str, AgentDefinition] = {}
+
+    def register(self, definition: AgentDefinition) -> None:
+        if definition.agent_id in self._agents:
+            raise ValueError(f"duplicate agent id: {definition.agent_id}")
+        self._agents[definition.agent_id] = definition
+
+    def get(self, agent_id: str) -> AgentDefinition:
+        return self._agents[agent_id]
+
+    def list_all(self) -> list[AgentDefinition]:
+        return list(self._agents.values())
+
+    def list_enabled(self) -> list[AgentDefinition]:
+        return [agent for agent in self._agents.values() if agent.enabled]
+
+    def cohort(self, department: str, limit: int = 5) -> list[AgentDefinition]:
+        """A bounded selection of roles; it does not enable them."""
+        if not 1 <= limit <= 25:
+            raise ValueError("cohort limit must be between 1 and 25")
+        return [a for a in self._agents.values() if a.department == department][:limit]
+
+
+def build_initial_registry() -> AgentRegistry:
+    """The three roles that have working code in `agents.py`."""
+    registry = AgentRegistry()
+    for agent_id, role, specialty in (
+        ("market-intelligence", "Market Intelligence Analyst", "regime, trend, breadth"),
+        ("microstructure", "Market Microstructure Analyst", "trades, quotes, depth and liquidity"),
+        ("risk-review", "Independent Risk Reviewer", "risk, costs and invalidation"),
+    ):
+        registry.register(AgentDefinition(agent_id, role, specialty))
+    return registry
+
+
+def load_catalogue(path: str | Path, agents: int = 500, per_department: int = 25) -> AgentRegistry:
+    """Load role definitions. All stay disabled: a role is not a working agent."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if len(data) != agents:
+        raise ValueError(f"expected {agents} roles, found {len(data)}")
+    registry = AgentRegistry()
+    for item in data:
+        if item["enabled"] is not False:
+            raise ValueError(f"{item['id']} must be disabled in the catalogue")
+        if any(item["permissions"].get(p) is not False for p in FORBIDDEN):
+            raise ValueError(f"{item['id']} has prohibited or unstated permissions")
+        registry.register(
+            AgentDefinition(item["id"], item["name"], item["role"], False, item["department"])
+        )
+    sizes = Counter(a.department for a in registry.list_all())
+    if set(sizes.values()) != {per_department}:
+        raise ValueError("departments are not the expected size")
+    return registry

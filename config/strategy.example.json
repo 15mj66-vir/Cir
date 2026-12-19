@@ -1,0 +1,13 @@
+{
+  "name": "20-bar breakout with volume",
+  "version": "1",
+  "atr_mult": 2.0,
+  "long": [
+    {"left": {"field": "close"}, "op": ">", "right": {"field": "high", "agg": "max", "length": 20, "offset": 1}},
+    {"left": {"field": "volume"}, "op": ">", "right": {"field": "volume", "agg": "mean", "length": 20, "offset": 1, "multiply": 1.5}}
+  ],
+  "short": [
+    {"left": {"field": "close"}, "op": "<", "right": {"field": "low", "agg": "min", "length": 20, "offset": 1}},
+    {"left": {"field": "volume"}, "op": ">", "right": {"field": "volume", "agg": "mean", "length": 20, "offset": 1, "multiply": 1.5}}
+  ]
+}

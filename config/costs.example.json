@@ -1,0 +1,10 @@
+{
+  "source": "EXAMPLE ONLY - replace every rate with your broker's current charges",
+  "as_of": "2026-12-19",
+  "brokerage_per_order": 20,
+  "buy_tax_rate": 0.0001,
+  "sell_tax_rate": 0.0005,
+  "exchange_rate": 0.00005,
+  "gst_rate": 0.18,
+  "slippage_rate": 0.0005
+}
