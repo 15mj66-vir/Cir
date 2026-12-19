@@ -7,7 +7,7 @@ for further human-reviewed research.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from .contracts import RiskDecision, RiskRequest
@@ -42,7 +42,6 @@ def evaluate_market_pipeline(
     now: datetime,
     bars: list[Bar],
     risk_request: RiskRequest,
-    max_age: timedelta = timedelta(seconds=5),
 ) -> MarketPipelineResult:
     """Validate a routed event window before computing advisory features/risk.
 
