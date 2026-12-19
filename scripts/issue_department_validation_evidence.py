@@ -40,7 +40,7 @@ def main() -> int:
         "key_id": key_id,
     }
     signed = sign_validation_evidence(claims, private_key=private_key)
-    output.write_text(json.dumps([signed], sort_keys=True, indent=2) + "\\n", encoding="utf-8")
+    output.write_text(json.dumps([signed], sort_keys=True, indent=2) + "\n", encoding="utf-8")
     print(f"Issued revision-bound validation evidence for {revision}.")
     return 0
 
