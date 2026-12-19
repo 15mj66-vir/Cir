@@ -77,6 +77,8 @@ class InMemoryEventBus:
         self._lock = threading.RLock()
         self._subscribers: dict[str, list[tuple[str, Subscriber]]] = defaultdict(list)
         self._seen: dict[str, str] = {}
+        self._delivered: dict[str, set[str]] = {}
+        self._inflight: dict[str, set[str]] = {}
         self._order: deque[str] = deque()
 
     def subscribe(self, event_type: str, subscriber_id: str, callback: Subscriber) -> None:
@@ -94,28 +96,48 @@ class InMemoryEventBus:
             raise ValueError("expired event rejected")
         with self._lock:
             previous = self._seen.get(event.event_id)
-            if previous is not None:
-                if previous != event.fingerprint:
-                    raise ValueError("event ID reused with different content")
-                return DispatchResult(event.event_id, (), (), duplicate=True)
-            targets = tuple(self._subscribers.get(event.event_type, ()))
-            self._seen[event.event_id] = event.fingerprint
-            self._order.append(event.event_id)
-            while len(self._order) > self._max_events:
-                expired_id = self._order.popleft()
-                self._seen.pop(expired_id, None)
+            duplicate = previous is not None
+            if duplicate and previous != event.fingerprint:
+                raise ValueError("event ID reused with different content")
+            if not duplicate:
+                self._seen[event.event_id] = event.fingerprint
+                self._delivered[event.event_id] = set()
+                self._inflight[event.event_id] = set()
+                self._order.append(event.event_id)
+                while len(self._order) > self._max_events:
+                    expired_id = self._order.popleft()
+                    self._seen.pop(expired_id, None)
+                    self._delivered.pop(expired_id, None)
+                    self._inflight.pop(expired_id, None)
+
+            completed = self._delivered[event.event_id]
+            in_flight = self._inflight[event.event_id]
+            targets = tuple(
+                (subscriber_id, callback)
+                for subscriber_id, callback in self._subscribers.get(event.event_type, ())
+                if subscriber_id not in completed and subscriber_id not in in_flight
+            )
+            in_flight.update(subscriber_id for subscriber_id, _ in targets)
 
         delivered: list[str] = []
         failures: list[DeliveryFailure] = []
         for subscriber_id, callback in targets:
             try:
                 callback(event)
-                delivered.append(subscriber_id)
             except Exception as exc:
                 failures.append(
                     DeliveryFailure(subscriber_id, f"{type(exc).__name__}: {exc}")
                 )
-        return DispatchResult(event.event_id, tuple(delivered), tuple(failures))
+            else:
+                delivered.append(subscriber_id)
+            finally:
+                with self._lock:
+                    self._inflight[event.event_id].discard(subscriber_id)
+                    if subscriber_id in delivered:
+                        self._delivered[event.event_id].add(subscriber_id)
+        return DispatchResult(
+            event.event_id, tuple(delivered), tuple(failures), duplicate=duplicate
+        )
 
     def retained_event_ids(self) -> tuple[str, ...]:
         """Return the bounded idempotency window, oldest first."""
