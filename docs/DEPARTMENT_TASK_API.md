@@ -4,7 +4,7 @@ This API exposes the bounded, advisory-only department task workflow over the ex
 
 ## Enabled department
 
-All 20 departments are defined in `department_registry.py`, with a stable ID, accountable owner, input/output data scopes, dependencies and capability permissions. Only `core-research` (the Central Super Brain research gateway) is enabled in this build. It runs the existing deterministic initial specialist cohort (market intelligence, microstructure and risk review). The other 19 departments remain disabled; 500 catalogue roles are not 500 running workers.
+All 20 departments are defined in `department_registry.py`, with a stable ID, accountable owner, input/output data scopes, dependencies and capability permissions. All 20 departments are enabled in the master registry for task intake and build coordination. Five orchestrators are registered in the API (`core-research`, `market-intelligence`, `technical-analysis`, `fundamental-analysis` and `quantitative-research`); however, the queue worker identity is deliberately restricted to `core-research`. Registration is not the same as an independently deployed, continuously running specialist service. The 500 catalogue roles are not 500 running workers.
 
 ## Authentication
 
@@ -78,7 +78,7 @@ Both fields are optional and bounded by server-side validation. This is a synchr
 ## Safety and operating limits
 
 - Task submission and dispatch are authenticated.
-- Only `core-research` is enabled; no arbitrary department routing. The router and API enforce registry permissions and fail closed for disabled departments.
+- All 20 departments are enabled for task intake, but queue dispatch is least-privilege and currently limited to `core-research`. Tasks outside the worker's assigned departments remain queued. The router and API enforce registry permissions and fail closed for unauthorized departments.
 - Department capability manifests cannot grant live broker order placement/modification/cancellation, live execution, trade approval, risk override or kill-switch disable permissions.
 - Agent findings are advisory only. This endpoint cannot create proposals, approve trades, place broker orders or bypass the paper risk gate.
 - SQLite persists tasks in `department_tasks.db` beside the existing paper database; access is serialized across FastAPI worker threads.
@@ -112,16 +112,16 @@ The 20 stable department IDs are:
 19. `audit-self-correction`
 20. `security-governance`
 
-Every manifest includes an accountable owner identifier, declared input scopes, declared output scopes, dependencies and a bounded capability set. At this milestone, input/output scopes are registry metadata for review and future adapter enforcement; they are not yet bound to authenticated data-provider principals. Default task capabilities are submit/read/dispatch/advisory-finding only. The default registry enables only `core-research`; tests may construct an isolated registry to exercise another department without changing production defaults. Explicitly forbidden capabilities include live broker order actions, live execution, trade approval, risk override and disabling the kill switch. Registry membership is not deployment or operational readiness.
+Every manifest includes an accountable owner identifier, declared input scopes, declared output scopes, dependencies and a bounded capability set. At this milestone, input/output scopes are registry metadata for review and future adapter enforcement; they are not yet bound to authenticated data-provider principals. Default task capabilities are submit/read/dispatch/advisory-finding only. All 20 departments are enabled in the default registry for task intake/build coordination; tests may construct isolated registries to exercise other permission combinations. Explicitly forbidden capabilities include live broker order actions, live execution, trade approval, risk override and disabling the kill switch. Registry membership is not deployment or operational readiness.
 
 
 ## Workload identity and access-control milestone
 
 The API now calls a separate authorization policy for three internal workload identities:
 
-- `department-api`: submit and read tasks for `core-research` only.
+- `department-api`: submit and read tasks across the enabled department catalogue.
 - `department-worker`: dispatch tasks for `core-research` only.
-- `department-auditor`: read task status for `core-research` only.
+- `department-auditor`: read task status across the enabled department catalogue.
 
 The policy checks principal activity, department assignment, registry enabled state and exact scope. A principal cannot gain access merely because a department is present in the catalogue. Forbidden live broker, trade approval, risk override and kill-switch bypass scopes are rejected at principal-manifest construction.
 
