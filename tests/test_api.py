@@ -177,3 +177,12 @@ def test_missing_market_data_does_not_consume_yes_proposal(client, clock):
     assert retried.status_code == 200
     assert retried.json()["state"] == "open"
     assert len(client.get("/v1/paper/state").json()["orders"]) == 1
+
+
+def test_expired_pending_proposal_is_consumed_and_cannot_be_retried(client, clock):
+    made = propose(client, "expired-pending").json()
+    clock.now += timedelta(minutes=6)
+    expired = decide(client, made)
+    assert expired.status_code == 404
+    assert "expired" in expired.json()["detail"]
+    assert decide(client, made).status_code == 404
