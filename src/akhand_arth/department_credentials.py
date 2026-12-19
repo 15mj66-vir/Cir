@@ -120,7 +120,10 @@ class WorkloadCredentialManager:
     ) -> None:
         if not audience.strip():
             raise ValueError("credential audience is required")
-        if max_lifetime <= datetime.timedelta(0) or max_lifetime > datetime.timedelta(hours=1):
+        if (
+            max_lifetime <= datetime.timedelta(0)
+            or max_lifetime > datetime.timedelta(hours=1)
+        ):
             raise ValueError("credential lifetime must be positive and at most one hour")
         if active_key_id not in keys:
             raise ValueError("active credential key is missing")
@@ -139,7 +142,10 @@ class WorkloadCredentialManager:
         self._max_lifetime = max_lifetime
 
     def issue(
-        self, principal_id: str, *, lifetime: datetime.timedelta = datetime.timedelta(minutes=5)
+        self,
+        principal_id: str,
+        *,
+        lifetime: datetime.timedelta = datetime.timedelta(minutes=5),
     ) -> str:
         """Issue a compact signed credential for a known principal ID."""
         if not principal_id.strip():
@@ -186,7 +192,9 @@ class WorkloadCredentialManager:
             if secret is None:
                 raise ValueError("credential key is retired or unknown")
             signing_input = f"{header_part}.{claims_part}"
-            expected = hmac.new(secret, signing_input.encode("ascii"), hashlib.sha256).digest()
+            expected = hmac.new(
+                secret, signing_input.encode("ascii"), hashlib.sha256
+            ).digest()
             if not hmac.compare_digest(signature, expected):
                 raise ValueError("credential signature mismatch")
             if claims.get("v") != _TOKEN_VERSION or claims.get("aud") != self._audience:
@@ -240,7 +248,11 @@ class WorkloadCredentialManager:
 
     def rotate(self, key_id: str, secret: bytes, *, make_active: bool = True) -> None:
         """Add a new key; old keys remain valid until explicitly retired."""
-        if not key_id.strip() or not isinstance(secret, bytes) or len(secret) < _MIN_KEY_BYTES:
+        if (
+            not key_id.strip()
+            or not isinstance(secret, bytes)
+            or len(secret) < _MIN_KEY_BYTES
+        ):
             raise ValueError("rotation key needs a non-empty ID and at least 32 secret bytes")
         if key_id in self._keys:
             raise ValueError("key ID already exists; use a new versioned key ID")
