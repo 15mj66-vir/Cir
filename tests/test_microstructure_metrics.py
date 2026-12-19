@@ -18,7 +18,6 @@ from akhand_arth.microstructure_metrics import (
     trade_intensity,
 )
 
-
 NOW = datetime(2026, 12, 19, 9, 15, tzinfo=UTC)
 
 
