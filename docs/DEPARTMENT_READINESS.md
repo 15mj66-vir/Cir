@@ -80,8 +80,9 @@ retired keys, wrong audiences, expired/future credentials, and revoked IDs.
 
 Key rotation is staged: add a new versioned key and make it active, allow old
 credentials to expire or revoke them, then retire the old key. Revocation state
-can be shared through the injected revocation-ID set; production must back this
-with a durable, access-controlled store. Keys must be at least 256 bits and
+can use the included `SqliteCredentialRevocationStore`, which survives process
+restarts on a shared host, or an injected durable revocation ledger. SQLite WAL
+is a single-host ledger, not a multi-host distributed revocation service. Keys must be at least 256 bits and
 must be loaded from a secret manager or protected environment, never committed
 to the repository or shipped to a browser.
 
