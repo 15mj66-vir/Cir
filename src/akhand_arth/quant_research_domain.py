@@ -64,7 +64,9 @@ def _correlation(left: list[float], right: list[float]) -> float | None:
     left_ss = sum(value * value for value in left_dev)
     right_ss = sum(value * value for value in right_dev)
     denominator = sqrt(left_ss * right_ss)
-    return sum(a * b for a, b in zip(left_dev, right_dev, strict=True)) / denominator if denominator else None
+    if denominator == 0:
+        return None
+    return sum(a * b for a, b in zip(left_dev, right_dev, strict=True)) / denominator
 
 
 def assess_quant_research(request: QuantResearchRequest) -> QuantResearchAssessment:
@@ -122,9 +124,13 @@ def assess_quant_research(request: QuantResearchRequest) -> QuantResearchAssessm
                 average - per_period_rf - beta * (benchmark_mean - per_period_rf)
             ) * request.periods_per_year * 100
         else:
-            warnings.append("benchmark beta and alpha unavailable because benchmark variance is zero")
+            warnings.append(
+                "benchmark beta and alpha unavailable because benchmark variance is zero"
+            )
         if correlation is None:
-            warnings.append("benchmark correlation unavailable because one return series is constant")
+            warnings.append(
+                "benchmark correlation unavailable because one return series is constant"
+            )
 
     return QuantResearchAssessment(
         instrument_id=request.instrument_id,
@@ -143,8 +149,10 @@ def assess_quant_research(request: QuantResearchRequest) -> QuantResearchAssessm
         warnings=warnings,
         methodology=[
             "Simple close-to-close returns; no dividends, taxes, slippage or financing.",
-            "Sample standard deviation and covariance; annualization uses caller-supplied periods_per_year.",
-            "Maximum drawdown is calculated on the supplied price path without external cash flows.",
-            "Benchmark regression uses aligned observations and a zero-intercept beta covariance estimator.",
+            "Sample standard deviation and covariance; annualization uses caller-supplied "
+            "periods_per_year.",
+            "Maximum drawdown uses the supplied price path without external cash flows.",
+            "Benchmark regression uses aligned observations and a zero-intercept beta "
+            "covariance estimator.",
         ],
     )
