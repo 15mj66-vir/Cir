@@ -230,6 +230,19 @@ def test_department_task_api_rejects_unregistered_department(client, clock):
     response = client.post("/v1/departments/tasks", json=body)
     assert response.status_code == 422
 
+def test_enabled_non_operational_department_task_stays_queued(client, clock):
+    body = department_task(clock, department_id="options-intelligence", task_id="options-001")
+    accepted = client.post("/v1/departments/tasks", json=body)
+    assert accepted.status_code == 200
+    assert accepted.json()["accepted"] is True
+
+    dispatched = client.post("/v1/departments/dispatch-next", json={})
+    assert dispatched.status_code == 200
+    assert dispatched.json() == {"state": "idle"}
+    status = client.get("/v1/departments/tasks/options-001")
+    assert status.status_code == 200
+    assert status.json()["status"] == "queued"
+
 
 def test_department_task_api_dispatches_only_advisory_findings(client, clock):
     body = department_task(clock)
