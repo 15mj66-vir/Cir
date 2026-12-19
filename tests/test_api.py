@@ -204,7 +204,8 @@ def test_department_readiness_uses_shared_worker_heartbeat(tmp_path, costs, cloc
     report = client.get("/v1/departments/readiness").json()
     core = next(row for row in report["departments"] if row["department_id"] == "core-research")
     assert core["runtime_health"] == "healthy"
-    # Health alone is insufficient: data access scopes remain unverified.
+    assert core["tests_passed"] is False
+    # Health alone is insufficient: data access scopes and validation evidence remain unverified.
     assert core["status"] == "permissions_pending"
     store.close()
 
@@ -222,6 +223,7 @@ def test_department_readiness_reports_all_enabled_departments_without_fake_healt
     assert departments["core-research"]["status"] == "permissions_pending"
     assert departments["core-research"]["orchestrator_registered"] is True
     assert departments["core-research"]["runtime_health"] == "unknown"
+    assert departments["core-research"]["tests_passed"] is False
     assert sum(row["status"] == "implementation_pending" for row in departments.values()) == 19
 
 
