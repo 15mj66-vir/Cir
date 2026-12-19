@@ -71,6 +71,33 @@ def test_event_bus_isolates_subscriber_failure():
     assert len(received) == 1
 
 
+
+def test_event_bus_retries_failed_subscriber_without_redelivering_successes():
+    bus = InMemoryEventBus()
+    attempts = {"flaky": 0}
+    delivered = []
+
+    def flaky(_):
+        attempts["flaky"] += 1
+        if attempts["flaky"] == 1:
+            raise RuntimeError("temporary outage")
+
+    bus.subscribe("market.feature.ready", "flaky", flaky)
+    bus.subscribe("market.feature.ready", "stable", delivered.append)
+
+    first = bus.publish(make_event())
+    second = bus.publish(make_event())
+
+    assert first.duplicate is False
+    assert first.failures[0].subscriber == "flaky"
+    assert first.delivered_to == ("stable",)
+    assert second.duplicate is True
+    assert second.delivered_to == ("flaky",)
+    assert second.failures == ()
+    assert attempts["flaky"] == 2
+    assert len(delivered) == 1
+
+
 def test_event_bus_rejects_expired_and_invalid_lifetime_events():
     bus = InMemoryEventBus()
     now = utc_now()
