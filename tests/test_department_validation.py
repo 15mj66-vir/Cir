@@ -24,7 +24,7 @@ def claims(**changes):
     value = {
         "department_id": "core-research",
         "implementation_revision": REVISION,
-        "test_suite_id": "department-validation-v1",
+        "test_suite_id": "python-ci-3.11-3.13-crewai",
         "result": "passed",
         "issued_at": (NOW - timedelta(minutes=2)).isoformat(),
         "expires_at": (NOW + timedelta(hours=1)).isoformat(),
@@ -45,6 +45,7 @@ def test_accepts_signed_current_revision_pass():
     item = verifier().verify(sign_validation_evidence(claims(), private_key=PRIVATE))
     assert item.department_id == "core-research"
     assert item.implementation_revision == REVISION
+    assert item.test_suite_id == "python-ci-3.11-3.13-crewai"
 
 
 @pytest.mark.parametrize(
@@ -53,6 +54,7 @@ def test_accepts_signed_current_revision_pass():
         {"implementation_revision": "b" * 40},
         {"result": "failed"},
         {"test_suite_id": ""},
+        {"test_suite_id": "another-departments-suite"},
         {"expires_at": (NOW - timedelta(seconds=1)).isoformat()},
         {"issued_at": (NOW + timedelta(seconds=1)).isoformat()},
         {"issued_at": (NOW - timedelta(hours=25)).isoformat()},
