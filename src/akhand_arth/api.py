@@ -166,6 +166,8 @@ def create_app(
 
     @app.post("/v1/departments/tasks", dependencies=secure)
     def enqueue_department_task(body: DepartmentTaskEnvelope) -> dict[str, Any]:
+        if body.expires_at <= clock():
+            raise HTTPException(422, "department task is already expired")
         if body.department_id != "core-research":
             raise HTTPException(422, "department is not enabled in this API build")
         try:
@@ -191,7 +193,6 @@ def create_app(
     def dispatch_department_task(body: DepartmentDispatchIn) -> dict[str, Any]:
         result = department_router.dispatch_next(
             task_store,
-            now=clock(),
             lease_seconds=body.lease_seconds,
             max_attempts=body.max_attempts,
         )
