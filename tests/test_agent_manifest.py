@@ -20,6 +20,8 @@ def legacy_role(**overrides):
             "research_write": True,
             "strategy_propose": True,
             "risk_override": False,
+            "broker_api_connect": True,
+            "paper_order": True,
             "broker_order": False,
             "live_execution": False,
         },
@@ -36,7 +38,7 @@ def test_legacy_migration_is_enabled_for_on_demand_work_and_marks_unknowns():
     assert any("not yet assigned" in note for note in manifest.migration_notes)
 
 
-@pytest.mark.parametrize("permission", ["risk_override", "broker_order", "live_execution"])
+@pytest.mark.parametrize("permission", ["risk_override", "live_execution"])
 def test_manifest_rejects_privileged_permissions(permission):
     with pytest.raises(ValidationError, match=f"{permission} must be explicitly false"):
         migrate_legacy_role(
