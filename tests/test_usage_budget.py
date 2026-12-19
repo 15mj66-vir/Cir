@@ -1,14 +1,18 @@
-import decimal
-
 import pytest
 
 from akhand_arth.provider_gateway import ModelTask, ProviderError, ProviderName
 from akhand_arth.usage_budget import ModelPrice, UsageBudget
 
 
+def dec(value):
+    from decimal import Decimal
+
+    return Decimal(value)
+
+
 PRICE = ModelPrice(
-    input_usd_per_million=decimal.Decimal("1.00"),
-    output_usd_per_million=decimal.Decimal("2.00"),
+    input_usd_per_million=dec("1.00"),
+    output_usd_per_million=dec("2.00"),
 )
 
 
@@ -25,8 +29,8 @@ def task(*, max_output_tokens=100):
 def budget(*, total="1.00", provider="1.00"):
     return UsageBudget(
         prices={(ProviderName.OPENAI, "test-model"): PRICE},
-        daily_total_cap_usd=decimal.Decimal(total),
-        daily_provider_caps_usd={ProviderName.OPENAI: decimal.Decimal(provider)},
+        daily_total_cap_usd=dec(total),
+        daily_provider_caps_usd={ProviderName.OPENAI: dec(provider)},
     )
 
 
@@ -44,8 +48,8 @@ def test_reserve_and_settle_records_actual_cost():
         input_tokens=1000,
         output_tokens=500,
     )
-    assert charge.charged_usd == decimal.Decimal("0.002")
-    assert ledger.daily_spend() == decimal.Decimal("0.002")
+    assert charge.charged_usd == dec("0.002")
+    assert ledger.daily_spend() == dec("0.002")
     assert ledger.outstanding_reservations() == 0
 
 
@@ -140,4 +144,4 @@ def test_completed_call_records_actual_charge_even_if_estimate_was_low():
         output_tokens=1000,
     )
     assert charge.budget_exceeded is True
-    assert ledger.daily_spend() == decimal.Decimal("0.003")
+    assert ledger.daily_spend() == dec("0.003")
