@@ -143,3 +143,25 @@ def test_data_principal_cannot_access_disabled_department():
         access.authorize_input(
             "department-data-options", "options-intelligence", "options.chain"
         )
+
+
+
+def test_default_data_principals_are_limited_to_declared_department_outputs():
+    access = default_department_access_controller(DEFAULT_DEPARTMENT_REGISTRY)
+    access.authorize_output(
+        "department-data-order-flow-microstructure",
+        "order-flow-microstructure",
+        "microstructure.feature",
+    )
+    with pytest.raises(PermissionError, match="not declared"):
+        access.authorize_output(
+            "department-data-order-flow-microstructure",
+            "order-flow-microstructure",
+            "risk.decision",
+        )
+    with pytest.raises(PermissionError, match="not assigned"):
+        access.authorize_output(
+            "department-data-order-flow-microstructure",
+            "options-intelligence",
+            "options.greeks",
+        )
