@@ -32,35 +32,31 @@ def task():
     return ModelTask(task_id="t-1", purpose="research", user_prompt="Assess data quality")
 
 
-@pytest.mark.asyncio
-async def test_dispatch_returns_advisory_result():
+def test_dispatch_returns_advisory_result():
     gateway = ProviderGateway()
     gateway.register(FakeAdapter())
-    result = await gateway.dispatch(ProviderName.OPENAI, task())
+    result = asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
     assert result.advisory_only is True
     assert result.text.endswith("Assess data quality")
 
 
-@pytest.mark.asyncio
-async def test_unconfigured_provider_fails_closed():
+def test_unconfigured_provider_fails_closed():
     with pytest.raises(ProviderError, match="not configured"):
-        await ProviderGateway().dispatch(ProviderName.GEMINI, task())
+        asyncio.run(ProviderGateway().dispatch(ProviderName.GEMINI, task()))
 
 
-@pytest.mark.asyncio
-async def test_disabled_provider_fails_closed():
+def test_disabled_provider_fails_closed():
     gateway = ProviderGateway()
     gateway.register(FakeAdapter(), enabled=False)
     with pytest.raises(ProviderError, match="disabled"):
-        await gateway.dispatch(ProviderName.OPENAI, task())
+        asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
 
 
-@pytest.mark.asyncio
-async def test_provider_timeout_is_bounded():
+def test_provider_timeout_is_bounded():
     gateway = ProviderGateway()
     gateway.register(FakeAdapter(delay=0.05), timeout_seconds=0.001)
     with pytest.raises(ProviderError, match="timed out"):
-        await gateway.dispatch(ProviderName.OPENAI, task())
+        asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
 
 
 def test_health_does_not_claim_live_connectivity():
@@ -71,9 +67,8 @@ def test_health_does_not_claim_live_connectivity():
     assert "not verified" in status.detail
 
 
-@pytest.mark.asyncio
-async def test_provider_identity_mismatch_is_rejected():
+def test_provider_identity_mismatch_is_rejected():
     gateway = ProviderGateway()
     gateway.register(FakeAdapter(provider=ProviderName.GEMINI))
     with pytest.raises(ProviderError, match="identity/safety"):
-        await gateway.dispatch(ProviderName.OPENAI, task())
+        asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
