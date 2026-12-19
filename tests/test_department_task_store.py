@@ -169,7 +169,8 @@ def test_stale_worker_cannot_fail_reclaimed_task(tmp_path):
     assert store.fail(
         "task-001", "current failure", lease_token=second.lease_token, max_attempts=2,
         now=NOW + timedelta(seconds=6)
-    ) is TaskStatus.QUEUED
+    ) is TaskStatus.FAILED
+    assert store.get("task-001")["status"] == "failed"
     store.close()
 
 
