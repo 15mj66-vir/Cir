@@ -1,0 +1,105 @@
+"""Bridge Dhan WebSocket snapshots through data-quality gates into department events."""
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from typing import Protocol
+
+from .data_quality import check_events
+from .dhan_websocket import DhanFullPacket, DhanWebSocketClient, DhanWsInstrument
+from .event_bus import DispatchResult, EventEnvelope, InMemoryEventBus
+from .market_data import DepthSnapshot
+
+
+class DhanStreamClient(Protocol):
+    async def connect(self) -> None: ...
+
+    async def receive(
+        self, *, received_at: datetime | None = None
+    ) -> tuple[DhanWsInstrument, DhanFullPacket, DepthSnapshot]: ...
+
+    async def close(self) -> None: ...
+
+
+class DhanStreamPump:
+    """Quality-gated bridge; the in-memory bus is a prototype, not durable delivery."""
+
+    def __init__(
+        self,
+        client: DhanStreamClient,
+        bus: InMemoryEventBus,
+        *,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        max_age: timedelta = timedelta(seconds=5),
+        event_ttl: timedelta = timedelta(seconds=15),
+    ) -> None:
+        if max_age <= timedelta(0) or event_ttl <= timedelta(0):
+            raise ValueError("max_age and event_ttl must be positive")
+        self._client = client
+        self._bus = bus
+        self._clock = clock
+        self._max_age = max_age
+        self._event_ttl = event_ttl
+
+    async def pump_once(self) -> DispatchResult:
+        captured = self._clock()
+        instrument, packet, snapshot = await self._client.receive(received_at=captured)
+        now = self._clock()
+        quality = check_events(
+            [snapshot],
+            now,
+            self._max_age,
+            allow_provenance=frozenset({"vendor"}),
+        )
+        if not quality.eligible:
+            raise ValueError("Dhan snapshot rejected by data-quality gate: " + "; ".join(quality.reasons))
+
+        identity = hashlib.sha256(instrument.instrument_id.encode("utf-8")).hexdigest()[:24]
+        sequence = snapshot.metadata.sequence_id
+        event = EventEnvelope(
+            event_id=f"dhan:{identity}:{sequence}",
+            event_type="market.depth.snapshot.v1",
+            schema_version=1,
+            correlation_id=f"dhan:{identity}",
+            source_department="Data Engineering",
+            created_at=now,
+            expires_at=now + self._event_ttl,
+            payload={
+                "instrument_id": instrument.instrument_id,
+                "venue": instrument.venue.value,
+                "source_id": snapshot.metadata.source_id,
+                "sequence_id": sequence,
+                "captured_at": snapshot.metadata.received_at.isoformat(),
+                "last_price": packet.last_price,
+                "last_trade_time": packet.last_trade_time.isoformat(),
+                "volume": packet.volume,
+                "open_interest": packet.open_interest,
+                "oi_day_high": packet.oi_day_high,
+                "oi_day_low": packet.oi_day_low,
+                "open": packet.open_price,
+                "high": packet.high_price,
+                "low": packet.low_price,
+                "close": packet.close_price,
+                "depth": snapshot.model_dump(mode="json"),
+            },
+        )
+        return self._bus.publish(event)
+
+    async def run(self, *, max_messages: int | None = None) -> tuple[DispatchResult, ...]:
+        """Connect, pump until cancelled or bounded test batch ends, then always close."""
+        if max_messages is not None and max_messages < 1:
+            raise ValueError("max_messages must be positive when provided")
+        results: list[DispatchResult] = []
+        await self._client.connect()
+        try:
+            while max_messages is None or len(results) < max_messages:
+                results.append(await self.pump_once())
+        finally:
+            await self._client.close()
+        return tuple(results)
+
+
+def production_data_bus_warning() -> str:
+    """Expose the current delivery limitation as a machine-readable readiness warning."""
+    return "InMemoryEventBus is process-local; durable outbox and replay are not implemented."
