@@ -224,3 +224,285 @@ class UsageBudget:
     def outstanding_reservations(self) -> int:
         with self._lock:
             return len(self._reservations)
+
+
+class SQLiteUsageBudget(UsageBudget):
+    """Durable, cross-process usage ledger backed by SQLite transactions.
+
+    The database stores token counts and charges only; provider credentials are
+    never persisted. Use a local durable volume and regular backups in production.
+    """
+
+    def __init__(
+        self,
+        database_path: str,
+        *,
+        prices: dict[tuple[ProviderName, str], ModelPrice],
+        daily_total_cap_usd: Decimal,
+        daily_provider_caps_usd: dict[ProviderName, Decimal] | None = None,
+    ) -> None:
+        import sqlite3
+
+        if not database_path or database_path == ":memory:":
+            raise ValueError("SQLite usage budget requires a persistent database path")
+        super().__init__(
+            prices=prices,
+            daily_total_cap_usd=daily_total_cap_usd,
+            daily_provider_caps_usd=daily_provider_caps_usd,
+        )
+        self._database_path = database_path
+        with sqlite3.connect(self._database_path, timeout=30) as connection:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS usage_reservations (
+                    reservation_id TEXT PRIMARY KEY,
+                    provider TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    estimated_input_tokens INTEGER NOT NULL,
+                    reserved_usd TEXT NOT NULL,
+                    usage_date_utc TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS usage_charges (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    provider TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    input_tokens INTEGER NOT NULL,
+                    output_tokens INTEGER NOT NULL,
+                    estimated_usd TEXT NOT NULL,
+                    charged_usd TEXT NOT NULL,
+                    usage_date_utc TEXT NOT NULL,
+                    budget_exceeded INTEGER NOT NULL
+                )
+                """
+            )
+
+    def _connect(self):
+        import sqlite3
+
+        connection = sqlite3.connect(
+            self._database_path,
+            timeout=30,
+            isolation_level=None,
+        )
+        connection.execute("PRAGMA busy_timeout=30000")
+        return connection
+
+    def reserve(
+        self,
+        *,
+        reservation_id: str,
+        provider: ProviderName,
+        model: str,
+        task: ModelTask,
+    ) -> UsageReservation:
+        if not reservation_id.strip():
+            raise ValueError("reservation_id is required")
+        price = self._prices.get((provider, model))
+        if price is None:
+            raise ProviderError(f"no configured price for {provider.value}/{model}")
+        estimated_input = max(
+            1, (len(task.system_prompt) + len(task.user_prompt) + 3) // 4
+        )
+        reserve_cost = self._cost(price, estimated_input, task.max_output_tokens)
+        today = self._today()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            duplicate = connection.execute(
+                "SELECT 1 FROM usage_reservations WHERE reservation_id = ?",
+                (reservation_id,),
+            ).fetchone()
+            if duplicate:
+                connection.rollback()
+                raise ProviderError("duplicate usage reservation")
+            spent = connection.execute(
+                "SELECT COALESCE(SUM(CAST(charged_usd AS NUMERIC)), 0) "
+                "FROM usage_charges WHERE usage_date_utc = ?",
+                (today.isoformat(),),
+            ).fetchone()[0]
+            held = connection.execute(
+                "SELECT COALESCE(SUM(CAST(reserved_usd AS NUMERIC)), 0) "
+                "FROM usage_reservations WHERE usage_date_utc = ?",
+                (today.isoformat(),),
+            ).fetchone()[0]
+            provider_spent = connection.execute(
+                "SELECT COALESCE(SUM(CAST(charged_usd AS NUMERIC)), 0) "
+                "FROM usage_charges WHERE usage_date_utc = ? AND provider = ?",
+                (today.isoformat(), provider.value),
+            ).fetchone()[0]
+            provider_held = connection.execute(
+                "SELECT COALESCE(SUM(CAST(reserved_usd AS NUMERIC)), 0) "
+                "FROM usage_reservations WHERE usage_date_utc = ? AND provider = ?",
+                (today.isoformat(), provider.value),
+            ).fetchone()[0]
+            provider_cap = self._provider_caps.get(provider)
+            if Decimal(str(spent)) + Decimal(str(held)) + reserve_cost > self._total_cap:
+                connection.rollback()
+                raise ProviderError("daily total AI usage budget would be exceeded")
+            if (
+                provider_cap is not None
+                and Decimal(str(provider_spent))
+                + Decimal(str(provider_held))
+                + reserve_cost
+                > provider_cap
+            ):
+                connection.rollback()
+                raise ProviderError(
+                    f"daily provider budget would be exceeded: {provider.value}"
+                )
+            connection.execute(
+                """
+                INSERT INTO usage_reservations
+                (reservation_id, provider, model, estimated_input_tokens,
+                 reserved_usd, usage_date_utc)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    reservation_id,
+                    provider.value,
+                    model,
+                    estimated_input,
+                    str(reserve_cost),
+                    today.isoformat(),
+                ),
+            )
+            connection.commit()
+        return UsageReservation(
+            reservation_id=reservation_id,
+            provider=provider,
+            model=model,
+            estimated_input_tokens=estimated_input,
+            reserved_usd=reserve_cost,
+            usage_date_utc=today,
+        )
+
+    def settle(
+        self,
+        reservation_id: str,
+        *,
+        input_tokens: int | None,
+        output_tokens: int | None,
+    ) -> UsageCharge:
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """
+                SELECT provider, model, estimated_input_tokens, reserved_usd,
+                       usage_date_utc
+                FROM usage_reservations WHERE reservation_id = ?
+                """,
+                (reservation_id,),
+            ).fetchone()
+            if row is None:
+                connection.rollback()
+                raise ProviderError("usage reservation not found")
+            provider = ProviderName(row[0])
+            model = row[1]
+            estimated_input = int(row[2])
+            reserved_usd = Decimal(row[3])
+            usage_date = date.fromisoformat(row[4])
+            price = self._prices.get((provider, model))
+            if price is None:
+                connection.rollback()
+                raise ProviderError("configured model price missing during settlement")
+            actual_input = estimated_input if input_tokens is None else input_tokens
+            actual_output = 0 if output_tokens is None else output_tokens
+            actual_cost = self._cost(price, actual_input, actual_output)
+            today = self._today()
+            spent = connection.execute(
+                "SELECT COALESCE(SUM(CAST(charged_usd AS NUMERIC)), 0) "
+                "FROM usage_charges WHERE usage_date_utc = ?",
+                (today.isoformat(),),
+            ).fetchone()[0]
+            held = connection.execute(
+                "SELECT COALESCE(SUM(CAST(reserved_usd AS NUMERIC)), 0) "
+                "FROM usage_reservations WHERE usage_date_utc = ? AND reservation_id != ?",
+                (today.isoformat(), reservation_id),
+            ).fetchone()[0]
+            provider_spent = connection.execute(
+                "SELECT COALESCE(SUM(CAST(charged_usd AS NUMERIC)), 0) "
+                "FROM usage_charges WHERE usage_date_utc = ? AND provider = ?",
+                (today.isoformat(), provider.value),
+            ).fetchone()[0]
+            provider_held = connection.execute(
+                "SELECT COALESCE(SUM(CAST(reserved_usd AS NUMERIC)), 0) "
+                "FROM usage_reservations WHERE usage_date_utc = ? "
+                "AND provider = ? AND reservation_id != ?",
+                (today.isoformat(), provider.value, reservation_id),
+            ).fetchone()[0]
+            provider_cap = self._provider_caps.get(provider)
+            exceeded = Decimal(str(spent)) + Decimal(str(held)) + actual_cost > self._total_cap
+            if provider_cap is not None:
+                exceeded = exceeded or (
+                    Decimal(str(provider_spent))
+                    + Decimal(str(provider_held))
+                    + actual_cost
+                    > provider_cap
+                )
+            connection.execute(
+                """
+                INSERT INTO usage_charges
+                (provider, model, input_tokens, output_tokens, estimated_usd,
+                 charged_usd, usage_date_utc, budget_exceeded)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    provider.value,
+                    model,
+                    actual_input,
+                    actual_output,
+                    str(reserved_usd),
+                    str(actual_cost),
+                    usage_date.isoformat(),
+                    int(exceeded),
+                ),
+            )
+            connection.execute(
+                "DELETE FROM usage_reservations WHERE reservation_id = ?",
+                (reservation_id,),
+            )
+            connection.commit()
+        return UsageCharge(
+            provider=provider,
+            model=model,
+            input_tokens=actual_input,
+            output_tokens=actual_output,
+            estimated_usd=reserved_usd,
+            charged_usd=actual_cost,
+            usage_date_utc=usage_date,
+            budget_exceeded=exceeded,
+        )
+
+    def release(self, reservation_id: str) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                "DELETE FROM usage_reservations WHERE reservation_id = ?",
+                (reservation_id,),
+            )
+
+    def daily_spend(self, provider: ProviderName | None = None) -> Decimal:
+        with self._connect() as connection:
+            if provider is None:
+                row = connection.execute(
+                    "SELECT COALESCE(SUM(CAST(charged_usd AS NUMERIC)), 0) "
+                    "FROM usage_charges WHERE usage_date_utc = ?",
+                    (self._today().isoformat(),),
+                ).fetchone()
+            else:
+                row = connection.execute(
+                    "SELECT COALESCE(SUM(CAST(charged_usd AS NUMERIC)), 0) "
+                    "FROM usage_charges WHERE usage_date_utc = ? AND provider = ?",
+                    (self._today().isoformat(), provider.value),
+                ).fetchone()
+        return Decimal(str(row[0]))
+
+    def outstanding_reservations(self) -> int:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) FROM usage_reservations"
+            ).fetchone()
+        return int(row[0])
