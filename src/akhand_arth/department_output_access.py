@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
@@ -12,6 +13,19 @@ from typing import Protocol
 
 from .department_credentials import WorkloadCredentialManager
 from .department_identity import DepartmentAccessController
+
+
+@dataclass(frozen=True, slots=True)
+class PreparedDepartmentOutput:
+    """Authenticated and authorized output awaiting an atomic task commit."""
+
+    department_id: str
+    output_scope: str
+    record_id: str
+    principal_id: str
+    credential_id: str
+    payload_json: str
+    created_at: datetime
 
 
 class DepartmentOutputSink(Protocol):
@@ -162,7 +176,7 @@ class ScopedDepartmentOutputAdapter:
         self,
         access: DepartmentAccessController,
         credentials: WorkloadCredentialManager,
-        sink: DepartmentOutputSink,
+        sink: DepartmentOutputSink | None,
         *,
         max_payload_bytes: int = 262_144,
     ) -> None:
@@ -173,7 +187,7 @@ class ScopedDepartmentOutputAdapter:
         self._sink = sink
         self._max_payload_bytes = max_payload_bytes
 
-    def publish(
+    def prepare(
         self,
         *,
         workload_credential: str,
@@ -183,8 +197,8 @@ class ScopedDepartmentOutputAdapter:
         record_id: str,
         payload: Mapping[str, object],
         now: datetime | None = None,
-    ) -> bool:
-        """Persist only a JSON-safe result covered by the exact output grant."""
+    ) -> PreparedDepartmentOutput:
+        """Authenticate and authorize an output before a lease-guarded commit."""
         if not isinstance(payload, Mapping) or not payload:
             raise ValueError("output payload must be a non-empty object")
         if not record_id.strip():
@@ -215,7 +229,7 @@ class ScopedDepartmentOutputAdapter:
         created_at = now or datetime.now(UTC)
         if created_at.tzinfo is None or created_at.utcoffset() is None:
             raise ValueError("output timestamp must be timezone-aware")
-        return self._sink.write(
+        return PreparedDepartmentOutput(
             department_id=department_id,
             output_scope=output_scope,
             record_id=record_id,
@@ -223,4 +237,37 @@ class ScopedDepartmentOutputAdapter:
             credential_id=identity.credential_id,
             payload_json=payload_json,
             created_at=created_at,
+        )
+
+    def publish(
+        self,
+        *,
+        workload_credential: str,
+        principal_id: str,
+        department_id: str,
+        output_scope: str,
+        record_id: str,
+        payload: Mapping[str, object],
+        now: datetime | None = None,
+    ) -> bool:
+        """Persist an authorized output through the configured standalone sink."""
+        if self._sink is None:
+            raise RuntimeError("standalone output sink is not configured")
+        prepared = self.prepare(
+            workload_credential=workload_credential,
+            principal_id=principal_id,
+            department_id=department_id,
+            output_scope=output_scope,
+            record_id=record_id,
+            payload=payload,
+            now=now,
+        )
+        return self._sink.write(
+            department_id=prepared.department_id,
+            output_scope=prepared.output_scope,
+            record_id=prepared.record_id,
+            principal_id=prepared.principal_id,
+            credential_id=prepared.credential_id,
+            payload_json=prepared.payload_json,
+            created_at=prepared.created_at,
         )
