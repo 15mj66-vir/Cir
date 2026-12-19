@@ -51,6 +51,7 @@ from .department_router import DepartmentRouter
 from .department_runtime import CORE_RESEARCH_OUTPUT_SCOPE, load_department_output_runtime
 from .department_task_store import SqliteDepartmentTaskStore
 from .department_validation import load_verified_department_results
+from .fundamental_analysis_domain import FundamentalAnalysisRequest, assess_fundamentals
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
@@ -317,6 +318,12 @@ def create_app(
             return assess_technical(body, now=clock()).model_dump(mode="json")
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+
+    @app.post("/v1/fundamental-analysis/assess", dependencies=secure)
+    def fundamental_analysis_assess(body: FundamentalAnalysisRequest) -> Any:
+        """Return statement-derived fundamental metrics; no fair value or trade action."""
+        return assess_fundamentals(body).model_dump(mode="json")
 
     @app.post("/v1/risk", dependencies=secure)
     def risk(body: RiskRequest) -> RiskDecision:
