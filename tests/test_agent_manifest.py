@@ -1,0 +1,68 @@
+import pytest
+from pydantic import ValidationError
+
+from akhand_arth.agent_manifest import (
+    AgentManifest,
+    migrate_legacy_role,
+    validate_manifest_catalogue,
+)
+
+
+def legacy_role(**overrides):
+    role = {
+        "id": "AAP-001",
+        "name": "Chief Orchestrator",
+        "department": "Central Super Brain",
+        "role": "chief orchestrator",
+        "enabled": False,
+        "permissions": {
+            "market_data_read": True,
+            "research_write": True,
+            "strategy_propose": True,
+            "risk_override": False,
+            "broker_order": False,
+            "live_execution": False,
+        },
+    }
+    return role | overrides
+
+
+def test_legacy_migration_is_explicitly_disabled_and_marks_unknowns():
+    manifest = migrate_legacy_role(legacy_role())
+    assert manifest.enabled is False
+    assert manifest.evidence_status == "definition_only"
+    assert manifest.cost_budget_usd == 0
+    assert manifest.model_prompt_version == "UNASSIGNED"
+    assert any("not yet assigned" in note for note in manifest.migration_notes)
+
+
+@pytest.mark.parametrize("permission", ["risk_override", "broker_order", "live_execution"])
+def test_manifest_rejects_privileged_permissions(permission):
+    with pytest.raises(ValidationError, match=f"{permission} must be explicitly false"):
+        migrate_legacy_role(
+            legacy_role(permissions=legacy_role()["permissions"] | {permission: True})
+        )
+
+
+def test_manifest_rejects_enabled_legacy_role():
+    with pytest.raises(ValueError, match="must remain disabled"):
+        migrate_legacy_role(legacy_role(enabled=True))
+
+
+def test_canonical_manifest_validation_rejects_missing_governance_fields():
+    manifest = migrate_legacy_role(legacy_role()).model_dump()
+    manifest.pop("owner")
+    with pytest.raises(ValidationError):
+        validate_manifest_catalogue([manifest], expected_count=1)
+
+
+def test_canonical_manifest_validation_rejects_duplicate_ids():
+    manifest = migrate_legacy_role(legacy_role()).model_dump()
+    with pytest.raises(ValueError, match="duplicate agent ids"):
+        validate_manifest_catalogue([manifest, manifest], expected_count=2)
+
+
+def test_manifest_schema_rejects_unknown_fields():
+    manifest = migrate_legacy_role(legacy_role()).model_dump() | {"live_trading": True}
+    with pytest.raises(ValidationError):
+        AgentManifest.model_validate(manifest)
