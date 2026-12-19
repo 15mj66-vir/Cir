@@ -85,8 +85,9 @@ def test_event_bus_retries_failed_subscriber_without_redelivering_successes():
     bus.subscribe("market.feature.ready", "flaky", flaky)
     bus.subscribe("market.feature.ready", "stable", delivered.append)
 
-    first = bus.publish(make_event())
-    second = bus.publish(make_event())
+    event = make_event()
+    first = bus.publish(event)
+    second = bus.publish(event)
 
     assert first.duplicate is False
     assert first.failures[0].subscriber == "flaky"
