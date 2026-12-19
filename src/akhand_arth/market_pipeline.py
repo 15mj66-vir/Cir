@@ -40,7 +40,7 @@ def _bar_window_problem(bars: list[Bar], now: datetime) -> str | None:
     """
     if any(bar.time > now for bar in bars):
         return "bar window contains a future-dated bar"
-    if any(current.time <= previous.time for previous, current in zip(bars, bars[1:])):
+    if any(current.time <= previous.time for previous, current in zip(bars, bars[1:], strict=False)):
         return "bar window timestamps must be strictly increasing"
     return None
 
