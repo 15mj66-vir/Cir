@@ -22,12 +22,13 @@ unverified, heartbeat stale, degraded, or unavailable.
 
 The report is an evaluation of evidence supplied by the caller; it does not
 probe a deployment, authenticate a workload, verify vendor entitlements, or
-create a background health monitor. The current HTTP readiness endpoint has no
-verified, revision-bound test-evidence source, so it explicitly sets
-`tests_passed=false` for every department. Registration and CI runs observed
-elsewhere are not silently promoted into runtime validation evidence. Production health requires a trusted
-runtime heartbeat source and authenticated identity binding. No broker order
-permission is added by this readiness layer.
+create a background health monitor. The HTTP readiness endpoint can verify
+revision-bound Ed25519 test evidence, but no CI signing secret or evidence
+artifact delivery is configured yet; therefore it currently sets
+`tests_passed=false` for every department. Registration and ordinary CI green
+checks are not silently promoted into validation evidence. Production health
+requires a trusted runtime heartbeat source and authenticated identity
+binding. No broker order permission is added by this readiness layer.
 
 ## Read-only API
 
