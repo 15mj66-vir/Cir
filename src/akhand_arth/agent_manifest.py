@@ -141,3 +141,26 @@ def migrate_legacy_catalogue(
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate agent ids in legacy catalogue")
     return manifests
+
+
+
+def is_runtime_eligible(
+    manifest: AgentManifest,
+    *,
+    worker_deployed: bool,
+    provider_ready: bool,
+    role_tests_passed: bool,
+    external_provider: bool = False,
+) -> bool:
+    """Fail closed until the worker, provider and role-specific evidence are real."""
+    if not manifest.enabled or not worker_deployed or not provider_ready or not role_tests_passed:
+        return False
+    if manifest.evidence_status not in {"integration_tested", "operational"}:
+        return False
+    if "PENDING_ROLE_SPECIFIC_TESTS" in manifest.test_case_ids:
+        return False
+    if manifest.model_prompt_version == "UNASSIGNED":
+        return False
+    if external_provider and manifest.cost_budget_usd <= 0:
+        return False
+    return True
