@@ -35,6 +35,7 @@ class UsageCharge:
     estimated_usd: Decimal
     charged_usd: Decimal
     usage_date_utc: date
+    budget_exceeded: bool = False
 
 
 @dataclass(frozen=True)
@@ -185,13 +186,12 @@ class UsageBudget:
                 and item.provider == reservation.provider
             )
             provider_cap = self._provider_caps.get(reservation.provider)
-            if spent + held + actual_cost > self._total_cap:
-                raise ProviderError("actual AI usage exceeds remaining daily total budget")
-            if (
+            budget_exceeded = spent + held + actual_cost > self._total_cap or (
                 provider_cap is not None
                 and provider_spent + provider_held + actual_cost > provider_cap
-            ):
-                raise ProviderError("actual AI usage exceeds remaining provider budget")
+            )
+            # A completed vendor request may already be billable. Always record
+            # its actual charge, even when usage exceeds the estimate/cap.
             del self._reservations[reservation_id]
             charge = UsageCharge(
                 provider=reservation.provider,
@@ -201,6 +201,7 @@ class UsageBudget:
                 estimated_usd=reservation.reserved_usd,
                 charged_usd=actual_cost,
                 usage_date_utc=reservation.usage_date_utc,
+                budget_exceeded=budget_exceeded,
             )
             self._charges.append(charge)
             return charge
