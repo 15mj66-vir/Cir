@@ -4,7 +4,12 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+from akhand_arth.agents import initial_cohort
 from akhand_arth.api import Settings, create_app
+from akhand_arth.department_router import DepartmentRouter
+from akhand_arth.department_task_store import SqliteDepartmentTaskStore
+from akhand_arth.department_worker import DepartmentTaskWorker
+from akhand_arth.orchestration import AdvisoryOrchestrator
 
 TOKEN = "t" * 32
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -182,6 +187,26 @@ def department_task(clock, task_id="research-001", **changes):
         },
     }
     return body | changes
+
+
+def test_department_readiness_uses_shared_worker_heartbeat(tmp_path, costs, clock):
+    limits = {"max_open_risk": 20_000, "max_open_trades": 2, "max_daily_loss": 10_000}
+    settings = Settings(capital=2_000_000, costs=costs, limits=limits, owner="owner")
+    client = TestClient(create_app(settings, TOKEN, tmp_path, clock=clock), headers=AUTH)
+    store = SqliteDepartmentTaskStore(tmp_path / "department_tasks.db")
+    router = DepartmentRouter(
+        {"core-research": AdvisoryOrchestrator(initial_cohort())},
+        clock=lambda: clock.now,
+    )
+    worker = DepartmentTaskWorker(store, router, worker_id="api-shared-worker")
+
+    assert worker.run_once() is False
+    report = client.get("/v1/departments/readiness").json()
+    core = next(row for row in report["departments"] if row["department_id"] == "core-research")
+    assert core["runtime_health"] == "healthy"
+    # Health alone is insufficient: data access scopes remain unverified.
+    assert core["status"] == "permissions_pending"
+    store.close()
 
 
 def test_department_readiness_reports_all_enabled_departments_without_fake_health(client):
