@@ -3,11 +3,17 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable
+from uuid import uuid4
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from .data_quality import check_events
-from .dhan_websocket import DhanFullPacket, DhanWebSocketClient, DhanWsInstrument
+from .dhan_websocket import (
+    DhanFullPacket,
+    DhanWebSocketClient,
+    DhanWebSocketError,
+    DhanWsInstrument,
+)
 from .event_bus import DispatchResult, EventEnvelope, InMemoryEventBus
 from .market_data import DepthSnapshot
 
@@ -41,6 +47,7 @@ class DhanStreamPump:
         self._clock = clock
         self._max_age = max_age
         self._event_ttl = event_ttl
+        self._stream_id = uuid4().hex
 
     async def pump_once(self) -> DispatchResult:
         captured = self._clock()
@@ -59,7 +66,7 @@ class DhanStreamPump:
         identity = hashlib.sha256(instrument.instrument_id.encode("utf-8")).hexdigest()[:24]
         sequence = snapshot.metadata.sequence_id
         event = EventEnvelope(
-            event_id=f"dhan:{identity}:{sequence}",
+            event_id=f"dhan:{self._stream_id}:{identity}:{sequence}",
             event_type="market.depth.snapshot.v1",
             schema_version=1,
             correlation_id=f"dhan:{identity}",
@@ -87,18 +94,28 @@ class DhanStreamPump:
         )
         return self._bus.publish(event)
 
-    async def run(self, *, max_messages: int | None = None) -> tuple[DispatchResult, ...]:
-        """Connect, pump until cancelled or bounded test batch ends, then always close."""
+    async def run(
+        self,
+        *,
+        max_messages: int | None = None,
+        on_dispatch: Callable[[DispatchResult], None] | None = None,
+    ) -> int:
+        """Pump until cancelled or bounded; never accumulate an unbounded result list."""
         if max_messages is not None and max_messages < 1:
             raise ValueError("max_messages must be positive when provided")
-        results: list[DispatchResult] = []
+        count = 0
         await self._client.connect()
         try:
-            while max_messages is None or len(results) < max_messages:
-                results.append(await self.pump_once())
+            while max_messages is None or count < max_messages:
+                result = await self.pump_once()
+                if result.failures:
+                    raise DhanWebSocketError("one or more department event subscribers failed")
+                if on_dispatch is not None:
+                    on_dispatch(result)
+                count += 1
         finally:
             await self._client.close()
-        return tuple(results)
+        return count
 
 
 def production_data_bus_warning() -> str:
