@@ -195,9 +195,10 @@ for a trusted issuer in a protected CI environment only. Keep the raw 32-byte
 Ed25519 private key in GitHub Actions Secrets; only the corresponding public
 key belongs in the readiness API runtime. The workflow includes a conditional
 attestation job that runs only on pushes to `main`, and only after the Python
-3.11, Python 3.13, and CrewAI jobs succeed. Configure repository secret
-`AKHAND_VALIDATION_PRIVATE_KEY_HEX` and repository variable
-`AKHAND_VALIDATION_KEY_ID` to enable it. If either is absent, the job reports
+3.11, Python 3.13, and CrewAI jobs succeed. Configure the GitHub Environment `validation-signing` with required reviewer
+protection, environment secret `AKHAND_VALIDATION_PRIVATE_KEY_HEX`, and
+environment variable `AKHAND_VALIDATION_KEY_ID` to enable it. If either is
+absent, the job reports
 that signing is not configured and produces no artifact. When enabled, it
 uploads a six-hour evidence file as a one-day GitHub Actions artifact. The
 artifact still needs a controlled deployment step to place it at
