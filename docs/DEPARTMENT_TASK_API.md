@@ -67,6 +67,14 @@ Content-Type: application/json
 
 Both fields are optional and bounded by server-side validation. This is a synchronous, manually invoked dispatch endpoint; no background worker is started by this API. Empty queue returns `{"state":"idle"}`.
 
+## Response codes
+
+- `200`: task accepted, existing identical task acknowledged, task status returned, or dispatch completed/queue idle.
+- `401`: missing or invalid bearer token.
+- `404`: task ID is unknown.
+- `409`: task ID was reused with different content or a durable-state conflict occurred.
+- `422`: malformed envelope, unsupported department, or already-expired task.
+
 ## Safety and operating limits
 
 - Task submission and dispatch are authenticated.
