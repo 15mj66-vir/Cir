@@ -68,6 +68,7 @@ from .order_preview import OrderPreviewRequest, build_order_preview
 from .order_preview_store import PreviewLedgerError, SqliteOrderPreviewStore
 from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, IST, PaperBroker, PortfolioLimits
+from .paper_reconciliation import PaperReconciliationAdapter
 from .quant_research_domain import QuantResearchRequest, assess_quant_research
 from .risk import evaluate_risk
 from .store import SqliteStore
@@ -186,6 +187,8 @@ def create_app(
             else None
         ),
     )
+    reconciliation_store = SqliteBrokerReconciliationStore(folder / "broker_reconciliation.db")
+    paper_reconciliation_adapter = PaperReconciliationAdapter(reconciliation_store, clock)
     broker = PaperBroker(
         settings.capital,
         settings.costs,
@@ -194,11 +197,11 @@ def create_app(
         clock,
         store=SqliteStore(folder / "paper.db"),
         instruments=instruments,
+        reconciliation_adapter=paper_reconciliation_adapter,
     )
     lock = Lock()  # FastAPI runs these handlers in threads; the broker is single-threaded
     proposals: dict[str, TradeProposal] = {}
     preview_ledger = SqliteOrderPreviewStore(folder / "order_previews.db")
-    reconciliation_store = SqliteBrokerReconciliationStore(folder / "broker_reconciliation.db")
     quotes: dict[str, QuoteEvent] = {}
     age = timedelta(seconds=settings.quote_max_age_seconds)
 
