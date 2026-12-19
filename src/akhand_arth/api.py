@@ -225,10 +225,19 @@ def create_app(
                 raise HTTPException(404, "proposal not found or expired")
             if not hmac.compare_digest(body.proposal_hash.encode(), proposal.digest.encode()):
                 raise GateError("approval is for a different proposal")
-            del proposals[proposal_id]  # one decision each, whatever the outcome
+            if clock() >= proposal.expires_at:
+                del proposals[proposal_id]
+                raise HTTPException(404, "proposal expired")
             if body.decision is ApprovalDecision.NO:
+                del proposals[proposal_id]
                 broker.audit.record("rejected", proposal_id, settings.owner)
                 return {"state": "rejected"}
+
+            # Do not consume the proposal until the current quote and every broker
+            # gate pass. A temporary data-quality failure must allow a safe retry.
+            report = quality(proposal.instrument)
+            if not report.eligible:
+                raise GateError("; ".join(report.reasons))
             approval = ApprovalRecord(
                 proposal_id=proposal_id,
                 proposal_hash=body.proposal_hash,
@@ -236,7 +245,8 @@ def create_app(
                 approver=settings.owner,
                 approved_at=clock(),
             )
-            order = broker.submit(proposal, approval, quality(proposal.instrument))
+            order = broker.submit(proposal, approval, report)
+            del proposals[proposal_id]
             return {"state": order.state, "units": order.units}
 
     @app.post("/v1/paper/positions/{proposal_id}/close", dependencies=secure)

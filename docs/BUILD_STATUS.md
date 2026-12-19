@@ -55,3 +55,22 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Missing, stale or unauthorized data must fail closed.
 - Every paper-trade proposal requires explicit human YES/NO.
 - No live order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+
+## Update — 2026-12-20 (GitHub evidence)
+
+The following incremental work is now present on stacked feature branches; none of these PRs has been merged into main:
+
+| PR | Work | Latest verified state |
+|---|---|---|
+| #26 | FeedRouter/data-quality → microstructure → completed-bar regime → advisory risk readiness | Open, ready for review; latest head CI passed Python 3.11, Python 3.13 and CrewAI |
+| #27 | Reject future-dated and unordered completed bars before risk calculation | Open, ready for review; latest head CI passed Python 3.11, Python 3.13 and CrewAI |
+| #28 | Bind strategy signal side/entry/stop/lot to a recalculated risk decision; create paper-only proposals | Open, ready for review; latest head CI passed Python 3.11, Python 3.13 and CrewAI |
+| #29 | Preserve an unexpired proposal after temporary market-data rejection; consume only on No or successful paper submit | Open, ready for review; latest head CI passed Python 3.11, Python 3.13 and CrewAI |
+
+Additional verified scope:
+- Signal validation requires eligible market data, microstructure evidence and a known regime.
+- Proposal lot size is checked against risk-approved units.
+- Regression coverage exercises the explicit human Yes → paper broker → audit path.
+- Temporary missing/stale quote failures no longer consume the pending proposal; a fresh quote can be supplied and the same proposal retried.
+- These are stacked PRs, not production deployment. PRs #20–25 also remain unmerged. Do not report these changes as present on main until the dependency chain is reviewed and merged.
+- No live broker execution, real Dhan session, market-data entitlement, or Floot production deployment is claimed.
