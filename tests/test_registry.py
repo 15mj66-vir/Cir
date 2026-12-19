@@ -35,7 +35,8 @@ def test_catalogue_has_500_enabled_definitions_but_no_deployed_workers():
 
 
 @pytest.mark.parametrize(
-    "permission", ["broker_api_connect", "broker_order", "live_execution", "risk_override", "paper_order"]
+    "permission",
+    ["broker_api_connect", "broker_order", "live_execution", "risk_override", "paper_order"],
 )
 def test_catalogue_rejects_dangerous_permissions(tmp_path, permission):
     data = json.loads(CATALOGUE.read_text())
