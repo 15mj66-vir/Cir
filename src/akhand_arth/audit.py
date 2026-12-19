@@ -1,0 +1,55 @@
+"""Append-only, hash-chained audit log. Tampering is detectable, not impossible."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import threading
+from pathlib import Path
+from typing import Any
+
+from .contracts import utc_now
+
+
+class AuditLog:
+    def __init__(self, path: str | Path | None = None) -> None:
+        self._path = Path(path) if path else None
+        self._lock = threading.Lock()
+        self.entries: list[dict[str, Any]] = []
+        if self._path and self._path.exists():
+            lines = self._path.read_text(encoding="utf-8").splitlines()
+            self.entries = [json.loads(line) for line in lines]
+            if not self.verify():
+                raise ValueError("audit log is corrupted or was modified")
+
+    @staticmethod
+    def _hash(entry: dict[str, Any]) -> str:
+        body = {k: v for k, v in entry.items() if k != "hash"}
+        return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+    def record(self, action: str, entity: str, actor: str = "system", **detail: Any) -> None:
+        with self._lock:
+            entry: dict[str, Any] = {
+                "seq": len(self.entries),
+                "time": utc_now().isoformat(),
+                "actor": actor,
+                "action": action,
+                "entity": entity,
+                "detail": json.loads(json.dumps(detail, default=str)),
+                "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
+            }
+            entry["hash"] = self._hash(entry)
+            if self._path:
+                with self._path.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps(entry) + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            self.entries.append(entry)
+
+    def verify(self) -> bool:
+        prev = "0" * 64
+        for i, e in enumerate(self.entries):
+            if e["seq"] != i or e["prev"] != prev or e["hash"] != self._hash(e):
+                return False
+            prev = e["hash"]
+        return True

@@ -43,7 +43,18 @@ Start with a small specialist-agent cohort and scale toward 500 only after measu
 - `src/` — application modules (added incrementally).
 - `tests/` — unit, integration and strategy validation tests.
 
+## Quick start
+```
+pip install -e ".[dev]"
+pytest
+akhand-arth demo        # one synthetic paper trade; asks for your Yes/No
+akhand-arth benchmark   # measures the agent cohort on synthetic scenarios
+akhand-arth backtest --bars bars.csv --costs config/costs.example.json --strategy liquidity-sweep --walk-forward 1000 250
+```
+There is no live-broker code in this repository.
+
 ## Development status
+- [Audit report, 19 Dec 2026](docs/AUDIT_2026-12-19.md): what is built, what is not, known weaknesses
 - [Master Scope & Sequence](docs/MASTER_SCOPE_AND_SEQUENCE.md)
 - [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)
 - [Architecture](docs/ARCHITECTURE.md)
