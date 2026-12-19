@@ -131,6 +131,22 @@ def test_definition_only_role_is_never_dispatchable_even_if_dependencies_look_re
     )
 
 
+
+def test_schema_rejects_runtime_activation_without_integration_evidence():
+    manifest = migrate_legacy_role(legacy_role()).model_dump()
+    manifest["catalogue_enabled"] = True
+    manifest["runtime_enabled"] = True
+    with pytest.raises(ValidationError, match="integration-tested evidence"):
+        AgentManifest.model_validate(manifest)
+
+
+def test_schema_rejects_runtime_activation_without_catalogue_approval():
+    manifest = migrate_legacy_role(legacy_role()).model_dump()
+    manifest["runtime_enabled"] = True
+    with pytest.raises(ValidationError, match="requires catalogue_enabled"):
+        AgentManifest.model_validate(manifest)
+
+
 def test_runtime_gate_requires_catalogue_and_runtime_enablement():
     manifest = migrate_legacy_role(legacy_role()).model_copy(
         update={
