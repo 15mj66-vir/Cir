@@ -299,7 +299,9 @@ class DhanWebSocketClient:
                     pass
             raise DhanWebSocketError("Dhan WebSocket connection or subscription failed") from exc
 
-    async def receive(self, *, received_at: datetime | None = None) -> tuple[DhanWsInstrument, DhanFullPacket, DepthSnapshot]:
+    async def receive(
+        self, *, received_at: datetime | None = None
+    ) -> tuple[DhanWsInstrument, DhanFullPacket, DepthSnapshot]:
         if self._socket is None:
             raise DhanWebSocketError("Dhan WebSocket is not connected")
         try:
@@ -323,7 +325,9 @@ class DhanWebSocketClient:
         instrument = self._by_security.get((segment, packet.security_id))
         if instrument is None:
             raise DhanWebSocketError("received packet for an unsubscribed instrument")
-        self._sequences[instrument.instrument_id] = self._sequences.get(instrument.instrument_id, 0) + 1
+        self._sequences[instrument.instrument_id] = (
+            self._sequences.get(instrument.instrument_id, 0) + 1
+        )
         captured = received_at or datetime.now(UTC)
         snapshot = packet.to_depth_snapshot(
             instrument,
