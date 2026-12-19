@@ -6,7 +6,6 @@ or submit an order.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from enum import StrEnum
 from itertools import pairwise
 
 from pydantic import Field, field_validator, model_validator
