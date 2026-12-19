@@ -54,6 +54,14 @@ class ModelResult(BaseModel):
     output_tokens: int | None = Field(default=None, ge=0)
     latency_ms: int = Field(ge=0)
     advisory_only: bool = True
+    usage_cost_usd: str | None = None
+    budget_exceeded: bool = False
+
+
+class UsageBudgetProtocol(Protocol):
+    def reserve(self, *, reservation_id: str, provider: ProviderName, model: str, task: ModelTask) -> object: ...
+    def settle(self, reservation_id: str, *, input_tokens: int | None, output_tokens: int | None) -> object: ...
+    def release(self, reservation_id: str) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -95,11 +103,12 @@ class DispatchOutcome:
 class ProviderGateway:
     """Bounded dispatch registry; no implicit fallback and no secret handling."""
 
-    def __init__(self, *, max_concurrency: int = 4) -> None:
+    def __init__(self, *, max_concurrency: int = 4, usage_budget: UsageBudgetProtocol | None = None) -> None:
         if max_concurrency < 1 or max_concurrency > 32:
             raise ValueError("max_concurrency must be in [1, 32]")
         self._providers: dict[ProviderName, ProviderRegistration] = {}
         self._max_concurrency = max_concurrency
+        self._usage_budget = usage_budget
 
     def register(
         self,
@@ -142,21 +151,29 @@ class ProviderGateway:
             raise ProviderError(f"provider is not configured: {provider.value}")
         if not registration.enabled:
             raise ProviderError(f"provider is disabled: {provider.value}")
+        reservation_id = f"{task.task_id}:{provider.value}"
+        if self._usage_budget is not None:
+            self._usage_budget.reserve(reservation_id=reservation_id, provider=provider, model=registration.adapter.model, task=task)
         try:
-            result = await asyncio.wait_for(
-                registration.adapter.generate(task),
-                timeout=registration.timeout_seconds,
-            )
+            result = await asyncio.wait_for(registration.adapter.generate(task), timeout=registration.timeout_seconds)
+            if result.provider != provider or not result.advisory_only:
+                raise ProviderError("provider response failed identity/safety validation")
+            if self._usage_budget is not None:
+                charge = self._usage_budget.settle(reservation_id, input_tokens=result.input_tokens, output_tokens=result.output_tokens)
+                result = result.model_copy(update={"usage_cost_usd": str(charge.charged_usd), "budget_exceeded": charge.budget_exceeded})
+            return result
         except TimeoutError as exc:
+            if self._usage_budget is not None:
+                self._usage_budget.release(reservation_id)
             raise ProviderError(f"provider timed out: {provider.value}") from exc
         except ProviderError:
+            if self._usage_budget is not None:
+                self._usage_budget.release(reservation_id)
             raise
         except Exception as exc:
-            # Do not forward raw exception text; it may contain URLs or secret data.
+            if self._usage_budget is not None:
+                self._usage_budget.release(reservation_id)
             raise ProviderError(f"provider request failed: {provider.value}") from exc
-        if result.provider != provider or not result.advisory_only:
-            raise ProviderError("provider response failed identity/safety validation")
-        return result
 
 
     async def dispatch_many(
