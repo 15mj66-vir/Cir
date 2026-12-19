@@ -59,7 +59,7 @@ def _spec(
         output_scopes=outputs,
         dependencies=dependencies,
         permissions=_BASE_TASK_PERMISSIONS,
-        enabled=department_id == "core-research",
+        enabled=True,
     )
 
 
