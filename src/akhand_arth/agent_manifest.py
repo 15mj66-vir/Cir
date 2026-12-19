@@ -43,8 +43,8 @@ class AgentManifest(BaseModel):
         "definition_only", "synthetic_tested", "integration_tested", "operational"
     ]
     activation: Literal["on_demand"]
-    catalogue_enabled: Literal[False]
-    runtime_enabled: Literal[False]
+    catalogue_enabled: bool
+    runtime_enabled: bool
     permissions: dict[str, bool]
     requires_evidence: Literal[True]
     requires_independent_review: Literal[True]
@@ -61,10 +61,19 @@ class AgentManifest(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def scope_paper_order_to_simulator(self) -> AgentManifest:
+    def validate_activation_evidence(self) -> AgentManifest:
         expected = self.agent_id == PAPER_EXECUTOR_AGENT_ID
         if self.permissions.get("paper_order") is not expected:
             raise ValueError("paper_order may be true only for AAP-321")
+        if self.runtime_enabled and not self.catalogue_enabled:
+            raise ValueError("runtime_enabled requires catalogue_enabled")
+        if self.runtime_enabled:
+            if self.evidence_status not in {"integration_tested", "operational"}:
+                raise ValueError("runtime_enabled requires integration-tested evidence")
+            if "PENDING_ROLE_SPECIFIC_TESTS" in self.test_case_ids:
+                raise ValueError("runtime_enabled requires assigned role-specific tests")
+            if self.model_prompt_version == "UNASSIGNED":
+                raise ValueError("runtime_enabled requires an assigned prompt version")
         return self
 
 
