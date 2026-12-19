@@ -193,7 +193,14 @@ configuration yields no passed departments.
 The `sign_validation_evidence` helper and private-key derivation helper are
 for a trusted issuer in a protected CI environment only. Keep the raw 32-byte
 Ed25519 private key in GitHub Actions Secrets; only the corresponding public
-key belongs in the readiness API runtime. The workflow includes a conditional
+key belongs in the readiness API runtime.
+
+To create a new local keypair, run `python scripts/generate_validation_keypair.py`.
+It writes an owner-only private-key file and a separate public-key file without
+printing the private key. The default filenames are ignored by Git. Copy the
+private file's hex value into the protected environment secret and the public
+file's hex value into the readiness API's public-key configuration. Back up
+the private key securely; losing it requires a planned key rotation. The workflow includes a conditional
 attestation job that runs only on pushes to `main`, and only after the Python
 3.11, Python 3.13, and CrewAI jobs succeed. Configure the GitHub Environment `validation-signing` with required reviewer
 protection, environment secret `AKHAND_VALIDATION_PRIVATE_KEY_HEX`, and
