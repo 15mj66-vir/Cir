@@ -204,7 +204,7 @@ def create_app(
         verified_tests = load_verified_department_results(
             os.environ.get("AKHAND_DEPARTMENT_VALIDATION_EVIDENCE_PATH"),
             key_id=os.environ.get("AKHAND_DEPARTMENT_VALIDATION_KEY_ID"),
-            key_hex=os.environ.get("AKHAND_DEPARTMENT_VALIDATION_KEY_HEX"),
+            public_key_hex=os.environ.get("AKHAND_DEPARTMENT_VALIDATION_PUBLIC_KEY_HEX"),
             expected_revision=os.environ.get("AKHAND_IMPLEMENTATION_REVISION"),
             now=clock(),
             allowed_departments={
