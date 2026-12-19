@@ -42,6 +42,7 @@ jobs:
     # Never sign PR code: only a protected push to main after every test job succeeds.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [test, crewai]
+    environment: validation-signing
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
