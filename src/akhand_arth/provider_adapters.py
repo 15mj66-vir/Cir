@@ -37,6 +37,7 @@ class UrllibJsonTransport:
             "api.anthropic.com",
             "generativelanguage.googleapis.com",
             "api.x.ai",
+            "api.perplexity.ai",
         }
     )
 
@@ -270,5 +271,40 @@ class GeminiGenerateContentAdapter(_HttpAdapter):
             else None,
             input_tokens=usage.get("promptTokenCount"),
             output_tokens=usage.get("candidatesTokenCount"),
+            latency_ms=latency,
+        )
+
+
+class PerplexityAgentAdapter(_HttpAdapter):
+    """Perplexity's Agent API; response text uses the Responses output envelope."""
+
+    provider = ProviderName.PERPLEXITY
+    endpoint = "https://api.perplexity.ai/v1/agent"
+
+    async def generate(self, task: ModelTask) -> ModelResult:
+        payload: dict[str, object] = {
+            "model": self.model,
+            "input": task.user_prompt,
+            "max_output_tokens": task.max_output_tokens,
+        }
+        if task.system_prompt:
+            payload["instructions"] = task.system_prompt
+        response, latency = await self._post(
+            self.endpoint,
+            headers={"Authorization": f"Bearer {self.api_key}"},
+            payload=payload,
+            task=task,
+        )
+        usage = response.get("usage")
+        usage = usage if isinstance(usage, dict) else {}
+        return ModelResult(
+            provider=self.provider,
+            model=response.get("model")
+            if isinstance(response.get("model"), str)
+            else self.model,
+            text=_openai_text(response),
+            request_id=response.get("id") if isinstance(response.get("id"), str) else None,
+            input_tokens=usage.get("input_tokens"),
+            output_tokens=usage.get("output_tokens"),
             latency_ms=latency,
         )
