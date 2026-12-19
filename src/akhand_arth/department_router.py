@@ -15,8 +15,8 @@ from .contracts import (
     DepartmentTaskEnvelope,
     TaskStatus,
 )
-from .department_output_access import ScopedDepartmentOutputAdapter
 from .department_orchestrators import DepartmentOrchestratorRegistry
+from .department_output_access import ScopedDepartmentOutputAdapter
 from .department_registry import (
     DEFAULT_DEPARTMENT_REGISTRY,
     TASK_DISPATCH,
