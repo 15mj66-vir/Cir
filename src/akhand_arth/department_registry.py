@@ -168,6 +168,15 @@ class DepartmentRegistry:
     def get(self, department_id: str) -> DepartmentSpec | None:
         return self._specs.get(department_id)
 
+    def require_enabled(self, department_id: str) -> DepartmentSpec:
+        """Return an enabled department without implying an operational service."""
+        spec = self.get(department_id)
+        if spec is None:
+            raise ValueError(f"department is not registered: {department_id}")
+        if department_id not in self._enabled:
+            raise ValueError(f"department is disabled: {department_id}")
+        return spec
+
     def require_access(self, department_id: str, permission: str) -> DepartmentSpec:
         spec = self.get(department_id)
         if spec is None:
