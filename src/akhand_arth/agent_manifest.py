@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-FORBIDDEN_PERMISSIONS = ("risk_override", "live_execution", "broker_api_connect")
+FORBIDDEN_PERMISSIONS = ("risk_override", "broker_order", "live_execution", "broker_api_connect")
 PAPER_EXECUTOR_AGENT_ID = "AAP-321"
 
 
