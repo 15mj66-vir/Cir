@@ -302,7 +302,7 @@ def test_department_task_api_dispatches_only_advisory_findings(client, clock):
     body = department_task(clock)
     assert client.post("/v1/departments/tasks", json=body).status_code == 200
 
-    response = client.post("/v1/departments/dispatch-next", json={})
+    response = client.post("/v1/departments/dispatch-next", json={}, headers=WORKER_AUTH)
     assert response.status_code == 200
     result = response.json()
     assert result["state"] == "completed"
@@ -322,7 +322,7 @@ def test_department_task_api_dispatches_only_advisory_findings(client, clock):
 
 
 def test_department_task_api_returns_idle_when_queue_is_empty(client):
-    response = client.post("/v1/departments/dispatch-next", json={})
+    response = client.post("/v1/departments/dispatch-next", json={}, headers=WORKER_AUTH)
     assert response.status_code == 200
     assert response.json() == {"state": "idle"}
 
@@ -599,7 +599,7 @@ def test_department_worker_cannot_claim_another_registered_department(client, cl
 
     # The API worker principal is scoped to core-research only. Even though a
     # market-intelligence orchestrator is registered, its task must stay queued.
-    dispatched = client.post("/v1/departments/dispatch-next", json={})
+    dispatched = client.post("/v1/departments/dispatch-next", json={}, headers=WORKER_AUTH)
     assert dispatched.status_code == 200
     assert dispatched.json() == {"state": "idle"}
     status = client.get("/v1/departments/tasks/market-intelligence-001")
