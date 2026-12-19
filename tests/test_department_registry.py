@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from akhand_arth.department_registry import (
