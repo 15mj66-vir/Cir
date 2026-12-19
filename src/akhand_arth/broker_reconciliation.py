@@ -5,7 +5,6 @@ or modify broker orders. Unknown or contradictory states fail closed.
 """
 from __future__ import annotations
 
-from datetime import datetime
 from enum import StrEnum
 
 from pydantic import AwareDatetime, Field, model_validator
