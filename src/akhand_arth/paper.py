@@ -94,9 +94,14 @@ class PaperBroker:
         self._killed = False
         self._store, self._instruments = store, instruments
         self._reconciliation_adapter = reconciliation_adapter
+        self._reconciliation_fault = False
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
+            # Repair the paper-state -> reconciliation-ledger crash window on startup.
+            # A mismatch is fail-closed; never silently overwrite ledger evidence.
+            for restored_order in self.orders.values():
+                self._observe_order(restored_order)
 
     # --- storage ----------------------------------------------------------
     def _save(self) -> None:
@@ -126,11 +131,19 @@ class PaperBroker:
 
     def _observe_order(self, order: Order) -> None:
         """Mirror a paper-only order snapshot when the adapter is configured."""
-        if self._reconciliation_adapter is not None:
-            result = self._reconciliation_adapter.observe(order)
-            if not result.accepted and result.requires_kill_switch:
-                self.kill("system", result.reason or "paper reconciliation conflict")
-                raise GateError(result.reason or "paper reconciliation conflict")
+        if self._reconciliation_adapter is not None and not self._reconciliation_fault:
+            try:
+                result = self._reconciliation_adapter.observe(order)
+                if not result.accepted and result.requires_kill_switch:
+                    reason = result.reason or "paper reconciliation conflict"
+                    self._reconciliation_fault = True
+                    self.kill("system", reason)
+                    raise GateError(reason)
+            except ValueError as exc:
+                # Identity/quantity mismatches are just as serious as contradictory events.
+                self._reconciliation_fault = True
+                self.kill("system", "paper reconciliation identity mismatch")
+                raise GateError("paper reconciliation identity mismatch") from exc
 
     # --- controls ---------------------------------------------------------
     @property
