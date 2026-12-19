@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+
 from akhand_arth.market_data import (
     DepthLevel,
     DepthSnapshot,
