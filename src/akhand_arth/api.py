@@ -212,7 +212,9 @@ def create_app(
             evidence[department_id] = DepartmentReadinessEvidence(
                 implementation_state="implemented",
                 orchestrator_registered=True,
-                tests_passed=True,
+                # No signed, revision-bound validation artifact is configured yet.
+                # Never self-assert test success from the fact that code is registered.
+                tests_passed=False,
                 runtime_health=runtime_health,
                 last_heartbeat_at=heartbeat_at,
             )
