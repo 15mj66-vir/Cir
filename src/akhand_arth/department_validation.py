@@ -24,6 +24,12 @@ _SHA = re.compile(r"^[0-9a-f]{40}$")
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
 _MAX_EVIDENCE_AGE = timedelta(hours=24)
 _MAX_EVIDENCE_LIFETIME = timedelta(hours=24)
+
+# A certificate is meaningful only for the exact suite authorized for its department.
+# Add a department here only after its implementation and dedicated CI suite exist.
+DEPARTMENT_VALIDATION_SUITES = {
+    "core-research": frozenset({"python-ci-3.11-3.13-crewai"}),
+}
 _ALLOWED_FIELDS = {
     "department_id", "implementation_revision", "test_suite_id",
     "result", "issued_at", "expires_at", "key_id",
@@ -138,8 +144,8 @@ class DepartmentValidationEvidenceVerifier:
             raise ValueError("validation evidence department is invalid")
         if revision != self._revision or not isinstance(revision, str):
             raise ValueError("validation evidence revision does not match runtime")
-        if not isinstance(suite, str) or not suite.strip():
-            raise ValueError("validation evidence test suite is invalid")
+        if not isinstance(suite, str) or suite not in DEPARTMENT_VALIDATION_SUITES.get(department_id, frozenset()):
+            raise ValueError("validation evidence test suite is not authorized for this department")
         if claims["result"] != "passed":
             raise ValueError("validation evidence result is not passed")
 
