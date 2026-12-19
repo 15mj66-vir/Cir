@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from akhand_arth.department_validation import (
@@ -12,7 +13,10 @@ from akhand_arth.department_validation import (
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 PRIVATE = bytes(range(32))
-PUBLIC = Ed25519PrivateKey.from_private_bytes(PRIVATE).public_key().public_bytes_raw()
+PUBLIC = Ed25519PrivateKey.from_private_bytes(PRIVATE).public_key().public_bytes(
+    encoding=serialization.Encoding.Raw,
+    format=serialization.PublicFormat.Raw,
+)
 REVISION = "a" * 40
 
 
