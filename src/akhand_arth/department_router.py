@@ -15,6 +15,7 @@ from .contracts import (
     DepartmentTaskEnvelope,
     TaskStatus,
 )
+from .department_registry import DEFAULT_DEPARTMENT_REGISTRY, TASK_DISPATCH, DepartmentRegistry
 from .department_task_store import SqliteDepartmentTaskStore
 from .orchestration import AdvisoryOrchestrator, AgentRun
 
@@ -38,9 +39,11 @@ class DepartmentRouter:
         self,
         departments: dict[str, AdvisoryOrchestrator],
         clock: Callable[[], datetime] | None = None,
+        registry: DepartmentRegistry = DEFAULT_DEPARTMENT_REGISTRY,
     ) -> None:
         self._departments = dict(departments)
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._registry = registry
         if not self._departments:
             raise ValueError("at least one department must be registered")
         if any(not key.strip() for key in self._departments):
@@ -149,6 +152,7 @@ class DepartmentRouter:
         if envelope.expires_at <= current:
             raise ValueError("department task envelope has expired")
 
+        self._registry.require_access(envelope.department_id, TASK_DISPATCH)
         orchestrator = self._departments.get(envelope.department_id)
         if orchestrator is None:
             raise ValueError(f"department is not registered: {envelope.department_id}")

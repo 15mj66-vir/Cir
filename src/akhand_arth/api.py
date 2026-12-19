@@ -35,6 +35,11 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
+from .department_registry import (
+    DEFAULT_DEPARTMENT_REGISTRY,
+    TASK_READ,
+    TASK_SUBMIT,
+)
 from .department_router import DepartmentRouter
 from .department_task_store import SqliteDepartmentTaskStore
 from .instruments import InstrumentMaster
@@ -127,7 +132,9 @@ def create_app(
     folder.mkdir(parents=True, exist_ok=True)
     task_store = SqliteDepartmentTaskStore(folder / "department_tasks.db")
     department_router = DepartmentRouter(
-        {"core-research": AdvisoryOrchestrator(initial_cohort())}, clock=clock
+        {"core-research": AdvisoryOrchestrator(initial_cohort())},
+        clock=clock,
+        registry=DEFAULT_DEPARTMENT_REGISTRY,
     )
     broker = PaperBroker(
         settings.capital,
@@ -168,8 +175,10 @@ def create_app(
     def enqueue_department_task(body: DepartmentTaskEnvelope) -> dict[str, Any]:
         if body.expires_at <= clock():
             raise HTTPException(422, "department task is already expired")
-        if body.department_id != "core-research":
-            raise HTTPException(422, "department is not enabled in this API build")
+        try:
+            DEFAULT_DEPARTMENT_REGISTRY.require_access(body.department_id, TASK_SUBMIT)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
         try:
             created = task_store.enqueue(body)
         except ValueError as exc:
@@ -188,6 +197,10 @@ def create_app(
         result = task_store.get(task_id)
         if result is None:
             raise HTTPException(404, "department task not found")
+        try:
+            DEFAULT_DEPARTMENT_REGISTRY.require_access(result["department_id"], TASK_READ)
+        except ValueError as exc:
+            raise HTTPException(403, str(exc)) from exc
         return result
 
     @app.post("/v1/departments/dispatch-next", dependencies=secure)

@@ -9,6 +9,7 @@ from akhand_arth.contracts import (
     Stance,
     TaskStatus,
 )
+from akhand_arth.department_registry import DepartmentRegistry
 from akhand_arth.department_router import DepartmentRouter
 from akhand_arth.department_task_store import SqliteDepartmentTaskStore
 from akhand_arth.orchestration import AdvisoryOrchestrator
@@ -35,6 +36,12 @@ def envelope(**changes):
     return DepartmentTaskEnvelope(**(body | changes))
 
 
+def test_registry():
+    return DepartmentRegistry(
+        enabled_departments=frozenset({"market-intelligence", "technical-analysis"})
+    )
+
+
 def orchestrator():
     def runner(task):
         assert task.task_id == "task-001"
@@ -52,7 +59,7 @@ def orchestrator():
 
 
 def test_router_dispatches_only_to_registered_department_and_preserves_correlation():
-    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    router = DepartmentRouter({"market-intelligence": orchestrator()}, registry=test_registry())
     result = router.dispatch(envelope(), now=NOW)
     assert result.department_id == "market-intelligence"
     assert result.task_id == "task-001"
@@ -69,31 +76,37 @@ def test_router_dispatches_only_to_registered_department_and_preserves_correlati
     TaskStatus.EXPIRED,
 ])
 def test_router_rejects_non_queued_tasks(status):
-    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    router = DepartmentRouter({"market-intelligence": orchestrator()}, registry=test_registry())
     with pytest.raises(ValueError, match="not dispatchable"):
         router.dispatch(envelope(status=status), now=NOW)
 
 
 def test_router_rejects_expired_envelope():
-    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    router = DepartmentRouter({"market-intelligence": orchestrator()}, registry=test_registry())
     with pytest.raises(ValueError, match="expired"):
         router.dispatch(envelope(expires_at=NOW), now=NOW)
 
 
+def test_router_rejects_catalogued_but_disabled_department():
+    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    with pytest.raises(ValueError, match="disabled"):
+        router.dispatch(envelope(), now=NOW)
+
+
 def test_router_rejects_unknown_department():
-    router = DepartmentRouter({"technical-analysis": orchestrator()})
+    router = DepartmentRouter({"technical-analysis": orchestrator()}, registry=test_registry())
     with pytest.raises(ValueError, match="not registered"):
         router.dispatch(envelope(), now=NOW)
 
 
 def test_router_rejects_unknown_schema_version():
-    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    router = DepartmentRouter({"market-intelligence": orchestrator()}, registry=test_registry())
     with pytest.raises(ValueError, match="unsupported department task schema"):
         router.dispatch(envelope(schema_version="2.0"), now=NOW)
 
 
 def test_router_rejects_undeclared_payload_keys():
-    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    router = DepartmentRouter({"market-intelligence": orchestrator()}, registry=test_registry())
     body = envelope().model_dump()
     body["payload"]["broker_order"] = {"side": "BUY"}
     bad = DepartmentTaskEnvelope.model_validate(body)
@@ -102,7 +115,7 @@ def test_router_rejects_undeclared_payload_keys():
 
 
 def test_router_requires_objective_and_object_context():
-    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    router = DepartmentRouter({"market-intelligence": orchestrator()}, registry=test_registry())
     with pytest.raises(ValueError, match="objective"):
         router.dispatch(envelope(payload={"objective": " "}), now=NOW)
     with pytest.raises(ValueError, match="context"):
@@ -112,7 +125,7 @@ def test_router_requires_objective_and_object_context():
 def test_router_claims_and_completes_persisted_task(tmp_path):
     store = SqliteDepartmentTaskStore(tmp_path / "tasks.db")
     store.enqueue(envelope())
-    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    router = DepartmentRouter({"market-intelligence": orchestrator()}, registry=test_registry())
     result = router.dispatch_next(store, now=NOW)
     assert result.correlation_id == "corr-001"
     saved = store.get("task-001")
@@ -124,7 +137,7 @@ def test_router_claims_and_completes_persisted_task(tmp_path):
 def test_router_failure_is_recorded_and_retried_or_failed_by_policy(tmp_path):
     store = SqliteDepartmentTaskStore(tmp_path / "tasks.db")
     store.enqueue(envelope())
-    router = DepartmentRouter({"technical-analysis": orchestrator()})
+    router = DepartmentRouter({"technical-analysis": orchestrator()}, registry=test_registry())
     with pytest.raises(ValueError, match="not registered"):
         router.dispatch_next(store, now=NOW, max_attempts=1)
     saved = store.get("task-001")
@@ -158,7 +171,8 @@ def test_router_renews_lease_during_long_running_agent_dispatch(tmp_path):
         )
 
     router = DepartmentRouter(
-        {"market-intelligence": AdvisoryOrchestrator({"market-intelligence": slow_runner})}
+        {"market-intelligence": AdvisoryOrchestrator({"market-intelligence": slow_runner})},
+        registry=test_registry(),
     )
     result = router.dispatch_next(store, lease_seconds=1)
     assert result is not None

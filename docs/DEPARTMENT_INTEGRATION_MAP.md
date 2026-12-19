@@ -86,8 +86,9 @@ The Central Super Brain may coordinate research at any stage, but it cannot skip
 - **Implemented and CI-passed in PR #32:** typed `DepartmentTaskEnvelope`, in-process `DepartmentRouter` and SQLite task ledger with idempotent enqueue, atomic claims, expiry, retry limits, persisted results and stale-worker fencing.
 - **Implemented in PR #33 (CI-passed):** authenticated task submission, status and synchronous dispatch endpoints. Only `core-research` is registered in the API; the other 19 departments remain disabled.
 - **Implemented and CI-passed in PR #34:** bounded lease renewal and heartbeat during synchronous advisory dispatch. Heartbeat loss cannot overwrite a newer worker's state.
-- **Implemented in PR #35 (CI pending):** optional standalone polling worker, bounded polling/lease/retry settings, graceful SIGINT/SIGTERM shutdown, operational counters and failure logging.
-- **Still required:** per-department ownership and read/write scopes, multi-host distributed broker decision, production deployment/observability, and repeatable operational smoke tests.
+- **Implemented and CI-passed in PR #35:** optional standalone polling worker, bounded polling/lease/retry settings, graceful SIGINT/SIGTERM shutdown, operational counters and failure logging.
+- **Implemented in PR #36 (CI pending):** 20-department registry with stable IDs, accountable owner IDs, input/output scopes, dependencies and explicit capability permissions. Only `core-research` is enabled by default; router and API check task permissions. Live broker, trade approval, risk override and kill-switch bypass capabilities are prohibited.
+- **Still required:** validate department owners against real accountable identities, per-user/API principal authorization, multi-host distributed broker decision, production deployment/observability, and repeatable operational smoke tests.
 - Domain payloads remain allow-listed (`objective`, `instrument`, `context`); agent findings remain advisory and cannot authorize trades.
 
 ### Track C — Floot connection
