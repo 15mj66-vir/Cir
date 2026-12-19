@@ -1,3 +1,4 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -625,7 +626,7 @@ def test_department_dispatch_rejects_wrong_workload_principal(client):
     assert response.status_code == 403
 
 
-def test_department_dispatch_rejects_revoked_worker_credential(client):
+def test_department_dispatch_rejects_revoked_worker_credential(client, tmp_path):
     token = WORKER_CREDENTIALS.issue("department-worker")
     WORKER_CREDENTIALS.revoke(token)
     response = client.post(
@@ -634,3 +635,7 @@ def test_department_dispatch_rejects_revoked_worker_credential(client):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 401
+    entries = [json.loads(line) for line in (tmp_path / "audit.jsonl").read_text().splitlines()]
+    denied = next(item for item in entries if item["action"] == "workload_auth_denied")
+    assert denied["detail"]["reason"] == "credential_invalid_or_revoked"
+    assert token not in (tmp_path / "audit.jsonl").read_text()
