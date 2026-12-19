@@ -11,7 +11,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .contracts import DepartmentTaskEnvelope, TaskStatus
+from .contracts import Contract, DepartmentTaskEnvelope, TaskStatus
+
+
+class DepartmentTaskLease(Contract):
+    envelope: DepartmentTaskEnvelope
+    lease_token: int
 
 
 class SqliteDepartmentTaskStore:
@@ -108,7 +113,7 @@ class SqliteDepartmentTaskStore:
         *,
         now: datetime | None = None,
         lease_seconds: int = 30,
-    ) -> DepartmentTaskEnvelope | None:
+    ) -> DepartmentTaskLease | None:
         current = now or datetime.now(UTC)
         current_iso = self._iso(current)
         if not 1 <= lease_seconds <= 3600:
@@ -126,7 +131,7 @@ class SqliteDepartmentTaskStore:
             )
             row = self._db.execute(
                 """
-                SELECT task_id, envelope_json FROM department_tasks
+                SELECT task_id, envelope_json, attempts FROM department_tasks
                 WHERE expires_at > ? AND (
                     status = 'queued' OR
                     (status = 'running' AND lease_until <= ?)
@@ -138,7 +143,7 @@ class SqliteDepartmentTaskStore:
             if row is None:
                 self._db.execute("COMMIT")
                 return None
-            task_id, body = row
+            task_id, body, lease_token = row
             self._db.execute(
                 """
                 UPDATE department_tasks
@@ -153,17 +158,22 @@ class SqliteDepartmentTaskStore:
             raise
         data = self._load_json(body)
         data["status"] = TaskStatus.RUNNING.value
-        return DepartmentTaskEnvelope.model_validate(data)
+        return DepartmentTaskLease(
+            envelope=DepartmentTaskEnvelope.model_validate(data),
+            lease_token=lease_token,
+        )
 
-    def complete(self, task_id: str, result: dict[str, Any]) -> None:
+    def complete(
+        self, task_id: str, result: dict[str, Any], *, lease_token: int
+    ) -> None:
         result_json = self._json(result)
         cursor = self._db.execute(
             """
             UPDATE department_tasks
             SET status = 'completed', result_json = ?, lease_until = NULL, last_error = NULL
-            WHERE task_id = ? AND status = 'running'
+            WHERE task_id = ? AND status = 'running' AND attempts = ?
             """,
-            (result_json, task_id),
+            (result_json, task_id, lease_token),
         )
         if cursor.rowcount != 1:
             raise ValueError("task is not currently leased for completion")
@@ -175,6 +185,7 @@ class SqliteDepartmentTaskStore:
         *,
         retry: bool = True,
         max_attempts: int = 3,
+        lease_token: int,
     ) -> TaskStatus:
         if not error.strip():
             raise ValueError("error must be non-empty")
@@ -186,8 +197,12 @@ class SqliteDepartmentTaskStore:
                 "SELECT attempts, status FROM department_tasks WHERE task_id = ?",
                 (task_id,),
             ).fetchone()
-            if row is None or row[1] != TaskStatus.RUNNING.value:
-                raise ValueError("task is not currently leased for failure")
+            if (
+                row is None
+                or row[1] != TaskStatus.RUNNING.value
+                or row[0] != lease_token
+            ):
+                raise ValueError("task lease is stale or not currently active")
             attempts = row[0]
             next_status = (
                 TaskStatus.QUEUED
@@ -198,9 +213,9 @@ class SqliteDepartmentTaskStore:
                 """
                 UPDATE department_tasks
                 SET status = ?, lease_until = NULL, last_error = ?
-                WHERE task_id = ?
+                WHERE task_id = ? AND attempts = ?
                 """,
-                (next_status.value, error[:2000], task_id),
+                (next_status.value, error[:2000], task_id, lease_token),
             )
             self._db.execute("COMMIT")
             return next_status
