@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import asyncio
 import time
-from threading import Lock
 from dataclasses import dataclass
 from enum import StrEnum
+from threading import Lock
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
