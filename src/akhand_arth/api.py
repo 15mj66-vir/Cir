@@ -320,13 +320,16 @@ def create_app(
     @app.post("/v1/departments/dispatch-next", dependencies=secure)
     def dispatch_department_task(body: DepartmentDispatchIn) -> dict[str, Any]:
         try:
-            department_access.authorize("department-worker", "core-research", TASK_DISPATCH)
+            worker = department_access.authorize(
+                "department-worker", "core-research", TASK_DISPATCH
+            )
         except PermissionError as exc:
             raise HTTPException(403, str(exc)) from exc
         result = department_router.dispatch_next(
             task_store,
             lease_seconds=body.lease_seconds,
             max_attempts=body.max_attempts,
+            allowed_department_ids=worker.department_ids,
         )
         if result is None:
             return {"state": "idle"}
