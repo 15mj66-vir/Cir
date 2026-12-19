@@ -49,6 +49,15 @@ class DepartmentRouter:
         if any(not key.strip() for key in self._departments):
             raise ValueError("department identifiers must be non-empty")
 
+    @property
+    def registered_department_ids(self) -> frozenset[str]:
+        """Department IDs this router can actually dispatch."""
+        return frozenset(self._departments)
+
+    def current_time(self) -> datetime:
+        """Return the router's configured timezone-aware clock value."""
+        return self._clock()
+
     def dispatch(
         self,
         envelope: DepartmentTaskEnvelope,
