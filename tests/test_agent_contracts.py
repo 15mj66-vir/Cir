@@ -9,7 +9,7 @@ class AgentContractTests(unittest.TestCase):
     def test_valid_task_envelope(self):
         task = AgentTask(
             task_id=TASK_ID, objective="analyze", data_snapshot_id="snapshot-1",
-            required_roles=("agent.options.analyst",), mode="paper",
+            required_roles=("AAP-125",), mode="paper",
         )
         validate_task(task)
 
@@ -19,27 +19,47 @@ class AgentContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_task(AgentTask(
                 task_id=TASK_ID, objective="analyze", data_snapshot_id="s1",
-                required_roles=("agent.a.x", "agent.a.y"), max_agent_calls=1,
+                required_roles=("AAP-001", "AAP-002"), max_agent_calls=1,
             ))
 
     def test_valid_result_envelope(self):
         result = AgentResult(
-            agent_id="agent.options.analyst", task_id=TASK_ID,
+            agent_id="AAP-125", task_id=TASK_ID,
             conclusion="No trade; insufficient confirmation", confidence=0.4,
-            input_hash="a" * 64, data_as_of="2026-12-20T00:00:00Z",
+            input_hash="a" * 64, data_as_of="2026-12-20T00:00:00Z", created_at="2026-12-20T00:01:00Z",
         )
         validate_result(result)
+
+    def test_task_rejects_noncanonical_role_id_and_invalid_market(self):
+        with self.assertRaises(ValueError):
+            validate_task(AgentTask(
+                task_id=TASK_ID, objective="analyze", data_snapshot_id="s1",
+                required_roles=("agent.options.analyst",),
+            ))
+        with self.assertRaises(ValueError):
+            validate_task(AgentTask(
+                task_id=TASK_ID, objective="analyze", data_snapshot_id="s1",
+                market="UNKNOWN",
+            ))
+
+    def test_result_requires_timezone_aware_timestamps(self):
+        with self.assertRaises(ValueError):
+            validate_result(AgentResult(
+                agent_id="AAP-125", task_id=TASK_ID, conclusion="No trade",
+                confidence=0.5, data_as_of="2026-12-20T00:00:00",
+                created_at="2026-12-20T00:01:00Z",
+            ))
 
     def test_result_rejects_bad_confidence_and_hash(self):
         with self.assertRaises(ValueError):
             validate_result(AgentResult(
                 agent_id="agent.options.analyst", task_id=TASK_ID,
-                conclusion="bad", confidence=1.1,
+                conclusion="bad", confidence=1.1, data_as_of="2026-12-20T00:00:00Z", created_at="2026-12-20T00:01:00Z",
             ))
         with self.assertRaises(ValueError):
             validate_result(AgentResult(
                 agent_id="agent.options.analyst", task_id=TASK_ID,
-                conclusion="bad", confidence=0.5, input_hash="not-a-hash",
+                conclusion="bad", confidence=0.5, input_hash="not-a-hash", data_as_of="2026-12-20T00:00:00Z", created_at="2026-12-20T00:01:00Z",
             ))
 
 
