@@ -222,6 +222,67 @@ def test_order_preview_requires_authentication(client):
     assert response.status_code == 401
 
 
+
+def make_order_preview(client, clock, preview_id="approval-preview"):
+    assert quote(client, clock).status_code == 200
+    response = client.post(
+        "/v1/order-preview",
+        json={
+            "preview_id": preview_id,
+            "instrument": "X",
+            "side": "buy",
+            "entry_price": 100,
+            "stop_price": 95,
+            "lot_size": 50,
+            "strategy": "breakout",
+            "strategy_version": "v1",
+        },
+    )
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_preview_approval_requires_exact_hash_and_never_executes(client, clock):
+    preview = make_order_preview(client, clock)
+    wrong = client.post(
+        f"/v1/order-preview/{preview['preview_id']}/approval",
+        json={"preview_hash": "0" * 64, "decision": "yes"},
+    )
+    assert wrong.status_code == 409
+
+    approved = client.post(
+        f"/v1/order-preview/{preview['preview_id']}/approval",
+        json={"preview_hash": preview["preview_hash"], "decision": "yes"},
+    )
+    assert approved.status_code == 200
+    result = approved.json()
+    assert result["approval_bound"] is True
+    assert result["decision"] == "yes"
+    assert result["execution_performed"] is False
+    assert result["execution_mode"] == "preview_only"
+    assert client.get("/v1/paper/state").json()["orders"] == []
+    assert client.get("/v1/paper/state").json()["positions"] == []
+
+
+def test_preview_approval_is_one_time_and_no_is_recorded(client, clock):
+    preview = make_order_preview(client, clock, "preview-no")
+    path = f"/v1/order-preview/{preview['preview_id']}/approval"
+    payload = {"preview_hash": preview["preview_hash"], "decision": "no"}
+    response = client.post(path, json=payload)
+    assert response.status_code == 200
+    assert response.json()["decision"] == "no"
+    assert client.post(path, json=payload).status_code == 409
+    assert client.get("/v1/paper/state").json()["orders"] == []
+
+
+def test_preview_approval_rejects_unknown_preview(client):
+    response = client.post(
+        "/v1/order-preview/not-created/approval",
+        json={"preview_hash": "a" * 64, "decision": "yes"},
+    )
+    assert response.status_code == 404
+
+
 def test_calculators(client):
     body = {"kind": "call", "spot": 42, "strike": 40, "years": 0.5, "rate": 0.1, "vol": 0.2}
     assert client.post("/v1/options/greeks", json=body).json()["price"] == pytest.approx(
