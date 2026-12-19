@@ -180,9 +180,8 @@ def create_app(
 
     @app.get("/v1/departments/readiness", dependencies=secure)
     def department_readiness() -> Any:
-        # This is a conservative snapshot of known code/configuration facts.
-        # A healthy worker heartbeat and verified provider scopes are not yet
-        # available, so no department is reported operational by assumption.
+        # This is a conservative snapshot: worker liveness comes from the
+        # shared SQLite heartbeat ledger; provider data scopes remain unverified.
         for spec in DEFAULT_DEPARTMENT_REGISTRY.departments:
             try:
                 department_access.authorize(
@@ -191,13 +190,32 @@ def create_app(
             except PermissionError as exc:
                 raise HTTPException(403, str(exc)) from exc
 
-        evidence = {
-            "core-research": DepartmentReadinessEvidence(
+        evidence: dict[str, DepartmentReadinessEvidence] = {}
+        for department_id in department_router.registered_department_ids:
+            heartbeat = next(
+                (
+                    item
+                    for item in task_store.get_worker_heartbeats()
+                    if department_id in item["department_ids"]
+                ),
+                None,
+            )
+            runtime_health = "unknown"
+            heartbeat_at = None
+            if heartbeat is not None:
+                runtime_health = {
+                    "running": "healthy",
+                    "stopped": "unavailable",
+                    "degraded": "degraded",
+                }[heartbeat["status"]]
+                heartbeat_at = datetime.fromisoformat(heartbeat["last_heartbeat_at"])
+            evidence[department_id] = DepartmentReadinessEvidence(
                 implementation_state="implemented",
                 orchestrator_registered=True,
                 tests_passed=True,
+                runtime_health=runtime_health,
+                last_heartbeat_at=heartbeat_at,
             )
-        }
         return build_department_readiness_report(
             DEFAULT_DEPARTMENT_REGISTRY,
             evidence,
