@@ -76,7 +76,7 @@ class DepartmentTaskWorker:
 
     def run_forever(self, stop_event: Event | None = None) -> None:
         """Poll until stopped; finish an in-flight dispatch before returning."""
-        stopping = stop_event or Event()
+        stopping = stop_event if stop_event is not None else Event()
         logger.info(
             "Department worker started: poll=%.2fs lease=%ss max_attempts=%s",
             self.poll_seconds,
