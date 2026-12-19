@@ -74,7 +74,7 @@ def test_token_is_required_everywhere_but_health(client):
     assert client.get("/health").json()["mode"] == "paper"
     for route in client.app.routes:
         if route.path.startswith("/v1"):
-            url = route.path.replace("{proposal_id}", "x")
+            url = route.path.replace("{proposal_id}", "x").replace("{task_id}", "x")
             for headers in ({"Authorization": ""}, {"Authorization": "Bearer wrong"}):
                 reply = client.request(next(iter(route.methods)), url, headers=headers, json={})
                 assert reply.status_code == 401, route.path
@@ -163,3 +163,128 @@ def test_calculators(client):
     body = {"capital": 2e6, "entry_price": 100, "stop_price": 95}
     assert client.post("/v1/risk", json=body).json()["allowed"] is False
     assert client.post("/v1/risk", json=body | {"risk_fraction": 0.02}).status_code == 422
+
+
+def department_task(clock, task_id="research-001", **changes):
+    body = {
+        "department_id": "core-research",
+        "task_id": task_id,
+        "correlation_id": f"corr-{task_id}",
+        "schema_version": "1.0",
+        "source_refs": ["test:fixture"],
+        "created_at": clock.now.isoformat(),
+        "expires_at": (clock.now + timedelta(minutes=2)).isoformat(),
+        "status": "queued",
+        "payload": {
+            "objective": "Assess current NIFTY market regime",
+            "instrument": "NIFTY",
+            "context": {},
+        },
+    }
+    return body | changes
+
+
+def test_department_task_api_requires_authentication(client):
+    response = client.post(
+        "/v1/departments/tasks",
+        json={"task_id": "x"},
+        headers={"Authorization": "Bearer wrong"},
+    )
+    assert response.status_code == 401
+
+
+def test_department_task_api_enqueue_is_idempotent_and_status_is_readable(client, clock):
+    body = department_task(clock)
+    first = client.post("/v1/departments/tasks", json=body)
+    assert first.status_code == 200
+    assert first.json()["accepted"] is True
+    assert first.json()["duplicate"] is False
+
+    second = client.post("/v1/departments/tasks", json=body)
+    assert second.status_code == 200
+    assert second.json()["duplicate"] is True
+
+    status = client.get("/v1/departments/tasks/research-001")
+    assert status.status_code == 200
+    assert status.json()["status"] == "queued"
+    assert status.json()["correlation_id"] == "corr-research-001"
+
+
+def test_department_task_api_rejects_conflicting_task_id(client, clock):
+    first = department_task(clock)
+    assert client.post("/v1/departments/tasks", json=first).status_code == 200
+    changed = department_task(
+        clock,
+        payload={
+            "objective": "Different objective",
+            "instrument": "NIFTY",
+            "context": {},
+        },
+    )
+    response = client.post("/v1/departments/tasks", json=changed)
+    assert response.status_code == 409
+
+
+def test_department_task_api_rejects_unregistered_department(client, clock):
+    body = department_task(clock, department_id="options-research")
+    response = client.post("/v1/departments/tasks", json=body)
+    assert response.status_code == 422
+
+
+def test_department_task_api_dispatches_only_advisory_findings(client, clock):
+    body = department_task(clock)
+    assert client.post("/v1/departments/tasks", json=body).status_code == 200
+
+    response = client.post("/v1/departments/dispatch-next", json={})
+    assert response.status_code == 200
+    result = response.json()
+    assert result["state"] == "completed"
+    dispatch = result["dispatch"]
+    assert dispatch["task_id"] == "research-001"
+    assert dispatch["correlation_id"] == "corr-research-001"
+    assert dispatch["source_refs"] == ["test:fixture"]
+    assert all(run["finding"]["advisory_only"] is True for run in dispatch["runs"])
+
+    status = client.get("/v1/departments/tasks/research-001")
+    assert status.json()["status"] == "completed"
+    assert status.json()["result"]["task_id"] == "research-001"
+    repeated = client.post("/v1/departments/tasks", json=body)
+    assert repeated.status_code == 200
+    assert repeated.json()["duplicate"] is True
+    assert repeated.json()["status"] == "completed"
+
+
+def test_department_task_api_returns_idle_when_queue_is_empty(client):
+    response = client.post("/v1/departments/dispatch-next", json={})
+    assert response.status_code == 200
+    assert response.json() == {"state": "idle"}
+
+
+def test_department_task_api_rejects_already_expired_task(client, clock):
+    body = department_task(
+        clock,
+        created_at=(clock.now - timedelta(minutes=1)).isoformat(),
+        expires_at=(clock.now - timedelta(seconds=1)).isoformat(),
+    )
+    response = client.post("/v1/departments/tasks", json=body)
+    assert response.status_code == 422
+
+
+def test_department_task_api_status_returns_404_for_unknown_task(client):
+    response = client.get("/v1/departments/tasks/missing")
+    assert response.status_code == 404
+
+
+
+def test_department_task_api_concurrent_enqueue_is_idempotent(client, clock):
+    body = department_task(clock)
+    with ThreadPoolExecutor(8) as pool:
+        replies = list(
+            pool.map(
+                lambda _: client.post("/v1/departments/tasks", json=body).json(),
+                range(8),
+            )
+        )
+    assert sum(reply["duplicate"] is False for reply in replies) == 1
+    assert sum(reply["duplicate"] is True for reply in replies) == 7
+    assert client.get("/v1/departments/tasks/research-001").json()["status"] == "queued"

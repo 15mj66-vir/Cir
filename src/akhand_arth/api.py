@@ -20,11 +20,13 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field
 
+from .agents import initial_cohort
 from .audit import AuditLog
 from .contracts import (
     ApprovalDecision,
     ApprovalRecord,
     Contract,
+    DepartmentTaskEnvelope,
     RiskDecision,
     RiskRequest,
     Side,
@@ -33,9 +35,12 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
+from .department_router import DepartmentRouter
+from .department_task_store import SqliteDepartmentTaskStore
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
+from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, PaperBroker, PortfolioLimits
 from .risk import evaluate_risk
 from .store import SqliteStore
@@ -94,6 +99,11 @@ class KillIn(Contract):
     reason: str = Field(min_length=1, max_length=200)
 
 
+class DepartmentDispatchIn(Contract):
+    lease_seconds: int = Field(default=30, ge=1, le=300)
+    max_attempts: int = Field(default=3, ge=1, le=5)
+
+
 class Settings(Contract):
     capital: Positive
     costs: CostSchedule
@@ -115,6 +125,10 @@ def create_app(
         raise ValueError("the API token must have at least 32 characters")
     folder = Path(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
+    task_store = SqliteDepartmentTaskStore(folder / "department_tasks.db")
+    department_router = DepartmentRouter(
+        {"core-research": AdvisoryOrchestrator(initial_cohort())}, clock=clock
+    )
     broker = PaperBroker(
         settings.capital,
         settings.costs,
@@ -149,6 +163,43 @@ def create_app(
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "mode": "paper"}
+
+    @app.post("/v1/departments/tasks", dependencies=secure)
+    def enqueue_department_task(body: DepartmentTaskEnvelope) -> dict[str, Any]:
+        if body.expires_at <= clock():
+            raise HTTPException(422, "department task is already expired")
+        if body.department_id != "core-research":
+            raise HTTPException(422, "department is not enabled in this API build")
+        try:
+            created = task_store.enqueue(body)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        saved = task_store.get(body.task_id)
+        return {
+            "accepted": True,
+            "duplicate": not created,
+            "task_id": body.task_id,
+            "correlation_id": body.correlation_id,
+            "status": saved["status"] if saved else "unknown",
+        }
+
+    @app.get("/v1/departments/tasks/{task_id}", dependencies=secure)
+    def department_task_status(task_id: str) -> dict[str, Any]:
+        result = task_store.get(task_id)
+        if result is None:
+            raise HTTPException(404, "department task not found")
+        return result
+
+    @app.post("/v1/departments/dispatch-next", dependencies=secure)
+    def dispatch_department_task(body: DepartmentDispatchIn) -> dict[str, Any]:
+        result = department_router.dispatch_next(
+            task_store,
+            lease_seconds=body.lease_seconds,
+            max_attempts=body.max_attempts,
+        )
+        if result is None:
+            return {"state": "idle"}
+        return {"state": "completed", "dispatch": result}
 
     @app.post("/v1/risk", dependencies=secure)
     def risk(body: RiskRequest) -> RiskDecision:
