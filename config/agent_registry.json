@@ -3543,9 +3543,9 @@
   },
   {
     "id": "AAP-162",
-    "name": "Calendar Spread Analyst",
+    "name": "Futures Calendar Spread Analyst",
     "department": "Futures & Commodities",
-    "role": "calendar spread analyst",
+    "role": "futures calendar spread analyst",
     "status": "enabled_pending_runtime",
     "activation": "on_demand",
     "enabled": true,
