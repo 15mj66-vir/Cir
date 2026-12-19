@@ -48,7 +48,7 @@ def _canonical_json(value: dict[str, object]) -> bytes:
 class SqliteCredentialRevocationStore:
     """Durable revocation ledger shared by credential verifiers on one host."""
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | pathlib.Path) -> None:
         target = pathlib.Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
@@ -82,7 +82,7 @@ class SqliteCredentialRevocationStore:
                 INSERT OR IGNORE INTO revoked_workload_credentials (credential_id, revoked_at)
                 VALUES (?, ?)
                 """,
-                (credential_id, at.astimezone(UTC).isoformat()),
+                (credential_id, at.astimezone(datetime.UTC).isoformat()),
             )
             self._db.commit()
 
@@ -116,11 +116,11 @@ class WorkloadCredentialManager:
         audience: str = "akhand-arth-department-services",
         revoked_ids: set[str] | SqliteCredentialRevocationStore | None = None,
         clock: collections.abc.Callable[[], datetime.datetime] | None = None,
-        max_lifetime: timedelta = datetime.timedelta(minutes=15),
+        max_lifetime: datetime.timedelta = datetime.datetime.timedelta(minutes=15),
     ) -> None:
         if not audience.strip():
             raise ValueError("credential audience is required")
-        if max_lifetime <= timedelta(0) or max_lifetime > timedelta(hours=1):
+        if max_lifetime <= datetime.timedelta(0) or max_lifetime > datetime.timedelta(hours=1):
             raise ValueError("credential lifetime must be positive and at most one hour")
         if active_key_id not in keys:
             raise ValueError("active credential key is missing")
@@ -135,16 +135,16 @@ class WorkloadCredentialManager:
         self._active_key_id = active_key_id
         self._audience = audience
         self._revoked_ids = revoked_ids if revoked_ids is not None else set()
-        self._clock = clock or (lambda: datetime.now(UTC))
+        self._clock = clock or (lambda: datetime.datetime.now(datetime.UTC))
         self._max_lifetime = max_lifetime
 
     def issue(
-        self, principal_id: str, *, lifetime: timedelta = timedelta(minutes=5)
+        self, principal_id: str, *, lifetime: datetime.timedelta = datetime.timedelta(minutes=5)
     ) -> str:
         """Issue a compact signed credential for a known principal ID."""
         if not principal_id.strip():
             raise ValueError("principal ID is required")
-        if lifetime < timedelta(seconds=1) or lifetime > self._max_lifetime:
+        if lifetime < datetime.timedelta(seconds=1) or lifetime > self._max_lifetime:
             raise ValueError("credential lifetime is outside the allowed window")
         now = self._now()
         claims: dict[str, object] = {
@@ -223,8 +223,8 @@ class WorkloadCredentialManager:
                 principal_id=principal_id,
                 credential_id=credential_id,
                 key_id=key_id,
-                issued_at=datetime.datetime.fromtimestamp(issued_at, UTC),
-                expires_at=datetime.fromtimestamp(expires_at, UTC),
+                issued_at=datetime.datetime.fromtimestamp(issued_at, datetime.UTC),
+                expires_at=datetime.datetime.fromtimestamp(expires_at, datetime.UTC),
             )
         except (KeyError, TypeError, ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise PermissionError("invalid workload credential") from exc
@@ -260,4 +260,4 @@ class WorkloadCredentialManager:
         value = self._clock()
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("credential clock must return timezone-aware time")
-        return value.astimezone(UTC)
+        return value.astimezone(datetime.UTC)
