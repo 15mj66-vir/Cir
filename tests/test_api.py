@@ -165,7 +165,6 @@ def test_calculators(client):
     assert client.post("/v1/risk", json=body | {"risk_fraction": 0.02}).status_code == 422
 
 
-
 def department_task(clock, task_id="research-001", **changes):
     body = {
         "department_id": "core-research",
@@ -249,6 +248,10 @@ def test_department_task_api_dispatches_only_advisory_findings(client, clock):
     status = client.get("/v1/departments/tasks/research-001")
     assert status.json()["status"] == "completed"
     assert status.json()["result"]["task_id"] == "research-001"
+    repeated = client.post("/v1/departments/tasks", json=body)
+    assert repeated.status_code == 200
+    assert repeated.json()["duplicate"] is True
+    assert repeated.json()["status"] == "completed"
 
 
 def test_department_task_api_returns_idle_when_queue_is_empty(client):
@@ -260,6 +263,7 @@ def test_department_task_api_returns_idle_when_queue_is_empty(client):
 def test_department_task_api_rejects_already_expired_task(client, clock):
     body = department_task(
         clock,
+        created_at=(clock.now - timedelta(minutes=1)).isoformat(),
         expires_at=(clock.now - timedelta(seconds=1)).isoformat(),
     )
     response = client.post("/v1/departments/tasks", json=body)
