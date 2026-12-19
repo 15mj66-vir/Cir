@@ -7,7 +7,6 @@ No provider response can authorize a trade or invoke a broker.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
