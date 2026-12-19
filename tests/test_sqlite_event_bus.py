@@ -137,7 +137,7 @@ def test_corrupt_persisted_envelope_is_dead_lettered(tmp_path):
 
     recovered = SqliteEventBus(database, clock=lambda: NOW)
     result = recovered.subscribe(event.event_type, "consumer", lambda _: None)
-    assert result[0].failures[0].error == "invalid persisted event"
+    assert result[0].failures[0].error == "invalid persisted event or fingerprint mismatch"
     with sqlite3.connect(database) as connection:
         status = connection.execute(
             "SELECT status FROM deliveries WHERE event_id=? AND subscriber_id=?",
@@ -145,6 +145,24 @@ def test_corrupt_persisted_envelope_is_dead_lettered(tmp_path):
         ).fetchone()[0]
     assert status == "dead"
     assert recovered.pending_count() == 0
+
+
+
+def test_valid_but_tampered_persisted_payload_fails_fingerprint_check(tmp_path):
+    database = tmp_path / "events.sqlite3"
+    bus = SqliteEventBus(database, clock=lambda: NOW)
+    event = make_event()
+    bus.publish(event)
+    tampered = event.model_copy(update={"payload": {"instrument_id": "NSE:FAKE"}})
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE events SET event_json=? WHERE event_id=?",
+            (tampered.model_dump_json(), event.event_id),
+        )
+
+    recovered = SqliteEventBus(database, clock=lambda: NOW)
+    result = recovered.subscribe(event.event_type, "consumer", lambda _: None)
+    assert result[0].failures[0].error == "invalid persisted event or fingerprint mismatch"
 
 
 def test_subscriber_ids_are_unique_per_event_type(tmp_path):
