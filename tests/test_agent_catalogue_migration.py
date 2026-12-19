@@ -8,6 +8,8 @@ def test_all_500_registered_roles_are_enabled_and_safely_governed():
     manifests = migrate_legacy_catalogue(root / "config" / "agent_registry.json")
     assert len(manifests) == 500
     assert len({item.agent_id for item in manifests}) == 500
+    assert len({item.name.casefold() for item in manifests}) == 500
+    assert len({item.role.casefold() for item in manifests}) == 500
     assert all(item.enabled is True for item in manifests)
     assert all(item.evidence_status == "definition_only" for item in manifests)
     assert all(item.cost_budget_usd == 0 for item in manifests)
