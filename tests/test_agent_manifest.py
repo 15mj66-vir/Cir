@@ -14,7 +14,7 @@ def legacy_role(**overrides):
         "name": "Chief Orchestrator",
         "department": "Central Super Brain",
         "role": "chief orchestrator",
-        "enabled": False,
+        "enabled": True,
         "permissions": {
             "market_data_read": True,
             "research_write": True,
@@ -67,4 +67,33 @@ def test_canonical_manifest_validation_rejects_duplicate_ids():
 def test_manifest_schema_rejects_unknown_fields():
     manifest = migrate_legacy_role(legacy_role()).model_dump() | {"live_trading": True}
     with pytest.raises(ValidationError):
+        AgentManifest.model_validate(manifest)
+
+
+def test_migration_removes_broker_credentials_from_every_agent():
+    manifest = migrate_legacy_role(legacy_role())
+    assert manifest.permissions["broker_api_connect"] is False
+
+
+def test_paper_order_is_reserved_for_the_dedicated_simulator():
+    research = migrate_legacy_role(legacy_role())
+    assert research.permissions["paper_order"] is False
+
+    simulator = migrate_legacy_role(
+        legacy_role(id="AAP-321", name="Paper Execution Simulator", role="paper execution simulator")
+    )
+    assert simulator.permissions["paper_order"] is True
+
+
+def test_manifest_rejects_broker_api_credentials_for_agent_workers():
+    manifest = migrate_legacy_role(legacy_role()).model_dump()
+    manifest["permissions"]["broker_api_connect"] = True
+    with pytest.raises(ValidationError, match="broker_api_connect must be explicitly false"):
+        AgentManifest.model_validate(manifest)
+
+
+def test_manifest_rejects_paper_order_for_non_simulator_role():
+    manifest = migrate_legacy_role(legacy_role()).model_dump()
+    manifest["permissions"]["paper_order"] = True
+    with pytest.raises(ValidationError, match="paper_order may be true only"):
         AgentManifest.model_validate(manifest)
