@@ -67,7 +67,11 @@ class DepartmentRouter:
     ) -> DepartmentDispatch | None:
         """Claim one task; renew its lease while advisory agents are running."""
         current = now or self._clock()
-        lease = store.claim_next(now=current, lease_seconds=lease_seconds)
+        lease = store.claim_next(
+            now=current,
+            lease_seconds=lease_seconds,
+            department_ids=frozenset(self._departments),
+        )
         if lease is None:
             return None
 
