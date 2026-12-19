@@ -224,7 +224,6 @@ def test_unsupported_input_scopes_fail_closed():
             event=event,
             grant=make_grant(
                 event,
-                workload_credential=CREDENTIALS.issue("department-data-technical-analysis"),
                 principal_id="department-data-technical-analysis",
                 department_id="technical-analysis",
                 input_scope="market.bar",
