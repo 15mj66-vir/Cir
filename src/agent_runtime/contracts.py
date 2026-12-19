@@ -1,6 +1,10 @@
 """Typed, safety-first contracts for the Akhand Arth Param agent runtime."""
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Literal
+from uuid import UUID
+import re
+
 
 @dataclass(frozen=True)
 class AgentTask:
@@ -10,6 +14,13 @@ class AgentTask:
     timeframe: str | None = None
     evidence_refs: tuple[str, ...] = ()
     budget_tokens: int = 0
+    market: Literal["NSE", "BSE", "MCX", "CRYPTO", "FOREX", "GLOBAL"] = "NSE"
+    data_snapshot_id: str = ""
+    required_roles: tuple[str, ...] = ()
+    mode: Literal["research", "paper"] = "research"
+    deadline_ms: int = 15000
+    max_agent_calls: int = 12
+
 
 @dataclass(frozen=True)
 class AgentResult:
@@ -22,6 +33,15 @@ class AgentResult:
     limitations: tuple[str, ...] = ()
     model_version: str = "deterministic-placeholder"
     status: Literal["ok", "insufficient_data", "error"] = "ok"
+    role_version: str = "1.0.0"
+    input_hash: str = ""
+    data_as_of: str = ""
+    decision: Literal["LONG", "SHORT", "NEUTRAL", "NO_TRADE", "INSUFFICIENT_DATA"] = "NO_TRADE"
+    risks: tuple[str, ...] = ()
+    source_refs: tuple[str, ...] = ()
+    output_schema_version: str = "1.0.0"
+    created_at: str = ""
+
 
 @dataclass(frozen=True)
 class TradeProposal:
@@ -37,12 +57,14 @@ class TradeProposal:
     approval_required: bool = True
     execution_mode: Literal["paper"] = "paper"
 
+
 @dataclass(frozen=True)
 class RiskDecision:
     allowed: bool
     reasons: tuple[str, ...]
     policy_version: str
     max_planned_loss: float
+
 
 @dataclass
 class WorkflowTrace:
@@ -51,3 +73,50 @@ class WorkflowTrace:
     completed_agents: list[str] = field(default_factory=list)
     disagreements: list[str] = field(default_factory=list)
     audit_events: list[dict[str, Any]] = field(default_factory=list)
+
+
+def validate_task(task: AgentTask) -> None:
+    """Validate task envelope constraints before dispatch; raises ValueError on failure."""
+    try:
+        UUID(task.task_id)
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise ValueError("task_id must be a UUID") from exc
+    if not task.objective.strip() or not task.data_snapshot_id.strip():
+        raise ValueError("objective and data_snapshot_id are required")
+    if task.mode not in {"research", "paper"}:
+        raise ValueError("unsupported execution mode")
+    if task.deadline_ms < 100 or task.deadline_ms > 120000:
+        raise ValueError("deadline_ms must be between 100 and 120000")
+    if task.max_agent_calls < 1 or task.max_agent_calls > 50:
+        raise ValueError("max_agent_calls must be between 1 and 50")
+    if len(task.required_roles) > task.max_agent_calls:
+        raise ValueError("required_roles exceeds max_agent_calls")
+    if len(task.required_roles) != len(set(task.required_roles)):
+        raise ValueError("required_roles must be unique")
+    if task.budget_tokens < 0:
+        raise ValueError("budget_tokens cannot be negative")
+
+
+def validate_result(result: AgentResult) -> None:
+    """Validate agent evidence envelope; agent output never grants execution authority."""
+    if not re.fullmatch(r"agent\.[a-z0-9_]+\.[a-z0-9_]+", result.agent_id):
+        raise ValueError("agent_id has invalid format")
+    try:
+        UUID(result.task_id)
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise ValueError("task_id must be a UUID") from exc
+    if not 0.0 <= result.confidence <= 1.0:
+        raise ValueError("confidence must be between 0 and 1")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", result.role_version):
+        raise ValueError("role_version must use semantic version format")
+    if result.input_hash and not re.fullmatch(r"[a-f0-9]{64}", result.input_hash):
+        raise ValueError("input_hash must be a lowercase SHA-256 digest")
+    if result.data_as_of:
+        try:
+            datetime.fromisoformat(result.data_as_of.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("data_as_of must be ISO-8601") from exc
+    if result.output_schema_version != "1.0.0":
+        raise ValueError("unsupported output schema version")
+    if not result.conclusion.strip():
+        raise ValueError("conclusion cannot be empty")
