@@ -69,3 +69,27 @@ def test_registry_rejects_non_twenty_catalogue_and_unknown_enabled_ids():
         DepartmentRegistry(specs=DEFAULT_DEPARTMENT_REGISTRY.departments[:19])
     with pytest.raises(ValueError, match="unknown departments"):
         DepartmentRegistry(enabled_departments=frozenset({"not-in-catalogue"}))
+
+
+def test_registry_rejects_unknown_department_dependencies():
+    specs = list(DEFAULT_DEPARTMENT_REGISTRY.departments)
+    specs[0] = replace(specs[0], dependencies=("missing-department",))
+    with pytest.raises(ValueError, match="unknown dependencies"):
+        DepartmentRegistry(specs=tuple(specs))
+
+
+def test_registry_rejects_self_dependency():
+    specs = list(DEFAULT_DEPARTMENT_REGISTRY.departments)
+    specs[0] = replace(specs[0], dependencies=(specs[0].department_id,))
+    with pytest.raises(ValueError, match="depend on itself"):
+        DepartmentRegistry(specs=tuple(specs))
+
+
+def test_registry_rejects_dependency_cycles():
+    specs = list(DEFAULT_DEPARTMENT_REGISTRY.departments)
+    core = specs[0]
+    security = next(item for item in specs if item.department_id == "security-governance")
+    specs[0] = replace(core, dependencies=("security-governance",))
+    specs[-1] = replace(security, dependencies=("core-research",))
+    with pytest.raises(ValueError, match="contains a cycle"):
+        DepartmentRegistry(specs=tuple(specs))
