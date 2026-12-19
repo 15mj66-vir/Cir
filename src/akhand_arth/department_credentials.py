@@ -75,7 +75,12 @@ class WorkloadCredentialManager:
             raise ValueError("credential lifetime must be positive and at most one hour")
         if active_key_id not in keys:
             raise ValueError("active credential key is missing")
-        if any(not key_id.strip() or len(secret) < _MIN_KEY_BYTES for key_id, secret in keys.items()):
+        if any(
+            not key_id.strip()
+            or not isinstance(secret, bytes)
+            or len(secret) < _MIN_KEY_BYTES
+            for key_id, secret in keys.items()
+        ):
             raise ValueError("credential keys need non-empty IDs and at least 32 secret bytes")
         self._keys = dict(keys)
         self._active_key_id = active_key_id
@@ -90,7 +95,7 @@ class WorkloadCredentialManager:
         """Issue a compact signed credential for a known principal ID."""
         if not principal_id.strip():
             raise ValueError("principal ID is required")
-        if lifetime <= timedelta(0) or lifetime > self._max_lifetime:
+        if lifetime < timedelta(seconds=1) or lifetime > self._max_lifetime:
             raise ValueError("credential lifetime is outside the allowed window")
         now = self._now()
         claims: dict[str, object] = {
@@ -103,7 +108,10 @@ class WorkloadCredentialManager:
             "v": _TOKEN_VERSION,
         }
         header = {"alg": "HS256", "kid": self._active_key_id, "typ": "AAW"}
-        signing_input = f"{_b64encode(_canonical_json(header))}.{_b64encode(_canonical_json(claims))}"
+        signing_input = (
+            f"{_b64encode(_canonical_json(header))}."
+            f"{_b64encode(_canonical_json(claims))}"
+        )
         signature = hmac.new(
             self._keys[self._active_key_id],
             signing_input.encode("ascii"),
@@ -150,7 +158,10 @@ class WorkloadCredentialManager:
             now = int(self._now().timestamp())
             if issued_at > now or not_before > now or expires_at <= now:
                 raise ValueError("credential is not currently valid")
-            if expires_at <= issued_at or expires_at - issued_at > int(self._max_lifetime.total_seconds()):
+            if (
+                expires_at <= issued_at
+                or expires_at - issued_at > int(self._max_lifetime.total_seconds())
+            ):
                 raise ValueError("credential lifetime is invalid")
             if credential_id in self._revoked_ids:
                 raise ValueError("credential has been revoked")
@@ -172,7 +183,7 @@ class WorkloadCredentialManager:
 
     def rotate(self, key_id: str, secret: bytes, *, make_active: bool = True) -> None:
         """Add a new key; old keys remain valid until explicitly retired."""
-        if not key_id.strip() or len(secret) < _MIN_KEY_BYTES:
+        if not key_id.strip() or not isinstance(secret, bytes) or len(secret) < _MIN_KEY_BYTES:
             raise ValueError("rotation key needs a non-empty ID and at least 32 secret bytes")
         if key_id in self._keys:
             raise ValueError("key ID already exists; use a new versioned key ID")
