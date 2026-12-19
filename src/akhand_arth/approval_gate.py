@@ -5,9 +5,9 @@ cannot authorize live broker execution.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from threading import Lock
-from typing import Callable
 
 from .contracts import (
     ApprovalDecision,
