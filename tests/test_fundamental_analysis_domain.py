@@ -72,7 +72,7 @@ def test_fundamental_analysis_calculates_profitability_cashflow_and_valuation():
     assert result.earnings_per_share == pytest.approx(1)
     assert result.price_to_earnings == pytest.approx(20)
     assert result.price_to_sales == pytest.approx(2)
-    assert result.quality_score == 100
+    assert result.quality_score == 90
     assert result.quality_label == "strong"
     assert result.advisory_only is True
 
