@@ -60,6 +60,8 @@ def validate_workflow_plan(plan: WorkflowPlan) -> None:
     """Reject graph plans that weaken approval, paper-only, or agent authority gates."""
     if plan.nodes != WORKFLOW_NODES:
         raise ValueError("Workflow nodes/order do not match the governed graph contract")
+    if plan.execution_mode not in {"research", "paper"}:
+        raise ValueError("Unsupported workflow execution mode")
     if not plan.selected_agent_ids:
         raise ValueError("Workflow must select at least one agent")
     if len(plan.selected_agent_ids) > plan.max_agent_calls:
