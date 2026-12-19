@@ -47,6 +47,7 @@ from .department_registry import (
     TASK_SUBMIT,
 )
 from .department_router import DepartmentRouter
+from .department_runtime import CORE_RESEARCH_OUTPUT_SCOPE, load_department_output_runtime
 from .department_task_store import SqliteDepartmentTaskStore
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
@@ -131,6 +132,8 @@ def create_app(
     data_dir: str | Path,
     instruments: InstrumentMaster | None = None,
     clock: Callable[[], datetime] = utc_now,
+    department_output_adapter: Any | None = None,
+    department_output_credential: str | None = None,
 ) -> FastAPI:
     if len(token) < 32:
         raise ValueError("the API token must have at least 32 characters")
@@ -142,6 +145,13 @@ def create_app(
         {"core-research": AdvisoryOrchestrator(initial_cohort())},
         clock=clock,
         registry=DEFAULT_DEPARTMENT_REGISTRY,
+        output_adapter=department_output_adapter,
+        output_credential=department_output_credential,
+        output_scopes=(
+            {"core-research": CORE_RESEARCH_OUTPUT_SCOPE}
+            if department_output_adapter is not None
+            else None
+        ),
     )
     broker = PaperBroker(
         settings.capital,
@@ -426,4 +436,11 @@ def from_env() -> FastAPI:
     """Settings come from AKHAND_DATA_DIR/settings.json; the token only from the environment."""
     folder = Path(os.environ["AKHAND_DATA_DIR"])
     settings = Settings.model_validate_json((folder / "settings.json").read_text("utf-8"))
-    return create_app(settings, os.environ["AKHAND_API_TOKEN"], folder)
+    output_adapter, output_credential = load_department_output_runtime(folder)
+    return create_app(
+        settings,
+        os.environ["AKHAND_API_TOKEN"],
+        folder,
+        department_output_adapter=output_adapter,
+        department_output_credential=output_credential,
+    )
