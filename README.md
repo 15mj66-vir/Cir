@@ -53,7 +53,7 @@ akhand-arth backtest --bars bars.csv --costs config/costs.example.json --strateg
 ```
 Build your own strategy as JSON: copy `config/strategy.example.json` and use `--spec` in place of `--strategy`.
 
-The HTTP API for the Floot app: `pip install -e ".[api]"`, copy `config/api-settings.example.json` to `data/settings.json`, then follow the top of `src/akhand_arth/api.py`.
+The HTTP API for the Floot app: `pip install -e ".[api]"`, copy `config/api-settings.example.json` to `data/settings.json`, then follow the top of `src/akhand_arth/api.py`. The authenticated department task endpoints are documented in [Department Task API V1](docs/DEPARTMENT_TASK_API.md); only the `core-research` cohort is currently enabled.
 
 There is no live-broker code in this repository.
 
