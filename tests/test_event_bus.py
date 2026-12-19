@@ -56,7 +56,10 @@ def test_event_bus_is_idempotent_and_rejects_event_id_reuse():
 def test_event_bus_isolates_subscriber_failure():
     bus = InMemoryEventBus()
     received = []
-    bus.subscribe("market.feature.ready", "bad", lambda _: (_ for _ in ()).throw(RuntimeError("down")))
+    def failing_subscriber(_):
+        raise RuntimeError("down")
+
+    bus.subscribe("market.feature.ready", "bad", failing_subscriber)
     bus.subscribe("market.feature.ready", "good", received.append)
 
     result = bus.publish(make_event())
