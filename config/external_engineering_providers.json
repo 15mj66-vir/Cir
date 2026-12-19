@@ -1,0 +1,49 @@
+[
+  {
+    "provider_id": "devin",
+    "display_name": "Devin AI",
+    "provider_type": "external_autonomous_software_engineering",
+    "purpose": "Delegated repository engineering, bug fixing, test execution, code review preparation, and pull-request delivery",
+    "integration_status": "not_connected",
+    "activation": "manual_opt_in",
+    "budget_policy": "free_first",
+    "allowed_repositories": [
+      "15mj66-vir/Cir"
+    ],
+    "default_branch": "main",
+    "working_branch_policy": "feature_branch_only",
+    "permissions": {
+      "repository_read": true,
+      "create_feature_branches": true,
+      "commit_to_feature_branches": true,
+      "open_pull_requests": true,
+      "merge_pull_requests": false,
+      "change_branch_protection": false,
+      "access_secrets": false,
+      "access_broker_credentials": false,
+      "place_orders": false,
+      "live_trading": false,
+      "override_risk_controls": false
+    },
+    "approval_gates": {
+      "task_start": "human_initiated",
+      "merge": "human_review_required",
+      "deployment": "separate_human_approval",
+      "production_trading": "prohibited"
+    },
+    "api": {
+      "version": "v3",
+      "base_url": "https://api.devin.ai/v3/organizations",
+      "auth": "service_user_key_in_managed_secret_store",
+      "credential_prefix": "cog_",
+      "enabled": false,
+      "note": "Enable only after Devin plan/API entitlement and usage costs are confirmed."
+    },
+    "cost_controls": {
+      "auto_purchase": false,
+      "auto_reload": false,
+      "maximum_monthly_budget_usd": 0,
+      "require_confirmation_for_paid_usage": true
+    }
+  }
+]
