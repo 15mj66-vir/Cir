@@ -131,6 +131,18 @@ def test_lease_duration_is_bounded(tmp_path):
     store.close()
 
 
+def test_expired_lease_cannot_write_even_before_reclaim(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    lease = store.claim_next(now=NOW, lease_seconds=5)
+    expired_at = NOW + timedelta(seconds=6)
+    with pytest.raises(ValueError, match="not currently leased"):
+        store.complete("task-001", {"late": True}, lease_token=lease.lease_token, now=expired_at)
+    with pytest.raises(ValueError, match="lease expired"):
+        store.fail("task-001", "late failure", lease_token=lease.lease_token, now=expired_at)
+    assert store.get("task-001")["status"] == "running"
+    store.close()
+
 
 def test_stale_worker_cannot_complete_after_lease_is_reclaimed(tmp_path):
     store = make_store(tmp_path)
