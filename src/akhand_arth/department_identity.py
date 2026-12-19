@@ -88,7 +88,7 @@ def default_department_access_controller(
         (
             DepartmentPrincipal(
                 principal_id="department-api",
-                department_ids=frozenset({"core-research"}),
+                department_ids=frozenset(registry.enabled_ids),
                 scopes=frozenset({"task.submit", "task.read"}),
             ),
             DepartmentPrincipal(
@@ -98,7 +98,7 @@ def default_department_access_controller(
             ),
             DepartmentPrincipal(
                 principal_id="department-auditor",
-                department_ids=frozenset({"core-research"}),
+                department_ids=frozenset(registry.enabled_ids),
                 scopes=frozenset({"task.read"}),
             ),
         ),
