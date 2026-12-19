@@ -32,7 +32,7 @@ def test_token_tampering_and_wrong_audience_are_rejected():
     auth = manager()
     token = auth.issue("department-worker")
     parts = token.split(".")
-    parts[1] = parts[1][:-1] + ("A" if parts[1][-1] != "A" else "B")
+    parts[1] = ("A" if parts[1][0] != "A" else "B") + parts[1][1:]
     with pytest.raises(PermissionError, match="invalid"):
         auth.authenticate(".".join(parts))
 
