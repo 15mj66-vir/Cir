@@ -95,7 +95,7 @@ def assess_fundamentals(request: FundamentalAnalysisRequest) -> FundamentalAnaly
     previous = request.periods[-2]
     warnings: list[str] = []
     limitations = [
-        "Financial inputs are supplied by the caller and are not independently reconciled to filings.",
+        "Financial inputs are caller-supplied and are not independently reconciled to filings.",
         "No fair value or investment recommendation is calculated.",
     ]
 
@@ -117,7 +117,11 @@ def assess_fundamentals(request: FundamentalAnalysisRequest) -> FundamentalAnaly
     free_cash_flow = latest.operating_cash_flow - latest.capital_expenditure
     fcf_margin = free_cash_flow / latest.revenue * 100 if latest.revenue else None
     eps = latest.net_income / latest.diluted_shares
-    pe = request.market_cap / latest.net_income if latest.net_income > 0 and request.market_cap else None
+    pe = (
+        request.market_cap / latest.net_income
+        if latest.net_income > 0 and request.market_cap
+        else None
+    )
     ps = request.market_cap / latest.revenue if latest.revenue > 0 and request.market_cap else None
 
     revenue_growth = _growth(latest.revenue, previous.revenue)
