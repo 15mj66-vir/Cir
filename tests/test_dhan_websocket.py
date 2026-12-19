@@ -76,8 +76,8 @@ def test_parse_full_packet_extracts_header_quote_oi_and_five_depth_levels():
     assert packet.open_interest == 12_000
     assert packet.oi_day_high == 15_000
     assert len(packet.depth) == 5
-    assert packet.depth[0].bid_price == 100.4
-    assert packet.depth[0].ask_price == 100.6
+    assert packet.depth[0].bid_price == pytest.approx(100.4)
+    assert packet.depth[0].ask_price == pytest.approx(100.6)
     assert packet.last_trade_time.tzinfo == UTC
 
 
@@ -223,8 +223,8 @@ def test_client_subscribes_and_normalizes_full_packet(instrument):
     assert snapshot.metadata.instrument_id == instrument.instrument_id
     assert snapshot.metadata.event_time == now
     assert snapshot.metadata.entitled is True
-    assert snapshot.bids[0].price == 100.4
-    assert snapshot.asks[0].price == 100.6
+    assert snapshot.bids[0].price == pytest.approx(100.4)
+    assert snapshot.asks[0].price == pytest.approx(100.6)
     assert socket.closed is True
     assert "secret-token" in urls[0]
 
