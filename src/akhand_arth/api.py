@@ -49,6 +49,7 @@ from .department_registry import (
 from .department_router import DepartmentRouter
 from .department_runtime import CORE_RESEARCH_OUTPUT_SCOPE, load_department_output_runtime
 from .department_task_store import SqliteDepartmentTaskStore
+from .department_validation import load_verified_department_results
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
@@ -200,6 +201,16 @@ def create_app(
             except PermissionError as exc:
                 raise HTTPException(403, str(exc)) from exc
 
+        verified_tests = load_verified_department_results(
+            os.environ.get("AKHAND_DEPARTMENT_VALIDATION_EVIDENCE_PATH"),
+            key_id=os.environ.get("AKHAND_DEPARTMENT_VALIDATION_KEY_ID"),
+            key_hex=os.environ.get("AKHAND_DEPARTMENT_VALIDATION_KEY_HEX"),
+            expected_revision=os.environ.get("AKHAND_IMPLEMENTATION_REVISION"),
+            now=clock(),
+            allowed_departments={
+                spec.department_id for spec in DEFAULT_DEPARTMENT_REGISTRY.departments
+            },
+        )
         evidence: dict[str, DepartmentReadinessEvidence] = {}
         for department_id in department_router.registered_department_ids:
             heartbeat = next(
@@ -222,9 +233,9 @@ def create_app(
             evidence[department_id] = DepartmentReadinessEvidence(
                 implementation_state="implemented",
                 orchestrator_registered=True,
-                # No signed, revision-bound validation artifact is configured yet.
-                # Never self-assert test success from the fact that code is registered.
-                tests_passed=False,
+                # A department passes this gate only with a valid signed artifact
+                # bound to the exact deployed source revision.
+                tests_passed=department_id in verified_tests,
                 runtime_health=runtime_health,
                 last_heartbeat_at=heartbeat_at,
             )
