@@ -240,3 +240,27 @@ Methodology limitations are returned with every assessment: no dividends,
 taxes, slippage, financing, external cash flows, survivorship corrections, or
 independent source verification are included. This is a research calculator,
 not a strategy selector, trade recommendation, or deployed department worker.
+
+
+## Research department dispatch adapters
+
+The four research domains now have concrete task-to-finding adapters in
+`department_specialists.py`. The API process registers one specialist runner
+under each of `market-intelligence`, `technical-analysis`,
+`fundamental-analysis`, and `quantitative-research`, in addition to the
+existing `core-research` orchestrator. The adapters accept typed domain inputs
+inside the department task context and return advisory-only `AgentFinding`
+records. Missing or malformed input becomes a failed runner result through the
+existing orchestrator error boundary.
+
+The authenticated, auditor-authorized endpoint
+`GET /v1/departments/implementations` reports the catalogue count, registered
+orchestrator count, pending implementation count, and per-department runner
+counts. It explicitly sets `operational_readiness_asserted=false`: process
+registration does not prove deployed workers, provider entitlement, signed
+validation evidence, fresh heartbeats, or production service health.
+
+Current implementation registration is five orchestrators (core research plus
+the four research specialists); the other fifteen departments remain pending.
+The specialists use caller-supplied data only. No new live feed or broker
+connection is created by this work.
