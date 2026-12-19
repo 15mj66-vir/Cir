@@ -1,5 +1,6 @@
 """Deterministic planned-risk calculation; never an order-placement module."""
 from math import floor
+
 from .contracts import RiskDecision, RiskRequest
 
 
