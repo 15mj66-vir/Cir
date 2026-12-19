@@ -1,0 +1,98 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from pydantic import ValidationError
+
+from akhand_arth.market_data import (
+    DepthLevel,
+    DepthSnapshot,
+    EventMetadata,
+    Instrument,
+    QuoteEvent,
+    TradeEvent,
+    Venue,
+)
+from akhand_arth.replay import ReplayValidationError, replay_events
+
+
+NOW = datetime(2026, 12, 19, 9, 15, tzinfo=UTC)
+
+
+def metadata(sequence_id: int, *, seconds: int = 0) -> EventMetadata:
+    event_time = NOW + timedelta(seconds=seconds)
+    return EventMetadata(
+        instrument_id="NIFTY",
+        venue=Venue.NSE,
+        source_id="fixture",
+        sequence_id=sequence_id,
+        event_time=event_time,
+        received_at=event_time + timedelta(milliseconds=5),
+        provenance="synthetic",
+    )
+
+
+def test_instrument_requires_explicit_identity():
+    instrument = Instrument(
+        instrument_id="NSE:NIFTY",
+        symbol="NIFTY",
+        venue=Venue.NSE,
+        asset_class="index",
+    )
+    assert instrument.currency == "INR"
+
+
+def test_trade_event_accepts_positive_price_and_quantity():
+    event = TradeEvent(metadata=metadata(1), price=25000, quantity=50)
+    assert event.quantity == 50
+
+
+def test_quote_rejects_crossed_market():
+    with pytest.raises(ValidationError):
+        QuoteEvent(
+            metadata=metadata(1),
+            bid_price=101,
+            bid_quantity=10,
+            ask_price=100,
+            ask_quantity=12,
+        )
+
+
+def test_depth_requires_sorted_levels_and_non_crossed_best_prices():
+    with pytest.raises(ValidationError):
+        DepthSnapshot(
+            metadata=metadata(1),
+            bids=[DepthLevel(price=99, quantity=10), DepthLevel(price=100, quantity=5)],
+            asks=[DepthLevel(price=101, quantity=10)],
+        )
+
+
+def test_timestamps_must_be_timezone_aware():
+    with pytest.raises(ValidationError):
+        EventMetadata(
+            instrument_id="NIFTY",
+            venue=Venue.NSE,
+            source_id="fixture",
+            sequence_id=1,
+            event_time=datetime(2026, 12, 19, 9, 15),
+            received_at=NOW,
+        )
+
+
+def test_replay_is_deterministic_and_orders_by_event_time():
+    later = TradeEvent(metadata=metadata(2, seconds=2), price=102, quantity=1)
+    earlier = TradeEvent(metadata=metadata(1, seconds=1), price=101, quantity=1)
+    assert list(replay_events([later, earlier])) == [earlier, later]
+    assert list(replay_events([later, earlier])) == list(replay_events([earlier, later]))
+
+
+def test_replay_rejects_duplicate_source_sequence():
+    first = TradeEvent(metadata=metadata(7), price=100, quantity=1)
+    duplicate = QuoteEvent(
+        metadata=metadata(7, seconds=1),
+        bid_price=99,
+        bid_quantity=1,
+        ask_price=101,
+        ask_quantity=1,
+    )
+    with pytest.raises(ReplayValidationError):
+        list(replay_events([first, duplicate]))
