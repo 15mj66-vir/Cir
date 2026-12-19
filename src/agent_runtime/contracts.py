@@ -81,8 +81,14 @@ def validate_task(task: AgentTask) -> None:
         UUID(task.task_id)
     except (ValueError, AttributeError, TypeError) as exc:
         raise ValueError("task_id must be a UUID") from exc
-    if not task.objective.strip() or not task.data_snapshot_id.strip():
+    if not isinstance(task.objective, str) or not task.objective.strip() or not isinstance(task.data_snapshot_id, str) or not task.data_snapshot_id.strip():
         raise ValueError("objective and data_snapshot_id are required")
+    if task.market not in {"NSE", "BSE", "MCX", "CRYPTO", "FOREX", "GLOBAL"}:
+        raise ValueError("unsupported market")
+    if task.instrument is not None and (not isinstance(task.instrument, str) or not task.instrument.strip()):
+        raise ValueError("instrument must be a non-empty string when supplied")
+    if task.timeframe is not None and (not isinstance(task.timeframe, str) or not task.timeframe.strip()):
+        raise ValueError("timeframe must be a non-empty string when supplied")
     if task.mode not in {"research", "paper"}:
         raise ValueError("unsupported execution mode")
     if task.deadline_ms < 100 or task.deadline_ms > 120000:
@@ -93,6 +99,8 @@ def validate_task(task: AgentTask) -> None:
         raise ValueError("required_roles exceeds max_agent_calls")
     if len(task.required_roles) != len(set(task.required_roles)):
         raise ValueError("required_roles must be unique")
+    if any(not isinstance(role, str) or not re.fullmatch(r"AAP-\\d{3}", role) for role in task.required_roles):
+        raise ValueError("required_roles must use canonical AAP-001..AAP-500 IDs")
     if task.budget_tokens < 0:
         raise ValueError("budget_tokens cannot be negative")
 
@@ -111,11 +119,15 @@ def validate_result(result: AgentResult) -> None:
         raise ValueError("role_version must use semantic version format")
     if result.input_hash and not re.fullmatch(r"[a-f0-9]{64}", result.input_hash):
         raise ValueError("input_hash must be a lowercase SHA-256 digest")
-    if result.data_as_of:
+    for field_name, timestamp in (("data_as_of", result.data_as_of), ("created_at", result.created_at)):
+        if not timestamp:
+            raise ValueError(f"{field_name} is required")
         try:
-            datetime.fromisoformat(result.data_as_of.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
         except ValueError as exc:
-            raise ValueError("data_as_of must be ISO-8601") from exc
+            raise ValueError(f"{field_name} must be ISO-8601") from exc
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError(f"{field_name} must include a timezone")
     if result.output_schema_version != "1.0.0":
         raise ValueError("unsupported output schema version")
     if not result.conclusion.strip():
