@@ -63,10 +63,21 @@ class DepartmentTaskWorker:
                 self.store,
                 lease_seconds=self.lease_seconds,
                 max_attempts=self.max_attempts,
+                worker_id=self.worker_id,
             )
         except Exception as exc:
             self.failed += 1
             self.last_error = f"{type(exc).__name__}: {exc}"
+            try:
+                self.store.record_worker_heartbeat(
+                    self.worker_id,
+                    self.router.registered_department_ids,
+                    status="degraded",
+                    last_error=self.last_error,
+                    now=self.router.current_time(),
+                )
+            except Exception:
+                logger.exception("Could not persist degraded worker heartbeat")
             logger.exception("Department task attempt failed")
             return True
 
