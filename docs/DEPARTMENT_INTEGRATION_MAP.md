@@ -222,3 +222,21 @@ filings, audited accounts, corporate actions, or restatements. This endpoint
 does not fetch issuer data, estimate fair value, recommend a security, or
 create/approve/execute a trade. It remains an analytical domain/API component,
 not a separately deployed Fundamental Analysis department worker.
+
+
+## Quantitative Research domain and API
+
+The `quant_research_domain` module calculates close-to-close cumulative and
+annualized return, sample-volatility annualization, Sharpe and Sortino ratios
+when their denominators are defined, maximum drawdown, and optional aligned
+benchmark correlation, beta and annualized alpha. The caller must supply
+positive, aligned price series and the periods-per-year assumption. Zero
+variance and undefined downside statistics are reported as unavailable rather
+than fabricated.
+
+Authenticated endpoint: `POST /v1/quantitative-research/assess`.
+
+Methodology limitations are returned with every assessment: no dividends,
+taxes, slippage, financing, external cash flows, survivorship corrections, or
+independent source verification are included. This is a research calculator,
+not a strategy selector, trade recommendation, or deployed department worker.
