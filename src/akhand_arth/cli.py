@@ -10,6 +10,7 @@ from pathlib import Path
 from . import synthetic
 from .agents import initial_cohort
 from .backtest import BacktestConfig, run_backtest, walk_forward
+from .bars import load_bars_csv
 from .benchmark import run_benchmark
 from .contracts import (
     AgentTask,
@@ -21,7 +22,7 @@ from .contracts import (
     utc_now,
 )
 from .costs import CostSchedule
-from .market_data import Origin, check_events, load_bars_csv
+from .data_quality import check_events
 from .microstructure import compute_features
 from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, PaperBroker, PortfolioLimits
@@ -41,7 +42,7 @@ def demo(ask=input) -> int:
     capital, now = 2_000_000.0, utc_now()
     books, trades = synthetic.order_flow(pressure=0.5, end=now, instrument="DEMO")
     quality = check_events(
-        [*books, *trades], now, timedelta(seconds=5), frozenset({Origin.SYNTHETIC})
+        [*books, *trades], now, timedelta(seconds=5), frozenset({"synthetic"})
     )
     flow = compute_features(books, trades)
     entry, stop = books[-1].asks[0].price, round(books[-1].asks[0].price - 2, 2)

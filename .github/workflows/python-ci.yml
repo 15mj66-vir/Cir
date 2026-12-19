@@ -2,7 +2,7 @@ name: Python CI
 
 on:
   push:
-    branches: [main, "phase-1/**", "claude/**"]
+    branches: [main, "phase-*/**", "claude/**"]
   pull_request:
     branches: [main]
 

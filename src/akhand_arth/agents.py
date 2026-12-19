@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from pydantic import TypeAdapter
 
+from .bars import Bar
 from .contracts import AgentFinding, AgentTask, RiskRequest, Stance
 from .indicators import Regime, classify_regime, efficiency_ratio
-from .market_data import Bar
 from .microstructure import FlowFeatures
 from .orchestration import AgentRunner
 from .risk import evaluate_risk

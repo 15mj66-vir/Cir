@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from akhand_arth.audit import AuditLog
 from akhand_arth.cli import demo, main
 from akhand_arth.contracts import ApprovalDecision, Side
-from akhand_arth.market_data import QualityReport
+from akhand_arth.data_quality import QualityReport
 from akhand_arth.paper import GateError, OrderState, PaperBroker
 from akhand_arth.store import SqliteStore
 

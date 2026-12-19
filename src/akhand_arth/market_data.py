@@ -1,130 +1,122 @@
-"""Canonical market events, bars, order book and fail-closed data-quality checks."""
+"""Validated, provider-neutral market-data contracts.
+
+These contracts do not imply a live or licensed exchange feed is connected.
+"""
 from __future__ import annotations
 
-import csv
-from collections.abc import Iterable
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime
 from enum import StrEnum
-from pathlib import Path
+from itertools import pairwise
 from typing import Literal
 
-from pydantic import AwareDatetime, Field, model_validator
-
-from .contracts import Contract, Side
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
-class Origin(StrEnum):
-    LIVE = "live"
-    HISTORICAL = "historical"
-    SYNTHETIC = "synthetic"
+def _aware(value: datetime) -> datetime:
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError("timestamps must be timezone-aware")
+    return value
 
 
-class Event(Contract):
-    venue: str
-    instrument: str
-    source_id: str
-    origin: Origin
-    entitled: bool = Field(description="True only when the data licence was verified")
-    sequence: int = Field(ge=0)
-    exchange_time: AwareDatetime
-    receive_time: AwareDatetime
+class Venue(StrEnum):
+    NSE = "NSE"
+    BSE = "BSE"
+    MCX = "MCX"
+    SIMULATED = "SIMULATED"
 
 
-class Trade(Event):
-    kind: Literal["trade"] = "trade"
-    price: float = Field(gt=0)
-    size: float = Field(gt=0)
-    aggressor: Side | None = None
+class Instrument(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    instrument_id: str = Field(min_length=1)
+    symbol: str = Field(min_length=1)
+    venue: Venue
+    asset_class: str = Field(min_length=1)
+    currency: str = Field(default="INR", min_length=3, max_length=3)
 
 
-class Level(Contract):
-    price: float = Field(gt=0)
-    size: float = Field(gt=0)
+class EventType(StrEnum):
+    TRADE = "trade"
+    QUOTE = "quote"
+    DEPTH = "depth"
 
 
-class Book(Event):
-    """Full depth snapshot, best level first."""
+class EventMetadata(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    instrument_id: str = Field(min_length=1)
+    venue: Venue
+    source_id: str = Field(min_length=1)
+    sequence_id: int = Field(ge=0)
+    event_time: datetime
+    received_at: datetime
+    schema_version: str = "1.0"
+    provenance: Literal["exchange", "vendor", "synthetic"] = "synthetic"
+    entitled: bool = Field(default=False, description="True only when the licence was verified")
 
-    kind: Literal["book"] = "book"
-    bids: tuple[Level, ...]
-    asks: tuple[Level, ...]
+    @field_validator("event_time", "received_at")
+    @classmethod
+    def timestamps_must_be_aware(cls, value: datetime) -> datetime:
+        return _aware(value)
 
     @model_validator(mode="after")
-    def levels_sorted(self) -> Book:
-        bids, asks = [x.price for x in self.bids], [x.price for x in self.asks]
-        if bids != sorted(set(bids), reverse=True) or asks != sorted(set(asks)):
-            raise ValueError("book levels must be unique and ordered best first")
+    def received_after_event(self) -> EventMetadata:
+        if self.received_at < self.event_time:
+            raise ValueError("received_at cannot precede event_time")
         return self
 
 
-class Bar(Contract):
-    time: AwareDatetime
-    open: float = Field(gt=0)
-    high: float = Field(gt=0)
-    low: float = Field(gt=0)
-    close: float = Field(gt=0)
-    volume: float = Field(ge=0)
+class TradeEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    metadata: EventMetadata
+    event_type: Literal[EventType.TRADE] = EventType.TRADE
+    price: float = Field(gt=0)
+    quantity: float = Field(gt=0)
+    aggressor_side: Literal["buy", "sell", "unknown"] = "unknown"
+
+
+class QuoteEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    metadata: EventMetadata
+    event_type: Literal[EventType.QUOTE] = EventType.QUOTE
+    bid_price: float = Field(gt=0)
+    bid_quantity: float = Field(ge=0)
+    ask_price: float = Field(gt=0)
+    ask_quantity: float = Field(ge=0)
 
     @model_validator(mode="after")
-    def coherent(self) -> Bar:
-        if self.low > min(self.open, self.close) or self.high < max(self.open, self.close):
-            raise ValueError("bar high/low do not contain open and close")
+    def valid_market(self) -> QuoteEvent:
+        if self.bid_price > self.ask_price:
+            raise ValueError("bid_price cannot exceed ask_price")
         return self
 
 
-@dataclass
-class QualityReport:
-    reasons: list[str] = field(default_factory=list)
-
-    @property
-    def eligible(self) -> bool:
-        return not self.reasons
+class DepthLevel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    price: float = Field(gt=0)
+    quantity: float = Field(ge=0)
 
 
-def check_events(
-    events: Iterable[Event],
-    now: datetime,
-    max_age: timedelta,
-    allow_origins: frozenset[Origin] = frozenset({Origin.LIVE}),
-    clock_tolerance: timedelta = timedelta(seconds=1),
-) -> QualityReport:
-    """Any problem makes the stream ineligible for a proposal."""
-    items = list(events)
-    if not items:
-        return QualityReport(["no market data"])
-    reasons: set[str] = set()
-    last: dict[tuple[str, str, str], int] = {}
-    newest: dict[tuple[str, str, str], datetime] = {}
-    for e in items:
-        key = (e.source_id, e.venue, e.instrument)
-        if e.origin not in allow_origins:
-            reasons.add(f"origin not allowed: {e.origin}")
-        if not e.entitled:
-            reasons.add("data entitlement not verified")
-        if e.exchange_time > now + clock_tolerance:
-            reasons.add("event is dated in the future")
-        if key in last:
-            if e.sequence <= last[key]:
-                reasons.add("duplicate or out-of-order sequence")
-            elif e.sequence > last[key] + 1:
-                reasons.add("sequence gap")
-        last[key] = e.sequence
-        newest[key] = max(newest.get(key, e.exchange_time), e.exchange_time)
-        if isinstance(e, Book):
-            if not e.bids or not e.asks:
-                reasons.add("one-sided book")
-            elif e.bids[0].price >= e.asks[0].price:
-                reasons.add("crossed or locked book")
-    if any(now - t > max_age for t in newest.values()):
-        reasons.add("stale data")
-    return QualityReport(sorted(reasons))
+class DepthSnapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    metadata: EventMetadata
+    event_type: Literal[EventType.DEPTH] = EventType.DEPTH
+    bids: list[DepthLevel] = Field(default_factory=list)
+    asks: list[DepthLevel] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_book(self) -> DepthSnapshot:
+        if any(a.price >= b.price for b, a in pairwise(self.bids)):
+            raise ValueError("bid levels must be sorted descending")
+        if any(a.price >= b.price for a, b in pairwise(self.asks)):
+            raise ValueError("ask levels must be sorted ascending")
+        if self.bids and self.asks and self.bids[0].price > self.asks[0].price:
+            raise ValueError("best bid cannot exceed best ask")
+        return self
 
 
-def load_bars_csv(path: str | Path) -> list[Bar]:
-    """Columns: time (ISO 8601 with UTC offset), open, high, low, close, volume."""
-    with open(path, newline="", encoding="utf-8-sig") as handle:
-        bars = [Bar(**{k.strip().lower(): v for k, v in r.items()}) for r in csv.DictReader(handle)]
-    if any(b.time <= a.time for a, b in zip(bars, bars[1:], strict=False)):
-        raise ValueError("bars must be strictly increasing in time")
-    return bars
+MarketEvent = TradeEvent | QuoteEvent | DepthSnapshot
+
+
+def event_sort_key(event: MarketEvent) -> tuple[datetime, int, str]:
+    """Stable ordering for deterministic replay of a captured event window."""
+    meta = event.metadata
+    return (meta.event_time.astimezone(UTC), meta.sequence_id, meta.source_id)

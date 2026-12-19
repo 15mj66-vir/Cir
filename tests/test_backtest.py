@@ -2,9 +2,9 @@ import pytest
 
 from akhand_arth import synthetic
 from akhand_arth.backtest import BacktestConfig, run_backtest, walk_forward
+from akhand_arth.bars import Bar
 from akhand_arth.contracts import Side
 from akhand_arth.indicators import Regime, classify_regime
-from akhand_arth.market_data import Bar
 from akhand_arth.strategies import Signal, Strategy, library
 
 

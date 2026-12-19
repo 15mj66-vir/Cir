@@ -20,7 +20,7 @@ from .contracts import (
     utc_now,
 )
 from .costs import CostSchedule
-from .market_data import QualityReport
+from .data_quality import QualityReport
 from .risk import evaluate_risk
 from .store import SqliteStore
 

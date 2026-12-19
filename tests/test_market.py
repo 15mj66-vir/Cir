@@ -4,12 +4,20 @@ import pytest
 from pydantic import ValidationError
 
 from akhand_arth import synthetic
+from akhand_arth.bars import Bar, load_bars_csv
 from akhand_arth.contracts import Side
-from akhand_arth.market_data import Bar, Level, Origin, check_events, load_bars_csv
+from akhand_arth.data_quality import check_events
+from akhand_arth.market_data import DepthLevel
 from akhand_arth.microstructure import average_spread_bps, compute_features
 
 END = synthetic.START
-OK = frozenset({Origin.SYNTHETIC})
+
+
+def change_meta(event, **changes):
+    return event.model_copy(update={"metadata": event.metadata.model_copy(update=changes)})
+
+
+OK = frozenset({"synthetic"})
 AGE = timedelta(seconds=5)
 
 
@@ -22,14 +30,24 @@ def test_clean_data_passes_only_when_synthetic_is_allowed():
     assert "origin not allowed" in check_events(books(), END, AGE).reasons[0]
 
 
-@pytest.mark.parametrize("change,reason", [
-    ({"sequence": 8}, "duplicate"), ({"sequence": 50}, "gap"), ({"entitled": False}, "entitlement"),
-    ({"exchange_time": END + timedelta(minutes=1)}, "future"), ({"bids": ()}, "one-sided"),
-    ({"bids": (Level(price=200, size=1),)}, "crossed"),
-])
+@pytest.mark.parametrize(
+    "change,reason",
+    [
+        ({"sequence_id": 8}, "duplicate"),
+        ({"sequence_id": 50}, "gap"),
+        ({"entitled": False}, "entitlement"),
+        ({"event_time": END + timedelta(minutes=1)}, "future"),
+        ({"bids": ()}, "one-sided"),
+        ({"bids": (DepthLevel(price=200, quantity=1),)}, "crossed"),
+    ],
+)
 def test_each_fault_blocks(change, reason):
     b = books()
-    b[-1] = b[-1].model_copy(update=change)
+    b[-1] = (
+        b[-1].model_copy(update=change)
+        if change.keys() & {"bids", "asks"}
+        else change_meta(b[-1], **change)
+    )
     assert any(reason in r for r in check_events(b, END, AGE, OK).reasons)
 
 
@@ -40,16 +58,24 @@ def test_stale_and_empty_block():
 
 def test_one_fresh_stream_does_not_hide_a_stale_one():
     b, t = synthetic.order_flow(10)
-    later = [x.model_copy(update={"exchange_time": END + timedelta(minutes=1)}) for x in t]
+    later = [change_meta(x, event_time=END + timedelta(minutes=1)) for x in t]
     assert "stale data" in check_events([*b, *later], END + timedelta(minutes=1), AGE, OK).reasons
 
 
 def test_features_by_hand():
     b = books()[:2]
-    b[0] = b[0].model_copy(update={"bids": (Level(price=99, size=10),),
-                                   "asks": (Level(price=101, size=10),)})
-    b[1] = b[1].model_copy(update={"bids": (Level(price=99, size=30),),
-                                   "asks": (Level(price=101, size=10),)})
+    b[0] = b[0].model_copy(
+        update={
+            "bids": (DepthLevel(price=99, quantity=10),),
+            "asks": (DepthLevel(price=101, quantity=10),),
+        }
+    )
+    b[1] = b[1].model_copy(
+        update={
+            "bids": (DepthLevel(price=99, quantity=30),),
+            "asks": (DepthLevel(price=101, quantity=10),),
+        }
+    )
     f = compute_features(b, [])
     assert f.microprice == pytest.approx(100.5)
     assert f.depth_imbalance == pytest.approx(0.5)
@@ -60,10 +86,12 @@ def test_features_by_hand():
 def test_quote_rule_uses_only_past_books_and_absorption():
     b, t = synthetic.order_flow(20)
     flat = [x.model_copy(update={"bids": b[0].bids, "asks": b[0].asks}) for x in b]
-    sells = [x.model_copy(update={"aggressor": None, "price": b[0].bids[0].price}) for x in t]
+    sells = [
+        x.model_copy(update={"aggressor_side": "unknown", "price": b[0].bids[0].price}) for x in t
+    ]
     f = compute_features(flat, sells)
     assert f.delta_ratio == -1 and f.absorption is Side.BUY
-    early = [x.model_copy(update={"exchange_time": END - timedelta(days=1)}) for x in sells]
+    early = [change_meta(x, event_time=END - timedelta(days=1)) for x in sells]
     assert compute_features(flat, early).unclassified_ratio == 1
 
 

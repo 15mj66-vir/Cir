@@ -8,10 +8,10 @@ from math import sqrt
 from statistics import fmean, stdev
 from typing import Any
 
+from .bars import Bar
 from .contracts import Contract, RiskRequest, Side
 from .costs import CostSchedule
 from .indicators import atr
-from .market_data import Bar
 from .risk import evaluate_risk
 from .strategies import Strategy
 

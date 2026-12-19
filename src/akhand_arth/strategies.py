@@ -8,9 +8,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from statistics import fmean
 
+from .bars import Bar
 from .contracts import Contract, Side
 from .indicators import Regime, atr, classify_regime, sma
-from .market_data import Bar
 
 
 class Signal(Contract):

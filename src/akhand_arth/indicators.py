@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from enum import StrEnum
 from statistics import fmean
 
-from .market_data import Bar
+from .bars import Bar
 
 
 class Regime(StrEnum):
