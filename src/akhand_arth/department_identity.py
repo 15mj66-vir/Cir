@@ -77,11 +77,8 @@ class DepartmentAccessController:
             raise PermissionError("principal is not assigned to this department")
         try:
             spec = self._registry.require_enabled(department_id)
-        except AttributeError:
-            # Kept for registries predating the explicit input-scope API.
-            spec = self._registry.get(department_id)
-            if spec is None or department_id not in self._registry.enabled_ids:
-                raise PermissionError("department is not enabled")
+        except ValueError as exc:
+            raise PermissionError(str(exc)) from exc
         if input_scope not in spec.input_scopes:
             raise PermissionError(
                 f"input scope is not declared for department: {input_scope}"
