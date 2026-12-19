@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from itertools import pairwise
 from math import log, sqrt
 
 from akhand_arth.market_data import DepthSnapshot, QuoteEvent, TradeEvent
@@ -48,6 +49,6 @@ def realized_volatility_proxy(trades: Sequence[TradeEvent]) -> float | None:
     ordered = sorted(trades, key=lambda trade: trade.metadata.event_time)
     returns = [
         log(current.price / previous.price)
-        for previous, current in zip(ordered, ordered[1:])
+        for previous, current in pairwise(ordered)
     ]
     return sqrt(sum(value * value for value in returns))
