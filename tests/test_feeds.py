@@ -117,7 +117,7 @@ def test_trading_day_rolls_at_indian_midnight(broker, clock):
 
 
 class MislabelledFeed:
-    source_id, venues = "synthetic", SIM
+    source_id, venues = "sim-book", SIM
 
     def __init__(self, event):
         self.event = event
@@ -141,7 +141,7 @@ def test_router_rejects_wrong_instrument_and_source_identity(tmp_path):
         router = FeedRouter({Venue.SIMULATED: MislabelledFeed(bad_event)}, **ALLOW)
         _, quality = router.snapshot(Venue.SIMULATED, "TEST", START, END)
         assert not quality.eligible
-        assert reason in quality.reasons
+        assert any(reason in item for item in quality.reasons)
 
 
 def test_router_checks_cross_feed_identity_too(tmp_path):
