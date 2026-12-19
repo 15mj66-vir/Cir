@@ -113,3 +113,16 @@ The 20 stable department IDs are:
 20. `security-governance`
 
 Every manifest includes an accountable owner identifier, declared input scopes, declared output scopes, dependencies and a bounded capability set. At this milestone, input/output scopes are registry metadata for review and future adapter enforcement; they are not yet bound to authenticated data-provider principals. Default task capabilities are submit/read/dispatch/advisory-finding only. The default registry enables only `core-research`; tests may construct an isolated registry to exercise another department without changing production defaults. Explicitly forbidden capabilities include live broker order actions, live execution, trade approval, risk override and disabling the kill switch. Registry membership is not deployment or operational readiness.
+
+
+## Workload identity and access-control milestone
+
+The API now calls a separate authorization policy for three internal workload identities:
+
+- `department-api`: submit and read tasks for `core-research` only.
+- `department-worker`: dispatch tasks for `core-research` only.
+- `department-auditor`: read task status for `core-research` only.
+
+The policy checks principal activity, department assignment, registry enabled state and exact scope. A principal cannot gain access merely because a department is present in the catalogue. Forbidden live broker, trade approval, risk override and kill-switch bypass scopes are rejected at principal-manifest construction.
+
+**Authentication boundary:** the HTTP API still uses the existing single application bearer token. These workload IDs are internal policy identities selected by the server route; they are not yet mapped to separate cryptographic credentials, Floot service identities, or authenticated human users. Do not expose the API token in a browser. The next security milestone must bind distinct secrets or workload credentials to principal IDs, rotate/revoke them safely, and add per-principal audit events before treating this as production identity management.
