@@ -245,3 +245,44 @@ def test_naive_adapter_clock_is_rejected():
             grant=make_grant(event),
             now=datetime(2026, 12, 20, 9, 15),
         )
+
+
+
+def test_data_ingress_rejects_missing_or_wrong_workload_identity():
+    event = make_event()
+    with pytest.raises(PermissionError, match="invalid workload credential"):
+        adapter(AcceptVerifier()).accept(
+            workload_credential="",
+            principal_id=PRINCIPAL,
+            department_id=DEPARTMENT,
+            input_scope="market.trade",
+            event=event,
+            grant=make_grant(event),
+            now=NOW,
+        )
+    with pytest.raises(PermissionError, match="does not identify"):
+        adapter(AcceptVerifier()).accept(
+            workload_credential=CREDENTIALS.issue("department-data-market-intelligence"),
+            principal_id=PRINCIPAL,
+            department_id=DEPARTMENT,
+            input_scope="market.trade",
+            event=event,
+            grant=make_grant(event),
+            now=NOW,
+        )
+
+
+def test_revoked_workload_identity_cannot_ingest_data():
+    event = make_event()
+    revoked_token = CREDENTIALS.issue(PRINCIPAL)
+    CREDENTIALS.revoke(revoked_token)
+    with pytest.raises(PermissionError, match="invalid workload credential"):
+        adapter(AcceptVerifier()).accept(
+            workload_credential=revoked_token,
+            principal_id=PRINCIPAL,
+            department_id=DEPARTMENT,
+            input_scope="market.trade",
+            event=event,
+            grant=make_grant(event),
+            now=NOW,
+        )
