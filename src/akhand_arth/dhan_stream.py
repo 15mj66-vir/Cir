@@ -55,6 +55,7 @@ class DhanStreamPump:
         self._max_age = max_age
         self._event_ttl = event_ttl
         self._stream_id = uuid4().hex
+        self._last_sequences: dict[str, int] = {}
 
     async def pump_once(self) -> DispatchResult:
         captured = self._clock()
@@ -86,6 +87,13 @@ class DhanStreamPump:
 
         identity = hashlib.sha256(instrument.instrument_id.encode("utf-8")).hexdigest()[:24]
         sequence = snapshot.metadata.sequence_id
+        previous = self._last_sequences.get(instrument.instrument_id)
+        if previous is not None:
+            if sequence <= previous:
+                raise ValueError("Dhan sequence is duplicate or out of order")
+            if sequence != previous + 1:
+                raise ValueError("Dhan sequence gap detected; stream is not continuous")
+
         event = EventEnvelope(
             event_id=f"dhan:{self._stream_id}:{identity}:{sequence}",
             event_type="market.depth.snapshot.v1",
@@ -113,7 +121,9 @@ class DhanStreamPump:
                 "depth": snapshot.model_dump(mode="json"),
             },
         )
-        return self._bus.publish(event)
+        result = self._bus.publish(event)
+        self._last_sequences[instrument.instrument_id] = sequence
+        return result
 
     async def run(
         self,

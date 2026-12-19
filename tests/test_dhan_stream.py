@@ -260,3 +260,54 @@ def test_pump_rejects_packet_for_a_different_security_id():
 
     with pytest.raises(DhanWebSocketError, match="security ID"):
         asyncio.run(pump.pump_once())
+
+
+class SequencedFakeStreamClient(FakeStreamClient):
+    def __init__(self, sequences):
+        super().__init__()
+        self.sequences = iter(sequences)
+
+    async def receive(self, *, received_at=None):
+        sequence = next(self.sequences)
+        snapshot = self.packet.to_depth_snapshot(
+            INSTRUMENT,
+            sequence_id=sequence,
+            received_at=received_at or NOW,
+            entitled=True,
+        )
+        return INSTRUMENT, self.packet, snapshot
+
+
+@pytest.mark.parametrize(
+    "sequences,expected",
+    [
+        ([1, 1], "duplicate or out of order"),
+        ([1, 3], "sequence gap"),
+    ],
+)
+def test_pump_rejects_duplicate_or_missing_dhan_stream_sequences(sequences, expected):
+    client = SequencedFakeStreamClient(sequences)
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    received = []
+    bus.subscribe("market.depth.snapshot.v1", "consumer", received.append)
+    pump = DhanStreamPump(client, bus, clock=lambda: NOW)
+
+    first = asyncio.run(pump.pump_once())
+    assert first.delivered_to == ("consumer",)
+
+    with pytest.raises(ValueError, match=expected):
+        asyncio.run(pump.pump_once())
+    assert len(received) == 1
+
+
+def test_pump_accepts_contiguous_sequences_per_instrument():
+    client = SequencedFakeStreamClient([4, 5, 6])
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    received = []
+    bus.subscribe("market.depth.snapshot.v1", "consumer", received.append)
+    pump = DhanStreamPump(client, bus, clock=lambda: NOW)
+
+    for _ in range(3):
+        result = asyncio.run(pump.pump_once())
+        assert result.delivered_to == ("consumer",)
+    assert [event.payload["sequence_id"] for event in received] == [4, 5, 6]
