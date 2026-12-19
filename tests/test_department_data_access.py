@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from akhand_arth.department_credentials import WorkloadCredentialManager
 from akhand_arth.department_data_access import (
     MarketDataEntitlementGrant,
     ScopedMarketDataAdapter,
@@ -11,8 +12,13 @@ from akhand_arth.department_registry import DEFAULT_DEPARTMENT_REGISTRY
 from akhand_arth.market_data import EventMetadata, TradeEvent, Venue
 
 NOW = datetime(2026, 12, 20, 9, 15, tzinfo=UTC)
+CREDENTIALS = WorkloadCredentialManager(
+    {"test-key": b"t" * 32}, "test-key", clock=lambda: NOW
+)
+TOKEN = CREDENTIALS.issue(PRINCIPAL) if "PRINCIPAL" in globals() else ""
 DEPARTMENT = "order-flow-microstructure"
 PRINCIPAL = f"department-data-{DEPARTMENT}"
+TOKEN = CREDENTIALS.issue(PRINCIPAL)
 
 
 class AcceptVerifier:
@@ -59,6 +65,7 @@ def make_grant(event=None, **changes):
 def adapter(verifier=None):
     return ScopedMarketDataAdapter(
         default_department_access_controller(DEFAULT_DEPARTMENT_REGISTRY),
+        CREDENTIALS,
         verifier,
     )
 
@@ -67,6 +74,7 @@ def test_scoped_market_data_requires_exact_department_input_and_verified_grant()
     event = make_event()
     verifier = AcceptVerifier()
     accepted = adapter(verifier).accept(
+        workload_credential=TOKEN,
         principal_id=PRINCIPAL,
         department_id=DEPARTMENT,
         input_scope="market.trade",
@@ -127,6 +135,7 @@ def test_principal_cannot_read_another_departments_data():
     event = make_event()
     with pytest.raises(PermissionError, match="not assigned"):
         adapter(AcceptVerifier()).accept(
+            workload_credential=CREDENTIALS.issue("department-data-market-intelligence"),
             principal_id="department-data-market-intelligence",
             department_id=DEPARTMENT,
             input_scope="market.trade",
@@ -202,6 +211,7 @@ def test_unsupported_input_scopes_fail_closed():
     event = make_event()
     with pytest.raises(PermissionError, match="no market-event adapter"):
         adapter(AcceptVerifier()).accept(
+            workload_credential=CREDENTIALS.issue("department-data-technical-analysis"),
             principal_id="department-data-technical-analysis",
             department_id="technical-analysis",
             input_scope="market.bar",
