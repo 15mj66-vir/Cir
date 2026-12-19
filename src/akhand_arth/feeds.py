@@ -1,7 +1,7 @@
 """Where a market-data source plugs in. No live exchange or broker feed is connected here.
 
-A new source implements `MarketDataFeed` and returns the shared event contracts. It must set
-`entitled` and `provenance` truthfully; the router refuses anything else.
+A new source implements \`MarketDataFeed\` and returns the shared event contracts. It must set
+\`entitled\` and \`provenance\` truthfully; the router refuses anything else.
 """
 from __future__ import annotations
 
@@ -40,17 +40,17 @@ class RecordedFeed:
             self._events = [_EVENT.validate_json(line) for line in handle if line.strip()]
 
     def events(self, instrument_id: str, since: datetime) -> Iterator[MarketEvent]:
-        for e in self._events:
-            if e.metadata.instrument_id == instrument_id and e.metadata.event_time >= since:
-                yield e
+        for event in self._events:
+            if event.metadata.instrument_id == instrument_id and event.metadata.event_time >= since:
+                yield event
 
 
 def _mid(events: list[MarketEvent]) -> float | None:
-    for e in reversed(events):
-        if isinstance(e, QuoteEvent):
-            return (e.bid_price + e.ask_price) / 2
-        if isinstance(e, DepthSnapshot) and e.bids and e.asks:
-            return (e.bids[0].price + e.asks[0].price) / 2
+    for event in reversed(events):
+        if isinstance(event, QuoteEvent):
+            return (event.bid_price + event.ask_price) / 2
+        if isinstance(event, DepthSnapshot) and event.bids and event.asks:
+            return (event.bids[0].price + event.asks[0].price) / 2
     return None
 
 
@@ -83,6 +83,7 @@ class FeedRouter:
             return [], QualityReport([f"feed failed: {type(exc).__name__}"])
         report = check_events(events, now, self._max_age, self._allow)
         report.reasons += self._identity_problems(events, feed, venue, instrument_id)
+
         other = self._check.get(venue)
         if other is not None:
             try:
@@ -90,6 +91,15 @@ class FeedRouter:
             except Exception as exc:
                 report.reasons.append(f"cross-check feed failed: {type(exc).__name__}")
                 return events, report
+            quality = check_events(second, now, self._max_age, self._allow)
+            quality.reasons += self._identity_problems(second, other, venue, instrument_id)
+            report.reasons += [f"cross-check feed: {reason}" for reason in quality.reasons]
+            a, b = _mid(events), _mid(second)
+            if a is None or b is None:
+                report.reasons.append("no price to cross-check")
+            elif abs(a - b) / b * 1e4 > self._max_gap:
+                report.reasons.append("sources disagree on price")
+        return events, report
 
     @staticmethod
     def _identity_problems(
@@ -108,12 +118,3 @@ class FeedRouter:
             if metadata.source_id != feed.source_id:
                 reasons.add("event source does not match the registered feed")
         return sorted(reasons)
-            quality = check_events(second, now, self._max_age, self._allow)
-            quality.reasons += self._identity_problems(second, other, venue, instrument_id)
-            report.reasons += [f"cross-check feed: {r}" for r in quality.reasons]
-            a, b = _mid(events), _mid(second)
-            if a is None or b is None:
-                report.reasons.append("no price to cross-check")
-            elif abs(a - b) / b * 1e4 > self._max_gap:
-                report.reasons.append("sources disagree on price")
-        return events, report
