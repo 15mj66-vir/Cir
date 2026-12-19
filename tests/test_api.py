@@ -299,7 +299,7 @@ def test_enabled_non_operational_department_task_stays_queued(client, clock):
     assert status.json()["status"] == "queued"
 
 
-def test_department_task_api_dispatches_only_advisory_findings(client, clock):
+def test_department_task_api_dispatches_only_advisory_findings(client, clock, tmp_path):
     body = department_task(clock)
     assert client.post("/v1/departments/tasks", json=body).status_code == 200
 
@@ -316,6 +316,14 @@ def test_department_task_api_dispatches_only_advisory_findings(client, clock):
     status = client.get("/v1/departments/tasks/research-001")
     assert status.json()["status"] == "completed"
     assert status.json()["result"]["task_id"] == "research-001"
+    audit_text = (tmp_path / "audit.jsonl").read_text()
+    audit_entries = [json.loads(line) for line in audit_text.splitlines()]
+    auth_event = next(
+        item for item in audit_entries if item["action"] == "workload_auth_success"
+    )
+    assert auth_event["actor"] == "department-worker"
+    assert auth_event["detail"]["credential_id"]
+    assert WORKER_CREDENTIALS.issue("department-worker") not in audit_text
     repeated = client.post("/v1/departments/tasks", json=body)
     assert repeated.status_code == 200
     assert repeated.json()["duplicate"] is True
