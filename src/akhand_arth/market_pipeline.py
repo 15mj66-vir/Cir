@@ -32,6 +32,19 @@ class MarketPipelineResult:
     reasons: tuple[str, ...]
 
 
+def _bar_window_problem(bars: list[Bar], now: datetime) -> str | None:
+    """Reject unordered or future-dated bars before regime calculations.
+
+    Bar is a completed-bar contract. This guard prevents a caller from passing
+    future timestamps or a reordered window into the regime classifier.
+    """
+    if any(bar.time > now for bar in bars):
+        return "bar window contains a future-dated bar"
+    if any(current.time <= previous.time for previous, current in zip(bars, bars[1:])):
+        return "bar window timestamps must be strictly increasing"
+    return None
+
+
 def evaluate_market_pipeline(
     router: FeedRouter,
     *,
@@ -45,13 +58,20 @@ def evaluate_market_pipeline(
     """Validate a routed event window before computing advisory features/risk.
 
     A failed quality check short-circuits all downstream calculations. At least
-    two valid depth snapshots and a known completed-bar regime are required.
+    two valid depth snapshots and a known, chronological, non-future bar regime
+    are required.
     """
     events, quality = router.snapshot(venue, instrument_id, since, now)
     if not quality.eligible:
         return MarketPipelineResult(
             False, False, tuple(quality.reasons), None, Regime.UNKNOWN, None,
             ("market data failed the fail-closed quality gate",),
+        )
+
+    bar_problem = _bar_window_problem(bars, now)
+    if bar_problem is not None:
+        return MarketPipelineResult(
+            True, False, (), None, Regime.UNKNOWN, None, (bar_problem,),
         )
 
     books = [event for event in events if isinstance(event, DepthSnapshot)]
@@ -73,7 +93,7 @@ def evaluate_market_pipeline(
     regime = classify_regime(bars)
     if regime is Regime.UNKNOWN:
         return MarketPipelineResult(
-            True, False, (), flow, regime, None,
+            True, False, (), None, regime, None,
             ("completed bars are insufficient to classify market regime",),
         )
 
