@@ -51,9 +51,12 @@ akhand-arth demo        # one synthetic paper trade; asks for your Yes/No
 akhand-arth benchmark   # measures the agent cohort on synthetic scenarios
 akhand-arth backtest --bars bars.csv --costs config/costs.example.json --strategy liquidity-sweep --walk-forward 1000 250
 ```
+Build your own strategy as JSON: copy `config/strategy.example.json` and use `--spec` in place of `--strategy`.
+
 There is no live-broker code in this repository.
 
 ## Development status
+- [Work order status](docs/WORK_ORDER_STATUS.md): every item, what is done and what is needed
 - [Audit report, 19 Dec 2026](docs/AUDIT_2026-12-19.md): what is built, what is not, known weaknesses
 - [Master Scope & Sequence](docs/MASTER_SCOPE_AND_SEQUENCE.md)
 - [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)

@@ -5,6 +5,7 @@ import argparse
 import json
 import sys
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
 
 from . import synthetic
@@ -12,6 +13,7 @@ from .agents import initial_cohort
 from .backtest import BacktestConfig, run_backtest, walk_forward
 from .bars import load_bars_csv
 from .benchmark import run_benchmark
+from .builder import StrategySpec, build
 from .contracts import (
     AgentTask,
     ApprovalDecision,
@@ -103,7 +105,9 @@ def main(argv: list[str] | None = None) -> int:
     bt = commands.add_parser("backtest", help="test a strategy on your own bars")
     bt.add_argument("--bars", required=True, help="CSV: time,open,high,low,close,volume")
     bt.add_argument("--costs", required=True, help="JSON cost schedule, see config/")
-    bt.add_argument("--strategy", choices=sorted(library()), required=True)
+    pick = bt.add_mutually_exclusive_group(required=True)
+    pick.add_argument("--strategy", choices=sorted(library()))
+    pick.add_argument("--spec", help="your own strategy as JSON, see config/")
     bt.add_argument("--capital", type=float, default=2_000_000)
     bt.add_argument("--lot-size", type=float, default=1)
     bt.add_argument("--walk-forward", nargs=2, type=int, metavar=("TRAIN", "TEST"))
@@ -115,8 +119,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     costs = CostSchedule.model_validate_json(Path(args.costs).read_text(encoding="utf-8"))
     config = BacktestConfig(capital=args.capital, costs=costs, lot_size=args.lot_size)
-    data, factory = load_bars_csv(args.bars), library()[args.strategy]
-    report: dict = {"strategy": args.strategy, "bars": len(data), "cost_source": costs.source}
+    data = load_bars_csv(args.bars)
+    if args.spec:
+        spec = StrategySpec.model_validate_json(Path(args.spec).read_text(encoding="utf-8"))
+        factory, name = partial(build, spec), spec.name
+    else:
+        factory, name = library()[args.strategy], args.strategy
+    report: dict = {"strategy": name, "bars": len(data), "cost_source": costs.source}
     if args.walk_forward:
         result, folds = walk_forward(data, factory, GRID, config, *args.walk_forward)
         report |= {"out_of_sample": result.summary(), "folds": folds}

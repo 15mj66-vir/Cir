@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from enum import StrEnum
 
 from pydantic import Field
@@ -21,8 +21,11 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import QualityReport
+from .instruments import InstrumentMaster
 from .risk import evaluate_risk
 from .store import SqliteStore
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class OrderState(StrEnum):
@@ -75,15 +78,16 @@ class PaperBroker:
         clock: Callable[[], datetime] = utc_now,
         max_approval_age: timedelta = timedelta(minutes=5),
         store: SqliteStore | None = None,
+        instruments: InstrumentMaster | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
         self.orders: dict[str, Order] = {}
         self.positions: dict[str, Position] = {}
         self.realised_today = 0.0
-        self._day = clock().date()
+        self._day = self._today()
         self._killed = False
-        self._store = store
+        self._store, self._instruments = store, instruments
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
@@ -134,9 +138,13 @@ class PaperBroker:
         self._save()
         self.audit.record("resume", "global", actor)
 
+    def _today(self) -> date:
+        """The trading day in India; a UTC day would roll over at 5:30 am."""
+        return self._clock().astimezone(IST).date()
+
     def _roll_day(self) -> None:
-        if self._clock().date() != self._day:
-            self._day, self.realised_today = self._clock().date(), 0.0
+        if self._today() != self._day:
+            self._day, self.realised_today = self._today(), 0.0
 
     # --- entry ------------------------------------------------------------
     def _problems(
@@ -154,6 +162,10 @@ class PaperBroker:
         if not timedelta(0) <= now - a.approved_at <= self._max_age:
             out.append("approval is too old or dated in the future")
         out += quality.reasons
+        if self._instruments:
+            prices = [p.entry_price, p.stop_price]
+            today = now.astimezone(IST).date()
+            out += self._instruments.problems(p.instrument, p.lot_size, prices, today)
         # Recalculate here: never trust the size or loss written in the proposal.
         risk = evaluate_risk(
             RiskRequest(
