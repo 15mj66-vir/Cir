@@ -218,7 +218,7 @@ class SqliteDepartmentTaskStore:
                 if retry and attempts < max_attempts
                 else TaskStatus.FAILED
             )
-            self._db.execute(
+            cursor = self._db.execute(
                 """
                 UPDATE department_tasks
                 SET status = ?, lease_until = NULL, last_error = ?
@@ -226,6 +226,8 @@ class SqliteDepartmentTaskStore:
                 """,
                 (next_status.value, error[:2000], task_id, lease_token, current_iso),
             )
+            if cursor.rowcount != 1:
+                raise ValueError("task lease expired before failure could be recorded")
             self._db.execute("COMMIT")
             return next_status
         except Exception:
