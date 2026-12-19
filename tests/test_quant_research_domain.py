@@ -49,7 +49,8 @@ def test_quant_research_zero_volatility_and_zero_downside_are_explicitly_unavail
         request(prices=[100, 100, 100, 100], benchmark_prices=[50, 50, 50, 50])
     )
     assert result.sharpe_ratio is None
-    assert result.sortino_ratio is None
+    assert result.sortino_ratio is not None
+    assert result.sortino_ratio < 0  # zero returns are below the positive risk-free hurdle
     assert result.maximum_drawdown_pct == 0
     assert result.benchmark_beta is None
     assert result.benchmark_correlation is None
