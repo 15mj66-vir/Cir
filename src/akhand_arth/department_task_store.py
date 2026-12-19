@@ -270,6 +270,32 @@ class SqliteDepartmentTaskStore:
         return new_until
 
     @_serialized
+    def get_department_output(
+        self, department_id: str, output_scope: str, record_id: str
+    ) -> dict[str, Any] | None:
+        """Read one committed department output for audit and downstream review."""
+        row = self._db.execute(
+            """
+            SELECT department_id, output_scope, record_id, principal_id,
+                   credential_id, payload_json, created_at
+            FROM department_outputs
+            WHERE department_id = ? AND output_scope = ? AND record_id = ?
+            """,
+            (department_id, output_scope, record_id),
+        ).fetchone()
+        if row is None:
+            return None
+        return {
+            "department_id": row[0],
+            "output_scope": row[1],
+            "record_id": row[2],
+            "principal_id": row[3],
+            "credential_id": row[4],
+            "payload": self._load_json(row[5]),
+            "created_at": row[6],
+        }
+
+    @_serialized
     def complete_with_output(
         self,
         task_id: str,
