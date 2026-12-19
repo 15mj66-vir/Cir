@@ -78,7 +78,7 @@ The gateway can reserve a conservative estimated cost before a call, reject call
 ## Remaining work
 
 - Replace the in-memory usage ledger with an atomic durable store before multi-worker production use.
-- Add provider rate-limit aware retry policy and circuit breakers with bounded retries.
+- Add provider rate-limit aware retry policy with bounded retries. Circuit breaker now opens after configured repeated failures and allows one half-open probe after cooldown.
 - Add provider circuit breakers, retry policy for transient errors, request correlation, and redacted operational telemetry.
 - Add a deployment integration point in the actual hosting environment. Repository code alone does not connect a vendor account.
 - Run opt-in live smoke tests only after the user configures credentials in the secret manager and confirms any billable calls.
