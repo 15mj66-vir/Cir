@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from threading import Lock
 
+from .audit import AuditLog
 from .contracts import (
     ApprovalDecision,
     ApprovalRecord,
@@ -24,8 +25,13 @@ class ApprovalGateError(ValueError):
 class PaperApprovalGate:
     """Single-use, hash-bound approval ledger for paper proposals only."""
 
-    def __init__(self, clock: Callable[[], datetime] | None = None) -> None:
+    def __init__(
+        self,
+        clock: Callable[[], datetime] | None = None,
+        audit_log: AuditLog | None = None,
+    ) -> None:
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._audit_log = audit_log
         self._lock = Lock()
         self._decisions: dict[str, ApprovalRecord] = {}
 
@@ -66,6 +72,19 @@ class PaperApprovalGate:
                 approver=approver.strip(),
                 approved_at=now,
             )
+            if self._audit_log is not None:
+                self._audit_log.record(
+                    action="paper_approval_decided",
+                    entity=proposal.proposal_id,
+                    actor=approver.strip(),
+                    proposal_hash=proposal.digest,
+                    decision=decision.value,
+                    instrument=proposal.instrument,
+                    side=proposal.side.value,
+                    lots=proposal.lots,
+                    estimated_loss=proposal.estimated_loss,
+                    max_planned_loss=risk.max_planned_loss,
+                )
             self._decisions[proposal.proposal_id] = record
             return record
 
