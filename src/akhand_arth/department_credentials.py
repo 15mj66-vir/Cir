@@ -8,17 +8,17 @@ key custody in production.
 from __future__ import annotations
 
 import base64
+import collections.abc
+import dataclasses
+import datetime
 import hashlib
 import hmac
 import json
+import pathlib
 import re
 import secrets
 import sqlite3
-from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from threading import Lock
+import threading
 
 
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -49,9 +49,9 @@ class SqliteCredentialRevocationStore:
     """Durable revocation ledger shared by credential verifiers on one host."""
 
     def __init__(self, path: str | Path) -> None:
-        target = Path(path)
+        target = pathlib.Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        self._lock = Lock()
+        self._lock = threading.Lock()
         self._db = sqlite3.connect(target, timeout=10, check_same_thread=False)
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute(
@@ -72,8 +72,8 @@ class SqliteCredentialRevocationStore:
             ).fetchone()
             return row is not None
 
-    def revoke(self, credential_id: str, *, now: datetime | None = None) -> None:
-        at = now or datetime.now(UTC)
+    def revoke(self, credential_id: str, *, now: datetime.datetime | None = None) -> None:
+        at = now or datetime.datetime.now(datetime.UTC)
         if at.tzinfo is None or at.utcoffset() is None:
             raise ValueError("revocation timestamp must be timezone-aware")
         with self._lock:
@@ -91,7 +91,7 @@ class SqliteCredentialRevocationStore:
             self._db.close()
 
 
-@dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class WorkloadCredential:
     principal_id: str
     credential_id: str
@@ -115,8 +115,8 @@ class WorkloadCredentialManager:
         *,
         audience: str = "akhand-arth-department-services",
         revoked_ids: set[str] | SqliteCredentialRevocationStore | None = None,
-        clock: Callable[[], datetime] | None = None,
-        max_lifetime: timedelta = timedelta(minutes=15),
+        clock: collections.abc.Callable[[], datetime.datetime] | None = None,
+        max_lifetime: timedelta = datetime.timedelta(minutes=15),
     ) -> None:
         if not audience.strip():
             raise ValueError("credential audience is required")
@@ -223,7 +223,7 @@ class WorkloadCredentialManager:
                 principal_id=principal_id,
                 credential_id=credential_id,
                 key_id=key_id,
-                issued_at=datetime.fromtimestamp(issued_at, UTC),
+                issued_at=datetime.datetime.fromtimestamp(issued_at, UTC),
                 expires_at=datetime.fromtimestamp(expires_at, UTC),
             )
         except (KeyError, TypeError, ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
