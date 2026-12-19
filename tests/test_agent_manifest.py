@@ -65,6 +65,20 @@ def test_canonical_manifest_validation_rejects_duplicate_ids():
         validate_manifest_catalogue([manifest, manifest], expected_count=2)
 
 
+
+@pytest.mark.parametrize(
+    "field, message",
+    [("name", "duplicate agent names"), ("role", "duplicate agent roles")],
+)
+def test_canonical_catalogue_rejects_duplicate_human_labels(field, message):
+    first = migrate_legacy_role(legacy_role()).model_dump()
+    second_role = legacy_role(id="AAP-002", name="Another Specialist", role="another specialist")
+    second = migrate_legacy_role(second_role).model_dump()
+    second[field] = first[field]
+    with pytest.raises(ValueError, match=message):
+        validate_manifest_catalogue([first, second], expected_count=2)
+
+
 def test_manifest_schema_rejects_unknown_fields():
     manifest = migrate_legacy_role(legacy_role()).model_dump() | {"live_trading": True}
     with pytest.raises(ValidationError):
