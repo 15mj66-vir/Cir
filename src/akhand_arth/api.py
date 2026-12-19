@@ -64,7 +64,7 @@ from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .order_preview import OrderPreviewRequest, build_order_preview
 from .orchestration import AdvisoryOrchestrator
-from .paper import GateError, PaperBroker, PortfolioLimits
+from .paper import GateError, IST, PaperBroker, PortfolioLimits
 from .quant_research_domain import QuantResearchRequest, assess_quant_research
 from .risk import evaluate_risk
 from .store import SqliteStore
@@ -537,7 +537,7 @@ def create_app(
                 body.instrument,
                 body.lot_size,
                 [body.entry_price, body.stop_price],
-                clock().astimezone().date(),
+                clock().astimezone(IST).date(),
             )
             if problems:
                 raise HTTPException(409, "; ".join(problems))
