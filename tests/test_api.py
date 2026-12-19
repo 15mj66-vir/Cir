@@ -74,7 +74,7 @@ def test_token_is_required_everywhere_but_health(client):
     assert client.get("/health").json()["mode"] == "paper"
     for route in client.app.routes:
         if route.path.startswith("/v1"):
-            url = route.path.replace("{proposal_id}", "x")
+            url = route.path.replace("{proposal_id}", "x").replace("{task_id}", "x")
             for headers in ({"Authorization": ""}, {"Authorization": "Bearer wrong"}):
                 reply = client.request(next(iter(route.methods)), url, headers=headers, json={})
                 assert reply.status_code == 401, route.path
