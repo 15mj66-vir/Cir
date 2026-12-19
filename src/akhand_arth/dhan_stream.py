@@ -13,8 +13,12 @@ from .dhan_websocket import (
     DhanWebSocketError,
     DhanWsInstrument,
 )
-from .event_bus import DispatchResult, EventEnvelope, InMemoryEventBus
+from .event_bus import DispatchResult, EventEnvelope
 from .market_data import DepthSnapshot
+
+
+class EventPublisher(Protocol):
+    def publish(self, event: EventEnvelope) -> DispatchResult: ...
 
 
 class DhanStreamClient(Protocol):
@@ -33,7 +37,7 @@ class DhanStreamPump:
     def __init__(
         self,
         client: DhanStreamClient,
-        bus: InMemoryEventBus,
+        bus: EventPublisher,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         max_age: timedelta = timedelta(seconds=5),
