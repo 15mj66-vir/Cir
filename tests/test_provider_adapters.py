@@ -6,6 +6,7 @@ from akhand_arth.provider_adapters import (
     AnthropicMessagesAdapter,
     GeminiGenerateContentAdapter,
     OpenAIResponsesAdapter,
+    PerplexityAgentAdapter,
     XAIResponsesAdapter,
 )
 from akhand_arth.provider_gateway import ModelTask, ProviderError, ProviderName
@@ -135,3 +136,29 @@ def test_openai_adapter_rejects_non_text_response():
     )
     with pytest.raises(ProviderError, match="no text output"):
         asyncio.run(adapter.generate(task()))
+
+
+
+def test_perplexity_agent_adapter_maps_output_and_uses_agent_endpoint():
+    transport = FakeTransport(
+        {
+            "id": "pplx_123",
+            "model": "perplexity/test-model",
+            "output": [
+                {
+                    "type": "message",
+                    "content": [{"type": "output_text", "text": "Perplexity result"}],
+                }
+            ],
+            "usage": {"input_tokens": 17, "output_tokens": 8},
+        }
+    )
+    adapter = PerplexityAgentAdapter(
+        api_key="test-secret", model="perplexity/test-model", transport=transport
+    )
+    result = asyncio.run(adapter.generate(task()))
+    assert result.provider == ProviderName.PERPLEXITY
+    assert result.text == "Perplexity result"
+    assert result.input_tokens == 17
+    assert transport.calls[0]["url"] == "https://api.perplexity.ai/v1/agent"
+    assert transport.calls[0]["payload"]["instructions"] == "Be concise"
