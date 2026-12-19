@@ -1,21 +1,24 @@
-"""Revision-bound signed validation evidence for department readiness.
+"""Revision-bound Ed25519 validation evidence for department readiness.
 
-Evidence is issued by a trusted CI/validation process and verified read-only by
-runtime services. HMAC is transitional: issuer and verifier share the same
-secret, so a compromised verifier can also forge evidence. Never distribute
-this key to browsers or untrusted workloads.
+Only a trusted CI issuer holds the private signing key. Runtime services load
+public verification keys only, so a compromised verifier cannot forge evidence.
 """
 from __future__ import annotations
 
 import base64
-import hashlib
-import hmac
 import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
 
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -46,18 +49,31 @@ def _timestamp(value: object, field: str) -> datetime:
 
 
 def sign_validation_evidence(
-    claims: dict[str, Any], *, key: bytes
+    claims: dict[str, Any], *, private_key: bytes
 ) -> dict[str, Any]:
-    """Trusted-issuer helper. Keep the key in CI secret storage only."""
-    if len(key) < 32:
-        raise ValueError("validation signing key must contain at least 32 bytes")
+    """Trusted-issuer helper; private key must remain in CI secret storage."""
+    if len(private_key) != 32:
+        raise ValueError("Ed25519 private key must be exactly 32 raw bytes")
     if set(claims) != _ALLOWED_FIELDS:
         raise ValueError("validation evidence claims have an invalid field set")
-    signature = hmac.new(key, _canonical(claims), hashlib.sha256).digest()
+    signer = Ed25519PrivateKey.from_private_bytes(private_key)
+    signature = signer.sign(_canonical(claims))
     return {
         **claims,
         "signature": base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii"),
     }
+
+
+def public_key_hex_from_private(private_key: bytes) -> str:
+    """Issuer-side helper for provisioning the public key to runtime config."""
+    if len(private_key) != 32:
+        raise ValueError("Ed25519 private key must be exactly 32 raw bytes")
+    public_key = Ed25519PrivateKey.from_private_bytes(private_key).public_key()
+    raw = public_key.public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    return raw.hex()
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,11 +87,11 @@ class VerifiedDepartmentValidation:
 
 
 class DepartmentValidationEvidenceVerifier:
-    """Verify signed test results bound to an exact source revision."""
+    """Verify signed test results using public keys only."""
 
     def __init__(
         self,
-        keys: dict[str, bytes],
+        public_keys: dict[str, bytes],
         *,
         expected_revision: str,
         now: datetime,
@@ -84,9 +100,14 @@ class DepartmentValidationEvidenceVerifier:
             raise ValueError("expected revision must be a full 40-character commit SHA")
         if now.tzinfo is None or now.utcoffset() is None:
             raise ValueError("verification clock must be timezone-aware")
-        if not keys or any(not key_id or len(key) < 32 for key_id, key in keys.items()):
-            raise ValueError("validation keys need non-empty IDs and at least 32 bytes")
-        self._keys = dict(keys)
+        if not public_keys or any(
+            not key_id or len(key) != 32 for key_id, key in public_keys.items()
+        ):
+            raise ValueError("Ed25519 public keys need non-empty IDs and exactly 32 bytes")
+        self._keys = {
+            key_id: Ed25519PublicKey.from_public_bytes(key)
+            for key_id, key in public_keys.items()
+        }
         self._revision = expected_revision
         self._now = now.astimezone(UTC)
 
@@ -106,11 +127,9 @@ class DepartmentValidationEvidenceVerifier:
             signature = base64.urlsafe_b64decode(
                 signature_text + "=" * (-len(signature_text) % 4)
             )
-        except Exception as exc:
-            raise ValueError("validation evidence signature encoding is invalid") from exc
-        expected = hmac.new(self._keys[key_id], _canonical(claims), hashlib.sha256).digest()
-        if not hmac.compare_digest(signature, expected):
-            raise ValueError("validation evidence signature mismatch")
+            self._keys[key_id].verify(signature, _canonical(claims))
+        except (ValueError, InvalidSignature) as exc:
+            raise ValueError("validation evidence signature mismatch") from exc
 
         department_id = claims["department_id"]
         revision = claims["implementation_revision"]
@@ -141,18 +160,18 @@ def load_verified_department_results(
     evidence_path: str | Path | None,
     *,
     key_id: str | None,
-    key_hex: str | None,
+    public_key_hex: str | None,
     expected_revision: str | None,
     now: datetime,
     allowed_departments: set[str],
 ) -> dict[str, VerifiedDepartmentValidation]:
     """Load runtime evidence; absent or invalid configuration returns no passes."""
-    if not evidence_path or not key_id or not key_hex or not expected_revision:
+    if not evidence_path or not key_id or not public_key_hex or not expected_revision:
         return {}
     try:
-        key = bytes.fromhex(key_hex)
+        public_key = bytes.fromhex(public_key_hex)
         verifier = DepartmentValidationEvidenceVerifier(
-            {key_id: key}, expected_revision=expected_revision, now=now
+            {key_id: public_key}, expected_revision=expected_revision, now=now
         )
         raw = json.loads(Path(evidence_path).read_text("utf-8"))
         if not isinstance(raw, list):
