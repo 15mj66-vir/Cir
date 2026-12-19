@@ -3,7 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from akhand_arth.agent_registry import AgentDefinition, AgentRegistry, build_initial_registry, load_catalogue
+from akhand_arth.agent_registry import (
+    AgentDefinition,
+    AgentRegistry,
+    build_initial_registry,
+    load_catalogue,
+)
 
 
 def test_initial_registry_contains_three_specialists():
