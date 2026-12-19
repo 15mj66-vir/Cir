@@ -85,7 +85,9 @@ def fifteen_minute(root: Path) -> list[Bar]:
     ]
 
 
-def random_entries(bars, config, trades: int, start: int, runs: int = 200) -> list[float]:
+def random_entries(
+    bars, config, trades: int, start: int, runs: int = 200, sides: list[str] | None = None
+) -> list[float]:
     """Same exits, sizing and costs, but entries are coin flips: the bar a setup must beat."""
     from akhand_arth.indicators import atr
 
@@ -96,7 +98,7 @@ def random_entries(bars, config, trades: int, start: int, runs: int = 200) -> li
         def rule(window, rng=rng, rate=rate):
             if rng.random() > rate:
                 return None
-            side = Side.BUY if rng.random() < 0.5 else Side.SELL
+            side = Side(rng.choice(sides or ['buy', 'sell']))
             return Signal(side=side, stop_distance=2 * atr(window), reason="random")
 
         s = run_backtest(bars, Strategy("random", "1", 20, rule), config, start=start).summary()

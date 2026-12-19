@@ -1,4 +1,7 @@
-"""SQLite storage for paper-trading state, so a restart never forgets a position or kill."""
+"""SQLite storage for paper-trading state, so a restart never forgets a position or kill.
+
+Not safe for concurrent calls: the caller holds a lock (see `api.py`).
+"""
 from __future__ import annotations
 
 import json
@@ -9,7 +12,7 @@ from typing import Any
 
 class SqliteStore:
     def __init__(self, path: str | Path) -> None:
-        self._db = sqlite3.connect(path, isolation_level=None)
+        self._db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
         self._db.execute("PRAGMA synchronous=FULL")
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT)"

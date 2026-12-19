@@ -1,0 +1,15 @@
+{
+  "capital": 2000000,
+  "owner": "Dr. Mahavir Jakhar",
+  "limits": {"max_open_risk": 20000, "max_open_trades": 2, "max_daily_loss": 20000},
+  "costs": {
+    "source": "EXAMPLE ONLY - NSE index futures, checked 20 Dec 2026; confirm with your broker",
+    "as_of": "2026-12-20",
+    "brokerage_per_order": 20,
+    "buy_tax_rate": 0.00002,
+    "sell_tax_rate": 0.0005,
+    "exchange_rate": 0.0000193,
+    "gst_rate": 0.18,
+    "slippage_rate": 0.0001
+  }
+}

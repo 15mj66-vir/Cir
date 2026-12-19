@@ -18,6 +18,7 @@ ChatGPT के "Principal Engineer & Independent Technical Auditor" कार्
 | 4. Strategy Builder और Library | पूरा | `builder.py`, `strategies.py`, `config/strategy.example.json` |
 | 4. Backtest, walk-forward, paper trading | पूरा | `backtest.py`, `paper.py`; असली डेटा पर बढ़त साबित नहीं हुई |
 | 4. Probability, position sizing, लागत | पूरा | `options.py`, `risk.py`, `costs.py` |
+| अतिरिक्त: Floot से जुड़ने के लिए HTTP API | पूरा | `api.py`; कहीं host नहीं हुआ, Floot से जुड़ा नहीं |
 | 5. हर ट्रेड पर Yes/No, 0.5% सीमा | पूरा | `paper.py`, `risk.py` |
 | 5. Automatic stop, kill switch, audit log | पूरा | `paper.py`, `store.py`, `audit.py` |
 | 5. API keys सुरक्षित | पूरा | keys सिर्फ़ server environment से; `.gitignore` |
