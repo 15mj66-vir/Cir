@@ -64,10 +64,14 @@ class SqliteBrokerReconciliationStore:
                     raise KeyError("client order ID is not registered")
                 record = BrokerOrderRecord.model_validate_json(row[0])
                 duplicate = self._db.execute(
-                    "SELECT 1 FROM broker_order_events WHERE event_id = ?",
+                    "SELECT client_order_id FROM broker_order_events WHERE event_id = ?",
                     (event.event_id,),
                 ).fetchone()
                 if duplicate:
+                    if duplicate[0] != client_order_id:
+                        raise ValueError(
+                            "broker event ID was reused for a different client order"
+                        )
                     result = ReconciliationResult(
                         accepted=True, duplicate=True, record=record
                     )
