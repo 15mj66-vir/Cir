@@ -225,6 +225,9 @@ def create_app(
                 raise HTTPException(404, "proposal not found or expired")
             if not hmac.compare_digest(body.proposal_hash.encode(), proposal.digest.encode()):
                 raise GateError("approval is for a different proposal")
+            if clock() >= proposal.expires_at:
+                del proposals[proposal_id]
+                raise HTTPException(404, "proposal expired")
             if body.decision is ApprovalDecision.NO:
                 del proposals[proposal_id]
                 broker.audit.record("rejected", proposal_id, settings.owner)
