@@ -72,3 +72,38 @@ def test_provider_identity_mismatch_is_rejected():
     gateway.register(FakeAdapter(provider=ProviderName.GEMINI))
     with pytest.raises(ProviderError, match="identity/safety"):
         asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
+
+
+def test_parallel_dispatch_preserves_order_and_isolates_provider_failure():
+    gateway = ProviderGateway(max_concurrency=2)
+    gateway.register(FakeAdapter(provider=ProviderName.OPENAI))
+    outcomes = asyncio.run(
+        gateway.dispatch_many(
+            [ProviderName.OPENAI, ProviderName.GEMINI],
+            task(),
+        )
+    )
+    assert [item.provider for item in outcomes] == [
+        ProviderName.OPENAI,
+        ProviderName.GEMINI,
+    ]
+    assert outcomes[0].result is not None
+    assert outcomes[0].error is None
+    assert outcomes[1].result is None
+    assert outcomes[1].error == "provider is not configured: gemini"
+
+
+def test_parallel_dispatch_rejects_duplicate_providers():
+    gateway = ProviderGateway()
+    with pytest.raises(ValueError, match="unique"):
+        asyncio.run(
+            gateway.dispatch_many(
+                [ProviderName.OPENAI, ProviderName.OPENAI],
+                task(),
+            )
+        )
+
+
+def test_gateway_concurrency_limit_is_bounded():
+    with pytest.raises(ValueError, match=r"\[1, 32\]"):
+        ProviderGateway(max_concurrency=33)
