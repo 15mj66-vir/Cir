@@ -72,7 +72,7 @@ Both fields are optional and bounded by server-side validation. This is a synchr
 - Task submission and dispatch are authenticated.
 - Only `core-research` is enabled; no arbitrary department routing.
 - Agent findings are advisory only. This endpoint cannot create proposals, approve trades, place broker orders or bypass the paper risk gate.
-- SQLite persists tasks in `department_tasks.db` beside the existing paper database.
+- SQLite persists tasks in `department_tasks.db` beside the existing paper database; access is serialized across FastAPI worker threads.
 - The queue is a single-database durable ledger, not a distributed broker. Lease fencing and expiry checks protect state writes, but leases are not renewed during long-running work. Keep work bounded; add heartbeat/renewal before production worker deployment.
 - Queue delivery is at-least-once after lease expiry. Agent tasks should remain idempotent.
 - CI and exact-head test verification are required before merge or deployment.
