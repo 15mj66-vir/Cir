@@ -173,6 +173,8 @@ def create_app(
     def enqueue_department_task(body: DepartmentTaskEnvelope) -> dict[str, Any]:
         if body.expires_at <= clock():
             raise HTTPException(422, "department task is already expired")
+        if DEFAULT_DEPARTMENT_REGISTRY.get(body.department_id) is None:
+            raise HTTPException(422, "department is not registered")
         try:
             department_access.authorize("department-api", body.department_id, TASK_SUBMIT)
         except PermissionError as exc:
