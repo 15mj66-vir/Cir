@@ -42,6 +42,20 @@ class AgentContractTests(unittest.TestCase):
                 market="UNKNOWN",
             ))
 
+    def test_contracts_reject_agent_ids_outside_canonical_registry(self):
+        with self.assertRaises(ValueError):
+            validate_task(AgentTask(
+                task_id=TASK_ID, objective="analyze", data_snapshot_id="s1",
+                required_roles=("AAP-501",),
+            ))
+        with self.assertRaises(ValueError):
+            validate_result(AgentResult(
+                agent_id="AAP-501", task_id=TASK_ID, conclusion="No trade",
+                confidence=0.5, data_as_of="2026-12-20T00:00:00Z",
+                created_at="2026-12-20T00:01:00Z",
+            ))
+
+
     def test_result_requires_timezone_aware_timestamps(self):
         with self.assertRaises(ValueError):
             validate_result(AgentResult(
