@@ -332,6 +332,79 @@ def test_preview_approval_rejects_unknown_preview(client):
     assert response.status_code == 404
 
 
+
+def test_reconciliation_api_persists_broker_observations(client, start):
+    registered = client.post(
+        "/v1/reconciliation/orders",
+        json={
+            "client_order_id": "paper-link-001",
+            "requested_units": 100,
+            "status": "submit_pending",
+        },
+    )
+    assert registered.status_code == 200
+    event = {
+        "event_id": "broker-event-001",
+        "broker_order_id": "broker-order-001",
+        "status": "partially_filled",
+        "cumulative_filled_units": 40,
+        "average_fill_price": 100.5,
+        "event_at": "2026-01-05T05:00:01+00:00",
+    }
+    applied = client.post(
+        "/v1/reconciliation/orders/paper-link-001/events", json=event
+    )
+    assert applied.status_code == 200
+    assert applied.json()["record"]["cumulative_filled_units"] == 40
+    duplicate = client.post(
+        "/v1/reconciliation/orders/paper-link-001/events", json=event
+    )
+    assert duplicate.status_code == 200
+    assert duplicate.json()["duplicate"] is True
+
+    restarted = start()
+    state = restarted.get(
+        "/v1/reconciliation/orders/paper-link-001"
+    )
+    assert state.status_code == 200
+    assert state.json()["status"] == "partially_filled"
+    assert state.json()["cumulative_filled_units"] == 40
+
+
+def test_reconciliation_api_rejects_unregistered_order_and_bad_fill(client):
+    event = {
+        "event_id": "unknown-event",
+        "broker_order_id": "broker-order-001",
+        "status": "acknowledged",
+        "cumulative_filled_units": 0,
+        "average_fill_price": 0,
+        "event_at": "2026-01-05T05:00:01+00:00",
+    }
+    assert client.post(
+        "/v1/reconciliation/orders/missing/events", json=event
+    ).status_code == 404
+    bad = client.post(
+        "/v1/reconciliation/orders",
+        json={
+            "client_order_id": "bad-order",
+            "requested_units": 100,
+            "status": "filled",
+            "cumulative_filled_units": 50,
+            "average_fill_price": 100,
+        },
+    )
+    assert bad.status_code == 422
+
+
+def test_reconciliation_api_requires_authentication(client):
+    response = client.post(
+        "/v1/reconciliation/orders",
+        json={"client_order_id": "unauth", "requested_units": 100},
+        headers={"Authorization": "Bearer wrong"},
+    )
+    assert response.status_code == 401
+
+
 def test_calculators(client):
     body = {"kind": "call", "spot": 42, "strike": 40, "years": 0.5, "rate": 0.1, "vol": 0.2}
     assert client.post("/v1/options/greeks", json=body).json()["price"] == pytest.approx(
