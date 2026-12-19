@@ -102,7 +102,7 @@ class DepthSnapshot(BaseModel):
 
     @model_validator(mode="after")
     def validate_book(self) -> DepthSnapshot:
-        if any(a.price <= b.price for b, a in zip(self.bids, self.bids[1:])):
+        if any(a.price >= b.price for b, a in zip(self.bids, self.bids[1:])):
             raise ValueError("bid levels must be sorted descending")
         if any(a.price >= b.price for a, b in zip(self.asks, self.asks[1:])):
             raise ValueError("ask levels must be sorted ascending")
