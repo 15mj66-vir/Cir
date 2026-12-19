@@ -186,3 +186,12 @@ def test_run_requires_positive_message_limit():
 
     with pytest.raises(ValueError, match="must be positive"):
         asyncio.run(pump.run(max_messages=0))
+
+
+def test_production_bus_warning_describes_current_durable_option():
+    from akhand_arth.dhan_stream import production_data_bus_warning
+
+    warning = production_data_bus_warning()
+    assert "SqliteEventBus" in warning
+    assert "InMemoryEventBus" in warning
+    assert "not a distributed broker" in warning
