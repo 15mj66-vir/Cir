@@ -1,7 +1,7 @@
 """Where a market-data source plugs in. No live exchange or broker feed is connected here.
 
-A new source implements \`MarketDataFeed\` and returns the shared event contracts. It must set
-\`entitled\` and \`provenance\` truthfully; the router refuses anything else.
+A new source implements `MarketDataFeed` and returns the shared event contracts. It must set
+`entitled` and `provenance` truthfully; the router refuses anything else.
 """
 from __future__ import annotations
 
