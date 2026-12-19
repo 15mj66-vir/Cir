@@ -1,7 +1,6 @@
 """Provider-neutral, fail-closed AI model gateway.
 
-This module defines the safe dispatch boundary. Concrete vendor adapters are added
-only when credentials and provider-specific request contracts are configured.
+This module defines the safe dispatch boundary. Concrete adapters are available, but live connectivity requires server-side credentials.
 No provider response can authorize a trade or invoke a broker.
 """
 from __future__ import annotations
@@ -153,14 +152,31 @@ class ProviderGateway:
             raise ProviderError(f"provider is disabled: {provider.value}")
         reservation_id = f"{task.task_id}:{provider.value}"
         if self._usage_budget is not None:
-            self._usage_budget.reserve(reservation_id=reservation_id, provider=provider, model=registration.adapter.model, task=task)
+            self._usage_budget.reserve(
+                reservation_id=reservation_id,
+                provider=provider,
+                model=registration.adapter.model,
+                task=task,
+            )
         try:
-            result = await asyncio.wait_for(registration.adapter.generate(task), timeout=registration.timeout_seconds)
+            result = await asyncio.wait_for(
+                registration.adapter.generate(task),
+                timeout=registration.timeout_seconds,
+            )
             if result.provider != provider or not result.advisory_only:
                 raise ProviderError("provider response failed identity/safety validation")
             if self._usage_budget is not None:
-                charge = self._usage_budget.settle(reservation_id, input_tokens=result.input_tokens, output_tokens=result.output_tokens)
-                result = result.model_copy(update={"usage_cost_usd": str(charge.charged_usd), "budget_exceeded": charge.budget_exceeded})
+                charge = self._usage_budget.settle(
+                    reservation_id,
+                    input_tokens=result.input_tokens,
+                    output_tokens=result.output_tokens,
+                )
+                result = result.model_copy(
+                    update={
+                        "usage_cost_usd": str(charge.charged_usd),
+                        "budget_exceeded": charge.budget_exceeded,
+                    }
+                )
             return result
         except TimeoutError as exc:
             if self._usage_budget is not None:
