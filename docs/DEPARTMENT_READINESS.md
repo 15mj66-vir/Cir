@@ -67,3 +67,33 @@ NSE, BSE, MCX, Dhan, or another provider is connected. A provider-specific
 cryptographic/licensing verifier and trusted grant provisioning still need to
 be implemented and configured before any real feed is accepted. The boolean
 `metadata.entitled` alone is never treated as sufficient proof.
+
+## Signed workload credentials
+
+`department_credentials.WorkloadCredentialManager` issues short-lived HMAC-SHA256
+credentials for a named workload principal. A credential carries only a
+principal ID, audience, issue/not-before/expiry timestamps, unique credential
+ID, and key ID. It does not carry departments or permissions; every operation
+must still pass `DepartmentAccessController` authorization against the
+department registry. The manager rejects malformed/tampered tokens, unknown or
+retired keys, wrong audiences, expired/future credentials, and revoked IDs.
+
+Key rotation is staged: add a new versioned key and make it active, allow old
+credentials to expire or revoke them, then retire the old key. Revocation state
+can be shared through the injected revocation-ID set; production must back this
+with a durable, access-controlled store. Keys must be at least 256 bits and
+must be loaded from a secret manager or protected environment, never committed
+to the repository or shipped to a browser.
+
+The scoped market-data adapter now requires a signed workload credential and
+checks that its authenticated principal matches the requested department
+principal before applying input-scope and provider-entitlement checks. Provider
+entitlement verification remains a separate mandatory gate.
+
+**Deployment limitation:** this is an HMAC shared-secret identity mechanism,
+not asymmetric identity, mTLS, KMS/HSM custody, or a production secret
+distribution system. It is not yet wired into the HTTP API's single bearer-token
+authentication or deployed worker environment. Before production, provision
+separate credentials per service, persist revocations, configure key rotation,
+and use TLS/mTLS plus a managed secret store. No exchange or broker connection
+is implied by these code changes.
