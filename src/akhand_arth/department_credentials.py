@@ -54,6 +54,8 @@ class SqliteCredentialRevocationStore:
         self._lock = threading.Lock()
         self._db = sqlite3.connect(target, timeout=10, check_same_thread=False)
         self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=FULL")
+        self._db.execute("PRAGMA busy_timeout=10000")
         self._db.execute(
             """
             CREATE TABLE IF NOT EXISTS revoked_workload_credentials (
@@ -73,6 +75,8 @@ class SqliteCredentialRevocationStore:
             return row is not None
 
     def revoke(self, credential_id: str, *, now: datetime.datetime | None = None) -> None:
+        if not credential_id.strip():
+            raise ValueError("credential ID is required")
         at = now or datetime.datetime.now(datetime.UTC)
         if at.tzinfo is None or at.utcoffset() is None:
             raise ValueError("revocation timestamp must be timezone-aware")
