@@ -1,0 +1,30 @@
+# Example only — no credentials. Values are conservative starting limits, not a production approval.
+agent_runtime:
+  enabled: false
+  catalogue_path: registry/agent-registry.csv
+  dispatch:
+    max_agent_calls_per_task: 12
+    max_concurrency: 4
+    deadline_ms: 15000
+    retry_attempts: 1
+    retry_only_on: [timeout, transient_provider_error]
+  budgets:
+    max_total_tokens: 30000
+    max_cost_usd: 0.25
+  data:
+    require_snapshot_id: true
+    reject_stale: true
+    reject_unlicensed: true
+    synthetic_data_label_required: true
+  authority:
+    agents_may_propose: true
+    agents_may_veto: true
+    agents_may_approve_orders: false
+    agents_may_enable_live_mode: false
+    agents_may_bypass_risk: false
+    live_execution_enabled: false
+  risk:
+    paper_capital_inr: 2000000
+    max_per_trade_risk_fraction: 0.005
+    include_estimated_costs: true
+    fail_closed_on_missing_inputs: true
