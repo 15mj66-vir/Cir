@@ -124,3 +124,94 @@ def test_invalid_segment_or_venue_mapping_is_rejected():
 def test_dhan_feed_rejects_naive_since_timestamp():
     with pytest.raises(DhanFeedError, match="timezone-aware"):
         list(feed().events("NIFTY-DEC-FUT", datetime(2026, 12, 20, 9, 15)))
+
+
+
+def test_dhan_feed_filters_snapshot_older_than_requested_time():
+    from datetime import timedelta
+
+    source = feed()
+    assert list(source.events("NIFTY-DEC-FUT", NOW + timedelta(seconds=1))) == []
+
+
+def test_dhan_feed_sequence_increments_per_instrument():
+    source = feed()
+    first = list(source.events("NIFTY-DEC-FUT", NOW))[0]
+    second = list(source.events("NIFTY-DEC-FUT", NOW))[0]
+    assert first.metadata.sequence_id == 1
+    assert second.metadata.sequence_id == 2
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        None,
+        "not-a-list",
+        [],
+    ],
+)
+def test_depth_levels_return_empty_for_non_list_payloads(raw):
+    assert DhanRestQuoteFeed._levels(raw) == []
+
+
+def test_depth_levels_reject_non_object_entries():
+    with pytest.raises(DhanFeedError, match="malformed depth level"):
+        DhanRestQuoteFeed._levels([None])
+
+
+@pytest.mark.parametrize("item", [{"price": "bad", "quantity": 1}, {"price": 1, "quantity": None}])
+def test_depth_levels_reject_non_numeric_values(item):
+    with pytest.raises(DhanFeedError, match="invalid depth values"):
+        DhanRestQuoteFeed._levels([item])
+
+
+def test_depth_levels_preserve_valid_values_and_skip_zero_prices():
+    levels = DhanRestQuoteFeed._levels(
+        [{"price": 0, "quantity": 0}, {"price": "12.5", "quantity": "4"}]
+    )
+    assert [(level.price, level.quantity) for level in levels] == [(12.5, 4.0)]
+
+
+def test_dhan_feed_rejects_response_without_requested_instrument():
+    source = feed(transport=FakeTransport({"status": "success", "data": {"NSE_FNO": {}}}))
+    with pytest.raises(DhanFeedError, match="requested instrument"):
+        list(source.events("NIFTY-DEC-FUT", NOW))
+
+
+def test_dhan_feed_rejects_missing_depth_object():
+    source = feed(
+        transport=FakeTransport(
+            {"status": "success", "data": {"NSE_FNO": {"49081": {"last_price": 100}}}}
+        )
+    )
+    with pytest.raises(DhanFeedError, match="market depth"):
+        list(source.events("NIFTY-DEC-FUT", NOW))
+
+
+def test_dhan_instrument_security_id_must_be_numeric():
+    with pytest.raises(ValueError, match="digits only"):
+        DhanInstrumentRef("49081x", "NSE_FNO", Venue.NSE)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"min_request_interval_seconds": 0.99},
+        {"timeout_seconds": 0},
+        {"timeout_seconds": 31},
+        {"instruments": {}},
+    ],
+)
+def test_dhan_feed_rejects_unsafe_configuration(kwargs):
+    params = {
+        "client_id": "client-test",
+        "access_token": "secret-test-token",
+        "instruments": {
+            "NIFTY-DEC-FUT": DhanInstrumentRef("49081", "NSE_FNO", Venue.NSE)
+        },
+        "transport": FakeTransport(),
+        "clock": lambda: NOW.timestamp(),
+    }
+    params.update(kwargs)
+    with pytest.raises(ValueError):
+        DhanRestQuoteFeed(**params)
