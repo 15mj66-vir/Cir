@@ -68,7 +68,7 @@ def test_claim_returns_none_when_queue_is_empty(tmp_path):
 
 def test_claim_expires_stale_tasks_without_dispatching(tmp_path):
     store = make_store(tmp_path)
-    store.enqueue(make_envelope(expires_at=NOW))
+    store.enqueue(make_envelope(created_at=NOW - timedelta(seconds=1), expires_at=NOW))
     assert store.claim_next(now=NOW) is None
     assert store.get("task-001")["status"] == "expired"
     store.close()
