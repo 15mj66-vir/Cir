@@ -70,7 +70,10 @@ def fundamental_analysis_runner(task: AgentTask) -> AgentFinding:
     result = assess_fundamentals(request)
     return AgentFinding(
         agent_id="fundamental-analysis",
-        summary=f"financial quality checklist={result.quality_score:.1f}/100 ({result.quality_label})",
+        summary=(
+            f"financial quality checklist={result.quality_score:.1f}/100 "
+            f"({result.quality_label})"
+        ),
         stance=Stance.NEUTRAL,
         confidence=1.0,
         evidence=[
