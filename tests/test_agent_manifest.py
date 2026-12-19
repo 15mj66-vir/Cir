@@ -81,7 +81,11 @@ def test_paper_order_is_reserved_for_the_dedicated_simulator():
     assert research.permissions["paper_order"] is False
 
     simulator = migrate_legacy_role(
-        legacy_role(id="AAP-321", name="Paper Execution Simulator", role="paper execution simulator")
+        legacy_role(
+            id="AAP-321",
+            name="Paper Execution Simulator",
+            role="paper execution simulator",
+        )
     )
     assert simulator.permissions["paper_order"] is True
 
