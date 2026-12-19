@@ -82,8 +82,7 @@ class FeedRouter:
         except Exception as exc:  # a broken feed must deny, not crash the caller
             return [], QualityReport([f"feed failed: {type(exc).__name__}"])
         report = check_events(events, now, self._max_age, self._allow)
-        if any(e.metadata.venue is not venue for e in events):
-            report.reasons.append("event venue does not match the request")
+        report.reasons += self._identity_problems(events, feed, venue, instrument_id)
         other = self._check.get(venue)
         if other is not None:
             try:
@@ -91,7 +90,26 @@ class FeedRouter:
             except Exception as exc:
                 report.reasons.append(f"cross-check feed failed: {type(exc).__name__}")
                 return events, report
+
+    @staticmethod
+    def _identity_problems(
+        events: list[MarketEvent],
+        feed: MarketDataFeed,
+        venue: Venue,
+        instrument_id: str,
+    ) -> list[str]:
+        reasons: set[str] = set()
+        for event in events:
+            metadata = event.metadata
+            if metadata.instrument_id != instrument_id:
+                reasons.add("event instrument does not match the request")
+            if metadata.venue is not venue:
+                reasons.add("event venue does not match the request")
+            if metadata.source_id != feed.source_id:
+                reasons.add("event source does not match the registered feed")
+        return sorted(reasons)
             quality = check_events(second, now, self._max_age, self._allow)
+            quality.reasons += self._identity_problems(second, other, venue, instrument_id)
             report.reasons += [f"cross-check feed: {r}" for r in quality.reasons]
             a, b = _mid(events), _mid(second)
             if a is None or b is None:
