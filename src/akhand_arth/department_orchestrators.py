@@ -58,7 +58,9 @@ class DepartmentOrchestratorRegistry:
         """Return implementation registration facts, not deployment readiness."""
         return {
             spec.department_id: {
-                "enabled_for_intake": spec.department_id in self._departments.enabled_ids,
+                "enabled_for_intake": (
+                    spec.department_id in self._departments.enabled_ids
+                ),
                 "orchestrator_registered": spec.department_id in self._orchestrators,
                 "agent_runner_count": (
                     len(self._orchestrators[spec.department_id].agent_ids)
