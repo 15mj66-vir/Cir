@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime
+from threading import Event, Thread
 
 from .contracts import (
     AgentTask,
@@ -61,32 +62,74 @@ class DepartmentRouter:
         lease_seconds: int = 30,
         max_attempts: int = 3,
     ) -> DepartmentDispatch | None:
-        """Claim one durable task, route it, and persist its advisory result."""
+        """Claim one task; renew its lease while advisory agents are running."""
         current = now or self._clock()
         lease = store.claim_next(now=current, lease_seconds=lease_seconds)
         if lease is None:
             return None
+
         envelope = lease.envelope
+        stop_heartbeat = Event()
+        heartbeat_errors: list[Exception] = []
+        heartbeat: Thread | None = None
+        if now is None:
+            interval = max(0.1, min(lease_seconds / 3, 10.0))
+
+            def keep_lease_alive() -> None:
+                while not stop_heartbeat.wait(interval):
+                    try:
+                        store.renew_lease(
+                            envelope.task_id,
+                            lease_token=lease.lease_token,
+                            lease_seconds=lease_seconds,
+                            now=self._clock(),
+                        )
+                    except Exception as exc:
+                        heartbeat_errors.append(exc)
+                        stop_heartbeat.set()
+                        return
+
+            heartbeat = Thread(
+                target=keep_lease_alive,
+                name=f"department-lease-{envelope.task_id}",
+                daemon=True,
+            )
+            heartbeat.start()
+
         try:
             result = self._dispatch(
                 envelope, now=current, required_status=TaskStatus.RUNNING
             )
+            stop_heartbeat.set()
+            if heartbeat is not None:
+                heartbeat.join()
+            if heartbeat_errors:
+                raise RuntimeError("department task lease heartbeat failed") from (
+                    heartbeat_errors[0]
+                )
             store.complete(
                 envelope.task_id,
                 result.model_dump(mode="json"),
                 lease_token=lease.lease_token,
-                now=now if now is not None else self._clock(),
+                now=self._clock() if now is None else now,
             )
             return result
         except Exception as exc:
-            store.fail(
-                envelope.task_id,
-                f"{type(exc).__name__}: {exc}",
-                retry=True,
-                max_attempts=max_attempts,
-                lease_token=lease.lease_token,
-                now=now if now is not None else self._clock(),
-            )
+            stop_heartbeat.set()
+            if heartbeat is not None:
+                heartbeat.join()
+            try:
+                store.fail(
+                    envelope.task_id,
+                    f"{type(exc).__name__}: {exc}",
+                    retry=True,
+                    max_attempts=max_attempts,
+                    lease_token=lease.lease_token,
+                    now=self._clock() if now is None else now,
+                )
+            except ValueError:
+                # A lost/expired lease must never be overwritten by this worker.
+                pass
             raise
 
     def _dispatch(

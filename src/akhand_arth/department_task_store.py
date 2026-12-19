@@ -185,6 +185,56 @@ class SqliteDepartmentTaskStore:
         )
 
     @_serialized
+    def renew_lease(
+        self,
+        task_id: str,
+        *,
+        lease_token: int,
+        lease_seconds: int = 30,
+        now: datetime | None = None,
+    ) -> datetime:
+        """Extend a live lease without changing its fencing token."""
+        if not 1 <= lease_seconds <= 3600:
+            raise ValueError("lease_seconds must be between 1 and 3600")
+        current = now or datetime.now(UTC)
+        current_iso = self._iso(current)
+        row = self._db.execute(
+            """
+            SELECT lease_until, expires_at FROM department_tasks
+            WHERE task_id = ? AND status = 'running' AND attempts = ?
+              AND lease_until > ? AND expires_at > ?
+            """,
+            (task_id, lease_token, current_iso, current_iso),
+        ).fetchone()
+        if row is None:
+            raise ValueError("task lease is stale, expired, or not active")
+        previous_until = datetime.fromisoformat(row[0])
+        new_until = min(
+            current + timedelta(seconds=lease_seconds),
+            datetime.fromisoformat(row[1]),
+        ).astimezone(UTC)
+        if new_until <= previous_until:
+            raise ValueError("lease renewal would not extend the current lease")
+        cursor = self._db.execute(
+            """
+            UPDATE department_tasks SET lease_until = ?
+            WHERE task_id = ? AND status = 'running' AND attempts = ?
+              AND lease_until = ? AND lease_until > ? AND expires_at > ?
+            """,
+            (
+                self._iso(new_until),
+                task_id,
+                lease_token,
+                row[0],
+                current_iso,
+                current_iso,
+            ),
+        )
+        if cursor.rowcount != 1:
+            raise ValueError("task lease changed before renewal")
+        return new_until
+
+    @_serialized
     def complete(
         self,
         task_id: str,

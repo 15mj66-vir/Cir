@@ -183,3 +183,81 @@ def test_lease_is_capped_at_task_expiry(tmp_path):
     assert lease is not None
     assert store.get("task-001")["lease_until"] == expiry.isoformat()
     store.close()
+
+
+
+def test_renew_lease_extends_deadline_without_changing_fencing_token(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    lease = store.claim_next(now=NOW, lease_seconds=5)
+    renewed = store.renew_lease(
+        "task-001",
+        lease_token=lease.lease_token,
+        lease_seconds=10,
+        now=NOW + timedelta(seconds=2),
+    )
+    assert renewed == NOW + timedelta(seconds=12)
+    saved = store.get("task-001")
+    assert saved["lease_until"] == renewed.isoformat()
+    assert saved["attempts"] == lease.lease_token
+    store.complete(
+        "task-001",
+        {"renewed": True},
+        lease_token=lease.lease_token,
+        now=NOW + timedelta(seconds=11),
+    )
+    assert store.get("task-001")["status"] == "completed"
+    store.close()
+
+
+def test_renew_lease_rejects_stale_worker_token(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    first = store.claim_next(now=NOW, lease_seconds=5)
+    second = store.claim_next(now=NOW + timedelta(seconds=6), lease_seconds=5)
+    with pytest.raises(ValueError, match="stale"):
+        store.renew_lease(
+            "task-001",
+            lease_token=first.lease_token,
+            lease_seconds=10,
+            now=NOW + timedelta(seconds=6),
+        )
+    renewed = store.renew_lease(
+        "task-001",
+        lease_token=second.lease_token,
+        lease_seconds=10,
+        now=NOW + timedelta(seconds=6),
+    )
+    assert renewed == NOW + timedelta(seconds=16)
+    store.close()
+
+
+def test_renew_lease_never_exceeds_task_expiry(tmp_path):
+    store = make_store(tmp_path)
+    expiry = NOW + timedelta(seconds=8)
+    store.enqueue(make_envelope(expires_at=expiry))
+    lease = store.claim_next(now=NOW, lease_seconds=3)
+    renewed = store.renew_lease(
+        "task-001",
+        lease_token=lease.lease_token,
+        lease_seconds=30,
+        now=NOW + timedelta(seconds=2),
+    )
+    assert renewed == expiry
+    store.close()
+
+
+def test_renew_lease_rejects_expired_lease_and_invalid_duration(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    lease = store.claim_next(now=NOW, lease_seconds=2)
+    with pytest.raises(ValueError, match="lease_seconds"):
+        store.renew_lease("task-001", lease_token=lease.lease_token, lease_seconds=0, now=NOW)
+    with pytest.raises(ValueError, match="stale, expired"):
+        store.renew_lease(
+            "task-001",
+            lease_token=lease.lease_token,
+            lease_seconds=10,
+            now=NOW + timedelta(seconds=3),
+        )
+    store.close()
