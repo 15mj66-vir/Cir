@@ -93,7 +93,7 @@ def evaluate_market_pipeline(
     regime = classify_regime(bars)
     if regime is Regime.UNKNOWN:
         return MarketPipelineResult(
-            True, False, (), None, regime, None,
+            True, False, (), flow, regime, None,
             ("completed bars are insufficient to classify market regime",),
         )
 
