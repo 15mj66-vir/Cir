@@ -64,8 +64,9 @@ def test_inactive_and_unknown_principals_are_denied():
 
 
 def test_principal_cannot_dispatch_to_disabled_department():
+    registry = DepartmentRegistry(enabled_departments=frozenset({"core-research"}))
     access = DepartmentAccessController(
-        DEFAULT_DEPARTMENT_REGISTRY,
+        registry,
         (
             DepartmentPrincipal(
                 principal_id="options-worker",
