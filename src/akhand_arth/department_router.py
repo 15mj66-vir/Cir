@@ -5,6 +5,7 @@ Only explicitly registered department orchestrators can receive tasks.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from .contracts import (
@@ -32,8 +33,13 @@ class DepartmentRouter:
 
     SUPPORTED_SCHEMA = "1.0"
 
-    def __init__(self, departments: dict[str, AdvisoryOrchestrator]) -> None:
+    def __init__(
+        self,
+        departments: dict[str, AdvisoryOrchestrator],
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
         self._departments = dict(departments)
+        self._clock = clock or (lambda: datetime.now(UTC))
         if not self._departments:
             raise ValueError("at least one department must be registered")
         if any(not key.strip() for key in self._departments):
@@ -56,7 +62,7 @@ class DepartmentRouter:
         max_attempts: int = 3,
     ) -> DepartmentDispatch | None:
         """Claim one durable task, route it, and persist its advisory result."""
-        current = now or datetime.now(UTC)
+        current = now or self._clock()
         lease = store.claim_next(now=current, lease_seconds=lease_seconds)
         if lease is None:
             return None
@@ -69,7 +75,7 @@ class DepartmentRouter:
                 envelope.task_id,
                 result.model_dump(mode="json"),
                 lease_token=lease.lease_token,
-                now=current,
+                now=now if now is not None else self._clock(),
             )
             return result
         except Exception as exc:
@@ -79,7 +85,7 @@ class DepartmentRouter:
                 retry=True,
                 max_attempts=max_attempts,
                 lease_token=lease.lease_token,
-                now=current,
+                now=now if now is not None else self._clock(),
             )
             raise
 
