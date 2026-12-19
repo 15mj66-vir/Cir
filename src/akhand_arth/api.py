@@ -205,6 +205,28 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok", "mode": "paper"}
 
+    @app.get("/v1/departments/implementations", dependencies=secure)
+    def department_implementations_status() -> dict[str, Any]:
+        """Expose concrete registrations without implying readiness or deployment."""
+        for spec in DEFAULT_DEPARTMENT_REGISTRY.departments:
+            try:
+                department_access.authorize(
+                    "department-auditor", spec.department_id, TASK_READ
+                )
+            except PermissionError as exc:
+                raise HTTPException(403, str(exc)) from exc
+        snapshot = department_implementations.snapshot()
+        registered = sum(
+            1 for item in snapshot.values() if item["orchestrator_registered"]
+        )
+        return {
+            "catalogue_count": len(snapshot),
+            "orchestrator_registered_count": registered,
+            "pending_implementation_count": len(snapshot) - registered,
+            "operational_readiness_asserted": False,
+            "departments": snapshot,
+        }
+
     @app.get("/v1/departments/readiness", dependencies=secure)
     def department_readiness() -> Any:
         # This is a conservative snapshot: worker liveness comes from the
