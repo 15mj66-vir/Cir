@@ -158,6 +158,8 @@ class DhanRestQuoteFeed:
             return value
 
     def events(self, instrument_id: str, since: datetime) -> Iterator[MarketEvent]:
+        if since.tzinfo is None or since.utcoffset() is None:
+            raise DhanFeedError("since timestamp must be timezone-aware")
         instrument = self._instruments.get(instrument_id)
         if instrument is None:
             raise DhanFeedError("instrument is not mapped in the Dhan instrument master")
