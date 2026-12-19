@@ -190,12 +190,15 @@ Duplicate department records invalidate the evidence file rather than choosing
 one arbitrarily. Missing or invalid configuration yields no passed departments.
 
 The `sign_validation_evidence` helper is for a trusted issuer in a protected
-CI environment only. The HMAC signing key must never be placed in the runtime
-application's browser bundle, repository, or general worker environment. A
-proper deployment should keep the issuer key in GitHub Actions Secrets or a
-managed secret service and deliver only signed evidence to the runtime. This
-repository does not yet configure a CI signing secret, generate signed
-attestations in a workflow, or publish evidence artifacts automatically.
+CI environment only. HMAC requires the same secret at issuer and verifier,
+so the key must be available to the readiness API runtime and a compromised
+verifier can forge evidence. Keep it only in protected server-side secret
+storage, never in a browser bundle, repository, or untrusted worker. A stronger
+deployment should replace this transitional design with asymmetric signatures:
+keep the private key in GitHub Actions Secrets or a managed signing service,
+and place only the public key in the runtime. This repository does not yet
+configure a CI signing secret, generate signed attestations in a workflow, or
+publish evidence artifacts automatically.
 Therefore the current CI green checks do not themselves make readiness
 operational; until the external issuer and evidence delivery are configured,
 `tests_passed` remains false. HMAC is a shared-secret transitional design;
