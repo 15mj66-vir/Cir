@@ -1,4 +1,7 @@
-from akhand_arth.broker_reconciliation import ReconciledOrderStatus as Status
+from akhand_arth.broker_reconciliation import (
+    BrokerOrderRecord,
+    ReconciledOrderStatus as Status,
+)
 from akhand_arth.broker_reconciliation_store import SqliteBrokerReconciliationStore
 from akhand_arth.paper import Order, OrderState
 from akhand_arth.paper_reconciliation import PaperReconciliationAdapter
@@ -56,8 +59,7 @@ def test_paper_adapter_rejects_mismatched_existing_record(tmp_path, make, clock)
     order = Order(proposal.proposal_id, proposal, proposal.lots * proposal.lot_size)
     store = SqliteBrokerReconciliationStore(tmp_path / "paper-reconciliation.db")
     store.register(
-        __import__("akhand_arth.broker_reconciliation", fromlist=["BrokerOrderRecord"])
-        .BrokerOrderRecord(
+        BrokerOrderRecord(
             client_order_id=order.key,
             broker_order_id="not-the-paper-order",
             requested_units=order.units,
