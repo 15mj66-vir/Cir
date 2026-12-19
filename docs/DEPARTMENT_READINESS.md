@@ -22,7 +22,10 @@ unverified, heartbeat stale, degraded, or unavailable.
 
 The report is an evaluation of evidence supplied by the caller; it does not
 probe a deployment, authenticate a workload, verify vendor entitlements, or
-create a background health monitor. Production health requires a trusted
+create a background health monitor. The current HTTP readiness endpoint has no
+verified, revision-bound test-evidence source, so it explicitly sets
+`tests_passed=false` for every department. Registration and CI runs observed
+elsewhere are not silently promoted into runtime validation evidence. Production health requires a trusted
 runtime heartbeat source and authenticated identity binding. No broker order
 permission is added by this readiness layer.
 
