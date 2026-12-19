@@ -59,3 +59,9 @@ A role is defined when registered; implemented when executable code and tests ex
 `src/agent_runtime/workflow.py` now defines a framework-neutral, ordered graph contract:
 `validate_task → collect_evidence → independent_review → deterministic_risk → human_approval → paper_execution → audit_finalize`.
 The current implementation builds and validates bounded plans only. It does not run agents, call LangGraph, connect model providers, or execute paper/live orders. All role definitions remain disabled. A LangGraph adapter is a later integration step after persistence, provider adapters, and execution-gate tests exist.
+
+## Workflow runner delivery checkpoint
+
+`src/agent_runtime/runner.py` provides a framework-neutral, fail-closed runner with injected service handlers. It enforces evidence collection, independent review, deterministic risk approval, explicit human approval for paper mode, paper execution, and audit finalization in that order. A denied approval skips execution; a failed review or risk gate prevents approval and execution; ambiguous execution results fail closed. Research mode never invokes approval or execution handlers.
+
+The runner is an integration seam, not a deployed agent system. It does not call LLM providers, start the 500 role definitions, create a broker connection, or persist durable checkpoints. Those remain separate implementation and verification gates.
