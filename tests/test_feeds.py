@@ -26,7 +26,7 @@ def recorded(tmp_path, name="a", shift=0.0):
         for b in books
     ]
     save_events(tmp_path / name, moved)
-    return RecordedFeed(tmp_path / name, name, SIM)
+    return RecordedFeed(tmp_path / name, moved[0].metadata.source_id, SIM)
 
 
 class Broken:
@@ -114,3 +114,45 @@ def test_trading_day_rolls_at_indian_midnight(broker, clock):
     clock.now += timedelta(minutes=2)
     broker._roll_day()
     assert broker.realised_today == 0
+
+
+class MislabelledFeed:
+    source_id, venues = "sim-book", SIM
+
+    def __init__(self, event):
+        self.event = event
+
+    def events(self, instrument_id, since):
+        yield self.event
+
+
+def test_router_rejects_wrong_instrument_and_source_identity(tmp_path):
+    event = recorded(tmp_path).events("TEST", START).__next__()
+    wrong_instrument = event.model_copy(update={
+        "metadata": event.metadata.model_copy(update={"instrument_id": "OTHER"})
+    })
+    wrong_source = event.model_copy(update={
+        "metadata": event.metadata.model_copy(update={"source_id": "unregistered-source"})
+    })
+    for bad_event, reason in (
+        (wrong_instrument, "event instrument does not match"),
+        (wrong_source, "event source does not match"),
+    ):
+        router = FeedRouter({Venue.SIMULATED: MislabelledFeed(bad_event)}, **ALLOW)
+        _, quality = router.snapshot(Venue.SIMULATED, "TEST", START, END)
+        assert not quality.eligible
+        assert any(reason in item for item in quality.reasons)
+
+
+def test_router_checks_cross_feed_identity_too(tmp_path):
+    primary = recorded(tmp_path, "primary")
+    wrong = recorded(tmp_path, "cross")
+    event = next(wrong.events("TEST", START))
+    bad = event.model_copy(update={
+        "metadata": event.metadata.model_copy(update={"instrument_id": "OTHER"})
+    })
+    cross = MislabelledFeed(bad)
+    router = FeedRouter({Venue.SIMULATED: primary}, {Venue.SIMULATED: cross}, **ALLOW)
+    _, quality = router.snapshot(Venue.SIMULATED, "TEST", START, END)
+    assert not quality.eligible
+    assert "cross-check feed: event instrument does not match the request" in quality.reasons

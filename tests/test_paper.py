@@ -192,3 +192,53 @@ def test_restart_keeps_positions_stops_kill_and_idempotency(tmp_path, broker, ma
     assert third.killed and third.orders["p1"].state is OrderState.CANCELLED
     third.on_quote("X", 99, 99.1, 1000)  # the trailed stop still works after two restarts
     assert not start().positions and start().realised_today == third.realised_today < 0
+
+
+
+@pytest.mark.parametrize(
+    "body,match",
+    [
+        ("{broken", "invalid JSON"),
+        (
+            ('{"orders": {}, "positions": {}, '
+             '"killed": "false", "day": "2026-12-20", "realised_today": 0}'),
+            "killed must be boolean",
+        ),
+        (
+            ('{"orders": {}, "positions": {}, "killed": false, '
+             '"day": "not-a-date", "realised_today": 0}'),
+            "invalid trading day",
+        ),
+        (
+            ('{"orders": {}, "positions": {}, "killed": false, '
+             '"day": "2026-12-20", "realised_today": NaN}'),
+            "invalid JSON",
+        ),
+        (
+            ('{"orders": {}, "positions": {"orphan": [1, 2, 3]}, '
+             '"killed": false, "day": "2026-12-20", "realised_today": 0}'),
+            "no matching order",
+        ),
+    ],
+)
+def test_store_rejects_corrupt_or_incompatible_state(tmp_path, body, match):
+    path = tmp_path / "corrupt.db"
+    store = SqliteStore(path)
+    store._db.execute("INSERT INTO state VALUES (1, ?)", (body,))
+    with pytest.raises(ValueError, match=match):
+        store.load()
+    store.close()
+
+
+def test_store_rejects_non_finite_state_on_save(tmp_path):
+    store = SqliteStore(tmp_path / "invalid.db")
+    invalid = {
+        "orders": {},
+        "positions": {},
+        "killed": False,
+        "day": "2026-12-20",
+        "realised_today": float("nan"),
+    }
+    with pytest.raises(ValueError, match="finite number"):
+        store.save(invalid)
+    store.close()
