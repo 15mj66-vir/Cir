@@ -1,6 +1,6 @@
 # Department Integration Map — Akhand Arth Param AI
 
-**Engineering branch:** `chatgpt/dhan-adapter-ci-validated`  
+**Engineering branch:** `chatgpt/department-worker-heartbeat`  
 **Catalogue baseline:** 500 roles across 20 departments (25 roles each).  
 **Important:** catalogue roles are definitions, not 500 running agents. The current code contains a three-agent initial cohort; the catalogue is disabled by default.
 
@@ -83,9 +83,10 @@ The Central Super Brain may coordinate research at any stage, but it cannot skip
 - Production deployment still needs shared locking/transaction coordination; the current API uses a process-local lock.
 
 ### Track B — Department API contracts
-- **Implemented in PR #32 (pending CI/review):** typed `DepartmentTaskEnvelope` with department/task/correlation IDs, schema version, source references, aware timestamps, expiry and lifecycle status.
-- **Implemented in PR #32 (pending CI/review):** in-process `DepartmentRouter` and SQLite task ledger with idempotent enqueue, atomic claims, bounded leases, expiry, retry limits, persisted results and fencing tokens against stale workers.
-- **Still required:** connect authenticated API endpoints, define per-department ownership and read/write scopes, add lease renewal/heartbeat, and decide when a shared distributed broker is justified.
+- **Implemented and CI-passed in PR #32:** typed `DepartmentTaskEnvelope`, in-process `DepartmentRouter` and SQLite task ledger with idempotent enqueue, atomic claims, expiry, retry limits, persisted results and stale-worker fencing.
+- **Implemented in PR #33 (CI-passed):** authenticated task submission, status and synchronous dispatch endpoints. Only `core-research` is registered in the API; the other 19 departments remain disabled.
+- **Implemented in PR #34 (CI pending):** bounded lease renewal and a heartbeat thread during synchronous advisory dispatch. Heartbeat loss cannot overwrite a newer worker's state.
+- **Still required:** per-department ownership and read/write scopes, a continuously polling worker service, distributed broker decision, and production deployment/observability.
 - Domain payloads remain allow-listed (`objective`, `instrument`, `context`); agent findings remain advisory and cannot authorize trades.
 
 ### Track C — Floot connection
