@@ -36,7 +36,16 @@ from .contracts import (
 from .costs import CostSchedule
 from .data_quality import check_events
 from .department_identity import default_department_access_controller
-from .department_registry import DEFAULT_DEPARTMENT_REGISTRY, TASK_DISPATCH, TASK_READ, TASK_SUBMIT
+from .department_readiness import (
+    DepartmentReadinessEvidence,
+    build_department_readiness_report,
+)
+from .department_registry import (
+    DEFAULT_DEPARTMENT_REGISTRY,
+    TASK_DISPATCH,
+    TASK_READ,
+    TASK_SUBMIT,
+)
 from .department_router import DepartmentRouter
 from .department_task_store import SqliteDepartmentTaskStore
 from .instruments import InstrumentMaster
@@ -168,6 +177,32 @@ def create_app(
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "mode": "paper"}
+
+    @app.get("/v1/departments/readiness", dependencies=secure)
+    def department_readiness() -> Any:
+        # This is a conservative snapshot of known code/configuration facts.
+        # A healthy worker heartbeat and verified provider scopes are not yet
+        # available, so no department is reported operational by assumption.
+        for spec in DEFAULT_DEPARTMENT_REGISTRY.departments:
+            try:
+                department_access.authorize(
+                    "department-auditor", spec.department_id, TASK_READ
+                )
+            except PermissionError as exc:
+                raise HTTPException(403, str(exc)) from exc
+
+        evidence = {
+            "core-research": DepartmentReadinessEvidence(
+                implementation_state="implemented",
+                orchestrator_registered=True,
+                tests_passed=True,
+            )
+        }
+        return build_department_readiness_report(
+            DEFAULT_DEPARTMENT_REGISTRY,
+            evidence,
+            now=clock(),
+        )
 
     @app.post("/v1/departments/tasks", dependencies=secure)
     def enqueue_department_task(body: DepartmentTaskEnvelope) -> dict[str, Any]:
