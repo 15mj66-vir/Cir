@@ -7,7 +7,7 @@
 - `/v1/live/readiness` evaluates the 14 named release gates and writes a secret-free readiness audit event. It cannot enable live mode or submit orders.
 - `/v1/order-preview` builds a short-lived, authenticated, risk-bounded preview only after fresh market data passes the existing data-quality checks. It records a preview hash and audit event; it cannot submit an order.
 - `/v1/order-preview/{preview_id}/approval` binds one YES/NO decision to the exact preview hash, rejects mismatches, expired previews, and repeat decisions, and records the decision. Approval binding is deliberately non-executing; it does not create a broker order.
-- Preview/decision state is currently process-memory only. A service restart invalidates outstanding previews and approvals (fail-closed); durable approval storage and reconciliation remain future work.
+- Preview and decision state is stored in `order_previews.db` using SQLite WAL and full synchronous commits. Approval uses an atomic write transaction, so competing requests cannot both win; duplicate preview IDs, hash mismatches, expired previews, and replayed decisions are rejected. The ledger stores decisions only and never invokes a broker.
 - The paper state endpoint reports `mode: paper`.
 - The department worker credential is separate from the application bearer token and is not a Dhan credential.
 - A successful GitHub CI run is software-test evidence only. It does not prove broker authentication, exchange connectivity, order permissions, or live-trading readiness.
@@ -46,7 +46,7 @@ Do not add or enable a live order path until every gate below has verifiable evi
 
 ## Immediate next implementation milestone
 
-The broker-neutral live-readiness evaluator and authenticated API route are implemented. `/v1/order-preview` checks fresh data, applies the 0.5% risk ceiling and dated cost schedule, returns a two-minute preview hash, and records an audit event. `/v1/order-preview/{preview_id}/approval` now binds one YES/NO decision to that exact hash, rejects expired/mismatched/replayed decisions, and records the outcome. This approval binding is non-executing and process-local; durable approval storage, broker reconciliation, and a separately reviewed Dhan adapter remain outstanding.
+The broker-neutral live-readiness evaluator and authenticated API route are implemented. `/v1/order-preview` checks fresh data, applies the 0.5% risk ceiling and dated cost schedule, returns a two-minute preview hash, and records an audit event. `/v1/order-preview/{preview_id}/approval` now binds one YES/NO decision to that exact hash, rejects expired/mismatched/replayed decisions, and records the outcome. Approval binding is durable across API restarts and serialized transactionally. It remains non-executing; broker reconciliation, cross-service deployment validation, and a separately reviewed Dhan adapter remain outstanding.
 
 ## Status
 
