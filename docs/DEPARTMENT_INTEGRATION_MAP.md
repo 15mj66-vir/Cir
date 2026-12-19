@@ -1,6 +1,6 @@
 # Department Integration Map — Akhand Arth Param AI
 
-**Engineering branch:** `chatgpt/department-continuous-worker`  
+**Engineering branch:** `chatgpt/department-identity-access-control`  
 **Catalogue baseline:** 500 roles across 20 departments (25 roles each).  
 **Important:** catalogue roles are definitions, not 500 running agents. The current code contains a three-agent initial cohort; the catalogue is disabled by default.
 
@@ -87,8 +87,9 @@ The Central Super Brain may coordinate research at any stage, but it cannot skip
 - **Implemented in PR #33 (CI-passed):** authenticated task submission, status and synchronous dispatch endpoints. Only `core-research` is registered in the API; the other 19 departments remain disabled.
 - **Implemented and CI-passed in PR #34:** bounded lease renewal and heartbeat during synchronous advisory dispatch. Heartbeat loss cannot overwrite a newer worker's state.
 - **Implemented and CI-passed in PR #35:** optional standalone polling worker, bounded polling/lease/retry settings, graceful SIGINT/SIGTERM shutdown, operational counters and failure logging.
-- **Implemented in PR #36 (CI pending):** 20-department registry with stable IDs, accountable owner IDs, input/output scopes, dependencies and explicit capability permissions. Only `core-research` is enabled by default; router and API check task permissions. Live broker, trade approval, risk override and kill-switch bypass capabilities are prohibited.
-- **Still required:** validate department owners against real accountable identities, per-user/API principal authorization, multi-host distributed broker decision, production deployment/observability, and repeatable operational smoke tests.
+- **Implemented and CI-passed in PR #36:** 20-department registry with stable IDs, owner IDs, declared input/output scopes, dependencies and explicit capability permissions. Only `core-research` is enabled by default; router and API check task permissions.
+- **Implemented in PR #37 (CI pending):** least-privilege workload policy identities for API submit/read, worker dispatch and auditor read; principal activity, department assignment, enabled state and exact scope are checked. Live broker, trade approval, risk override and kill-switch bypass scopes are prohibited.
+- **Still required:** bind workload IDs to distinct cryptographic credentials or platform workload identities; authenticate real owner identities; enforce declared data input/output scopes at provider adapters; multi-host distributed broker decision; production deployment/observability; repeatable operational smoke tests.
 - Domain payloads remain allow-listed (`objective`, `instrument`, `context`); agent findings remain advisory and cannot authorize trades.
 
 ### Track C — Floot connection
