@@ -9,7 +9,7 @@ from typing import Protocol
 
 from .contracts import AgentFinding, AgentTask
 
-FORBIDDEN = ("risk_override", "broker_order", "live_execution")
+FORBIDDEN = ("risk_override", "broker_api_connect", "broker_order", "live_execution")
 
 
 @dataclass(frozen=True)
@@ -17,8 +17,9 @@ class AgentDefinition:
     agent_id: str
     role: str
     specialty: str
-    enabled: bool = True
+    enabled: bool = True  # runtime worker is deployed and enabled
     department: str = ""
+    catalogue_enabled: bool = False  # role definition is approved for on-demand scheduling
 
 
 class SpecialistAgent(Protocol):
@@ -65,18 +66,33 @@ def build_initial_registry() -> AgentRegistry:
 
 
 def load_catalogue(path: str | Path, agents: int = 500, per_department: int = 25) -> AgentRegistry:
-    """Load role definitions. All stay disabled: a role is not a working agent."""
+    """Load enabled role definitions as non-deployed runtime candidates.
+
+    Catalogue enablement and worker deployment are separate states. The 500 role
+    definitions may be selected for on-demand planning, but none is runtime-enabled
+    until its manifest passes the independent evidence gate.
+    """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if len(data) != agents:
         raise ValueError(f"expected {agents} roles, found {len(data)}")
     registry = AgentRegistry()
     for item in data:
-        if item["enabled"] is not False:
-            raise ValueError(f"{item['id']} must be disabled in the catalogue")
+        if item["enabled"] is not True:
+            raise ValueError(f"{item['id']} must be enabled in the role catalogue")
         if any(item["permissions"].get(p) is not False for p in FORBIDDEN):
             raise ValueError(f"{item['id']} has prohibited or unstated permissions")
+        expected_paper_permission = item["id"] == "AAP-321"
+        if item["permissions"].get("paper_order") is not expected_paper_permission:
+            raise ValueError("paper_order is reserved for AAP-321")
         registry.register(
-            AgentDefinition(item["id"], item["name"], item["role"], False, item["department"])
+            AgentDefinition(
+                agent_id=item["id"],
+                role=item["name"],
+                specialty=item["role"],
+                enabled=False,
+                department=item["department"],
+                catalogue_enabled=True,
+            )
         )
     sizes = Counter(a.department for a in registry.list_all())
     if set(sizes.values()) != {per_department}:
