@@ -1,6 +1,7 @@
 """Versioned governance manifest for registered specialist roles.
 
-Legacy catalogue entries are migrated into enabled, on-demand manifests; enablement does not claim runtime deployment.
+Legacy catalogue entries migrate to enabled, on-demand manifests.
+Enablement does not claim runtime deployment.
 Migration defaults are metadata placeholders, never runtime permissions or activation.
 """
 from __future__ import annotations
@@ -58,9 +59,10 @@ class AgentManifest(BaseModel):
 def migrate_legacy_role(item: dict[str, object]) -> AgentManifest:
     """Convert a legacy role to a safe, visibly incomplete v1 manifest.
 
-    Roles are enabled in the catalogue, but runtime deployment and provider credentials remain separate. Zero external spend is permitted until an owner configures
-    a budget. Generic test markers and unassigned prompt versions are deliberate
-    migration warnings, not claims that role-specific tests exist.
+    Roles are enabled in the catalogue, but runtime deployment and provider
+    credentials remain separate. Zero external spend is permitted until an owner
+    configures a budget. Generic test markers and unassigned prompt versions are
+    deliberate migration warnings, not claims that role-specific tests exist.
     """
     required = ("id", "name", "department", "role", "enabled", "permissions")
     missing = [key for key in required if key not in item]
