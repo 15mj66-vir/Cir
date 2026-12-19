@@ -242,3 +242,24 @@ def test_signal_to_human_yes_to_paper_order_and_audit(costs, clock):
     assert order.units == validated.risk.units
     assert broker.audit.verify()
     assert any(entry["action"] == "paper_approval_decided" for entry in audit.entries)
+
+
+def test_proposal_lot_size_cannot_diverge_from_risk_approved_size(costs, clock):
+    market, request = market_and_request(costs)
+    strategy, signal = strategy_and_signal()
+    validated = validate_signal_candidate(
+        market,
+        strategy,
+        signal,
+        entry_price=100,
+        lot_size=50,
+        risk_request=request,
+    )
+    with pytest.raises(ValueError, match="risk-approved lot size"):
+        create_paper_proposal(
+            validated,
+            proposal_id="tampered-lot-size",
+            instrument="NIFTY-FUT",
+            lot_size=25,
+            expires_at=clock.now + timedelta(minutes=5),
+        )
