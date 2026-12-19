@@ -33,9 +33,11 @@ The endpoint uses the read-only `department-auditor` policy principal and
 returns all 20 enabled departments. It does not expose task mutation or
 dispatch operations.
 
-At the current implementation baseline, the API reports `core-research` as
-implemented with an orchestrator registered and tests passed, but its input /
-output scope verification is still pending and no worker heartbeat has been
-observed. The other 19 departments remain implementation-pending. Therefore
-the current report correctly returns zero operational departments. This is a
-code/configuration snapshot, not a live infrastructure health probe.
+The worker now persists a liveness heartbeat in the shared SQLite task database
+while polling and records a stopped state on graceful shutdown. The API reads
+that ledger and reports the heartbeat for departments served by registered
+orchestrators. The current repository state does not imply that a production
+worker is deployed or running. Input/output scope verification also remains
+pending, so a healthy heartbeat alone can never make a department operational.
+The other 19 departments remain implementation-pending. The endpoint is a
+runtime snapshot of the shared ledger, not an external infrastructure probe.
