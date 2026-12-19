@@ -23,7 +23,11 @@ class SqliteStore:
 
     @staticmethod
     def _finite_number(value: Any, field: str, *, positive: bool = False) -> None:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
             raise ValueError(f"paper state is corrupt: {field} must be a finite number")
         if positive and value <= 0:
             raise ValueError(f"paper state is corrupt: {field} must be positive")
@@ -45,7 +49,12 @@ class SqliteStore:
         cls._finite_number(state["realised_today"], "realised_today")
 
         for key, record in state["orders"].items():
-            if not isinstance(key, str) or not key or not isinstance(record, list) or len(record) != 5:
+            if (
+                not isinstance(key, str)
+                or not key
+                or not isinstance(record, list)
+                or len(record) != 5
+            ):
                 raise ValueError("paper state is corrupt: malformed order record")
             proposal, units, status, filled, average = record
             if not isinstance(proposal, dict):
@@ -57,12 +66,18 @@ class SqliteStore:
                 raise ValueError(f"paper state is corrupt: proposal/order ID mismatch for {key}")
             if filled < 0 or filled > units or average < 0 or (filled == 0) != (average == 0):
                 raise ValueError(f"paper state is corrupt: invalid order quantities for {key}")
-            if not isinstance(status, str) or status not in {"open", "partial", "filled", "cancelled"}:
+            if not isinstance(status, str) or status not in {
+                "open", "partial", "filled", "cancelled"
+            }:
                 raise ValueError(f"paper state is corrupt: invalid order state for {key}")
-            if (status == "open" and filled != 0) or (status == "partial" and not 0 < filled < units):
+            if (status == "open" and filled != 0) or (
+                status == "partial" and not 0 < filled < units
+            ):
                 raise ValueError(f"paper state is corrupt: order state/quantity mismatch for {key}")
             if status == "filled" and filled != units:
-                raise ValueError(f"paper state is corrupt: filled order quantity mismatch for {key}")
+                raise ValueError(
+                    f"paper state is corrupt: filled order quantity mismatch for {key}"
+                )
 
         for key, record in state["positions"].items():
             if not isinstance(key, str) or key not in state["orders"]:
@@ -92,7 +107,9 @@ class SqliteStore:
         try:
             state = json.loads(row[0], parse_constant=reject_constant)
         except (json.JSONDecodeError, TypeError, ValueError) as exc:
-            raise ValueError("paper state is corrupt: invalid JSON; trading must remain disabled") from exc
+            raise ValueError(
+                "paper state is corrupt: invalid JSON; trading must remain disabled"
+            ) from exc
         return self._validate(state)
 
     def save(self, state: dict[str, Any]) -> None:
