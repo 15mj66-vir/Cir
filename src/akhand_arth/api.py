@@ -36,6 +36,7 @@ from .contracts import (
 from .costs import CostSchedule
 from .data_quality import check_events
 from .department_identity import default_department_access_controller
+from .department_orchestrators import DepartmentOrchestratorRegistry
 from .department_readiness import (
     DepartmentReadinessEvidence,
     build_department_readiness_report,
@@ -46,7 +47,6 @@ from .department_registry import (
     TASK_READ,
     TASK_SUBMIT,
 )
-from .department_orchestrators import DepartmentOrchestratorRegistry
 from .department_router import DepartmentRouter
 from .department_runtime import CORE_RESEARCH_OUTPUT_SCOPE, load_department_output_runtime
 from .department_task_store import SqliteDepartmentTaskStore
