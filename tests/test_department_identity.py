@@ -103,3 +103,43 @@ def test_access_controller_rejects_duplicate_principals_and_unknown_departments(
     )
     with pytest.raises(ValueError, match="unknown departments"):
         DepartmentAccessController(DEFAULT_DEPARTMENT_REGISTRY, (unknown,))
+
+
+
+def test_default_data_principals_are_limited_to_declared_department_inputs():
+    access = default_department_access_controller(DEFAULT_DEPARTMENT_REGISTRY)
+    access.authorize_input(
+        "department-data-order-flow-microstructure",
+        "order-flow-microstructure",
+        "market.trade",
+    )
+    with pytest.raises(PermissionError, match="not declared"):
+        access.authorize_input(
+            "department-data-order-flow-microstructure",
+            "order-flow-microstructure",
+            "options.chain",
+        )
+    with pytest.raises(PermissionError, match="not assigned"):
+        access.authorize_input(
+            "department-data-order-flow-microstructure",
+            "options-intelligence",
+            "options.chain",
+        )
+
+
+def test_data_principal_cannot_access_disabled_department():
+    registry = DepartmentRegistry(enabled_departments=frozenset({"core-research"}))
+    access = DepartmentAccessController(
+        registry,
+        (
+            DepartmentPrincipal(
+                principal_id="department-data-options",
+                department_ids=frozenset({"options-intelligence"}),
+                scopes=frozenset({"data.read:options.chain"}),
+            ),
+        ),
+    )
+    with pytest.raises(PermissionError, match="disabled"):
+        access.authorize_input(
+            "department-data-options", "options-intelligence", "options.chain"
+        )
