@@ -199,10 +199,22 @@ def test_restart_keeps_positions_stops_kill_and_idempotency(tmp_path, broker, ma
     "body,match",
     [
         ("{broken", "invalid JSON"),
-        ('{"orders": {}, "positions": {}, "killed": "false", "day": "2026-12-20", "realised_today": 0}', "killed must be boolean"),
-        ('{"orders": {}, "positions": {}, "killed": false, "day": "not-a-date", "realised_today": 0}', "invalid trading day"),
-        ('{"orders": {}, "positions": {}, "killed": false, "day": "2026-12-20", "realised_today": NaN}', "invalid JSON"),
-        ('{"orders": {}, "positions": {"orphan": [1, 2, 3]}, "killed": false, "day": "2026-12-20", "realised_today": 0}', "no matching order"),
+        (
+            '{"orders": {}, "positions": {}, "killed": "false", "day": "2026-12-20", "realised_today": 0}',
+            "killed must be boolean",
+        ),
+        (
+            '{"orders": {}, "positions": {}, "killed": false, "day": "not-a-date", "realised_today": 0}',
+            "invalid trading day",
+        ),
+        (
+            '{"orders": {}, "positions": {}, "killed": false, "day": "2026-12-20", "realised_today": NaN}',
+            "invalid JSON",
+        ),
+        (
+            '{"orders": {}, "positions": {"orphan": [1, 2, 3]}, "killed": false, "day": "2026-12-20", "realised_today": 0}',
+            "no matching order",
+        ),
     ],
 )
 def test_store_rejects_corrupt_or_incompatible_state(tmp_path, body, match):
