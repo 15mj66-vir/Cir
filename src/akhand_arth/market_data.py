@@ -56,7 +56,7 @@ class EventMetadata(BaseModel):
         return _aware(value)
 
     @model_validator(mode="after")
-    def received_after_event(self) -> "EventMetadata":
+    def received_after_event(self) -> EventMetadata:
         if self.received_at < self.event_time:
             raise ValueError("received_at cannot precede event_time")
         return self
@@ -81,7 +81,7 @@ class QuoteEvent(BaseModel):
     ask_quantity: float = Field(ge=0)
 
     @model_validator(mode="after")
-    def valid_market(self) -> "QuoteEvent":
+    def valid_market(self) -> QuoteEvent:
         if self.bid_price > self.ask_price:
             raise ValueError("bid_price cannot exceed ask_price")
         return self
@@ -101,7 +101,7 @@ class DepthSnapshot(BaseModel):
     asks: list[DepthLevel] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def validate_book(self) -> "DepthSnapshot":
+    def validate_book(self) -> DepthSnapshot:
         if any(a.price <= b.price for b, a in zip(self.bids, self.bids[1:])):
             raise ValueError("bid levels must be sorted descending")
         if any(a.price >= b.price for a, b in zip(self.asks, self.asks[1:])):
