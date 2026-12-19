@@ -125,7 +125,7 @@ def test_gateway_concurrency_limit_is_bounded():
 
 def test_dispatch_enforces_and_settles_usage_budget():
     ledger = UsageBudget(
-        prices={(ProviderName.OPENAI, "test-model"): ModelPrice(Decimal("1"), Decimal("2"))},
+        prices={(ProviderName.OPENAI, "test-model"): ModelPrice(Decimal(1), Decimal(2))},
         daily_total_cap_usd=Decimal("1"),
     )
     gateway = ProviderGateway(usage_budget=ledger)
