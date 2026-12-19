@@ -117,3 +117,23 @@ The Central Super Brain may coordinate research at any stage, but it cannot skip
 ## Department dependency graph validation
 
 The canonical registry validates dependency references at startup. Every dependency must resolve to one of the 20 registered departments; self-dependencies and directed cycles are rejected. This prevents a task-routing or future orchestration plan from silently depending on a missing department or entering a circular prerequisite chain. This check validates catalogue topology only; it does not claim that dependencies are deployed, healthy, or operational.
+
+
+## Explicit department orchestrator registry
+
+PR #37 now adds `DepartmentOrchestratorRegistry` as the implementation boundary.
+It accepts only known, intake-enabled department IDs and concrete non-empty
+`AdvisoryOrchestrator` instances. Duplicate registrations, unknown or disabled
+departments, invalid orchestrator types, and orchestrators with no agent runners
+are rejected at registration time.
+
+The router consumes this validated registry (or converts the existing mapping
+at startup), and queue claims are restricted to its registered department IDs.
+Its snapshot reports intake enablement, whether an orchestrator is registered,
+and the configured runner count for each department. These are implementation
+inventory facts only: they do not assert that a process is deployed, healthy,
+data-entitled, test-validated, or production-ready.
+
+The API explicitly registers only `core-research`. Other 19 departments remain
+intake-enabled but unimplemented and unclaimed by the worker. A task for an
+unimplemented department remains queued; it is not marked as failed or running.
