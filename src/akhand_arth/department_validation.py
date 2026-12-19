@@ -144,8 +144,11 @@ class DepartmentValidationEvidenceVerifier:
             raise ValueError("validation evidence department is invalid")
         if revision != self._revision or not isinstance(revision, str):
             raise ValueError("validation evidence revision does not match runtime")
-        if not isinstance(suite, str) or suite not in DEPARTMENT_VALIDATION_SUITES.get(department_id, frozenset()):
-            raise ValueError("validation evidence test suite is not authorized for this department")
+        allowed_suites = DEPARTMENT_VALIDATION_SUITES.get(department_id, frozenset())
+        if not isinstance(suite, str) or suite not in allowed_suites:
+            raise ValueError(
+                "validation evidence test suite is not authorized for this department"
+            )
         if claims["result"] != "passed":
             raise ValueError("validation evidence result is not passed")
 
