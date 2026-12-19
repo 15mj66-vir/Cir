@@ -5,6 +5,7 @@
 - The HTTP API created by `src/akhand_arth/api.py` is paper-only.
 - The API exposes `/v1/paper/*` endpoints and the authenticated `/v1/live/readiness` evidence-assessment route; it has no live broker order-submission route.
 - `/v1/live/readiness` evaluates the 14 named release gates and writes a secret-free readiness audit event. It cannot enable live mode or submit orders.
+- `/v1/order-preview` builds a short-lived, authenticated, risk-bounded preview only after fresh market data passes the existing data-quality checks. It records a preview hash and audit event; it cannot submit or approve an order.
 - The paper state endpoint reports `mode: paper`.
 - The department worker credential is separate from the application bearer token and is not a Dhan credential.
 - A successful GitHub CI run is software-test evidence only. It does not prove broker authentication, exchange connectivity, order permissions, or live-trading readiness.
@@ -43,7 +44,7 @@ Do not add or enable a live order path until every gate below has verifiable evi
 
 ## Immediate next implementation milestone
 
-The broker-neutral live-readiness evaluator and authenticated API route are now implemented. Next: add a broker-neutral, non-submitting order-preview contract with immutable approval binding and tests. Add Dhan connectivity only behind a separately reviewed adapter after the account's API permissions and official integration requirements are verified.
+The broker-neutral live-readiness evaluator and authenticated API route are implemented. A non-submitting `/v1/order-preview` route now checks fresh data, applies the 0.5% risk ceiling and dated cost schedule, returns a two-minute preview hash, and records an audit event. This is not yet an approval endpoint and cannot place orders. Add Dhan connectivity only behind a separately reviewed adapter after the account's API permissions and official integration requirements are verified.
 
 ## Status
 
