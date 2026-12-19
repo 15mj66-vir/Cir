@@ -56,6 +56,7 @@ def test_event_bus_is_idempotent_and_rejects_event_id_reuse():
 def test_event_bus_isolates_subscriber_failure():
     bus = InMemoryEventBus()
     received = []
+
     def failing_subscriber(_):
         raise RuntimeError("down")
 
