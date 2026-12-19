@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from contextlib import closing
 from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -65,7 +66,7 @@ class SqliteEventBus:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("PRAGMA synchronous=FULL")
             connection.executescript(
@@ -110,7 +111,7 @@ class SqliteEventBus:
                 raise ValueError(f"duplicate subscriber: {subscriber_id}")
             callbacks[subscriber_id] = callback
         now = _utc_iso(self._clock())
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             connection.execute(
                 """
@@ -132,7 +133,7 @@ class SqliteEventBus:
         with self._lock:
             subscriber_ids = tuple(self._subscribers.get(event.event_type, {}))
         duplicate = False
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             existing = connection.execute(
                 "SELECT fingerprint FROM events WHERE event_id=?",
@@ -205,7 +206,7 @@ class SqliteEventBus:
                 now = self._clock()
                 now_iso = _utc_iso(now)
                 lease_until = _utc_iso(now + self._lease)
-                with self._connect() as connection:
+                with closing(self._connect()) as connection:
                     connection.execute("BEGIN IMMEDIATE")
                     query = """
                         SELECT d.event_id, e.event_json
@@ -264,7 +265,7 @@ class SqliteEventBus:
                             if "envelope" not in locals()
                             else type(exc).__name__
                         )
-                        with self._connect() as connection:
+                        with closing(self._connect()) as connection:
                             connection.execute(
                                 """
                                 UPDATE deliveries
@@ -276,7 +277,7 @@ class SqliteEventBus:
                             )
                         bucket["failures"].append(DeliveryFailure(subscriber_id, error))
                     else:
-                        with self._connect() as connection:
+                        with closing(self._connect()) as connection:
                             connection.execute(
                                 """
                                 UPDATE deliveries
@@ -304,11 +305,11 @@ class SqliteEventBus:
         if event_id is not None:
             query += " AND event_id=?"
             params = (event_id,)
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             return int(connection.execute(query, params).fetchone()[0])
 
     def purge_expired(self) -> int:
         now = _utc_iso(self._clock())
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             cursor = connection.execute("DELETE FROM events WHERE expires_at<=?", (now,))
             return int(cursor.rowcount)
