@@ -27,9 +27,9 @@ def legacy_role(**overrides):
     return role | overrides
 
 
-def test_legacy_migration_is_explicitly_disabled_and_marks_unknowns():
+def test_legacy_migration_is_enabled_for_on_demand_work_and_marks_unknowns():
     manifest = migrate_legacy_role(legacy_role())
-    assert manifest.enabled is False
+    assert manifest.enabled is True
     assert manifest.evidence_status == "definition_only"
     assert manifest.cost_budget_usd == 0
     assert manifest.model_prompt_version == "UNASSIGNED"
@@ -44,9 +44,9 @@ def test_manifest_rejects_privileged_permissions(permission):
         )
 
 
-def test_manifest_rejects_enabled_legacy_role():
-    with pytest.raises(ValueError, match="must remain disabled"):
-        migrate_legacy_role(legacy_role(enabled=True))
+def test_manifest_rejects_disabled_legacy_role():
+    with pytest.raises(ValueError, match="must be enabled"):
+        migrate_legacy_role(legacy_role(enabled=False))
 
 
 def test_canonical_manifest_validation_rejects_missing_governance_fields():
