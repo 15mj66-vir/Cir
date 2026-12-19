@@ -169,3 +169,20 @@ clock, rejects invalid/future bar timestamps, and forces abstention when the
 latest completed bar is stale. It is not a market-data feed: callers must
 supply their own validated bar/breadth/sector snapshot. The route does not
 create proposals, approve trades, or invoke broker execution.
+
+
+### Signed market-data entitlement evidence
+
+The scoped ingress adapter now includes `HmacEntitlementVerifier`, a rotatable
+key-ring verifier for signed entitlement grants. The signature binds grant ID,
+principal, department, input scope, source, venue, instrument, validity window,
+and key ID. Verification uses constant-time signature comparison; unknown keys,
+malformed signatures, changed claims, expired grants, and missing verifiers fail
+closed. The verifier supports overlapping keys during rotation.
+
+This is a cryptographic integration boundary, not a connection to NSE, BSE,
+MCX, Dhan, or a market-data vendor. A valid HMAC proves that the configured key
+holder signed the grant; it proves an exchange/vendor entitlement only when
+that key is securely provisioned and controlled by the provider or its
+authorized entitlement issuer. Test keys are fixtures only and must never be
+used in production.
