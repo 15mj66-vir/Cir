@@ -46,6 +46,7 @@ from .department_registry import (
     TASK_READ,
     TASK_SUBMIT,
 )
+from .department_orchestrators import DepartmentOrchestratorRegistry
 from .department_router import DepartmentRouter
 from .department_runtime import CORE_RESEARCH_OUTPUT_SCOPE, load_department_output_runtime
 from .department_task_store import SqliteDepartmentTaskStore
@@ -142,8 +143,12 @@ def create_app(
     folder.mkdir(parents=True, exist_ok=True)
     task_store = SqliteDepartmentTaskStore(folder / "department_tasks.db")
     department_access = default_department_access_controller(DEFAULT_DEPARTMENT_REGISTRY)
-    department_router = DepartmentRouter(
+    department_implementations = DepartmentOrchestratorRegistry(
         {"core-research": AdvisoryOrchestrator(initial_cohort())},
+        departments=DEFAULT_DEPARTMENT_REGISTRY,
+    )
+    department_router = DepartmentRouter(
+        department_implementations,
         clock=clock,
         registry=DEFAULT_DEPARTMENT_REGISTRY,
         output_adapter=department_output_adapter,
