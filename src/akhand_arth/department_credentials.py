@@ -7,12 +7,6 @@ key custody in production.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from threading import Lock
-
 import base64
 import hashlib
 import hmac
@@ -20,6 +14,11 @@ import json
 import re
 import secrets
 import sqlite3
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from threading import Lock
 
 
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
