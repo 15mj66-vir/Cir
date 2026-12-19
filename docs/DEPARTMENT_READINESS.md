@@ -25,3 +25,17 @@ probe a deployment, authenticate a workload, verify vendor entitlements, or
 create a background health monitor. Production health requires a trusted
 runtime heartbeat source and authenticated identity binding. No broker order
 permission is added by this readiness layer.
+
+## Read-only API
+
+Authenticated callers can read the snapshot at `GET /v1/departments/readiness`.
+The endpoint uses the read-only `department-auditor` policy principal and
+returns all 20 enabled departments. It does not expose task mutation or
+dispatch operations.
+
+At the current implementation baseline, the API reports `core-research` as
+implemented with an orchestrator registered and tests passed, but its input /
+output scope verification is still pending and no worker heartbeat has been
+observed. The other 19 departments remain implementation-pending. Therefore
+the current report correctly returns zero operational departments. This is a
+code/configuration snapshot, not a live infrastructure health probe.
