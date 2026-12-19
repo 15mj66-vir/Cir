@@ -192,12 +192,22 @@ configuration yields no passed departments.
 
 The `sign_validation_evidence` helper and private-key derivation helper are
 for a trusted issuer in a protected CI environment only. Keep the raw 32-byte
-Ed25519 private key in GitHub Actions Secrets or a managed signing service.
-Only the corresponding public key belongs in the readiness API runtime.
-This repository does not yet configure a CI signing secret, generate signed
-attestations in a workflow, or publish evidence artifacts automatically.
-Therefore green CI checks do not themselves make readiness operational;
-until an external issuer and evidence delivery are configured,
-`tests_passed` remains false. Rotate keys by adding a new key ID and public
-key, switching the CI issuer to the new private key, then retiring the old
-public key after existing evidence expires.
+Ed25519 private key in GitHub Actions Secrets; only the corresponding public
+key belongs in the readiness API runtime. The workflow includes a conditional
+attestation job that runs only on pushes to `main`, and only after the Python
+3.11, Python 3.13, and CrewAI jobs succeed. Configure repository secret
+`AKHAND_VALIDATION_PRIVATE_KEY_HEX` and repository variable
+`AKHAND_VALIDATION_KEY_ID` to enable it. If either is absent, the job reports
+that signing is not configured and produces no artifact. When enabled, it
+uploads a six-hour evidence file as a one-day GitHub Actions artifact. The
+artifact still needs a controlled deployment step to place it at
+`AKHAND_DEPARTMENT_VALIDATION_EVIDENCE_PATH` and configure
+`AKHAND_DEPARTMENT_VALIDATION_PUBLIC_KEY_HEX`,
+`AKHAND_DEPARTMENT_VALIDATION_KEY_ID`, and
+`AKHAND_IMPLEMENTATION_REVISION` in the readiness API environment. That
+runtime delivery step is not automated yet. Green PR checks do not themselves
+make readiness operational; until the protected-main signing configuration
+and runtime evidence delivery are enabled, `tests_passed` remains false.
+Rotate keys by adding a new key ID and public key, switching the CI issuer to
+the new private key, then retiring the old public key after existing evidence
+expires.
