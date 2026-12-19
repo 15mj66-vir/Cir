@@ -138,7 +138,10 @@ class DhanRestQuoteFeed:
         self.venues = frozenset(item.venue for item in self._instruments.values())
 
     def __repr__(self) -> str:
-        return (\n            f"DhanRestQuoteFeed(source_id={self.source_id!r}, "\n            f"instruments={len(self._instruments)})"\n        )
+        return (
+            f"DhanRestQuoteFeed(source_id={self.source_id!r}, "
+            f"instruments={len(self._instruments)})"
+        )
 
     def _throttle(self) -> None:
         with self._rate_lock:
