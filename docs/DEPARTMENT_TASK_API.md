@@ -8,13 +8,20 @@ All 20 departments are defined in `department_registry.py`, with a stable ID, ac
 
 ## Authentication
 
-All endpoints require the same server-side bearer token used by the paper API:
+The paper API and ordinary research/task endpoints use the application bearer token:
 
 ```http
 Authorization: Bearer <AKHAND_API_TOKEN>
 ```
 
-Keep the token in server-side secrets. Do not put it in browser/mobile client code or commit it.
+The privileged `POST /v1/departments/dispatch-next` endpoint is different: it does **not** accept the application token. It requires a short-lived signed workload credential whose principal is exactly `department-worker`. Configure the verifier on the API host with:
+
+- `AKHAND_DEPARTMENT_WORKER_KEY_ID`: active key identifier.
+- `AKHAND_DEPARTMENT_WORKER_KEY_HEX`: at least 32 random secret bytes encoded as hex.
+
+The worker caller sends its externally issued credential as a Bearer token to the dispatch endpoint. Issue it with the matching `WorkloadCredentialManager` key and principal ID `department-worker`; do not put the signing key in the caller or mobile app. The credential expires after five minutes by default. Rotate by deploying a new key ID and matching verifier/issuer configuration, then retire the old key after outstanding credentials expire. Revocations are persisted in `department_worker_revocations.db`.
+
+If the worker verifier key is not configured, dispatch fails closed with HTTP 503. Missing/invalid/expired/revoked credentials return HTTP 401; a valid credential for another principal returns HTTP 403. Keep all keys and credentials in server-side secret storage; never commit them. HMAC is a shared-secret deployment mechanism, not a replacement for managed KMS custody or mTLS in production.
 
 ## Submit a task
 
@@ -125,7 +132,7 @@ The API now calls a separate authorization policy for three internal workload id
 
 The policy checks principal activity, department assignment, registry enabled state and exact scope. A principal cannot gain access merely because a department is present in the catalogue. Forbidden live broker, trade approval, risk override and kill-switch bypass scopes are rejected at principal-manifest construction.
 
-**Authentication boundary:** the HTTP API still uses the existing single application bearer token. These workload IDs are internal policy identities selected by the server route; they are not yet mapped to separate cryptographic credentials, Floot service identities, or authenticated human users. Do not expose the API token in a browser. The next security milestone must bind distinct secrets or workload credentials to principal IDs, rotate/revoke them safely, and add per-principal audit events before treating this as production identity management.
+**Authentication boundary:** the dispatch endpoint now verifies a separate short-lived signed credential and binds it to `department-worker`; the application bearer token is not accepted there. Other API routes still use the application bearer token. This is service-to-service HMAC authentication only: it is not yet a verified Floot workload identity or authenticated human identity, and production KMS/mTLS key custody plus per-principal audit events remain outstanding.
 
 
 ## Department enablement policy
