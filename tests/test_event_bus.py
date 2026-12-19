@@ -72,7 +72,10 @@ def test_event_bus_rejects_expired_and_invalid_lifetime_events():
     now = utc_now()
     with pytest.raises(ValueError, match="expiry must be later"):
         make_event(created_at=now, expires_at=now)
-    expired = make_event(expires_at=now - timedelta(seconds=1))
+    expired = make_event(
+        created_at=now - timedelta(minutes=2),
+        expires_at=now - timedelta(seconds=1),
+    )
     with pytest.raises(ValueError, match="expired event"):
         bus.publish(expired)
 
