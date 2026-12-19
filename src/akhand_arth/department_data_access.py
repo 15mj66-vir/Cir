@@ -6,7 +6,10 @@ No verifier is configured by default, so unverified data is rejected.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace as dataclass_replace
+import hashlib
+import hmac
+import json
 from datetime import UTC, datetime
 from typing import Protocol
 
@@ -32,6 +35,8 @@ class MarketDataEntitlementGrant:
     instrument_id: str
     valid_from: datetime
     expires_at: datetime
+    key_id: str = ""
+    signature: str = ""
 
     def __post_init__(self) -> None:
         if any(
@@ -57,6 +62,58 @@ class EntitlementVerifier(Protocol):
     """Provider-specific verifier for signed/licensed entitlement evidence."""
 
     def verify(self, grant: MarketDataEntitlementGrant) -> bool: ...
+
+
+class HmacEntitlementVerifier:
+    """Verify provider-issued entitlement grants using a rotatable HMAC key ring.
+
+    The HMAC is an integrity/authenticity envelope for a provider grant. It is
+    not proof that a provider has issued a licence unless the key is controlled
+    by that provider or its authorized entitlement issuer.
+    """
+
+    def __init__(self, keys: dict[str, bytes]) -> None:
+        if not keys or any(not key_id.strip() or len(key) < 32 for key_id, key in keys.items()):
+            raise ValueError("entitlement verifier needs named keys of at least 32 bytes")
+        self._keys = dict(keys)
+
+    @staticmethod
+    def _payload(grant: MarketDataEntitlementGrant) -> bytes:
+        body = {
+            "grant_id": grant.grant_id,
+            "principal_id": grant.principal_id,
+            "department_id": grant.department_id,
+            "input_scope": grant.input_scope,
+            "source_id": grant.source_id,
+            "venue": grant.venue.value,
+            "instrument_id": grant.instrument_id,
+            "valid_from": grant.valid_from.isoformat(),
+            "expires_at": grant.expires_at.isoformat(),
+            "key_id": grant.key_id,
+        }
+        return json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+
+    @classmethod
+    def sign(
+        cls,
+        grant: MarketDataEntitlementGrant,
+        *,
+        key_id: str,
+        key: bytes,
+    ) -> MarketDataEntitlementGrant:
+        """Issuer helper; production keys must remain with the entitlement issuer."""
+        if not key_id.strip() or len(key) < 32:
+            raise ValueError("signing requires a named key of at least 32 bytes")
+        unsigned = dataclass_replace(grant, key_id=key_id, signature="")
+        signature = hmac.new(key, cls._payload(unsigned), hashlib.sha256).hexdigest()
+        return dataclass_replace(unsigned, signature=signature)
+
+    def verify(self, grant: MarketDataEntitlementGrant) -> bool:
+        key = self._keys.get(grant.key_id)
+        if key is None or len(grant.signature) != 64:
+            return False
+        expected = hmac.new(key, self._payload(grant), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected, grant.signature)
 
 
 _SCOPE_EVENT_TYPES: dict[str, tuple[type[MarketEvent], ...]] = {
