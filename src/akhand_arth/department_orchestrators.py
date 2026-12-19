@@ -41,6 +41,11 @@ class DepartmentOrchestratorRegistry:
             raise ValueError(f"orchestrator has no agent runners: {department_id}")
         self._orchestrators[department_id] = orchestrator
 
+    @property
+    def department_registry(self) -> DepartmentRegistry:
+        """Catalogue used to validate this implementation registry."""
+        return self._departments
+
     def get(self, department_id: str) -> AdvisoryOrchestrator | None:
         return self._orchestrators.get(department_id)
 
