@@ -99,7 +99,7 @@ def validate_task(task: AgentTask) -> None:
         raise ValueError("required_roles exceeds max_agent_calls")
     if len(task.required_roles) != len(set(task.required_roles)):
         raise ValueError("required_roles must be unique")
-    if any(not isinstance(role, str) or not re.fullmatch(r"AAP-\\d{3}", role) for role in task.required_roles):
+    if any(not isinstance(role, str) or not re.fullmatch(r"AAP-\d{3}", role) or not 1 <= int(role[4:]) <= 500 for role in task.required_roles):
         raise ValueError("required_roles must use canonical AAP-001..AAP-500 IDs")
     if task.budget_tokens < 0:
         raise ValueError("budget_tokens cannot be negative")
@@ -107,8 +107,8 @@ def validate_task(task: AgentTask) -> None:
 
 def validate_result(result: AgentResult) -> None:
     """Validate agent evidence envelope; agent output never grants execution authority."""
-    if not re.fullmatch(r"agent\.[a-z0-9_]+\.[a-z0-9_]+", result.agent_id):
-        raise ValueError("agent_id has invalid format")
+    if not re.fullmatch(r"AAP-\d{3}", result.agent_id) or not 1 <= int(result.agent_id[4:]) <= 500:
+        raise ValueError("agent_id must use a canonical AAP-001..AAP-500 ID")
     try:
         UUID(result.task_id)
     except (ValueError, AttributeError, TypeError) as exc:
