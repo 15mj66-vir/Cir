@@ -10,7 +10,7 @@ import json
 import os
 import time
 from collections.abc import Mapping
-from typing import Protocol
+from typing import ClassVar, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -31,12 +31,14 @@ class JsonTransport(Protocol):
 class UrllibJsonTransport:
     """Small stdlib JSON POST client with a fixed-host allowlist."""
 
-    ALLOWED_HOSTS = {
-        "api.openai.com",
-        "api.anthropic.com",
-        "generativelanguage.googleapis.com",
-        "api.x.ai",
-    }
+    ALLOWED_HOSTS: ClassVar[frozenset[str]] = frozenset(
+        {
+            "api.openai.com",
+            "api.anthropic.com",
+            "generativelanguage.googleapis.com",
+            "api.x.ai",
+        }
+    )
 
     def post(
         self,
