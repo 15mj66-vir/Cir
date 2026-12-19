@@ -103,12 +103,23 @@ def create_paper_proposal(
     expires_at: datetime,
 ) -> TradeProposal:
     """Build a hashable paper-only proposal; human approval remains a separate gate."""
-    if not validated.accepted or validated.risk is None:
-        raise ValueError("only a fully validated signal can become a paper proposal")
+    if not validated.accepted or validated.risk is None or not validated.risk.allowed:
+        raise ValueError("only a fully validated, risk-approved signal can become a paper proposal")
     if not proposal_id.strip() or not instrument.strip():
         raise ValueError("proposal id and instrument are required")
     if validated.side is None or validated.entry_price is None or validated.stop_price is None:
         raise ValueError("validated signal is missing its trade parameters")
+    if validated.risk.quantity < 1 or validated.risk.units <= 0:
+        raise ValueError("validated risk result has no executable paper quantity")
+    if not isclose(
+        validated.risk.units,
+        validated.risk.quantity * lot_size,
+        rel_tol=1e-9,
+        abs_tol=1e-9,
+    ):
+        raise ValueError("proposal lot size differs from the risk-approved lot size")
+    if not validated.strategy_name.strip() or not validated.strategy_version.strip():
+        raise ValueError("strategy name and version are required")
 
     return TradeProposal(
         proposal_id=proposal_id,
