@@ -73,6 +73,7 @@ class DepartmentRouter:
         now: datetime | None = None,
         lease_seconds: int = 30,
         max_attempts: int = 3,
+        worker_id: str | None = None,
     ) -> DepartmentDispatch | None:
         """Claim one task; renew its lease while advisory agents are running."""
         current = now or self._clock()
@@ -100,6 +101,13 @@ class DepartmentRouter:
                             lease_seconds=lease_seconds,
                             now=self._clock(),
                         )
+                        if worker_id is not None:
+                            store.record_worker_heartbeat(
+                                worker_id,
+                                self.registered_department_ids,
+                                status="running",
+                                now=self._clock(),
+                            )
                     except Exception as exc:
                         heartbeat_errors.append(exc)
                         stop_heartbeat.set()
