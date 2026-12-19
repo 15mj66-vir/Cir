@@ -3,6 +3,7 @@ from akhand_arth.broker_reconciliation import (
     ReconciledOrderStatus as Status,
 )
 from akhand_arth.broker_reconciliation_store import SqliteBrokerReconciliationStore
+from akhand_arth.data_quality import QualityReport
 from akhand_arth.paper import Order, OrderState
 from akhand_arth.paper_reconciliation import PaperReconciliationAdapter
 
@@ -91,9 +92,7 @@ def test_paper_broker_automatically_mirrors_submit_partial_and_full_fill(
         reconciliation_adapter=adapter,
     )
     proposal, approval = make()
-    order = broker.submit(proposal, approval, __import__(
-        "akhand_arth.data_quality", fromlist=["QualityReport"]
-    ).QualityReport())
+    order = broker.submit(proposal, approval, QualityReport())
     assert ledger.get(order.key).status is Status.ACKNOWLEDGED
 
     broker.on_quote("X", 99.9, 100, 100)
