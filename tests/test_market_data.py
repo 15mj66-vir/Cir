@@ -96,3 +96,5 @@ def test_replay_rejects_duplicate_source_sequence():
     )
     with pytest.raises(ReplayValidationError):
         list(replay_events([first, duplicate]))
+
+
