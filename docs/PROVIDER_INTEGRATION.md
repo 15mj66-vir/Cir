@@ -27,10 +27,11 @@ The hosting runtime must inject credentials into server-side environment variabl
     )
     from decimal import Decimal
     from akhand_arth.provider_gateway import ProviderGateway, ProviderName
-    from akhand_arth.usage_budget import ModelPrice, UsageBudget
+    from akhand_arth.usage_budget import ModelPrice, SQLiteUsageBudget
 
     # Prices must be configured from the account's current vendor contract.
-    usage_budget = UsageBudget(
+    usage_budget = SQLiteUsageBudget(
+        database_path="/var/lib/akhand-arth/usage.sqlite3",
         prices={
             (ProviderName.OPENAI, OPENAI_MODEL): ModelPrice(
                 input_usd_per_million=Decimal(OPENAI_INPUT_USD_PER_MILLION),
@@ -73,11 +74,11 @@ OPENAI_MODEL, CLAUDE_MODEL, GEMINI_MODEL, GROK_MODEL, PERPLEXITY_MODEL, price va
 
 ## Usage budgets
 
-The gateway can reserve a conservative estimated cost before a call, reject calls that exceed configured daily caps, and settle the reservation using returned token usage. Actual completed-call charges are always recorded, including when provider usage exceeds the estimate; the returned result flags `budget_exceeded` so the operator can stop further calls. Missing usage fields use a conservative input estimate. The current ledger is in-memory and single-process only; it resets on restart and is not safe as a shared multi-worker production ledger. Production must replace it with an atomic durable store and reconcile vendor invoices. Prices are supplied by deployment configuration; no vendor price is hard-coded.
+The gateway can reserve a conservative estimated cost before a call, reject calls that exceed configured daily caps, and settle the reservation using returned token usage. Actual completed-call charges are always recorded, including when provider usage exceeds the estimate; the returned result flags `budget_exceeded` so the operator can stop further calls. Missing usage fields use a conservative input estimate. `UsageBudget` is an in-memory test implementation. `SQLiteUsageBudget` persists reservations and charges in SQLite and uses write transactions to coordinate budget reservations across processes on a shared local database. Deploy it on a durable local volume, back it up, and reconcile it against vendor invoices. The circuit breaker remains process-local; multi-instance deployments should move breaker state to a shared coordination store. Prices are supplied by deployment configuration; no vendor price is hard-coded.
 
 ## Remaining work
 
-- Replace the in-memory usage ledger with an atomic durable store before multi-worker production use.
+- Move circuit-breaker state to a shared coordination store for multi-instance deployments.
 - Add provider rate-limit aware retry policy with bounded retries. Circuit breaker now opens after configured repeated failures and allows one half-open probe after cooldown.
 - Add provider circuit breakers, retry policy for transient errors, request correlation, and redacted operational telemetry.
 - Add a deployment integration point in the actual hosting environment. Repository code alone does not connect a vendor account.
