@@ -120,3 +120,29 @@ def test_orchestrator_bounds_parallel_worker_count():
 def test_orchestrator_rejects_invalid_worker_configuration(kwargs):
     with pytest.raises(ValueError):
         AdvisoryOrchestrator({}, **kwargs)
+
+
+
+def test_orchestrator_does_not_start_queued_work_after_timeout():
+    release = threading.Event()
+    started = []
+    guard = threading.Lock()
+
+    def make_runner(agent_id):
+        def execute(_):
+            with guard:
+                started.append(agent_id)
+            if agent_id == "agent-0":
+                release.wait(1)
+            return finding(agent_id)
+
+        return execute
+
+    runners = {f"agent-{i}": make_runner(f"agent-{i}") for i in range(4)}
+    result = AdvisoryOrchestrator(
+        runners, timeout=0.02, max_workers=1
+    ).run(task())
+    assert all(item.error == "timeout" for item in result)
+    release.set()
+    threading.Event().wait(0.05)
+    assert started == ["agent-0"]
