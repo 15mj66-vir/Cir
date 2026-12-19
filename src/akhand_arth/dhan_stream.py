@@ -53,7 +53,8 @@ class DhanStreamPump:
             allow_provenance=frozenset({"vendor"}),
         )
         if not quality.eligible:
-            raise ValueError("Dhan snapshot rejected by data-quality gate: " + "; ".join(quality.reasons))
+            details = "; ".join(quality.reasons)
+            raise ValueError(f"Dhan snapshot rejected by data-quality gate: {details}")
 
         identity = hashlib.sha256(instrument.instrument_id.encode("utf-8")).hexdigest()[:24]
         sequence = snapshot.metadata.sequence_id
