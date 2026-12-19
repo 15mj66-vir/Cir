@@ -6,6 +6,8 @@ No provider response can authorize a trade or invoke a broker.
 from __future__ import annotations
 
 import asyncio
+import time
+from threading import Lock
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -83,6 +85,53 @@ class ProviderAdapter(Protocol):
         """Generate advisory text; implementations must not expose credentials."""
 
 
+@dataclass
+class _CircuitState:
+    failures: int = 0
+    open_until: float | None = None
+    probe_in_flight: bool = False
+
+
+class ProviderCircuitBreaker:
+    """Per-provider circuit breaker with one half-open probe after cooldown."""
+
+    def __init__(
+        self,
+        *,
+        failure_threshold: int = 3,
+        cooldown_seconds: float = 30.0,
+        clock=time.monotonic,
+    ) -> None:
+        if failure_threshold < 1 or cooldown_seconds <= 0:
+            raise ValueError("circuit breaker threshold and cooldown must be positive")
+        self._threshold = failure_threshold
+        self._cooldown = cooldown_seconds
+        self._clock = clock
+        self._states: dict[ProviderName, _CircuitState] = {}
+        self._lock = Lock()
+
+    def before_call(self, provider: ProviderName) -> None:
+        with self._lock:
+            state = self._states.get(provider)
+            if state is None or state.open_until is None:
+                return
+            if self._clock() < state.open_until or state.probe_in_flight:
+                raise ProviderError(f"provider circuit is open: {provider.value}")
+            state.probe_in_flight = True
+
+    def record_success(self, provider: ProviderName) -> None:
+        with self._lock:
+            self._states[provider] = _CircuitState()
+
+    def record_failure(self, provider: ProviderName) -> None:
+        with self._lock:
+            state = self._states.setdefault(provider, _CircuitState())
+            state.failures += 1
+            state.probe_in_flight = False
+            if state.failures >= self._threshold:
+                state.open_until = self._clock() + self._cooldown
+
+
 @dataclass(frozen=True)
 class ProviderRegistration:
     adapter: ProviderAdapter
@@ -108,6 +157,7 @@ class ProviderGateway:
         self._providers: dict[ProviderName, ProviderRegistration] = {}
         self._max_concurrency = max_concurrency
         self._usage_budget = usage_budget
+        self._circuit_breaker = circuit_breaker or ProviderCircuitBreaker()
 
     def register(
         self,
@@ -150,6 +200,7 @@ class ProviderGateway:
             raise ProviderError(f"provider is not configured: {provider.value}")
         if not registration.enabled:
             raise ProviderError(f"provider is disabled: {provider.value}")
+        self._circuit_breaker.before_call(provider)
         reservation_id = f"{task.task_id}:{provider.value}"
         if self._usage_budget is not None:
             self._usage_budget.reserve(
@@ -177,16 +228,20 @@ class ProviderGateway:
                         "budget_exceeded": charge.budget_exceeded,
                     }
                 )
+            self._circuit_breaker.record_success(provider)
             return result
         except TimeoutError as exc:
+            self._circuit_breaker.record_failure(provider)
             if self._usage_budget is not None:
                 self._usage_budget.release(reservation_id)
             raise ProviderError(f"provider timed out: {provider.value}") from exc
         except ProviderError:
+            self._circuit_breaker.record_failure(provider)
             if self._usage_budget is not None:
                 self._usage_budget.release(reservation_id)
             raise
         except Exception as exc:
+            self._circuit_breaker.record_failure(provider)
             if self._usage_budget is not None:
                 self._usage_budget.release(reservation_id)
             raise ProviderError(f"provider request failed: {provider.value}") from exc
