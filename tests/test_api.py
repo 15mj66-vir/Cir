@@ -142,12 +142,15 @@ def test_caller_cannot_set_size_or_wrong_stop(client):
     assert propose(client, lot_size=100_000).status_code == 409
 
 
-def test_kill_blocks_and_resume_allows(client, clock):
+def test_kill_blocks_and_resume_allows_same_pending_proposal(client, clock):
     quote(client, clock)
     client.post("/v1/paper/kill", json={"reason": "test"})
-    assert "kill switch" in decide(client, propose(client).json()).json()["detail"]
+    made = propose(client).json()
+    blocked = decide(client, made)
+    assert blocked.status_code == 409
+    assert "kill switch" in blocked.json()["detail"]
     client.post("/v1/paper/resume")
-    assert decide(client, propose(client, "p2").json()).status_code == 200
+    assert decide(client, made).status_code == 200
 
 
 def test_calculators(client):
