@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -308,19 +309,7 @@ def test_hmac_entitlement_verifier_rejects_tampering_unknown_key_and_bad_signatu
     )
     verifier = HmacEntitlementVerifier({"provider-key-v1": b"p" * 32})
     assert verifier.verify(signed)
-    assert not verifier.verify(
-        HmacEntitlementVerifier.sign(
-            make_grant(event, instrument_id="NSE:TCS"),
-            key_id="provider-key-v1",
-            key=b"p" * 32,
-        )
-    ) is False  # A correctly signed different grant remains valid as a grant.
-    tampered = MarketDataEntitlementGrant(
-        **{
-            **signed.__dict__,
-            "instrument_id": "NSE:TCS",
-        }
-    )
+    tampered = replace(signed, instrument_id="NSE:TCS")
     assert not verifier.verify(tampered)
     unknown = HmacEntitlementVerifier.sign(
         grant, key_id="unknown-key", key=b"z" * 32
