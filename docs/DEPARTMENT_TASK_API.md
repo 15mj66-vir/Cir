@@ -4,7 +4,7 @@ This API exposes the bounded, advisory-only department task workflow over the ex
 
 ## Enabled department
 
-Only `core-research` is registered in this build. It runs the existing deterministic initial specialist cohort (market intelligence, microstructure and risk review). The other 19 planned departments are not enabled by this API milestone; 500 catalogue roles are not 500 running workers.
+All 20 departments are defined in `department_registry.py`, with a stable ID, accountable owner, input/output data scopes, dependencies and capability permissions. Only `core-research` (the Central Super Brain research gateway) is enabled in this build. It runs the existing deterministic initial specialist cohort (market intelligence, microstructure and risk review). The other 19 departments remain disabled; 500 catalogue roles are not 500 running workers.
 
 ## Authentication
 
@@ -46,7 +46,7 @@ Example:
 }
 ```
 
-The accepted payload keys are `objective`, optional `instrument` and optional `context`. The current research agents may need typed bars, flow features and a risk request in `context`; absent evidence produces abstention/veto rather than a trade signal. Unsupported department IDs and expired tasks are rejected. Repeating the exact same task ID and body is idempotent; reusing an ID with different content returns HTTP 409.
+The accepted payload keys are `objective`, optional `instrument` and optional `context`. The current research agents may need typed bars, flow features and a risk request in `context`; absent evidence produces abstention/veto rather than a trade signal. Unknown and disabled department IDs and expired tasks are rejected. Submission and status reads are checked against the registry's task permissions; dispatch independently requires the department's `task.dispatch` capability. Repeating the exact same task ID and body is idempotent; reusing an ID with different content returns HTTP 409.
 
 ## Read task status
 
@@ -78,9 +78,38 @@ Both fields are optional and bounded by server-side validation. This is a synchr
 ## Safety and operating limits
 
 - Task submission and dispatch are authenticated.
-- Only `core-research` is enabled; no arbitrary department routing.
+- Only `core-research` is enabled; no arbitrary department routing. The router and API enforce registry permissions and fail closed for disabled departments.
+- Department capability manifests cannot grant live broker order placement/modification/cancellation, live execution, trade approval, risk override or kill-switch disable permissions.
 - Agent findings are advisory only. This endpoint cannot create proposals, approve trades, place broker orders or bypass the paper risk gate.
 - SQLite persists tasks in `department_tasks.db` beside the existing paper database; access is serialized across FastAPI worker threads.
 - The queue is a single-database durable ledger, not a distributed broker. Lease fencing, expiry checks and worker heartbeat protect state writes. A continuously polling worker process is available as an optional separate process; it is not automatically started by the API.
 - Queue delivery is at-least-once after lease expiry. Agent tasks should remain idempotent. If the heartbeat loses its lease, the worker does not overwrite the newer owner's state.
 - CI and exact-head test verification are required before merge or deployment.
+
+
+## Department registry and permission policy
+
+The 20 stable department IDs are:
+
+1. `core-research` — Central Super Brain
+2. `market-intelligence`
+3. `technical-analysis`
+4. `fundamental-analysis`
+5. `quantitative-research`
+6. `options-intelligence`
+7. `futures-commodities`
+8. `order-flow-microstructure`
+9. `strategy-generation`
+10. `backtesting-simulation`
+11. `risk-management`
+12. `capital-allocation`
+13. `execution-intelligence`
+14. `ai-ml-deep-learning`
+15. `probability-intelligence`
+16. `market-cycle-intelligence`
+17. `news-event-intelligence`
+18. `data-engineering`
+19. `audit-self-correction`
+20. `security-governance`
+
+Every manifest includes an accountable owner identifier, input scopes, output scopes, dependencies and a bounded capability set. Default task capabilities are submit/read/dispatch/advisory-finding only. The default registry enables only `core-research`; tests may construct an isolated registry to exercise another department without changing production defaults. Explicitly forbidden capabilities include live broker order actions, live execution, trade approval, risk override and disabling the kill switch. Registry membership is not deployment or operational readiness.
