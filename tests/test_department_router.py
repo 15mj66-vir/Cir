@@ -9,6 +9,7 @@ from akhand_arth.contracts import (
     Stance,
     TaskStatus,
 )
+from akhand_arth.department_orchestrators import DepartmentOrchestratorRegistry
 from akhand_arth.department_registry import DepartmentRegistry
 from akhand_arth.department_router import DepartmentRouter
 from akhand_arth.department_task_store import SqliteDepartmentTaskStore
@@ -91,11 +92,10 @@ def test_router_rejects_catalogued_but_disabled_department():
     disabled_registry = DepartmentRegistry(
         enabled_departments=frozenset({"technical-analysis"})
     )
-    router = DepartmentRouter(
-        {"market-intelligence": orchestrator()}, registry=disabled_registry
-    )
     with pytest.raises(ValueError, match="disabled"):
-        router.dispatch(envelope(), now=NOW)
+        DepartmentRouter(
+            {"market-intelligence": orchestrator()}, registry=disabled_registry
+        )
 
 
 def test_router_rejects_unknown_department():
@@ -194,3 +194,59 @@ def test_router_renews_lease_during_long_running_agent_dispatch(tmp_path):
     assert store.get("task-001")["status"] == "completed"
     assert store.get("task-001")["attempts"] == 1
     store.close()
+
+
+
+def test_orchestrator_registry_reports_implementation_separately_from_intake():
+    implementations = DepartmentOrchestratorRegistry(
+        {"market-intelligence": orchestrator()}, departments=test_registry()
+    )
+    snapshot = implementations.snapshot()
+    assert implementations.department_ids == frozenset({"market-intelligence"})
+    assert snapshot["market-intelligence"] == {
+        "enabled_for_intake": True,
+        "orchestrator_registered": True,
+        "agent_runner_count": 1,
+    }
+    assert snapshot["technical-analysis"] == {
+        "enabled_for_intake": True,
+        "orchestrator_registered": False,
+        "agent_runner_count": 0,
+    }
+
+
+def test_orchestrator_registry_rejects_unknown_department():
+    with pytest.raises(ValueError, match="not registered"):
+        DepartmentOrchestratorRegistry(
+            {"unlisted-team": orchestrator()}, departments=test_registry()
+        )
+
+
+def test_orchestrator_registry_rejects_disabled_department():
+    disabled = DepartmentRegistry(
+        enabled_departments=frozenset({"technical-analysis"})
+    )
+    with pytest.raises(ValueError, match="disabled"):
+        DepartmentOrchestratorRegistry(
+            {"market-intelligence": orchestrator()}, departments=disabled
+        )
+
+
+def test_orchestrator_registry_rejects_empty_or_duplicate_registration():
+    registry = DepartmentOrchestratorRegistry(departments=test_registry())
+    empty = AdvisoryOrchestrator({})
+    with pytest.raises(ValueError, match="no agent runners"):
+        registry.register("market-intelligence", empty)
+    registry.register("market-intelligence", orchestrator())
+    with pytest.raises(ValueError, match="already registered"):
+        registry.register("market-intelligence", orchestrator())
+
+
+def test_router_accepts_validated_orchestrator_registry():
+    implementations = DepartmentOrchestratorRegistry(
+        {"market-intelligence": orchestrator()}, departments=test_registry()
+    )
+    router = DepartmentRouter(implementations)
+    assert router.registered_department_ids == frozenset({"market-intelligence"})
+    result = router.dispatch(envelope(), now=NOW)
+    assert result.department_id == "market-intelligence"
