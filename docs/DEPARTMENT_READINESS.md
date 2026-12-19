@@ -34,7 +34,8 @@ returns all 20 enabled departments. It does not expose task mutation or
 dispatch operations.
 
 The worker now persists a liveness heartbeat in the shared SQLite task database
-while polling and records a stopped state on graceful shutdown. The API reads
+while polling, refreshes liveness during long task dispatches, marks dispatch
+errors as degraded, and records a stopped state on graceful shutdown. The API reads
 that ledger and reports the heartbeat for departments served by registered
 orchestrators. The current repository state does not imply that a production
 worker is deployed or running. Input/output scope verification also remains
