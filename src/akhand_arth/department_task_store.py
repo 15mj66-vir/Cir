@@ -15,6 +15,7 @@ from threading import RLock
 from typing import Any
 
 from .contracts import Contract, DepartmentTaskEnvelope, TaskStatus
+from .department_output_access import PreparedDepartmentOutput
 
 
 def _serialized(method: Callable[..., Any]) -> Callable[..., Any]:
@@ -65,6 +66,20 @@ class SqliteDepartmentTaskStore:
         self._db.execute(
             "CREATE INDEX IF NOT EXISTS idx_department_tasks_ready "
             "ON department_tasks(status, lease_until, created_at)"
+        )
+        self._db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS department_outputs (
+                department_id TEXT NOT NULL,
+                output_scope TEXT NOT NULL,
+                record_id TEXT NOT NULL,
+                principal_id TEXT NOT NULL,
+                credential_id TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (department_id, output_scope, record_id)
+            )
+            """
         )
         self._db.execute(
             """
@@ -253,6 +268,93 @@ class SqliteDepartmentTaskStore:
         if cursor.rowcount != 1:
             raise ValueError("task lease changed before renewal")
         return new_until
+
+    @_serialized
+    def complete_with_output(
+        self,
+        task_id: str,
+        output: PreparedDepartmentOutput,
+        *,
+        lease_token: int,
+        now: datetime | None = None,
+    ) -> None:
+        """Atomically persist an authorized result and complete its live task lease."""
+        if output.record_id != task_id:
+            raise ValueError("department output record ID must match its task ID")
+        current = now or datetime.now(UTC)
+        current_iso = self._iso(current)
+        created_iso = self._iso(output.created_at)
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            row = self._db.execute(
+                """
+                SELECT department_id, status, attempts, lease_until, expires_at
+                FROM department_tasks WHERE task_id = ?
+                """,
+                (task_id,),
+            ).fetchone()
+            if (
+                row is None
+                or row[0] != output.department_id
+                or row[1] != TaskStatus.RUNNING.value
+                or row[2] != lease_token
+                or row[3] is None
+                or row[3] <= current_iso
+                or row[4] <= current_iso
+            ):
+                raise ValueError(
+                    "task lease is stale, expired, or does not own this department output"
+                )
+
+            existing = self._db.execute(
+                """
+                SELECT payload_json FROM department_outputs
+                WHERE department_id = ? AND output_scope = ? AND record_id = ?
+                """,
+                (output.department_id, output.output_scope, output.record_id),
+            ).fetchone()
+            if existing is not None and existing[0] != output.payload_json:
+                raise ValueError("department output ID already exists with different content")
+            if existing is None:
+                self._db.execute(
+                    """
+                    INSERT INTO department_outputs (
+                        department_id, output_scope, record_id, principal_id,
+                        credential_id, payload_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        output.department_id,
+                        output.output_scope,
+                        output.record_id,
+                        output.principal_id,
+                        output.credential_id,
+                        output.payload_json,
+                        created_iso,
+                    ),
+                )
+            cursor = self._db.execute(
+                """
+                UPDATE department_tasks
+                SET status = 'completed', result_json = ?,
+                    lease_until = NULL, last_error = NULL
+                WHERE task_id = ? AND status = 'running'
+                  AND attempts = ? AND lease_until > ? AND expires_at > ?
+                """,
+                (
+                    output.payload_json,
+                    task_id,
+                    lease_token,
+                    current_iso,
+                    current_iso,
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("task lease changed before output commit")
+            self._db.execute("COMMIT")
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
 
     @_serialized
     def complete(
