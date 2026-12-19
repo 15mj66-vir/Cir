@@ -273,3 +273,18 @@ def test_department_task_api_rejects_already_expired_task(client, clock):
 def test_department_task_api_status_returns_404_for_unknown_task(client):
     response = client.get("/v1/departments/tasks/missing")
     assert response.status_code == 404
+
+
+
+def test_department_task_api_concurrent_enqueue_is_idempotent(client, clock):
+    body = department_task(clock)
+    with ThreadPoolExecutor(8) as pool:
+        replies = list(
+            pool.map(
+                lambda _: client.post("/v1/departments/tasks", json=body).json(),
+                range(8),
+            )
+        )
+    assert sum(reply["duplicate"] is False for reply in replies) == 1
+    assert sum(reply["duplicate"] is True for reply in replies) == 7
+    assert client.get("/v1/departments/tasks/research-001").json()["status"] == "queued"
