@@ -107,7 +107,6 @@ def test_router_requires_objective_and_object_context():
         router.dispatch(envelope(payload={"objective": "research", "context": []}), now=NOW)
 
 
-
 def test_router_claims_and_completes_persisted_task(tmp_path):
     store = SqliteDepartmentTaskStore(tmp_path / "tasks.db")
     store.enqueue(envelope())
