@@ -323,7 +323,7 @@ def test_department_task_api_dispatches_only_advisory_findings(client, clock, tm
     )
     assert auth_event["actor"] == "department-worker"
     assert auth_event["detail"]["credential_id"]
-    assert WORKER_CREDENTIALS.issue("department-worker") not in audit_text
+    assert WORKER_AUTH["Authorization"].split(" ", 1)[1] not in audit_text
     repeated = client.post("/v1/departments/tasks", json=body)
     assert repeated.status_code == 200
     assert repeated.json()["duplicate"] is True
