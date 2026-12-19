@@ -104,7 +104,9 @@ class DepartmentRouter:
             if heartbeat is not None:
                 heartbeat.join()
             if heartbeat_errors:
-                raise RuntimeError("department task lease heartbeat failed") from heartbeat_errors[0]
+                raise RuntimeError("department task lease heartbeat failed") from (
+                    heartbeat_errors[0]
+                )
             store.complete(
                 envelope.task_id,
                 result.model_dump(mode="json"),
