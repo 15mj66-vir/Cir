@@ -118,7 +118,6 @@ class SqliteDepartmentTaskStore:
         current_iso = self._iso(current)
         if not 1 <= lease_seconds <= 3600:
             raise ValueError("lease_seconds must be between 1 and 3600")
-        lease_until = self._iso(current + timedelta(seconds=lease_seconds))
         self._db.execute("BEGIN IMMEDIATE")
         try:
             self._db.execute(
@@ -131,7 +130,7 @@ class SqliteDepartmentTaskStore:
             )
             row = self._db.execute(
                 """
-                SELECT task_id, envelope_json, attempts FROM department_tasks
+                SELECT task_id, envelope_json, attempts, expires_at FROM department_tasks
                 WHERE expires_at > ? AND (
                     status = 'queued' OR
                     (status = 'running' AND lease_until <= ?)
@@ -143,8 +142,12 @@ class SqliteDepartmentTaskStore:
             if row is None:
                 self._db.execute("COMMIT")
                 return None
-            task_id, body, attempts = row
+            task_id, body, attempts, expires_at = row
             lease_token = attempts + 1
+            lease_until = min(
+                current + timedelta(seconds=lease_seconds),
+                datetime.fromisoformat(expires_at),
+            ).astimezone(UTC).isoformat()
             self._db.execute(
                 """
                 UPDATE department_tasks
