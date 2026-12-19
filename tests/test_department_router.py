@@ -87,6 +87,12 @@ def test_router_rejects_expired_envelope():
         router.dispatch(envelope(expires_at=NOW), now=NOW)
 
 
+def test_router_rejects_catalogued_but_disabled_department():
+    router = DepartmentRouter({"market-intelligence": orchestrator()})
+    with pytest.raises(ValueError, match="disabled"):
+        router.dispatch(envelope(), now=NOW)
+
+
 def test_router_rejects_unknown_department():
     router = DepartmentRouter({"technical-analysis": orchestrator()}, registry=test_registry())
     with pytest.raises(ValueError, match="not registered"):
