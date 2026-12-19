@@ -143,7 +143,8 @@ class SqliteDepartmentTaskStore:
             if row is None:
                 self._db.execute("COMMIT")
                 return None
-            task_id, body, lease_token = row
+            task_id, body, attempts = row
+            lease_token = attempts + 1
             self._db.execute(
                 """
                 UPDATE department_tasks
