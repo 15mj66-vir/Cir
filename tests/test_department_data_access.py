@@ -15,7 +15,6 @@ NOW = datetime(2026, 12, 20, 9, 15, tzinfo=UTC)
 CREDENTIALS = WorkloadCredentialManager(
     {"test-key": b"t" * 32}, "test-key", clock=lambda: NOW
 )
-TOKEN = CREDENTIALS.issue(PRINCIPAL) if "PRINCIPAL" in globals() else ""
 DEPARTMENT = "order-flow-microstructure"
 PRINCIPAL = f"department-data-{DEPARTMENT}"
 TOKEN = CREDENTIALS.issue(PRINCIPAL)
@@ -90,6 +89,7 @@ def test_missing_verifier_fails_closed():
     event = make_event()
     with pytest.raises(PermissionError, match="could not be verified"):
         adapter().accept(
+            workload_credential=TOKEN,
             principal_id=PRINCIPAL,
             department_id=DEPARTMENT,
             input_scope="market.trade",
@@ -103,6 +103,7 @@ def test_rejects_unverified_or_failed_provider_evidence():
     event = make_event()
     with pytest.raises(PermissionError, match="could not be verified"):
         adapter(AcceptVerifier(False)).accept(
+            workload_credential=TOKEN,
             principal_id=PRINCIPAL,
             department_id=DEPARTMENT,
             input_scope="market.trade",
@@ -122,6 +123,7 @@ def test_rejects_unverified_or_failed_provider_evidence():
 def test_rejects_synthetic_or_unentitled_market_events(event, message):
     with pytest.raises(PermissionError, match=message):
         adapter(AcceptVerifier()).accept(
+            workload_credential=TOKEN,
             principal_id=PRINCIPAL,
             department_id=DEPARTMENT,
             input_scope="market.trade",
@@ -149,6 +151,7 @@ def test_department_cannot_read_an_undeclared_input_scope():
     event = make_event()
     with pytest.raises(PermissionError, match="not declared"):
         adapter(AcceptVerifier()).accept(
+            workload_credential=TOKEN,
             principal_id=PRINCIPAL,
             department_id=DEPARTMENT,
             input_scope="options.chain",
@@ -168,6 +171,7 @@ def test_grant_must_match_source_instrument_and_department():
     ):
         with pytest.raises(PermissionError, match="grant"):
             adapter(AcceptVerifier()).accept(
+                workload_credential=TOKEN,
                 principal_id=PRINCIPAL,
                 department_id=DEPARTMENT,
                 input_scope="market.trade",
@@ -185,6 +189,7 @@ def test_expired_or_not_yet_valid_grants_are_rejected():
     ):
         with pytest.raises(PermissionError, match="not currently valid"):
             adapter(AcceptVerifier()).accept(
+                workload_credential=TOKEN,
                 principal_id=PRINCIPAL,
                 department_id=DEPARTMENT,
                 input_scope="market.trade",
@@ -198,6 +203,7 @@ def test_event_type_must_match_scope_adapter():
     event = make_event()
     with pytest.raises(PermissionError, match="event type"):
         adapter(AcceptVerifier()).accept(
+            workload_credential=TOKEN,
             principal_id=PRINCIPAL,
             department_id=DEPARTMENT,
             input_scope="market.quote",
@@ -218,6 +224,7 @@ def test_unsupported_input_scopes_fail_closed():
             event=event,
             grant=make_grant(
                 event,
+                workload_credential=CREDENTIALS.issue("department-data-technical-analysis"),
                 principal_id="department-data-technical-analysis",
                 department_id="technical-analysis",
                 input_scope="market.bar",
@@ -230,6 +237,7 @@ def test_naive_adapter_clock_is_rejected():
     event = make_event()
     with pytest.raises(ValueError, match="timezone-aware"):
         adapter(AcceptVerifier()).accept(
+            workload_credential=TOKEN,
             principal_id=PRINCIPAL,
             department_id=DEPARTMENT,
             input_scope="market.trade",
