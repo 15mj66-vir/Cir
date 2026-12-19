@@ -32,7 +32,11 @@ class DhanStreamClient(Protocol):
 
 
 class DhanStreamPump:
-    """Quality-gated bridge; the in-memory bus is a prototype, not durable delivery."""
+    """Quality-gated bridge; durability is determined by the injected event publisher.
+
+    Use SqliteEventBus for durable local persistence and replay. InMemoryEventBus
+    remains process-local and loses pending events on process exit.
+    """
 
     def __init__(
         self,
@@ -122,5 +126,8 @@ class DhanStreamPump:
 
 
 def production_data_bus_warning() -> str:
-    """Expose the current delivery limitation as a machine-readable readiness warning."""
-    return "InMemoryEventBus is process-local; durable outbox and replay are not implemented."
+    """Describe the publisher choice required for durable local event delivery."""
+    return (
+        "Durable local delivery requires injecting SqliteEventBus; "
+        "InMemoryEventBus is process-local. SqliteEventBus is not a distributed broker."
+    )
