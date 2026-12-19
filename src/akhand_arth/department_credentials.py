@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from threading import Lock
 
 import base64
 import hashlib
@@ -17,6 +19,7 @@ import hmac
 import json
 import re
 import secrets
+import sqlite3
 
 
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -43,6 +46,52 @@ def _canonical_json(value: dict[str, object]) -> bytes:
     ).encode("utf-8")
 
 
+class SqliteCredentialRevocationStore:
+    """Durable revocation ledger shared by credential verifiers on one host."""
+
+    def __init__(self, path: str | Path) -> None:
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = Lock()
+        self._db = sqlite3.connect(target, timeout=10, check_same_thread=False)
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS revoked_workload_credentials (
+                credential_id TEXT PRIMARY KEY,
+                revoked_at TEXT NOT NULL
+            )
+            """
+        )
+        self._db.commit()
+
+    def is_revoked(self, credential_id: str) -> bool:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT 1 FROM revoked_workload_credentials WHERE credential_id = ?",
+                (credential_id,),
+            ).fetchone()
+            return row is not None
+
+    def revoke(self, credential_id: str, *, now: datetime | None = None) -> None:
+        at = now or datetime.now(UTC)
+        if at.tzinfo is None or at.utcoffset() is None:
+            raise ValueError("revocation timestamp must be timezone-aware")
+        with self._lock:
+            self._db.execute(
+                """
+                INSERT OR IGNORE INTO revoked_workload_credentials (credential_id, revoked_at)
+                VALUES (?, ?)
+                """,
+                (credential_id, at.astimezone(UTC).isoformat()),
+            )
+            self._db.commit()
+
+    def close(self) -> None:
+        with self._lock:
+            self._db.close()
+
+
 @dataclass(frozen=True, slots=True)
 class WorkloadCredential:
     principal_id: str
@@ -66,7 +115,7 @@ class WorkloadCredentialManager:
         active_key_id: str,
         *,
         audience: str = "akhand-arth-department-services",
-        revoked_ids: set[str] | None = None,
+        revoked_ids: set[str] | SqliteCredentialRevocationStore | None = None,
         clock: Callable[[], datetime] | None = None,
         max_lifetime: timedelta = timedelta(minutes=15),
     ) -> None:
@@ -164,7 +213,12 @@ class WorkloadCredentialManager:
                 or expires_at - issued_at > int(self._max_lifetime.total_seconds())
             ):
                 raise ValueError("credential lifetime is invalid")
-            if credential_id in self._revoked_ids:
+            revoked = (
+                self._revoked_ids.is_revoked(credential_id)
+                if isinstance(self._revoked_ids, SqliteCredentialRevocationStore)
+                else credential_id in self._revoked_ids
+            )
+            if revoked:
                 raise ValueError("credential has been revoked")
             return WorkloadCredential(
                 principal_id=principal_id,
@@ -179,7 +233,10 @@ class WorkloadCredentialManager:
     def revoke(self, token: str) -> str:
         """Revoke a valid credential by its unique ID; returns that ID."""
         credential = self.authenticate(token)
-        self._revoked_ids.add(credential.credential_id)
+        if isinstance(self._revoked_ids, SqliteCredentialRevocationStore):
+            self._revoked_ids.revoke(credential.credential_id, now=self._now())
+        else:
+            self._revoked_ids.add(credential.credential_id)
         return credential.credential_id
 
     def rotate(self, key_id: str, secret: bytes, *, make_active: bool = True) -> None:
