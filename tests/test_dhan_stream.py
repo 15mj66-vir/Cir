@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from akhand_arth.dhan_stream import DhanStreamPump
-from akhand_arth.dhan_websocket import DhanWsInstrument, parse_full_packet
+from akhand_arth.dhan_websocket import DhanWebSocketError, DhanWsInstrument, parse_full_packet
 from akhand_arth.event_bus import InMemoryEventBus
 from akhand_arth.market_data import Venue
 
@@ -101,11 +101,11 @@ def test_run_connects_and_closes_after_bounded_message_batch():
     bus = InMemoryEventBus(clock=lambda: NOW)
     pump = DhanStreamPump(client, bus, clock=lambda: NOW)
 
-    results = asyncio.run(pump.run(max_messages=1))
+    count = asyncio.run(pump.run(max_messages=1))
 
     assert client.connected is True
     assert client.closed is True
-    assert len(results) == 1
+    assert count == 1
 
 
 def test_run_closes_client_when_quality_gate_fails():
@@ -115,6 +115,46 @@ def test_run_closes_client_when_quality_gate_fails():
     with pytest.raises(ValueError, match="stale data"):
         asyncio.run(pump.run(max_messages=1))
     assert client.closed is True
+
+
+
+def test_stream_sessions_use_distinct_event_ids_for_reconnects():
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    received = []
+    bus.subscribe("market.depth.snapshot.v1", "consumer", received.append)
+    for _ in range(2):
+        pump = DhanStreamPump(FakeStreamClient(), bus, clock=lambda: NOW)
+        asyncio.run(pump.pump_once())
+    assert len(received) == 2
+    assert received[0].event_id != received[1].event_id
+
+
+def test_run_stops_and_closes_when_a_department_subscriber_fails():
+    client = FakeStreamClient()
+    bus = InMemoryEventBus(clock=lambda: NOW)
+
+    def failing(_):
+        raise RuntimeError("subscriber unavailable")
+
+    bus.subscribe("market.depth.snapshot.v1", "broken", failing)
+    pump = DhanStreamPump(client, bus, clock=lambda: NOW)
+    with pytest.raises(DhanWebSocketError, match="subscribers failed"):
+        asyncio.run(pump.run(max_messages=1))
+    assert client.closed is True
+
+
+def test_run_reports_dispatch_results_without_accumulating_them():
+    client = FakeStreamClient()
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    results = []
+    bus.subscribe("market.depth.snapshot.v1", "consumer", lambda _: None)
+    pump = DhanStreamPump(client, bus, clock=lambda: NOW)
+
+    count = asyncio.run(pump.run(max_messages=1, on_dispatch=results.append))
+
+    assert count == 1
+    assert len(results) == 1
+    assert results[0].failures == ()
 
 
 def test_pump_rejects_non_positive_event_windows():
