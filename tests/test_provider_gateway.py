@@ -1,7 +1,9 @@
 import asyncio
 
 import pytest
+from decimal import Decimal
 
+from akhand_arth.usage_budget import ModelPrice, UsageBudget
 from akhand_arth.provider_gateway import (
     ModelResult,
     ModelTask,
@@ -119,3 +121,30 @@ def test_parallel_dispatch_rejects_duplicate_providers():
 def test_gateway_concurrency_limit_is_bounded():
     with pytest.raises(ValueError, match=r"\[1, 32\]"):
         ProviderGateway(max_concurrency=33)
+
+
+def test_dispatch_enforces_and_settles_usage_budget():
+    ledger = UsageBudget(
+        prices={(ProviderName.OPENAI, "test-model"): ModelPrice(Decimal("1"), Decimal("2"))},
+        daily_total_cap_usd=Decimal("1"),
+    )
+    gateway = ProviderGateway(usage_budget=ledger)
+    gateway.register(FakeAdapter())
+    result = asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
+    assert result.usage_cost_usd is not None
+    assert result.budget_exceeded is False
+    assert ledger.outstanding_reservations() == 0
+    assert ledger.daily_spend() > 0
+
+
+def test_dispatch_fails_before_provider_call_when_budget_is_too_low():
+    ledger = UsageBudget(
+        prices={(ProviderName.OPENAI, "test-model"): ModelPrice(Decimal("1"), Decimal("2"))},
+        daily_total_cap_usd=Decimal("0.000001"),
+    )
+    gateway = ProviderGateway(usage_budget=ledger)
+    adapter = FakeAdapter()
+    gateway.register(adapter)
+    with pytest.raises(ProviderError, match="budget"):
+        asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
+    assert ledger.outstanding_reservations() == 0
