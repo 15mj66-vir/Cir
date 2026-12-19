@@ -64,9 +64,14 @@ def _spec(
 
 
 _DEFAULT_SPECS = (
-    _spec("core-research", "Central Super Brain", "owner.central-super-brain",
-          ("task.envelope", "department.finding", "system.health"),
-          ("task.route", "cross-review.advisory"), ("audit-self-correction", "security-governance")),
+    _spec(
+        "core-research",
+        "Central Super Brain",
+        "owner.central-super-brain",
+        ("task.envelope", "department.finding", "system.health"),
+        ("task.route", "cross-review.advisory"),
+        ("audit-self-correction", "security-governance"),
+    ),
     _spec("market-intelligence", "Market Intelligence", "owner.market-intelligence",
           ("market.event", "market.breadth", "instrument.universe"),
           ("market.regime", "market.context"), ("data-engineering",)),
