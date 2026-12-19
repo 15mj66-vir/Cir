@@ -59,7 +59,7 @@ def _spec(
         output_scopes=outputs,
         dependencies=dependencies,
         permissions=_BASE_TASK_PERMISSIONS,
-        enabled=department_id == "core-research",
+        enabled=True,
     )
 
 
@@ -146,6 +146,32 @@ class DepartmentRegistry:
             raise ValueError("department IDs must be unique")
         if len(by_id) != 20:
             raise ValueError("the department catalogue must contain exactly 20 departments")
+        for spec in specs:
+            unknown_dependencies = set(spec.dependencies) - by_id.keys()
+            if unknown_dependencies:
+                raise ValueError(
+                    f"department {spec.department_id} has unknown dependencies: "
+                    f"{sorted(unknown_dependencies)}"
+                )
+            if spec.department_id in spec.dependencies:
+                raise ValueError(f"department {spec.department_id} cannot depend on itself")
+
+        visiting: set[str] = set()
+        visited: set[str] = set()
+
+        def visit(department_id: str) -> None:
+            if department_id in visiting:
+                raise ValueError("department dependency graph contains a cycle")
+            if department_id in visited:
+                return
+            visiting.add(department_id)
+            for dependency in by_id[department_id].dependencies:
+                visit(dependency)
+            visiting.remove(department_id)
+            visited.add(department_id)
+
+        for department_id in by_id:
+            visit(department_id)
         enabled = (
             enabled_departments
             if enabled_departments is not None
@@ -167,6 +193,15 @@ class DepartmentRegistry:
 
     def get(self, department_id: str) -> DepartmentSpec | None:
         return self._specs.get(department_id)
+
+    def require_enabled(self, department_id: str) -> DepartmentSpec:
+        """Return an enabled department without implying an operational service."""
+        spec = self.get(department_id)
+        if spec is None:
+            raise ValueError(f"department is not registered: {department_id}")
+        if department_id not in self._enabled:
+            raise ValueError(f"department is disabled: {department_id}")
+        return spec
 
     def require_access(self, department_id: str, permission: str) -> DepartmentSpec:
         spec = self.get(department_id)

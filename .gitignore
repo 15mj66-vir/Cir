@@ -12,3 +12,7 @@ __pycache__/
 data/
 *.db
 *.jsonl
+
+# Local validation signing material
+.akhand-validation-private-key.hex
+.akhand-validation-public-key.hex

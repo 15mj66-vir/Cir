@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from pydantic import Field
 
@@ -24,6 +25,9 @@ from .data_quality import QualityReport
 from .instruments import InstrumentMaster
 from .risk import evaluate_risk
 from .store import SqliteStore
+
+if TYPE_CHECKING:
+    from .paper_reconciliation import PaperReconciliationAdapter
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -79,6 +83,7 @@ class PaperBroker:
         max_approval_age: timedelta = timedelta(minutes=5),
         store: SqliteStore | None = None,
         instruments: InstrumentMaster | None = None,
+        reconciliation_adapter: PaperReconciliationAdapter | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -88,9 +93,15 @@ class PaperBroker:
         self._day = self._today()
         self._killed = False
         self._store, self._instruments = store, instruments
+        self._reconciliation_adapter = reconciliation_adapter
+        self._reconciliation_fault = False
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
+            # Repair the paper-state -> reconciliation-ledger crash window on startup.
+            # A mismatch is fail-closed; never silently overwrite ledger evidence.
+            for restored_order in self.orders.values():
+                self._observe_order(restored_order)
 
     # --- storage ----------------------------------------------------------
     def _save(self) -> None:
@@ -117,6 +128,22 @@ class PaperBroker:
         self._killed = saved["killed"]
         self._day = date.fromisoformat(saved["day"])
         self.realised_today = saved["realised_today"]
+
+    def _observe_order(self, order: Order) -> None:
+        """Mirror a paper-only order snapshot when the adapter is configured."""
+        if self._reconciliation_adapter is not None and not self._reconciliation_fault:
+            try:
+                result = self._reconciliation_adapter.observe(order)
+                if not result.accepted and result.requires_kill_switch:
+                    reason = result.reason or "paper reconciliation conflict"
+                    self._reconciliation_fault = True
+                    self.kill("system", reason)
+                    raise GateError(reason)
+            except ValueError as exc:
+                # Identity/quantity mismatches are just as serious as contradictory events.
+                self._reconciliation_fault = True
+                self.kill("system", "paper reconciliation identity mismatch")
+                raise GateError("paper reconciliation identity mismatch") from exc
 
     # --- controls ---------------------------------------------------------
     @property
@@ -221,6 +248,7 @@ class PaperBroker:
         )
         self.orders[order.key] = order
         self._save()
+        self._observe_order(order)
         return order
 
     def on_quote(self, instrument: str, bid: float, ask: float, available: float) -> None:
@@ -261,6 +289,7 @@ class PaperBroker:
             stop = old.stop if old else p.stop_price
             self.positions[order.key] = Position(p, order.filled, order.average, stop)
             self._save()
+            self._observe_order(order)
             self.audit.record("fill", order.key, price=price, units=size, state=order.state)
 
     def cancel(self, key: str, actor: str) -> None:
@@ -268,6 +297,7 @@ class PaperBroker:
         if order.state in WORKING:
             order.state = OrderState.CANCELLED
             self._save()
+            self._observe_order(order)
             self.audit.record("cancelled", key, actor, filled=order.filled)
 
     # --- exit -------------------------------------------------------------

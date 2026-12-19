@@ -261,3 +261,69 @@ def test_renew_lease_rejects_expired_lease_and_invalid_duration(tmp_path):
             now=NOW + timedelta(seconds=3),
         )
     store.close()
+
+
+
+def test_claim_next_can_be_scoped_to_operational_department_ids(tmp_path):
+    store = SqliteDepartmentTaskStore(tmp_path / "scoped.db")
+    try:
+        core = make_envelope(task_id="core", department_id="core-research")
+        options = make_envelope(task_id="options", department_id="options-intelligence")
+        store.enqueue(options)
+        store.enqueue(core)
+        lease = store.claim_next(now=NOW, department_ids=frozenset({"core-research"}))
+        assert lease is not None
+        assert lease.envelope.task_id == "core"
+        assert store.get("options")["status"] == "queued"
+        assert store.claim_next(now=NOW, department_ids=frozenset()) is None
+    finally:
+        store.close()
+
+def test_worker_heartbeat_is_persisted_and_updated(tmp_path):
+    store = make_store(tmp_path)
+    departments = frozenset({"core-research"})
+    store.record_worker_heartbeat(
+        "worker-a", departments, status="running", now=NOW
+    )
+    first = store.get_worker_heartbeats()
+    assert first == [{
+        "worker_id": "worker-a",
+        "department_ids": ["core-research"],
+        "status": "running",
+        "last_heartbeat_at": NOW.isoformat(),
+        "last_error": None,
+    }]
+
+    later = NOW + timedelta(seconds=10)
+    store.record_worker_heartbeat(
+        "worker-a", departments, status="stopped", now=later, last_error="shutdown"
+    )
+    updated = store.get_worker_heartbeats()
+    assert len(updated) == 1
+    assert updated[0]["status"] == "stopped"
+    assert updated[0]["last_heartbeat_at"] == later.isoformat()
+    assert updated[0]["last_error"] == "shutdown"
+    store.close()
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"worker_id": ""},
+        {"department_ids": frozenset()},
+        {"status": "unknown"},
+        {"now": datetime(2026, 12, 20, 10, 0)},
+    ],
+)
+def test_worker_heartbeat_rejects_invalid_values(tmp_path, kwargs):
+    store = make_store(tmp_path)
+    values = {
+        "worker_id": "worker-a",
+        "department_ids": frozenset({"core-research"}),
+        "now": NOW,
+    }
+    values.update(kwargs)
+    with pytest.raises(ValueError):
+        store.record_worker_heartbeat(**values)
+    store.close()
+

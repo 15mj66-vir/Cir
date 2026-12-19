@@ -4,17 +4,24 @@ This API exposes the bounded, advisory-only department task workflow over the ex
 
 ## Enabled department
 
-All 20 departments are defined in `department_registry.py`, with a stable ID, accountable owner, input/output data scopes, dependencies and capability permissions. Only `core-research` (the Central Super Brain research gateway) is enabled in this build. It runs the existing deterministic initial specialist cohort (market intelligence, microstructure and risk review). The other 19 departments remain disabled; 500 catalogue roles are not 500 running workers.
+All 20 departments are defined in `department_registry.py`, with a stable ID, accountable owner, input/output data scopes, dependencies and capability permissions. All 20 departments are enabled in the master registry for task intake and build coordination. Five orchestrators are registered in the API (`core-research`, `market-intelligence`, `technical-analysis`, `fundamental-analysis` and `quantitative-research`); however, the queue worker identity is deliberately restricted to `core-research`. Registration is not the same as an independently deployed, continuously running specialist service. The 500 catalogue roles are not 500 running workers.
 
 ## Authentication
 
-All endpoints require the same server-side bearer token used by the paper API:
+The paper API and ordinary research/task endpoints use the application bearer token:
 
 ```http
 Authorization: Bearer <AKHAND_API_TOKEN>
 ```
 
-Keep the token in server-side secrets. Do not put it in browser/mobile client code or commit it.
+The privileged `POST /v1/departments/dispatch-next` endpoint is different: it does **not** accept the application token. It requires a short-lived signed workload credential whose principal is exactly `department-worker`. Configure the verifier on the API host with:
+
+- `AKHAND_DEPARTMENT_WORKER_KEY_ID`: active key identifier.
+- `AKHAND_DEPARTMENT_WORKER_KEY_HEX`: at least 32 random secret bytes encoded as hex.
+
+The worker caller sends its externally issued credential as a Bearer token to the dispatch endpoint. Issue it with the matching `WorkloadCredentialManager` key and principal ID `department-worker`; do not put the signing key in the caller or mobile app. The credential expires after five minutes by default. Rotate by deploying a new key ID and matching verifier/issuer configuration, then retire the old key after outstanding credentials expire. Revocations are persisted in `department_worker_revocations.db`. Authentication success/denial events are written to the existing hash-chained `audit.jsonl` log with principal, credential ID (when verified), key ID and denial reason; raw credentials and signing keys are never logged.
+
+If the worker verifier key is not configured, dispatch fails closed with HTTP 503. Missing/invalid/expired/revoked credentials return HTTP 401; a valid credential for another principal returns HTTP 403. Keep all keys and credentials in server-side secret storage; never commit them. HMAC is a shared-secret deployment mechanism, not a replacement for managed KMS custody or mTLS in production.
 
 ## Submit a task
 
@@ -78,7 +85,7 @@ Both fields are optional and bounded by server-side validation. This is a synchr
 ## Safety and operating limits
 
 - Task submission and dispatch are authenticated.
-- Only `core-research` is enabled; no arbitrary department routing. The router and API enforce registry permissions and fail closed for disabled departments.
+- All 20 departments are enabled for task intake, but queue dispatch is least-privilege and currently limited to `core-research`. Tasks outside the worker's assigned departments remain queued. The router and API enforce registry permissions and fail closed for unauthorized departments.
 - Department capability manifests cannot grant live broker order placement/modification/cancellation, live execution, trade approval, risk override or kill-switch disable permissions.
 - Agent findings are advisory only. This endpoint cannot create proposals, approve trades, place broker orders or bypass the paper risk gate.
 - SQLite persists tasks in `department_tasks.db` beside the existing paper database; access is serialized across FastAPI worker threads.
@@ -112,4 +119,22 @@ The 20 stable department IDs are:
 19. `audit-self-correction`
 20. `security-governance`
 
-Every manifest includes an accountable owner identifier, declared input scopes, declared output scopes, dependencies and a bounded capability set. At this milestone, input/output scopes are registry metadata for review and future adapter enforcement; they are not yet bound to authenticated data-provider principals. Default task capabilities are submit/read/dispatch/advisory-finding only. The default registry enables only `core-research`; tests may construct an isolated registry to exercise another department without changing production defaults. Explicitly forbidden capabilities include live broker order actions, live execution, trade approval, risk override and disabling the kill switch. Registry membership is not deployment or operational readiness.
+Every manifest includes an accountable owner identifier, declared input scopes, declared output scopes, dependencies and a bounded capability set. At this milestone, input/output scopes are registry metadata for review and future adapter enforcement; they are not yet bound to authenticated data-provider principals. Default task capabilities are submit/read/dispatch/advisory-finding only. All 20 departments are enabled in the default registry for task intake/build coordination; tests may construct isolated registries to exercise other permission combinations. Explicitly forbidden capabilities include live broker order actions, live execution, trade approval, risk override and disabling the kill switch. Registry membership is not deployment or operational readiness.
+
+
+## Workload identity and access-control milestone
+
+The API now calls a separate authorization policy for three internal workload identities:
+
+- `department-api`: submit and read tasks across the enabled department catalogue.
+- `department-worker`: dispatch tasks for `core-research` only.
+- `department-auditor`: read task status across the enabled department catalogue.
+
+The policy checks principal activity, department assignment, registry enabled state and exact scope. A principal cannot gain access merely because a department is present in the catalogue. Forbidden live broker, trade approval, risk override and kill-switch bypass scopes are rejected at principal-manifest construction.
+
+**Authentication boundary:** the dispatch endpoint now verifies a separate short-lived signed credential and binds it to `department-worker`; the application bearer token is not accepted there. Other API routes still use the application bearer token. This is service-to-service HMAC authentication only: it is not yet a verified Floot workload identity or authenticated human identity, and production KMS/mTLS key custody plus per-principal audit events remain outstanding.
+
+
+## Department enablement policy
+
+All 20 departments are enabled in the master registry for task intake, status visibility and build-workstream coordination. This does **not** mean all 20 execution services are implemented or running. The API workload identity can submit/read tasks across the enabled catalogue. Five orchestrators are registered, but the authenticated queue worker is restricted to `core-research` by its principal assignment. Tasks for other departments remain queued until a separately authorized worker identity and validated specialist service are provisioned. No department receives live broker execution authority.

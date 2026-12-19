@@ -24,7 +24,7 @@ jobs:
           cache: pip
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[dev]"
-      - run: ruff check src tests
+      - run: ruff check src tests scripts
       - run: pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90
 
   crewai:
@@ -37,3 +37,30 @@ jobs:
           cache: pip
       - run: python -m pip install -e ".[dev,agents]"
       - run: pytest tests/test_crewai_adapter.py -rs
+
+  validation-evidence:
+    # Never sign PR code: only a protected push to main after every test job succeeds.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, crewai]
+    environment: validation-signing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e .
+      - name: Issue signed core-research validation evidence
+        env:
+          AKHAND_VALIDATION_PRIVATE_KEY_HEX: ${{ secrets.AKHAND_VALIDATION_PRIVATE_KEY_HEX }}
+          AKHAND_VALIDATION_KEY_ID: ${{ vars.AKHAND_VALIDATION_KEY_ID }}
+          GITHUB_SHA: ${{ github.sha }}
+          AKHAND_VALIDATION_OUTPUT_PATH: validation-evidence.json
+        run: python scripts/issue_department_validation_evidence.py
+      - name: Upload signed validation evidence
+        if: hashFiles('validation-evidence.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: department-validation-evidence-${{ github.sha }}
+          path: validation-evidence.json
+          retention-days: 1

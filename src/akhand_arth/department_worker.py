@@ -12,6 +12,7 @@ from typing import NoReturn
 
 from .agents import initial_cohort
 from .department_router import DepartmentRouter
+from .department_runtime import CORE_RESEARCH_OUTPUT_SCOPE, load_department_output_runtime
 from .department_task_store import SqliteDepartmentTaskStore
 from .orchestration import AdvisoryOrchestrator
 
@@ -29,6 +30,7 @@ class DepartmentTaskWorker:
         poll_seconds: float = 1.0,
         lease_seconds: int = 30,
         max_attempts: int = 3,
+        worker_id: str = "department-worker",
     ) -> None:
         if not 0.05 <= poll_seconds <= 60:
             raise ValueError("poll_seconds must be between 0.05 and 60")
@@ -40,6 +42,9 @@ class DepartmentTaskWorker:
         self.router = router
         self.poll_seconds = poll_seconds
         self.lease_seconds = lease_seconds
+        if not worker_id.strip():
+            raise ValueError("worker_id must be non-empty")
+        self.worker_id = worker_id
         self.max_attempts = max_attempts
         self.completed = 0
         self.failed = 0
@@ -49,14 +54,31 @@ class DepartmentTaskWorker:
     def run_once(self) -> bool:
         """Attempt one queue item; return False only when the queue is idle."""
         try:
+            self.store.record_worker_heartbeat(
+                self.worker_id,
+                self.router.registered_department_ids,
+                status="running",
+                now=self.router.current_time(),
+            )
             result = self.router.dispatch_next(
                 self.store,
                 lease_seconds=self.lease_seconds,
                 max_attempts=self.max_attempts,
+                worker_id=self.worker_id,
             )
         except Exception as exc:
             self.failed += 1
             self.last_error = f"{type(exc).__name__}: {exc}"
+            try:
+                self.store.record_worker_heartbeat(
+                    self.worker_id,
+                    self.router.registered_department_ids,
+                    status="degraded",
+                    last_error=self.last_error,
+                    now=self.router.current_time(),
+                )
+            except Exception:
+                logger.exception("Could not persist degraded worker heartbeat")
             logger.exception("Department task attempt failed")
             return True
 
@@ -87,6 +109,16 @@ class DepartmentTaskWorker:
             self.run_once()
             if stopping.wait(self.poll_seconds):
                 break
+        try:
+            self.store.record_worker_heartbeat(
+                self.worker_id,
+                self.router.registered_department_ids,
+                status="stopped",
+                now=self.router.current_time(),
+                last_error=self.last_error,
+            )
+        except Exception:
+            logger.exception("Could not persist worker shutdown heartbeat")
         logger.info(
             "Department worker stopped: completed=%s failed=%s idle_polls=%s",
             self.completed,
@@ -116,8 +148,12 @@ def main() -> NoReturn:
     max_attempts = _positive_int_env("AKHAND_WORKER_MAX_ATTEMPTS", 3, 20)
 
     store = SqliteDepartmentTaskStore(os.path.join(folder, "department_tasks.db"))
+    output_adapter, output_credential = load_department_output_runtime(folder)
     router = DepartmentRouter(
-        {"core-research": AdvisoryOrchestrator(initial_cohort())}
+        {"core-research": AdvisoryOrchestrator(initial_cohort())},
+        output_adapter=output_adapter,
+        output_credential=output_credential,
+        output_scopes={"core-research": CORE_RESEARCH_OUTPUT_SCOPE},
     )
     stop_event = Event()
 

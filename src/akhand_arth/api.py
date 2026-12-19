@@ -21,6 +21,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field
 
 from .agents import initial_cohort
+from .broker_reconciliation import BrokerOrderEvent, BrokerOrderRecord
+from .broker_reconciliation_store import SqliteBrokerReconciliationStore
 from .audit import AuditLog
 from .contracts import (
     ApprovalDecision,
@@ -35,20 +37,42 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
+from .department_credentials import (
+    SqliteCredentialRevocationStore,
+    WorkloadCredentialManager,
+)
+from .department_identity import default_department_access_controller
+from .department_orchestrators import DepartmentOrchestratorRegistry
+from .department_readiness import (
+    DepartmentReadinessEvidence,
+    build_department_readiness_report,
+)
 from .department_registry import (
     DEFAULT_DEPARTMENT_REGISTRY,
+    TASK_DISPATCH,
     TASK_READ,
     TASK_SUBMIT,
 )
 from .department_router import DepartmentRouter
+from .department_runtime import CORE_RESEARCH_OUTPUT_SCOPE, load_department_output_runtime
+from .department_specialists import research_department_runners
 from .department_task_store import SqliteDepartmentTaskStore
+from .department_validation import load_verified_department_results
+from .fundamental_analysis_domain import FundamentalAnalysisRequest, assess_fundamentals
 from .instruments import InstrumentMaster
+from .live_readiness import LiveReadinessEvidence, evaluate_live_readiness
 from .market_data import QuoteEvent
+from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
+from .order_preview import OrderPreviewRequest, build_order_preview
+from .order_preview_store import PreviewLedgerError, SqliteOrderPreviewStore
 from .orchestration import AdvisoryOrchestrator
-from .paper import GateError, PaperBroker, PortfolioLimits
+from .paper import GateError, IST, PaperBroker, PortfolioLimits
+from .paper_reconciliation import PaperReconciliationAdapter
+from .quant_research_domain import QuantResearchRequest, assess_quant_research
 from .risk import evaluate_risk
 from .store import SqliteStore
+from .technical_analysis_domain import TechnicalAnalysisRequest, assess_technical
 
 Positive = Annotated[float, Field(gt=0)]
 
@@ -92,6 +116,12 @@ class DecisionIn(Contract):
     decision: ApprovalDecision
 
 
+class PreviewApprovalIn(Contract):
+    preview_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    decision: ApprovalDecision
+
+
+
 class QuoteIn(Contract):
     quote: QuoteEvent
 
@@ -125,17 +155,40 @@ def create_app(
     data_dir: str | Path,
     instruments: InstrumentMaster | None = None,
     clock: Callable[[], datetime] = utc_now,
+    department_output_adapter: Any | None = None,
+    department_output_credential: str | None = None,
+    department_workload_credentials: WorkloadCredentialManager | None = None,
 ) -> FastAPI:
     if len(token) < 32:
         raise ValueError("the API token must have at least 32 characters")
     folder = Path(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
     task_store = SqliteDepartmentTaskStore(folder / "department_tasks.db")
+    department_access = default_department_access_controller(DEFAULT_DEPARTMENT_REGISTRY)
+    department_implementations = DepartmentOrchestratorRegistry(
+        {
+            "core-research": AdvisoryOrchestrator(initial_cohort()),
+            **{
+                department_id: AdvisoryOrchestrator({department_id: runner})
+                for department_id, runner in research_department_runners().items()
+            },
+        },
+        departments=DEFAULT_DEPARTMENT_REGISTRY,
+    )
     department_router = DepartmentRouter(
-        {"core-research": AdvisoryOrchestrator(initial_cohort())},
+        department_implementations,
         clock=clock,
         registry=DEFAULT_DEPARTMENT_REGISTRY,
+        output_adapter=department_output_adapter,
+        output_credential=department_output_credential,
+        output_scopes=(
+            {"core-research": CORE_RESEARCH_OUTPUT_SCOPE}
+            if department_output_adapter is not None
+            else None
+        ),
     )
+    reconciliation_store = SqliteBrokerReconciliationStore(folder / "broker_reconciliation.db")
+    paper_reconciliation_adapter = PaperReconciliationAdapter(reconciliation_store, clock)
     broker = PaperBroker(
         settings.capital,
         settings.costs,
@@ -144,9 +197,11 @@ def create_app(
         clock,
         store=SqliteStore(folder / "paper.db"),
         instruments=instruments,
+        reconciliation_adapter=paper_reconciliation_adapter,
     )
     lock = Lock()  # FastAPI runs these handlers in threads; the broker is single-threaded
     proposals: dict[str, TradeProposal] = {}
+    preview_ledger = SqliteOrderPreviewStore(folder / "order_previews.db")
     quotes: dict[str, QuoteEvent] = {}
     age = timedelta(seconds=settings.quote_max_age_seconds)
 
@@ -171,14 +226,94 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok", "mode": "paper"}
 
+    @app.get("/v1/departments/implementations", dependencies=secure)
+    def department_implementations_status() -> dict[str, Any]:
+        """Expose concrete registrations without implying readiness or deployment."""
+        for spec in DEFAULT_DEPARTMENT_REGISTRY.departments:
+            try:
+                department_access.authorize(
+                    "department-auditor", spec.department_id, TASK_READ
+                )
+            except PermissionError as exc:
+                raise HTTPException(403, str(exc)) from exc
+        snapshot = department_implementations.snapshot()
+        registered = sum(
+            1 for item in snapshot.values() if item["orchestrator_registered"]
+        )
+        return {
+            "catalogue_count": len(snapshot),
+            "orchestrator_registered_count": registered,
+            "pending_implementation_count": len(snapshot) - registered,
+            "operational_readiness_asserted": False,
+            "departments": snapshot,
+        }
+
+    @app.get("/v1/departments/readiness", dependencies=secure)
+    def department_readiness() -> Any:
+        # This is a conservative snapshot: worker liveness comes from the
+        # shared SQLite heartbeat ledger; provider data scopes remain unverified.
+        for spec in DEFAULT_DEPARTMENT_REGISTRY.departments:
+            try:
+                department_access.authorize(
+                    "department-auditor", spec.department_id, TASK_READ
+                )
+            except PermissionError as exc:
+                raise HTTPException(403, str(exc)) from exc
+
+        verified_tests = load_verified_department_results(
+            os.environ.get("AKHAND_DEPARTMENT_VALIDATION_EVIDENCE_PATH"),
+            key_id=os.environ.get("AKHAND_DEPARTMENT_VALIDATION_KEY_ID"),
+            public_key_hex=os.environ.get("AKHAND_DEPARTMENT_VALIDATION_PUBLIC_KEY_HEX"),
+            expected_revision=os.environ.get("AKHAND_IMPLEMENTATION_REVISION"),
+            now=clock(),
+            allowed_departments={
+                spec.department_id for spec in DEFAULT_DEPARTMENT_REGISTRY.departments
+            },
+        )
+        evidence: dict[str, DepartmentReadinessEvidence] = {}
+        for department_id in department_router.registered_department_ids:
+            heartbeat = next(
+                (
+                    item
+                    for item in task_store.get_worker_heartbeats()
+                    if department_id in item["department_ids"]
+                ),
+                None,
+            )
+            runtime_health = "unknown"
+            heartbeat_at = None
+            if heartbeat is not None:
+                runtime_health = {
+                    "running": "healthy",
+                    "stopped": "unavailable",
+                    "degraded": "degraded",
+                }[heartbeat["status"]]
+                heartbeat_at = datetime.fromisoformat(heartbeat["last_heartbeat_at"])
+            evidence[department_id] = DepartmentReadinessEvidence(
+                implementation_state="implemented",
+                orchestrator_registered=True,
+                # A department passes this gate only with a valid signed artifact
+                # bound to the exact deployed source revision.
+                tests_passed=department_id in verified_tests,
+                runtime_health=runtime_health,
+                last_heartbeat_at=heartbeat_at,
+            )
+        return build_department_readiness_report(
+            DEFAULT_DEPARTMENT_REGISTRY,
+            evidence,
+            now=clock(),
+        )
+
     @app.post("/v1/departments/tasks", dependencies=secure)
     def enqueue_department_task(body: DepartmentTaskEnvelope) -> dict[str, Any]:
         if body.expires_at <= clock():
             raise HTTPException(422, "department task is already expired")
+        if DEFAULT_DEPARTMENT_REGISTRY.get(body.department_id) is None:
+            raise HTTPException(422, "department is not registered")
         try:
-            DEFAULT_DEPARTMENT_REGISTRY.require_access(body.department_id, TASK_SUBMIT)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
+            department_access.authorize("department-api", body.department_id, TASK_SUBMIT)
+        except PermissionError as exc:
+            raise HTTPException(403, str(exc)) from exc
         try:
             created = task_store.enqueue(body)
         except ValueError as exc:
@@ -198,21 +333,98 @@ def create_app(
         if result is None:
             raise HTTPException(404, "department task not found")
         try:
-            DEFAULT_DEPARTMENT_REGISTRY.require_access(result["department_id"], TASK_READ)
-        except ValueError as exc:
+            department_access.authorize("department-api", result["department_id"], TASK_READ)
+        except PermissionError as exc:
             raise HTTPException(403, str(exc)) from exc
         return result
 
-    @app.post("/v1/departments/dispatch-next", dependencies=secure)
-    def dispatch_department_task(body: DepartmentDispatchIn) -> dict[str, Any]:
+    @app.post("/v1/departments/dispatch-next")
+    def dispatch_department_task(
+        body: DepartmentDispatchIn,
+        sent: Annotated[
+            HTTPAuthorizationCredentials | None,
+            Depends(HTTPBearer(auto_error=False)),
+        ],
+    ) -> dict[str, Any]:
+        # Dispatch has its own cryptographic workload credential. The general
+        # application bearer token is deliberately not accepted on this route.
+        if department_workload_credentials is None:
+            broker.audit.record(
+                "workload_auth_denied", "department-dispatch",
+                actor="system", reason="credentials_not_configured",
+            )
+            raise HTTPException(503, "department worker credentials are not configured")
+        if sent is None:
+            broker.audit.record(
+                "workload_auth_denied", "department-dispatch",
+                actor="system", reason="credential_missing",
+            )
+            raise HTTPException(401, "missing department worker credential")
+        try:
+            identity = department_workload_credentials.authenticate(sent.credentials)
+        except PermissionError as exc:
+            # Never write the supplied bearer token or key material to the audit log.
+            broker.audit.record(
+                "workload_auth_denied", "department-dispatch",
+                actor="system", reason="credential_invalid_or_revoked",
+            )
+            raise HTTPException(401, "invalid department worker credential") from exc
+        if identity.principal_id != "department-worker":
+            broker.audit.record(
+                "workload_auth_denied", "department-dispatch",
+                actor=identity.principal_id, credential_id=identity.credential_id,
+                reason="wrong_principal",
+            )
+            raise HTTPException(403, "credential is not assigned to department-worker")
+        broker.audit.record(
+            "workload_auth_success", "department-dispatch",
+            actor=identity.principal_id, credential_id=identity.credential_id,
+            key_id=identity.key_id,
+        )
+        try:
+            worker = department_access.authorize(
+                identity.principal_id, "core-research", TASK_DISPATCH
+            )
+        except PermissionError as exc:
+            raise HTTPException(403, str(exc)) from exc
         result = department_router.dispatch_next(
             task_store,
             lease_seconds=body.lease_seconds,
             max_attempts=body.max_attempts,
+            allowed_department_ids=worker.department_ids,
         )
         if result is None:
             return {"state": "idle"}
         return {"state": "completed", "dispatch": result}
+
+    @app.post("/v1/market-intelligence/assess", dependencies=secure)
+    def market_intelligence_assess(body: MarketIntelligenceRequest) -> Any:
+        """Return a deterministic, research-only market assessment."""
+        try:
+            return assess_market(body, now=clock()).model_dump(mode="json")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+
+    @app.post("/v1/technical-analysis/assess", dependencies=secure)
+    def technical_analysis_assess(body: TechnicalAnalysisRequest) -> Any:
+        """Return deterministic completed-bar technical features, not trade advice."""
+        try:
+            return assess_technical(body, now=clock()).model_dump(mode="json")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+
+    @app.post("/v1/fundamental-analysis/assess", dependencies=secure)
+    def fundamental_analysis_assess(body: FundamentalAnalysisRequest) -> Any:
+        """Return statement-derived fundamental metrics; no fair value or trade action."""
+        return assess_fundamentals(body).model_dump(mode="json")
+
+
+    @app.post("/v1/quantitative-research/assess", dependencies=secure)
+    def quantitative_research_assess(body: QuantResearchRequest) -> Any:
+        """Return price-series statistics, not a strategy or trade recommendation."""
+        return assess_quant_research(body).model_dump(mode="json")
 
     @app.post("/v1/risk", dependencies=secure)
     def risk(body: RiskRequest) -> RiskDecision:
@@ -328,6 +540,168 @@ def create_app(
             broker.resume(settings.owner)
         return {"killed": False}
 
+    @app.post("/v1/order-preview", dependencies=secure)
+    def order_preview(body: OrderPreviewRequest) -> Any:
+        """Build a short-lived, risk-bounded preview; never submits an order."""
+        report = quality(body.instrument)
+        if not report.eligible:
+            raise HTTPException(409, "; ".join(report.reasons))
+        if instruments is not None:
+            problems = instruments.problems(
+                body.instrument,
+                body.lot_size,
+                [body.entry_price, body.stop_price],
+                clock().astimezone(IST).date(),
+            )
+            if problems:
+                raise HTTPException(409, "; ".join(problems))
+        risk_request = RiskRequest(
+            capital=settings.capital,
+            entry_price=body.entry_price,
+            stop_price=body.stop_price,
+            side=body.side,
+            quantity_multiplier=body.lot_size,
+            estimated_round_trip_cost=settings.costs.fixed_round_trip,
+            estimated_cost_per_unit=settings.costs.planned_per_unit(
+                body.entry_price, body.stop_price
+            ),
+        )
+        preview, decision = build_order_preview(
+            body,
+            risk_request,
+            cost_schedule_source=settings.costs.source,
+            cost_schedule_as_of=settings.costs.as_of.isoformat(),
+            data_quality_verified=report.eligible,
+            now=clock(),
+        )
+        if preview is None:
+            raise HTTPException(
+                409,
+                {"reason": "order preview denied", "risk_reasons": decision.reasons},
+            )
+        try:
+            preview_ledger.save_preview(preview)
+        except PreviewLedgerError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        broker.audit.record(
+            "order_preview_created",
+            body.preview_id,
+            settings.owner,
+            preview_hash=preview.preview_hash,
+            instrument=body.instrument,
+            mode="preview_only",
+            executable=False,
+        )
+        return preview.model_dump(mode="json")
+
+    @app.post("/v1/order-preview/{preview_id}/approval", dependencies=secure)
+    def approve_order_preview(preview_id: str, body: PreviewApprovalIn) -> dict[str, Any]:
+        """Atomically persist one YES/NO decision against one exact preview hash."""
+        with lock:
+            saved = preview_ledger.get_preview(preview_id)
+            if saved is None:
+                raise HTTPException(404, "order preview not found")
+            if saved["execution_mode"] != "preview_only" or saved["executable"]:
+                raise HTTPException(409, "preview is not eligible for approval binding")
+            try:
+                outcome = preview_ledger.decide(
+                    preview_id, body.preview_hash, body.decision, clock()
+                )
+            except PreviewLedgerError as exc:
+                broker.audit.record(
+                    "order_preview_approval_denied",
+                    preview_id,
+                    settings.owner,
+                    reason=exc.code,
+                )
+                status = {
+                    "not_found": 404,
+                    "hash_mismatch": 409,
+                    "expired": 409,
+                    "already_decided": 409,
+                }.get(exc.code, 409)
+                raise HTTPException(status, str(exc)) from exc
+            broker.audit.record(
+                "order_preview_approval_bound",
+                preview_id,
+                settings.owner,
+                preview_hash=body.preview_hash,
+                decision=outcome["decision"],
+                decided_at=outcome["decided_at"],
+                execution_performed=False,
+            )
+            return {
+                "preview_id": preview_id,
+                "preview_hash": body.preview_hash,
+                "decision": outcome["decision"],
+                "decided_at": outcome["decided_at"],
+                "approval_bound": True,
+                "execution_performed": False,
+                "execution_mode": "preview_only",
+            }
+
+    @app.post("/v1/reconciliation/orders", dependencies=secure)
+    def register_reconciliation_order(body: BrokerOrderRecord) -> dict[str, Any]:
+        """Register an expected order for later broker-observation reconciliation only."""
+        try:
+            reconciliation_store.register(body)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        broker.audit.record(
+            "reconciliation_order_registered",
+            body.client_order_id,
+            settings.owner,
+            requested_units=body.requested_units,
+            broker_order_id=body.broker_order_id,
+        )
+        return {"registered": True, "client_order_id": body.client_order_id}
+
+    @app.post("/v1/reconciliation/orders/{client_order_id}/events", dependencies=secure)
+    def ingest_reconciliation_event(
+        client_order_id: str, body: BrokerOrderEvent
+    ) -> dict[str, Any]:
+        """Ingest a broker observation; this endpoint never sends broker commands."""
+        try:
+            result = reconciliation_store.apply(client_order_id, body)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        broker.audit.record(
+            "reconciliation_event_processed",
+            client_order_id,
+            settings.owner,
+            event_id=body.event_id,
+            accepted=result.accepted,
+            duplicate=result.duplicate,
+            requires_kill_switch=result.requires_kill_switch,
+            reason=result.reason,
+            status=result.record.status.value,
+            cumulative_filled_units=result.record.cumulative_filled_units,
+        )
+        return result.model_dump(mode="json")
+
+    @app.get("/v1/reconciliation/orders/{client_order_id}", dependencies=secure)
+    def get_reconciliation_order(client_order_id: str) -> dict[str, Any]:
+        record = reconciliation_store.get(client_order_id)
+        if record is None:
+            raise HTTPException(404, "reconciliation order not found")
+        return record.model_dump(mode="json")
+
+    @app.post("/v1/live/readiness", dependencies=secure)
+    def live_readiness(body: LiveReadinessEvidence) -> Any:
+        """Evaluate release evidence only; this route cannot activate live trading."""
+        report = evaluate_live_readiness(body)
+        broker.audit.record(
+            "live_readiness_evaluated",
+            body.broker_name,
+            settings.owner,
+            ready=report.ready,
+            missing_gates=report.missing_gates,
+            live_order_submission_available=False,
+        )
+        return report.model_dump(mode="json")
+
     @app.get("/v1/paper/state", dependencies=secure)
     def state() -> dict[str, Any]:
         with lock:
@@ -367,4 +741,30 @@ def from_env() -> FastAPI:
     """Settings come from AKHAND_DATA_DIR/settings.json; the token only from the environment."""
     folder = Path(os.environ["AKHAND_DATA_DIR"])
     settings = Settings.model_validate_json((folder / "settings.json").read_text("utf-8"))
-    return create_app(settings, os.environ["AKHAND_API_TOKEN"], folder)
+    output_adapter, output_credential = load_department_output_runtime(folder)
+    worker_key_id = os.environ.get("AKHAND_DEPARTMENT_WORKER_KEY_ID", "").strip()
+    worker_key_hex = os.environ.get("AKHAND_DEPARTMENT_WORKER_KEY_HEX", "").strip()
+    if not worker_key_id or not worker_key_hex:
+        worker_credentials = None
+    else:
+        try:
+            worker_key = bytes.fromhex(worker_key_hex)
+        except ValueError as exc:
+            raise RuntimeError("department worker key must be hexadecimal") from exc
+        if len(worker_key) < 32:
+            raise RuntimeError("department worker key must contain at least 32 bytes")
+        worker_credentials = WorkloadCredentialManager(
+            {worker_key_id: worker_key},
+            worker_key_id,
+            revoked_ids=SqliteCredentialRevocationStore(
+                folder / "department_worker_revocations.db"
+            ),
+        )
+    return create_app(
+        settings,
+        os.environ["AKHAND_API_TOKEN"],
+        folder,
+        department_output_adapter=output_adapter,
+        department_output_credential=output_credential,
+        department_workload_credentials=worker_credentials,
+    )

@@ -15,7 +15,13 @@ from .contracts import (
     DepartmentTaskEnvelope,
     TaskStatus,
 )
-from .department_registry import DEFAULT_DEPARTMENT_REGISTRY, TASK_DISPATCH, DepartmentRegistry
+from .department_orchestrators import DepartmentOrchestratorRegistry
+from .department_output_access import ScopedDepartmentOutputAdapter
+from .department_registry import (
+    DEFAULT_DEPARTMENT_REGISTRY,
+    TASK_DISPATCH,
+    DepartmentRegistry,
+)
 from .department_task_store import SqliteDepartmentTaskStore
 from .orchestration import AdvisoryOrchestrator, AgentRun
 
@@ -37,17 +43,45 @@ class DepartmentRouter:
 
     def __init__(
         self,
-        departments: dict[str, AdvisoryOrchestrator],
+        departments: dict[str, AdvisoryOrchestrator] | DepartmentOrchestratorRegistry,
         clock: Callable[[], datetime] | None = None,
         registry: DepartmentRegistry = DEFAULT_DEPARTMENT_REGISTRY,
+        output_adapter: ScopedDepartmentOutputAdapter | None = None,
+        output_credential: str | None = None,
+        output_scopes: dict[str, str] | None = None,
     ) -> None:
-        self._departments = dict(departments)
+        self._departments = (
+            departments
+            if isinstance(departments, DepartmentOrchestratorRegistry)
+            else DepartmentOrchestratorRegistry(departments, departments=registry)
+        )
         self._clock = clock or (lambda: datetime.now(UTC))
-        self._registry = registry
-        if not self._departments:
+        self._registry = (
+            self._departments.department_registry
+            if isinstance(departments, DepartmentOrchestratorRegistry)
+            else registry
+        )
+        self._output_adapter = output_adapter
+        self._output_credential = output_credential
+        self._output_scopes = dict(output_scopes or {})
+        if (output_adapter is None) != (output_credential is None):
+            raise ValueError("output adapter and workload credential must be configured together")
+        if (
+            output_adapter is not None
+            and set(self._output_scopes) != set(self._departments.department_ids)
+        ):
+            raise ValueError("every registered department needs an explicit output scope")
+        if not self._departments.department_ids:
             raise ValueError("at least one department must be registered")
-        if any(not key.strip() for key in self._departments):
-            raise ValueError("department identifiers must be non-empty")
+
+    @property
+    def registered_department_ids(self) -> frozenset[str]:
+        """Department IDs this router can actually dispatch."""
+        return self._departments.department_ids
+
+    def current_time(self) -> datetime:
+        """Return the router's configured timezone-aware clock value."""
+        return self._clock()
 
     def dispatch(
         self,
@@ -64,10 +98,19 @@ class DepartmentRouter:
         now: datetime | None = None,
         lease_seconds: int = 30,
         max_attempts: int = 3,
+        worker_id: str | None = None,
+        allowed_department_ids: frozenset[str] | None = None,
     ) -> DepartmentDispatch | None:
-        """Claim one task; renew its lease while advisory agents are running."""
+        """Claim only tasks allowed to this worker; renew the lease during dispatch."""
         current = now or self._clock()
-        lease = store.claim_next(now=current, lease_seconds=lease_seconds)
+        claimable_department_ids = self._departments.department_ids
+        if allowed_department_ids is not None:
+            claimable_department_ids &= allowed_department_ids
+        lease = store.claim_next(
+            now=current,
+            lease_seconds=lease_seconds,
+            department_ids=claimable_department_ids,
+        )
         if lease is None:
             return None
 
@@ -87,6 +130,13 @@ class DepartmentRouter:
                             lease_seconds=lease_seconds,
                             now=self._clock(),
                         )
+                        if worker_id is not None:
+                            store.record_worker_heartbeat(
+                                worker_id,
+                                claimable_department_ids,
+                                status="running",
+                                now=self._clock(),
+                            )
                     except Exception as exc:
                         heartbeat_errors.append(exc)
                         stop_heartbeat.set()
@@ -110,12 +160,30 @@ class DepartmentRouter:
                 raise RuntimeError("department task lease heartbeat failed") from (
                     heartbeat_errors[0]
                 )
-            store.complete(
-                envelope.task_id,
-                result.model_dump(mode="json"),
-                lease_token=lease.lease_token,
-                now=self._clock() if now is None else now,
-            )
+            completion_time = self._clock() if now is None else now
+            if self._output_adapter is not None and self._output_credential is not None:
+                prepared = self._output_adapter.prepare(
+                    workload_credential=self._output_credential,
+                    principal_id=f"department-data-{envelope.department_id}",
+                    department_id=envelope.department_id,
+                    output_scope=self._output_scopes[envelope.department_id],
+                    record_id=envelope.task_id,
+                    payload=result.model_dump(mode="json"),
+                    now=completion_time,
+                )
+                store.complete_with_output(
+                    envelope.task_id,
+                    prepared,
+                    lease_token=lease.lease_token,
+                    now=completion_time,
+                )
+            else:
+                store.complete(
+                    envelope.task_id,
+                    result.model_dump(mode="json"),
+                    lease_token=lease.lease_token,
+                    now=completion_time,
+                )
             return result
         except Exception as exc:
             stop_heartbeat.set()
