@@ -6,6 +6,7 @@ production multi-worker deployments must replace it with an atomic durable ledge
 """
 from __future__ import annotations
 
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -310,7 +311,7 @@ class SQLiteUsageBudget(UsageBudget):
         )
         reserve_cost = self._cost(price, estimated_input, task.max_output_tokens)
         today = self._today()
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             duplicate = connection.execute(
                 "SELECT 1 FROM usage_reservations WHERE reservation_id = ?",
