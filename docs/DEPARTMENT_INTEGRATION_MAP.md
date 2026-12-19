@@ -202,3 +202,23 @@ These are analytical features only, not trade instructions. The endpoint has no
 broker access and does not submit orders. Market Intelligence and Technical
 Analysis are implemented as domain/API components, but neither is yet
 registered as a separately deployed department worker.
+
+
+## Fundamental Analysis domain and API
+
+The `fundamental_analysis_domain` module accepts normalized issuer financial
+periods and calculates revenue/earnings growth, operating and net margins,
+ROA/ROE, debt-to-equity, current ratio, operating-cash-flow conversion, free
+cash flow, EPS, and P/E and P/S only when the caller supplies market
+capitalization and the denominators are valid. The deterministic quality score
+is a transparent weighted checklist, not a valuation model. Negative earnings,
+zero denominators, non-positive equity, negative cash flow, and missing growth
+comparables are surfaced as unavailable values or warnings rather than hidden.
+
+Authenticated endpoint: `POST /v1/fundamental-analysis/assess`.
+
+Inputs are caller-supplied and are not independently reconciled to NSE/BSE
+filings, audited accounts, corporate actions, or restatements. This endpoint
+does not fetch issuer data, estimate fair value, recommend a security, or
+create/approve/execute a trade. It remains an analytical domain/API component,
+not a separately deployed Fundamental Analysis department worker.
