@@ -165,15 +165,17 @@ def create_app(
     app = FastAPI(title="Akhand Arth engine", docs_url=None, redoc_url=None, openapi_url=None)
     secure = [Depends(authorised)]
     if department_authorizer is not None:
-        task_queue = department_queue or SQLiteTaskQueue(folder / "department_tasks.sqlite")
-        app.include_router(create_department_router(task_queue, department_authorizer))
+        department_task_queue = department_queue or SQLiteTaskQueue(
+            folder / "department_tasks.sqlite"
+        )
+        app.include_router(
+            create_department_router(department_task_queue, department_authorizer)
+        )
     elif department_queue is not None:
         raise ValueError("department_queue requires department_authorizer")
-    else:
-        task_queue = SQLiteTaskQueue(folder / "department_tasks.sqlite")
 
     research_pipeline = ResearchDepartmentPipeline(
-        task_queue,
+        SQLiteTaskQueue(folder / "research_tasks.sqlite"),
         ResearchArtifactStore(folder / "research_artifacts.sqlite"),
         clock=clock,
     )
