@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
+from .options_risk import RiskBudget
 from .contracts import (
     ApprovalDecision,
     ApprovalRecord,
@@ -60,6 +61,7 @@ class PaperExecutionEngine:
         proposal: TradeProposal,
         approval: ApprovalRecord,
         now: datetime,
+        risk_budget: RiskBudget,
     ) -> PaperFill:
         """Accept a matching, unexpired YES approval once, in paper mode only."""
         if now.tzinfo is None or proposal.expires_at.tzinfo is None:
@@ -72,6 +74,10 @@ class PaperExecutionEngine:
             raise PaperExecutionError("proposal has expired")
         if proposal.estimated_loss <= 0:
             raise PaperExecutionError("estimated_loss must be positive")
+        if proposal.estimated_loss > risk_budget.amount:
+            raise PaperExecutionError(
+                "proposal estimated_loss exceeds the per-trade risk budget"
+            )
         if approval.decision is not ApprovalDecision.YES:
             raise PaperExecutionError("explicit YES approval is required")
         if approval.proposal_id != proposal.proposal_id:
