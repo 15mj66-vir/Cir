@@ -102,3 +102,16 @@ def test_bad_clock_is_rejected(tmp_path):
         assert "timezone-aware" in str(exc)
     else:
         raise AssertionError("naive clock must be rejected")
+
+
+def test_provider_exception_trips_breaker_and_reports_error(tmp_path):
+    def broken_provider():
+        raise RuntimeError("feed adapter unavailable")
+
+    service, breaker, order = build_service(tmp_path)
+    service.mark_provider = broken_provider
+    result = service.run_cycle()
+    assert result.outcome == "ERROR"
+    assert "feed adapter unavailable" in result.reason
+    assert breaker.snapshot.state is BreakerState.OPEN
+    assert order.open_quantity == 2
