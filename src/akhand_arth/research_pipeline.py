@@ -97,6 +97,15 @@ class ResearchDepartmentPipeline:
         deadline = min(expires_at, now + self._task_ttl)
         if deadline <= now:
             raise ValueError("research pipeline task deadline has expired")
+        existing = self._queue.get_envelope(task_id, department_id=department_id)
+        if existing is not None:
+            if (
+                existing.correlation_id != correlation_id
+                or existing.source_refs != source_refs[:100]
+                or existing.payload != payload
+            ):
+                raise ValueError("stable downstream task ID was reused with different content")
+            return
         self._queue.enqueue(
             DepartmentTaskEnvelope(
                 task_id=task_id,
@@ -196,7 +205,7 @@ class ResearchDepartmentPipeline:
             artifact_id=artifact_id,
             correlation_id=envelope.correlation_id,
             department_id="quant-research",
-            source_refs=[*envelope.source_refs, f"artifact://{market_id}"],
+            source_refs=[*envelope.source_refs[:99], f"artifact://{market_id}"],
             payload_factory=lambda: quant_research_handler(
                 task_id, {"market_finding": market_artifact.payload}
             ),
@@ -244,7 +253,7 @@ class ResearchDepartmentPipeline:
             correlation_id=envelope.correlation_id,
             department_id="risk-guardian",
             source_refs=[
-                *envelope.source_refs,
+                *envelope.source_refs[:98],
                 f"artifact://{market_id}",
                 f"artifact://{quant_id}",
             ],
@@ -254,6 +263,7 @@ class ResearchDepartmentPipeline:
                     "market_finding": market_artifact.payload,
                     "quant_finding": quant_artifact.payload,
                     "risk_request": payload.get("risk_request"),
+                    "market_artifact_created_at": market_artifact.created_at.isoformat(),
                 },
             ),
         )
