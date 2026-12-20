@@ -33,24 +33,32 @@ def approval_for(item, decision=ApprovalDecision.YES, **overrides):
 
 def test_yes_approval_creates_only_a_simulated_paper_fill():
     engine, item = PaperExecutionEngine(), proposal()
-    fill = engine.submit(item, approval_for(item), NOW + timedelta(seconds=1), RiskBudget(2_000_000))
+    fill = engine.submit(
+        item, approval_for(item), NOW + timedelta(seconds=1), RiskBudget(2_000_000)
+    )
     assert fill.execution_mode == "paper" and fill.simulated is True
     assert fill.assumed_price == item.entry_price and len(engine.fills) == 1
 
 def test_no_approval_rejected():
     item = proposal()
     with pytest.raises(PaperExecutionError, match="YES"):
-        PaperExecutionEngine().submit(item, approval_for(item, ApprovalDecision.NO), NOW, RiskBudget(2_000_000))
+        PaperExecutionEngine().submit(
+            item, approval_for(item, ApprovalDecision.NO), NOW, RiskBudget(2_000_000)
+        )
 
 def test_changed_proposal_hash_rejected():
     item = proposal()
     with pytest.raises(PaperExecutionError, match="hash mismatch"):
-        PaperExecutionEngine().submit(proposal(entry_price=25010), approval_for(item), NOW, RiskBudget(2_000_000))
+        PaperExecutionEngine().submit(
+            proposal(entry_price=25010), approval_for(item), NOW, RiskBudget(2_000_000)
+        )
 
 def test_expired_proposal_rejected():
     item = proposal()
     with pytest.raises(PaperExecutionError, match="expired"):
-        PaperExecutionEngine().submit(item, approval_for(item), item.expires_at, RiskBudget(2_000_000))
+        PaperExecutionEngine().submit(
+            item, approval_for(item), item.expires_at, RiskBudget(2_000_000)
+        )
 
 def test_kill_switch_blocks_and_requires_operator_confirmation_to_reset():
     engine, item = PaperExecutionEngine(), proposal()
@@ -72,17 +80,32 @@ def test_duplicate_proposal_cannot_execute_twice():
 def test_approval_for_another_proposal_rejected():
     item = proposal()
     with pytest.raises(PaperExecutionError, match="proposal_id mismatch"):
-        PaperExecutionEngine().submit(item, approval_for(proposal(proposal_id="other")), NOW, RiskBudget(2_000_000))
+        PaperExecutionEngine().submit(
+            item,
+            approval_for(proposal(proposal_id="other")),
+            NOW,
+            RiskBudget(2_000_000),
+        )
 
 def test_paper_engine_rejects_non_paper_mode():
     item = proposal()
     with pytest.raises(PaperExecutionError, match="only paper"):
-        PaperExecutionEngine().submit(item.model_copy(update={"execution_mode": "live"}), approval_for(item), NOW, RiskBudget(2_000_000))
+        PaperExecutionEngine().submit(
+            item.model_copy(update={"execution_mode": "live"}),
+            approval_for(item),
+            NOW,
+            RiskBudget(2_000_000),
+        )
 
 def test_naive_now_timestamp_rejected():
     item = proposal()
     with pytest.raises(PaperExecutionError, match="timezone-aware"):
-        PaperExecutionEngine().submit(item, approval_for(item), datetime(2026, 12, 20, 12, 0), RiskBudget(2_000_000))
+        PaperExecutionEngine().submit(
+            item,
+            approval_for(item),
+            datetime(2026, 12, 20, 12, 0),
+            RiskBudget(2_000_000),
+        )
 
 def test_proposal_loss_above_half_percent_budget_is_rejected():
     item = proposal(estimated_loss=10_001)
@@ -97,7 +120,9 @@ def test_sqlite_ledger_persists_fills_and_blocks_duplicates_after_restart(tmp_pa
     restarted = PaperExecutionEngine(ledger=SQLitePaperLedger(database))
     assert len(restarted.ledger.list_fills()) == 1
     with pytest.raises(PaperExecutionError, match="already been consumed"):
-        restarted.submit(item, approval_for(item), NOW + timedelta(seconds=2), RiskBudget(2_000_000))
+        restarted.submit(
+            item, approval_for(item), NOW + timedelta(seconds=2), RiskBudget(2_000_000)
+        )
 
 def test_sqlite_ledger_persists_kill_switch_after_restart(tmp_path):
     database = tmp_path / "paper-ledger.sqlite3"
@@ -110,7 +135,9 @@ def test_sqlite_ledger_persists_kill_switch_after_restart(tmp_path):
 
 def test_sqlite_ledger_atomic_unique_proposal_id(tmp_path):
     ledger, item = SQLitePaperLedger(tmp_path / "paper-ledger.sqlite3"), proposal()
-    fill = PaperExecutionEngine().submit(item, approval_for(item), NOW + timedelta(seconds=1), RiskBudget(2_000_000))
+    fill = PaperExecutionEngine().submit(
+        item, approval_for(item), NOW + timedelta(seconds=1), RiskBudget(2_000_000)
+    )
     ledger.record_fill(fill)
     with pytest.raises(PaperExecutionError, match="already been consumed"):
         ledger.record_fill(fill)
