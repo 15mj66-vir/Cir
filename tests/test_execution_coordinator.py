@@ -114,3 +114,50 @@ def test_coordinator_rechecks_persisted_kill_switch(tmp_path):
             checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
         )
     assert ledger.list_fills() == []
+
+
+def test_versioned_snapshot_provider_allows_fresh_state(tmp_path):
+    from akhand_arth.execution_state_snapshot import ExecutionStateSnapshot
+
+    item = proposal("versioned-ok")
+    engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
+    service = PaperExecutionCoordinator(
+        engine=engine,
+        state_snapshot_provider=lambda: ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=4,
+            recovery_ready=True,
+            recovery_version=9,
+            observed_at=NOW,
+        ),
+    )
+    fill = service.submit(
+        proposal=item, approval=approval(item), risk=risk(),
+        checked_at=NOW + timedelta(milliseconds=500),
+        risk_budget=RiskBudget(2_000_000),
+    )
+    assert fill.simulated
+
+
+def test_versioned_snapshot_provider_blocks_stale_state(tmp_path):
+    from akhand_arth.execution_state_snapshot import ExecutionStateSnapshot
+
+    item = proposal("versioned-stale")
+    engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
+    service = PaperExecutionCoordinator(
+        engine=engine,
+        state_snapshot_provider=lambda: ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=4,
+            recovery_ready=True,
+            recovery_version=9,
+            observed_at=NOW - timedelta(seconds=5),
+        ),
+    )
+    with pytest.raises(ExecutionCoordinatorDenied, match="snapshot is stale"):
+        service.submit(
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW,
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert engine.ledger.list_fills() == []
