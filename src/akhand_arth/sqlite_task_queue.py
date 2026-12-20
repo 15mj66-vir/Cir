@@ -101,6 +101,23 @@ class SQLiteTaskQueue:
                 "CREATE INDEX IF NOT EXISTS idx_department_tasks_claim "
                 "ON department_tasks(department_id, status, created_at)"
             )
+            db.execute(
+                """
+                CREATE TABLE IF NOT EXISTS department_task_audit (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    task_id TEXT NOT NULL,
+                    department_id TEXT,
+                    event_type TEXT NOT NULL,
+                    worker_id TEXT,
+                    attempt INTEGER,
+                    occurred_at TEXT NOT NULL
+                )
+                """
+            )
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_department_task_audit_task "
+                "ON department_task_audit(task_id, event_id)"
+            )
 
     @staticmethod
     def _dt(value: datetime) -> str:
@@ -151,6 +168,61 @@ class SQLiteTaskQueue:
             ),
         )
 
+
+    def _audit(
+        self,
+        db: sqlite3.Connection,
+        *,
+        task_id: str,
+        department_id: str | None,
+        event_type: str,
+        worker_id: str | None = None,
+        attempt: int | None = None,
+        occurred_at: datetime | None = None,
+    ) -> None:
+        """Persist metadata-only lifecycle events in the state transition transaction."""
+        db.execute(
+            """
+            INSERT INTO department_task_audit
+                (task_id, department_id, event_type, worker_id, attempt, occurred_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                task_id, department_id, event_type, worker_id, attempt,
+                self._dt(occurred_at or self._now()),
+            ),
+        )
+
+    def audit_events(
+        self,
+        *,
+        task_id: str | None = None,
+        department_id: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, str | int | None]]:
+        """Read bounded lifecycle metadata only; payloads, tokens and error text are excluded."""
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        clauses: list[str] = []
+        params: list[str | int] = []
+        if task_id is not None:
+            clauses.append("task_id = ?")
+            params.append(task_id)
+        if department_id is not None:
+            clauses.append("department_id = ?")
+            params.append(department_id)
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(limit)
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT event_id, task_id, department_id, event_type, worker_id, "
+                "attempt, occurred_at FROM department_task_audit"
+                + where
+                + " ORDER BY event_id DESC LIMIT ?",
+                params,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def enqueue(self, envelope: DepartmentTaskEnvelope) -> bool:
         if not isinstance(envelope, DepartmentTaskEnvelope):
             raise TypeError("envelope must be a DepartmentTaskEnvelope")
@@ -196,6 +268,10 @@ class SQLiteTaskQueue:
                     TaskStatus.QUEUED.value, self._dt(envelope.created_at),
                     self._dt(envelope.expires_at),
                 ),
+            )
+            self._audit(
+                db, task_id=envelope.task_id, department_id=envelope.department_id,
+                event_type="task_enqueued", occurred_at=now,
             )
             db.commit()
             return True
@@ -246,6 +322,11 @@ class SQLiteTaskQueue:
             if updated.rowcount != 1:
                 db.rollback()
                 return None
+            self._audit(
+                db, task_id=row["task_id"], department_id=row["department_id"],
+                event_type="lease_claimed", worker_id=worker_id,
+                attempt=row["attempts"] + 1, occurred_at=now,
+            )
             db.commit()
             return TaskLease(
                 task_id=row["task_id"], worker_id=worker_id, lease_token=token,
@@ -280,6 +361,11 @@ class SQLiteTaskQueue:
                 "UPDATE department_tasks SET lease_until = ? WHERE task_id = ?",
                 (self._dt(until), lease.task_id),
             )
+            self._audit(
+                db, task_id=lease.task_id, department_id=row["department_id"],
+                event_type="lease_heartbeat", worker_id=lease.worker_id,
+                attempt=row["attempts"], occurred_at=now,
+            )
             db.commit()
             return until
 
@@ -295,6 +381,11 @@ class SQLiteTaskQueue:
                  WHERE task_id = ?
                 """,
                 (TaskStatus.SUCCEEDED.value, lease.task_id),
+            )
+            self._audit(
+                db, task_id=lease.task_id, department_id=row["department_id"],
+                event_type="task_acknowledged", worker_id=lease.worker_id,
+                attempt=row["attempts"], occurred_at=now,
             )
             db.commit()
 
@@ -317,6 +408,11 @@ class SQLiteTaskQueue:
                  WHERE task_id = ?
                 """,
                 (status.value, reason[:500], lease.task_id),
+            )
+            self._audit(
+                db, task_id=lease.task_id, department_id=row["department_id"],
+                event_type="task_requeued" if status is TaskStatus.QUEUED else "task_failed",
+                worker_id=lease.worker_id, attempt=row["attempts"], occurred_at=now,
             )
             db.commit()
 
