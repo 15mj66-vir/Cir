@@ -291,7 +291,7 @@ def test_risk_guardian_vetoes_over_ceiling_and_pipeline_never_authorizes_executi
     queue = SQLiteTaskQueue(tmp_path / "risk-veto.sqlite")
     artifacts = ResearchArtifactStore(tmp_path / "risk-veto-artifacts.sqlite")
     pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=lambda: now)
-    excessive_risk = {**risk_request(), "risk_fraction": 0.005, "estimated_round_trip_cost": 6000}
+    excessive_risk = {**risk_request(), "risk_fraction": 0.005, "estimated_round_trip_cost": 10000}
     pipeline.enqueue_market_task(
         task_id="market-task-risk-veto",
         correlation_id="corr-risk-veto",
