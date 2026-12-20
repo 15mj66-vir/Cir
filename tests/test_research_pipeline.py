@@ -259,14 +259,14 @@ def test_pipeline_recovers_when_downstream_handoff_fails_after_artifact_commit(t
         risk_request=risk_request(),
     )
 
-    first = pipeline.dispatcher().run_department("market-intelligence")
+    first = pipeline.dispatcher().run_department("market-intelligence", max_tasks=1)
     assert [result.state for result in first] == ["rejected"]
     market_artifacts = artifacts.list_correlation("corr-handoff-recovery")
     assert len(market_artifacts) == 1
     assert market_artifacts[0].department_id == "market-intelligence"
     assert durable_queue.counts()["queued"] == 1
 
-    second = pipeline.dispatcher().run_department("market-intelligence")
+    second = pipeline.dispatcher().run_department("market-intelligence", max_tasks=1)
     assert [result.state for result in second] == ["succeeded"]
     assert len(artifacts.list_correlation("corr-handoff-recovery")) == 1
     assert durable_queue.counts()["queued"] == 1
