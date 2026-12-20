@@ -415,6 +415,30 @@ def create_app(
             "execution_authorized": False,
         }
 
+    @app.get("/v1/research/workers/audit", dependencies=secure)
+    def research_worker_audit(
+        task_id: str | None = None,
+        department_id: str | None = None,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        """Expose bounded lifecycle metadata without task payloads or lease secrets."""
+        if limit < 1 or limit > 1000:
+            raise HTTPException(422, "limit must be between 1 and 1000")
+        events = research_pipeline.audit_events(
+            task_id=task_id,
+            department_id=department_id,
+            limit=limit,
+        )
+        return {
+            "events": events,
+            "count": len(events),
+            "limit": limit,
+            "payloads_exposed": False,
+            "lease_tokens_exposed": False,
+            "paper_only": True,
+            "execution_authorized": False,
+        }
+
     @app.get("/v1/research/workers/health", dependencies=secure)
     def research_worker_health() -> dict[str, Any]:
         """Report configured synchronous handlers and persisted queue counts."""
