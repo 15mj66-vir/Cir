@@ -48,7 +48,7 @@ class DepartmentHierarchy:
             raise ValueError("at least one department is required")
 
     @classmethod
-    def from_json(cls, path: str | Path) -> "DepartmentHierarchy":
+    def from_json(cls, path: str | Path) -> DepartmentHierarchy:
         return cls(json.loads(Path(path).read_text(encoding="utf-8")))
 
     def add_subdepartment(self, parent_id: str, child_id: str, name: str, mandate: str) -> None:
@@ -63,8 +63,11 @@ class DepartmentHierarchy:
     def children(self, parent_id: str) -> list[Subdepartment]:
         if parent_id not in self.departments:
             raise KeyError(parent_id)
-        return [item for item in self.subdepartments.values()
-                if item.parent_department_id == parent_id]
+        return [
+            item
+            for item in self.subdepartments.values()
+            if item.parent_department_id == parent_id
+        ]
 
     def summary(self) -> dict[str, int]:
         return {
