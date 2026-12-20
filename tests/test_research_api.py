@@ -1,7 +1,5 @@
 from datetime import timedelta
 
-from fastapi.testclient import TestClient
-
 
 OWNER_TOKEN = "o" * 40
 AUTH = {"Authorization": f"Bearer {OWNER_TOKEN}"}
@@ -45,6 +43,8 @@ def research_payload(clock):
 
 
 def make_client(tmp_path, costs, clock):
+    from fastapi.testclient import TestClient
+
     from akhand_arth.api import Settings, create_app
 
     settings = Settings(
