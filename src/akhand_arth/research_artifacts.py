@@ -7,7 +7,7 @@ import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -18,7 +18,7 @@ class ResearchArtifact(Contract):
     artifact_id: str = Field(min_length=1, max_length=180)
     correlation_id: str = Field(min_length=1, max_length=128)
     department_id: str = Field(min_length=1, max_length=80)
-    schema_version: int = 1
+    schema_version: Literal[1] = 1
     source_refs: list[str] = Field(default_factory=list, max_length=100)
     created_at: datetime
     payload: dict[str, Any]
