@@ -53,7 +53,9 @@ def approval_for(item, decision=ApprovalDecision.YES, **overrides):
 def test_yes_approval_creates_only_a_simulated_paper_fill():
     engine = PaperExecutionEngine()
     item = proposal()
-    fill = engine.submit(item, approval_for(item), NOW + timedelta(seconds=1), RiskBudget(2_000_000))
+    fill = engine.submit(
+        item, approval_for(item), NOW + timedelta(seconds=1), RiskBudget(2_000_000)
+    )
     assert fill.execution_mode == "paper"
     assert fill.simulated is True
     assert fill.assumed_price == item.entry_price
@@ -64,7 +66,7 @@ def test_no_approval_rejected():
     item = proposal()
     with pytest.raises(PaperExecutionError, match="YES"):
         PaperExecutionEngine().submit(
-            item, approval_for(item, ApprovalDecision.NO), NOW
+            item, approval_for(item, ApprovalDecision.NO), NOW, RiskBudget(2_000_000)
         )
 
 
@@ -73,7 +75,7 @@ def test_changed_proposal_hash_rejected():
     approval = approval_for(item)
     changed = proposal(entry_price=25010)
     with pytest.raises(PaperExecutionError, match="hash mismatch"):
-        PaperExecutionEngine().submit(changed, approval, NOW)
+        PaperExecutionEngine().submit(changed, approval, NOW, RiskBudget(2_000_000))
 
 
 def test_expired_proposal_rejected():
@@ -89,7 +91,7 @@ def test_kill_switch_blocks_and_requires_operator_confirmation_to_reset():
     engine.trip_kill_switch()
     item = proposal()
     with pytest.raises(PaperExecutionError, match="kill switch"):
-        engine.submit(item, approval_for(item), NOW)
+        engine.submit(item, approval_for(item), NOW, RiskBudget(2_000_000))
     with pytest.raises(PaperExecutionError, match="confirmation"):
         engine.reset_kill_switch(operator_confirmed=False)
     engine.reset_kill_switch(operator_confirmed=True)
@@ -100,16 +102,20 @@ def test_duplicate_proposal_cannot_execute_twice():
     engine = PaperExecutionEngine()
     item = proposal()
     approval = approval_for(item)
-    engine.submit(item, approval, NOW + timedelta(seconds=1), RiskBudget(2_000_000))
+    engine.submit(
+        item, approval, NOW + timedelta(seconds=1), RiskBudget(2_000_000)
+    )
     with pytest.raises(PaperExecutionError, match="already been consumed"):
-        engine.submit(item, approval, NOW + timedelta(seconds=2), RiskBudget(2_000_000))
+        engine.submit(
+            item, approval, NOW + timedelta(seconds=2), RiskBudget(2_000_000)
+        )
 
 
 def test_approval_for_another_proposal_rejected():
     item = proposal()
     other = proposal(proposal_id="other")
     with pytest.raises(PaperExecutionError, match="proposal_id mismatch"):
-        PaperExecutionEngine().submit(item, approval_for(other), NOW)
+        PaperExecutionEngine().submit(item, approval_for(other), NOW, RiskBudget(2_000_000))
 
 
 def test_paper_engine_rejects_non_paper_mode():
@@ -123,7 +129,8 @@ def test_naive_now_timestamp_rejected():
     item = proposal()
     with pytest.raises(PaperExecutionError, match="timezone-aware"):
         PaperExecutionEngine().submit(
-            item, approval_for(item), datetime(2026, 12, 20, 12, 0), RiskBudget(2_000_000)
+            item, approval_for(item), datetime(2026, 12, 20, 12, 0),
+            RiskBudget(2_000_000),
         )
 
 
