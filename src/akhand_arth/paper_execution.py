@@ -11,6 +11,7 @@ from pathlib import Path
 from akhand_arth.contracts import (\n    ApprovalDecision,\n    ApprovalRecord,\n    TradeProposal,\n)
 from akhand_arth.options_risk import RiskBudget
 
+
 class KillSwitchState(StrEnum):
     ARMED = "armed"
     TRIPPED = "tripped"
