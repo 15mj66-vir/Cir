@@ -20,8 +20,8 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field, model_validator
 
-from .agents import initial_cohort
 from .agent_registry import build_initial_registry, load_catalogue
+from .agents import initial_cohort
 from .audit import AuditLog
 from .bars import Bar
 from .contracts import (
