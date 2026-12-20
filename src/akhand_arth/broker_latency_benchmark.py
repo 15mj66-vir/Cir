@@ -54,7 +54,7 @@ def summarize(samples: list[LatencySample]) -> LatencySummary:
     successful = [
         sample.elapsed_ms
         for sample in samples
-        if sample.status_code is not None and sample.status_code < 500
+        if sample.status_code is not None and 200 <= sample.status_code < 400
     ]
     return LatencySummary(
         sample_count=len(samples),
