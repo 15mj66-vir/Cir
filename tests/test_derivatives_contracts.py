@@ -4,20 +4,26 @@ from io import StringIO
 import pytest
 
 from akhand_arth.derivatives_contracts import (
-    DerivativeContract,\n    DerivativeContractError,\n    validate_derivative_contract,
+    DerivativeContract,
+    DerivativeContractError,
+    validate_derivative_contract,
 )
 from akhand_arth.instrument_master import load_instrument_master_csv
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 CSV = (
     "instrument_id,exchange,segment,symbol,currency,lot_size,contract_multiplier,"
-    "tick_size,effective_from,verified_at,source\n"
+    "tick_size,effective_from,verified_at,source
+"
     "IDX-CASH,NSE,CASH,NIFTY,INR,1,1,0.05,2026-01-01,"
-    "2026-12-20T12:00:00+00:00,master\n"
+    "2026-12-20T12:00:00+00:00,master
+"
     "IDX-FUT,NSE,EQUITY_FUTURES,NIFTY-DEC-FUT,INR,25,1,0.05,2026-01-01,"
-    "2026-12-20T12:00:00+00:00,master\n"
+    "2026-12-20T12:00:00+00:00,master
+"
     "IDX-OPT,NSE,EQUITY_OPTIONS,NIFTY-DEC-25000-CE,INR,25,1,0.05,2026-01-01,"
-    "2026-12-20T12:00:00+00:00,master\n"
+    "2026-12-20T12:00:00+00:00,master
+"
 )
 
 
