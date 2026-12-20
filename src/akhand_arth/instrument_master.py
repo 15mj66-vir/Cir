@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from typing import Iterable, TextIO
+from typing import TextIO
 
 from akhand_arth.india_market_costs import InstrumentSpec, MarketContractError
 
