@@ -87,3 +87,20 @@ def test_bad_price_is_rejected_and_position_stays_open(tmp_path):
     with pytest.raises(ProtectiveMonitorError, match="positive and finite"):
         monitor.check([mark(order, price=float("nan"))], checked_at=NOW)
     assert order.open_quantity == 10
+
+
+
+def test_replaying_same_protective_cycle_does_not_duplicate_audit(tmp_path):
+    engine = PaperOrderLifecycle()
+    order = open_order(engine)
+    audit = SQLiteProtectiveAudit(tmp_path / "idempotent-audit.sqlite3")
+    monitor = PaperProtectiveMonitor(lifecycle=engine, audit=audit)
+    checked_at = NOW + timedelta(seconds=1)
+    fresh_mark = mark(order, price=100, observed=NOW, received=NOW)
+    first = monitor.check([fresh_mark], checked_at=checked_at)
+    second = monitor.check([fresh_mark], checked_at=checked_at)
+    assert first.actions[0].event_id
+    assert second.actions[0].event_id == first.actions[0].event_id
+    events = audit.list_events()
+    assert len(events) == 1
+    assert events[0]["idempotency_key"] == first.actions[0].event_id
