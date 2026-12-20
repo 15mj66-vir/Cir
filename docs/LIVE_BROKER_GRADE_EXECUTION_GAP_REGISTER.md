@@ -57,3 +57,19 @@ execution engine remain paper-only. No live broker credentials or live-order
 route are embedded in this module. Production readiness must be demonstrated
 with broker sandbox tests, fault injection, reconciliation, security review,
 and explicit operator activation—not inferred from unit tests.
+
+## Broker API latency evaluation (research saved 2026-12-20)
+
+The user-supplied Gemini comparison has been preserved in
+`docs/BROKER_API_LATENCY_BENCHMARK_AND_CANDIDATE_REVIEW.md`. Nubra, Kotak
+Neo Trade API, and FYERS are evaluation candidates; DhanHQ and Angel One remain
+the existing comparison baselines. Published vendor latency claims are not
+treated as verified benchmark results.
+
+Next engineering deliverable: a broker-neutral latency telemetry contract
+and UAT-only benchmark runner. It must distinguish REST RTT, market-data
+delivery lag, order submit-to-acknowledgement, status updates, and actual fill
+timing; report p50/p90/p95/p99, errors, throttles, and sample coverage. Never
+place live orders as a benchmark probe. No candidate is an active connection
+or approved live route until its official API contract, UAT tests, account
+entitlements, static-IP/auth requirements, and compliance gates are complete.
