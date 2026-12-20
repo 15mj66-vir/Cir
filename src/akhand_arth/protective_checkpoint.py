@@ -32,23 +32,45 @@ class SQLiteProtectiveCheckpoint:
                 recovery_required INTEGER NOT NULL, state_version INTEGER NOT NULL DEFAULT 0)""")
             columns = {row[1] for row in db.execute("PRAGMA table_info(protective_checkpoint)")}
             if "state_version" not in columns:
-                db.execute("ALTER TABLE protective_checkpoint ADD COLUMN state_version INTEGER NOT NULL DEFAULT 0")
-            db.execute("INSERT OR IGNORE INTO protective_checkpoint(singleton_id,last_cycle_at,last_outcome,consecutive_healthy_cycles,recovery_required,state_version) VALUES (1,NULL,NULL,0,1,0)")
+                db.execute(
+                    "ALTER TABLE protective_checkpoint "
+                    "ADD COLUMN state_version INTEGER NOT NULL DEFAULT 0"
+                )
+            db.execute(
+                "INSERT OR IGNORE INTO protective_checkpoint("
+                "singleton_id,last_cycle_at,last_outcome,consecutive_healthy_cycles,"
+                "recovery_required,state_version) VALUES (1,NULL,NULL,0,1,0)"
+            )
     def _connect(self):
         return sqlite3.connect(self.database_path, timeout=15)
     def load(self) -> ProtectiveCheckpoint:
         with self._connect() as db:
-            row = db.execute("SELECT last_cycle_at,last_outcome,consecutive_healthy_cycles,recovery_required,state_version FROM protective_checkpoint WHERE singleton_id=1").fetchone()
+            row = db.execute(
+                "SELECT last_cycle_at,last_outcome,consecutive_healthy_cycles,"
+                "recovery_required,state_version FROM protective_checkpoint "
+                "WHERE singleton_id=1"
+            ).fetchone()
         last_at = datetime.fromisoformat(row[0]) if row[0] else None
         return ProtectiveCheckpoint(last_at, row[1], row[2], bool(row[3]), row[4])
-    def record(self, *, checked_at: datetime, outcome: str, recovery_cycles_required: int = 2, max_gap: timedelta = timedelta(seconds=5)) -> ProtectiveCheckpoint:
+    def record(
+        self,
+        *,
+        checked_at: datetime,
+        outcome: str,
+        recovery_cycles_required: int = 2,
+        max_gap: timedelta = timedelta(seconds=5),
+    ) -> ProtectiveCheckpoint:
         if checked_at.tzinfo is None or checked_at.utcoffset() is None:
             raise ProtectiveCheckpointError("checked_at must be timezone-aware")
         if recovery_cycles_required < 1 or max_gap.total_seconds() <= 0:
             raise ProtectiveCheckpointError("invalid recovery policy")
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT last_cycle_at,consecutive_healthy_cycles,recovery_required,state_version FROM protective_checkpoint WHERE singleton_id=1").fetchone()
+            row = db.execute(
+                "SELECT last_cycle_at,consecutive_healthy_cycles,"
+                "recovery_required,state_version FROM protective_checkpoint "
+                "WHERE singleton_id=1"
+            ).fetchone()
             previous = datetime.fromisoformat(row[0]) if row[0] else None
             count, recovery, version = row[1], bool(row[2]), row[3]
             if previous is not None and checked_at < previous:
@@ -61,5 +83,10 @@ class SQLiteProtectiveCheckpoint:
                     recovery = False
             else:
                 count, recovery = 0, True
-            db.execute("UPDATE protective_checkpoint SET last_cycle_at=?,last_outcome=?,consecutive_healthy_cycles=?,recovery_required=?,state_version=? WHERE singleton_id=1", (checked_at.isoformat(), outcome, count, int(recovery), version + 1))
+            db.execute(
+                "UPDATE protective_checkpoint SET last_cycle_at=?,last_outcome=?,"
+                "consecutive_healthy_cycles=?,recovery_required=?,state_version=? "
+                "WHERE singleton_id=1",
+                (checked_at.isoformat(), outcome, count, int(recovery), version + 1),
+            )
         return self.load()
