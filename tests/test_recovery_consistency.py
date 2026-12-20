@@ -83,7 +83,7 @@ def test_recovery_consistency_rejects_open_durable_breaker(tmp_path):
     store = SQLiteCircuitBreakerStore(tmp_path / "breaker.sqlite3")
     breaker = MarketDataCircuitBreaker(started_at=NOW, store=store)
     down = assess_feed_health(
-        feed_name="nse", last_message_at=NOW, last_sequence=5, checked_at=NOW,
+        feed_name="nse", last_message_at=NOW - timedelta(seconds=5), last_sequence=5, checked_at=NOW,
     )
     breaker.observe(down)
     restarted = MarketDataCircuitBreaker(
