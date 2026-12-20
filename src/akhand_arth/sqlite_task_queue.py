@@ -145,6 +145,29 @@ class SQLiteTaskQueue:
 
     def _sweep(self, db: sqlite3.Connection, now: datetime) -> None:
         stamp = self._dt(now)
+        expired = db.execute(
+            "SELECT task_id, department_id, worker_id, attempts, status "
+            "FROM department_tasks WHERE status IN (?, ?) AND expires_at <= ?",
+            (TaskStatus.QUEUED.value, TaskStatus.LEASED.value, stamp),
+        ).fetchall()
+        for row in expired:
+            self._audit(
+                db, task_id=row["task_id"], department_id=row["department_id"],
+                event_type="task_expired", worker_id=row["worker_id"],
+                attempt=row["attempts"], occurred_at=now,
+            )
+        abandoned = db.execute(
+            "SELECT task_id, department_id, worker_id, attempts "
+            "FROM department_tasks WHERE status = ? AND lease_until <= ? "
+            "AND expires_at > ?",
+            (TaskStatus.LEASED.value, stamp, stamp),
+        ).fetchall()
+        for row in abandoned:
+            self._audit(
+                db, task_id=row["task_id"], department_id=row["department_id"],
+                event_type="lease_expired", worker_id=row["worker_id"],
+                attempt=row["attempts"], occurred_at=now,
+            )
         db.execute(
             """
             UPDATE department_tasks
