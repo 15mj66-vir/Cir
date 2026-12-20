@@ -243,3 +243,20 @@ def test_ledger_kill_switch_blocks_fill_after_switch_is_tripped(tmp_path):
             checked_at=NOW,
         )
     assert ledger.list_fills() == []
+
+
+def test_same_owner_cannot_reacquire_live_lease_and_invalidate_holder(tmp_path):
+    store_a = SQLiteExecutionLease(tmp_path / "same-owner.db")
+    store_b = SQLiteExecutionLease(tmp_path / "same-owner.db")
+    lease = store_a.acquire(
+        owner_id="shared-coordinator-id",
+        now=NOW,
+        ttl=timedelta(seconds=10),
+    )
+    with pytest.raises(ExecutionLeaseDenied, match="another coordinator"):
+        store_b.acquire(
+            owner_id="shared-coordinator-id",
+            now=NOW + timedelta(seconds=1),
+            ttl=timedelta(seconds=10),
+        )
+    assert store_a.current() == lease
