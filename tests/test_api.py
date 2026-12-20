@@ -142,12 +142,15 @@ def test_caller_cannot_set_size_or_wrong_stop(client):
     assert propose(client, lot_size=100_000).status_code == 409
 
 
-def test_kill_blocks_and_resume_allows(client, clock):
+def test_kill_blocks_and_resume_allows_same_pending_proposal(client, clock):
     quote(client, clock)
     client.post("/v1/paper/kill", json={"reason": "test"})
-    assert "kill switch" in decide(client, propose(client).json()).json()["detail"]
+    made = propose(client).json()
+    blocked = decide(client, made)
+    assert blocked.status_code == 409
+    assert "kill switch" in blocked.json()["detail"]
     client.post("/v1/paper/resume")
-    assert decide(client, propose(client, "p2").json()).status_code == 200
+    assert decide(client, made).status_code == 200
 
 
 def test_calculators(client):
@@ -163,3 +166,26 @@ def test_calculators(client):
     body = {"capital": 2e6, "entry_price": 100, "stop_price": 95}
     assert client.post("/v1/risk", json=body).json()["allowed"] is False
     assert client.post("/v1/risk", json=body | {"risk_fraction": 0.02}).status_code == 422
+
+
+def test_missing_market_data_does_not_consume_yes_proposal(client, clock):
+    made = propose(client, "retry-after-data").json()
+    blocked = decide(client, made)
+    assert blocked.status_code == 409
+    assert "no market data" in blocked.json()["detail"]
+    assert client.get("/v1/paper/state").json()["orders"] == []
+
+    assert quote(client, clock).status_code == 200
+    retried = decide(client, made)
+    assert retried.status_code == 200
+    assert retried.json()["state"] == "open"
+    assert len(client.get("/v1/paper/state").json()["orders"]) == 1
+
+
+def test_expired_pending_proposal_is_consumed_and_cannot_be_retried(client, clock):
+    made = propose(client, "expired-pending").json()
+    clock.now += timedelta(minutes=6)
+    expired = decide(client, made)
+    assert expired.status_code == 404
+    assert "expired" in expired.json()["detail"]
+    assert decide(client, made).status_code == 404
