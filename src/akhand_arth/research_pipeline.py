@@ -140,6 +140,9 @@ class ResearchDepartmentPipeline:
         market_input = payload.get("market_input")
         if not isinstance(market_input, Mapping):
             raise ValueError("market_input object is required")
+        source_ref = market_input.get("source_ref")
+        if not isinstance(source_ref, str) or source_ref not in envelope.source_refs:
+            raise ValueError("market input source_ref must be declared in the task envelope")
         risk_request = payload.get("risk_request")
         if risk_request is not None and not isinstance(risk_request, Mapping):
             raise ValueError("risk_request must be an object when supplied")
