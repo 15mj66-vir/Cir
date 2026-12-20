@@ -70,3 +70,21 @@ Do not call a provider fastest based only on a GET endpoint, a single test, aver
 Add Nubra, Kotak Neo, and FYERS as **candidate adapters for evaluation**, not as active broker connections. Keep DhanHQ and Angel One as existing integration baselines. The first implementation deliverable should be a broker-neutral latency telemetry contract and a UAT-only benchmark runner; adapter work follows only after official API contract and test-account readiness are verified.
 
 **Current status:** research saved; no broker credentials connected, no API requests made to broker accounts, no benchmark run, no live trading enabled.
+
+## 6. Code availability and implementation
+
+The user's shared Gemini conversation includes a Python `requests` example that
+measures GET-endpoint RTT and prints percentiles. That original example is
+research material, not a safe order benchmark: it contains placeholder
+credentials and must not be pointed at an order-placement endpoint.
+
+A safer project implementation has now been added:
+
+- `src/akhand_arth/broker_latency_benchmark.py` — HTTPS GET-only measurement,
+  bounded sample count, timeout, percentile summary, and retained error counts.
+- `tests/test_broker_latency_benchmark.py` — tests for percentile math,
+  error accounting, GET-only call shape, and unsafe configuration rejection.
+
+This is a read-only baseline utility, not yet a full multi-broker UAT runner.
+It has not made network calls to broker accounts. Tests have been authored but
+must be confirmed by CI before the module is considered verified.
