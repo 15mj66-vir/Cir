@@ -99,7 +99,7 @@ def test_worker_failure_rejects_task_without_leaking_exception_message(tmp_path)
     assert "sensitive upstream response" not in (snapshot.last_error or "")
 
 
-def test_worker_rejects_non_json_handler_output_and_retries(tmp_path):
+def test_worker_dead_letters_deterministic_non_json_handler_output(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "worker.sqlite")
     add_task(queue, "bad-output", "market-intelligence")
     worker = DepartmentWorker(
@@ -113,7 +113,28 @@ def test_worker_rejects_non_json_handler_output_and_retries(tmp_path):
 
     assert result is not None and result.state == "rejected"
     assert result.error_type == "TypeError"
-    assert queue.get("bad-output", department_id="market-intelligence").status is TaskStatus.QUEUED
+    assert queue.get("bad-output", department_id="market-intelligence").status is TaskStatus.FAILED
+
+
+
+def test_worker_does_not_retry_deterministic_validation_error(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "validation-no-retry.sqlite", max_attempts=5)
+    add_task(queue, "invalid-task", "market-intelligence")
+
+    def invalid(_task_id, _payload):
+        raise ValueError("invalid market contract")
+
+    worker = DepartmentWorker(
+        queue,
+        worker_id="market-worker",
+        department_id="market-intelligence",
+        handler=invalid,
+    )
+    result = worker.run_once()
+    assert result is not None and result.state == "rejected"
+    snapshot = queue.get("invalid-task", department_id="market-intelligence")
+    assert snapshot.status is TaskStatus.FAILED
+    assert snapshot.attempts == 1
 
 
 def test_worker_run_until_idle_is_bounded(tmp_path):
