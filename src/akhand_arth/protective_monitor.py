@@ -70,7 +70,7 @@ class SQLiteProtectiveAudit:
                 (order_id, action, reason, mark_price, observed_at, checked_at)
                 VALUES (?, ?, ?, ?, ?, ?)""",
                 (action.order_id, action.action, action.reason, action.mark_price,
-                 action.observed_at.isoformat(), action.observed_at.isoformat()),
+                 action.observed_at.isoformat(), action.checked_at.isoformat()),
             )
 
     def list_events(self) -> list[dict]:
@@ -119,7 +119,7 @@ class PaperProtectiveMonitor:
                 missing.append(order.order_id)
                 action = ProtectiveAction(
                     order.order_id, "ALERT", "missing mark; position remains open",
-                    None, checked_at,
+                    None, checked_at, checked_at,
                 )
                 actions.append(action)
                 self.audit.record(action)
@@ -141,7 +141,7 @@ class PaperProtectiveMonitor:
                 stale.append(order.order_id)
                 action = ProtectiveAction(
                     order.order_id, "ALERT", "stale mark; no simulated exit applied",
-                    mark.price, mark.observed_at,
+                    mark.price, mark.observed_at, checked_at,
                 )
                 actions.append(action)
                 self.audit.record(action)
