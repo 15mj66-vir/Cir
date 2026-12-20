@@ -271,6 +271,20 @@ class ResearchDepartmentPipeline:
             "risk-guardian": self.risk_handler,
         }
 
+    def audit_events(
+        self,
+        *,
+        task_id: str | None = None,
+        department_id: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, str | int | None]]:
+        """Return bounded, metadata-only lifecycle audit events for this pipeline."""
+        return self._queue.audit_events(
+            task_id=task_id,
+            department_id=department_id,
+            limit=limit,
+        )
+
     def worker_health_snapshot(self) -> dict[str, dict[str, int]]:
         """Return queue counts only for departments with real registered handlers."""
         counts = self._queue.counts_by_department()
