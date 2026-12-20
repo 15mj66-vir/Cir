@@ -12,6 +12,7 @@ from akhand_arth.execution_quality import (
 )
 
 
+
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 def quote(*, observed_at=NOW, bids=None, asks=None):
