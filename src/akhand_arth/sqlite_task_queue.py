@@ -64,6 +64,7 @@ class SQLiteTaskQueue:
                 """
                 CREATE TABLE IF NOT EXISTS department_tasks (
                     task_id TEXT PRIMARY KEY,
+                    department_id TEXT,
                     envelope_json TEXT NOT NULL,
                     fingerprint TEXT NOT NULL,
                     payload_json TEXT NOT NULL,
@@ -78,9 +79,24 @@ class SQLiteTaskQueue:
                 )
                 """
             )
+            columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(department_tasks)")
+            }
+            if "department_id" not in columns:
+                db.execute("ALTER TABLE department_tasks ADD COLUMN department_id TEXT")
+                rows = db.execute(
+                    "SELECT task_id, envelope_json "
+                    "FROM department_tasks WHERE department_id IS NULL"
+                ).fetchall()
+                for row in rows:
+                    envelope = DepartmentTaskEnvelope.model_validate_json(row["envelope_json"])
+                    db.execute(
+                        "UPDATE department_tasks SET department_id = ? WHERE task_id = ?",
+                        (envelope.department_id, row["task_id"]),
+                    )
             db.execute(
                 "CREATE INDEX IF NOT EXISTS idx_department_tasks_claim "
-                "ON department_tasks(status, created_at)"
+                "ON department_tasks(department_id, status, created_at)"
             )
 
     @staticmethod
@@ -169,32 +185,44 @@ class SQLiteTaskQueue:
             db.execute(
                 """
                 INSERT INTO department_tasks
-                    (task_id, envelope_json, fingerprint, payload_json, status,
+                    (task_id, department_id, envelope_json, fingerprint, payload_json, status,
                      created_at, expires_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    envelope.task_id, body, fingerprint, payload, TaskStatus.QUEUED.value,
-                    self._dt(envelope.created_at), self._dt(envelope.expires_at),
+                    envelope.task_id, envelope.department_id, body, fingerprint, payload,
+                    TaskStatus.QUEUED.value, self._dt(envelope.created_at),
+                    self._dt(envelope.expires_at),
                 ),
             )
             db.commit()
             return True
 
-    def claim(self, worker_id: str, lease_seconds: float = 30.0) -> TaskLease | None:
+    def claim(
+        self, worker_id: str, lease_seconds: float = 30.0, *, department_id: str | None = None
+    ) -> TaskLease | None:
         if not worker_id or len(worker_id) > 128:
             raise ValueError("worker_id must contain 1 to 128 characters")
+        if department_id is not None and (not department_id or len(department_id) > 80):
+            raise ValueError("department_id must contain 1 to 80 characters")
         if lease_seconds <= 0:
             raise ValueError("lease_seconds must be positive")
         now = self._now()
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             self._sweep(db, now)
-            row = db.execute(
-                "SELECT * FROM department_tasks WHERE status = ? "
-                "ORDER BY created_at, task_id LIMIT 1",
-                (TaskStatus.QUEUED.value,),
-            ).fetchone()
+            if department_id is None:
+                row = db.execute(
+                    "SELECT * FROM department_tasks WHERE status = ? "
+                    "ORDER BY created_at, task_id LIMIT 1",
+                    (TaskStatus.QUEUED.value,),
+                ).fetchone()
+            else:
+                row = db.execute(
+                    "SELECT * FROM department_tasks WHERE status = ? AND department_id = ? "
+                    "ORDER BY created_at, task_id LIMIT 1",
+                    (TaskStatus.QUEUED.value, department_id),
+                ).fetchone()
             if row is None:
                 db.commit()
                 return None
@@ -290,14 +318,22 @@ class SQLiteTaskQueue:
             )
             db.commit()
 
-    def get(self, task_id: str) -> TaskSnapshot | None:
+    def get(
+        self, task_id: str, *, department_id: str | None = None
+    ) -> TaskSnapshot | None:
         now = self._now()
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             self._sweep(db, now)
-            row = db.execute(
-                "SELECT * FROM department_tasks WHERE task_id = ?", (task_id,)
-            ).fetchone()
+            if department_id is None:
+                row = db.execute(
+                    "SELECT * FROM department_tasks WHERE task_id = ?", (task_id,)
+                ).fetchone()
+            else:
+                row = db.execute(
+                    "SELECT * FROM department_tasks WHERE task_id = ? AND department_id = ?",
+                    (task_id, department_id),
+                ).fetchone()
             db.commit()
         if row is None:
             return None
