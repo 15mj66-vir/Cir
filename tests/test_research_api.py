@@ -4,7 +4,6 @@ from fastapi.testclient import TestClient
 
 from akhand_arth.api import Settings, create_app
 
-
 OWNER_TOKEN = "o" * 40
 AUTH = {"Authorization": f"Bearer {OWNER_TOKEN}"}
 
