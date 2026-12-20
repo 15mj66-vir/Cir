@@ -22,6 +22,9 @@ akhand-arth-department-worker = "akhand_arth.department_worker:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+akhand_arth = ["web/*.html", "web/*.js", "web/*.css"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]

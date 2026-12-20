@@ -17,7 +17,7 @@ from threading import Lock
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field, model_validator
 
@@ -95,6 +95,11 @@ Positive = Annotated[float, Field(gt=0)]
 Finite = Annotated[float, Field(allow_inf_nan=False)]
 
 
+SESSION_COOKIE = "akhand_session"
+CSRF_HEADER = "X-Akhand-Dashboard"
+WEB_DIR = Path(__file__).resolve().parent / "web"
+
+
 class GreeksIn(Contract):
     kind: OptionKind
     spot: Positive
@@ -139,7 +144,6 @@ class PreviewApprovalIn(Contract):
     decision: ApprovalDecision
 
 
-
 class QuoteIn(Contract):
     quote: QuoteEvent
 
@@ -150,6 +154,22 @@ class CloseIn(Contract):
 
 class KillIn(Contract):
     reason: str = Field(min_length=1, max_length=200)
+
+
+class SessionIn(Contract):
+    token: str = Field(min_length=1, max_length=512)
+
+
+_DASHBOARD_ASSETS = frozenset({"app.js", "app.css"})
+_DASHBOARD_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
 
 
 class ResearchRunIn(Contract):
@@ -223,6 +243,15 @@ class Settings(Contract):
     allow_provenance: frozenset[str] = frozenset({"exchange", "vendor"})
     quote_max_age_seconds: float = Field(default=5, gt=0, le=60)
     proposal_minutes: int = Field(default=5, ge=1, le=15)
+    # Practice mode accepts hand-entered "synthetic" prices without a data licence,
+    # so the full paper workflow can be rehearsed before a live feed is connected.
+    practice_mode: bool = False
+
+    @model_validator(mode="after")
+    def practice_mode_needs_synthetic(self):
+        if self.practice_mode and "synthetic" not in self.allow_provenance:
+            raise ValueError("practice_mode requires 'synthetic' in allow_provenance")
+        return self
 
 
 def create_app(
@@ -254,9 +283,8 @@ def create_app(
         research_artifacts,
         clock=clock,
     )
-    if (
-        research_supervisor is not None
-        and set(research_supervisor.snapshot()) != set(research_pipeline.handlers())
+    if research_supervisor is not None and set(research_supervisor.snapshot()) != set(
+        research_pipeline.handlers()
     ):
         raise ValueError("research_supervisor departments must match registered research handlers")
     task_store = SqliteDepartmentTaskStore(folder / "department_tasks.db")
@@ -301,18 +329,75 @@ def create_app(
     quotes: dict[str, QuoteEvent] = {}
     age = timedelta(seconds=settings.quote_max_age_seconds)
 
+    # The dashboard never keeps the API token: it trades it once for an HttpOnly
+    # session cookie derived from the token, so page scripts cannot read either.
+    session_value = hmac.new(token.encode(), b"akhand-dashboard-session-v1", "sha256").hexdigest()
+
     def authorised(
+        request: Request,
         sent: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
     ) -> None:
-        if sent is None or not hmac.compare_digest(sent.credentials.encode(), token.encode()):
+        if sent is not None:
+            if not hmac.compare_digest(sent.credentials.encode(), token.encode()):
+                raise HTTPException(401, "missing or wrong token")
+            return
+        cookie = request.cookies.get(SESSION_COOKIE)
+        if cookie is None or not hmac.compare_digest(cookie.encode(), session_value.encode()):
             raise HTTPException(401, "missing or wrong token")
+        # Cookie sessions must prove the request came from the dashboard's own script
+        # (a cross-site form cannot set custom headers), which blocks CSRF.
+        if request.method not in {"GET", "HEAD"} and request.headers.get(CSRF_HEADER) != "1":
+            raise HTTPException(403, "dashboard request header missing")
 
     def quality(instrument: str) -> Any:
         quote = quotes.get(instrument)
-        return check_events([quote] if quote else [], clock(), age, settings.allow_provenance)
+        return check_events(
+            [quote] if quote else [],
+            clock(),
+            age,
+            settings.allow_provenance,
+            practice_mode=settings.practice_mode,
+        )
 
     app = FastAPI(title="Akhand Arth engine", docs_url=None, redoc_url=None, openapi_url=None)
     secure = [Depends(authorised)]
+
+    @app.get("/", include_in_schema=False)
+    def dashboard() -> FileResponse:
+        return FileResponse(WEB_DIR / "index.html", headers=_DASHBOARD_HEADERS)
+
+    @app.get("/app/{name}", include_in_schema=False)
+    def dashboard_asset(name: str) -> FileResponse:
+        if name not in _DASHBOARD_ASSETS:
+            raise HTTPException(404, "not found")
+        return FileResponse(WEB_DIR / name, headers=_DASHBOARD_HEADERS)
+
+    @app.post("/v1/session")
+    def open_session(body: SessionIn, request: Request) -> JSONResponse:
+        if not hmac.compare_digest(body.token.encode(), token.encode()):
+            raise HTTPException(401, "missing or wrong token")
+        response = JSONResponse({"session": "open", "mode": "paper"})
+        response.set_cookie(
+            SESSION_COOKIE,
+            session_value,
+            httponly=True,
+            secure=request.url.scheme == "https",
+            samesite="strict",
+            max_age=12 * 3600,
+            path="/",
+        )
+        return response
+
+    @app.post("/v1/session/close")
+    def close_session() -> JSONResponse:
+        response = JSONResponse({"session": "closed"})
+        response.delete_cookie(SESSION_COOKIE, path="/")
+        return response
+
+    @app.get("/v1/session", dependencies=secure)
+    def session_status() -> dict[str, Any]:
+        return {"session": "open", "owner": settings.owner, "mode": "paper"}
+
     if department_authorizer is not None:
         app.include_router(
             create_department_router(
@@ -340,15 +425,11 @@ def create_app(
         """Expose concrete registrations without implying readiness or deployment."""
         for spec in DEFAULT_DEPARTMENT_REGISTRY.departments:
             try:
-                department_access.authorize(
-                    "department-auditor", spec.department_id, TASK_READ
-                )
+                department_access.authorize("department-auditor", spec.department_id, TASK_READ)
             except PermissionError as exc:
                 raise HTTPException(403, str(exc)) from exc
         snapshot = department_implementations.snapshot()
-        registered = sum(
-            1 for item in snapshot.values() if item["orchestrator_registered"]
-        )
+        registered = sum(1 for item in snapshot.values() if item["orchestrator_registered"])
         return {
             "catalogue_count": len(snapshot),
             "orchestrator_registered_count": registered,
@@ -363,9 +444,7 @@ def create_app(
         # shared SQLite heartbeat ledger; provider data scopes remain unverified.
         for spec in DEFAULT_DEPARTMENT_REGISTRY.departments:
             try:
-                department_access.authorize(
-                    "department-auditor", spec.department_id, TASK_READ
-                )
+                department_access.authorize("department-auditor", spec.department_id, TASK_READ)
             except PermissionError as exc:
                 raise HTTPException(403, str(exc)) from exc
 
@@ -459,14 +538,18 @@ def create_app(
         # application bearer token is deliberately not accepted on this route.
         if department_workload_credentials is None:
             broker.audit.record(
-                "workload_auth_denied", "department-dispatch",
-                actor="system", reason="credentials_not_configured",
+                "workload_auth_denied",
+                "department-dispatch",
+                actor="system",
+                reason="credentials_not_configured",
             )
             raise HTTPException(503, "department worker credentials are not configured")
         if sent is None:
             broker.audit.record(
-                "workload_auth_denied", "department-dispatch",
-                actor="system", reason="credential_missing",
+                "workload_auth_denied",
+                "department-dispatch",
+                actor="system",
+                reason="credential_missing",
             )
             raise HTTPException(401, "missing department worker credential")
         try:
@@ -474,20 +557,26 @@ def create_app(
         except PermissionError as exc:
             # Never write the supplied bearer token or key material to the audit log.
             broker.audit.record(
-                "workload_auth_denied", "department-dispatch",
-                actor="system", reason="credential_invalid_or_revoked",
+                "workload_auth_denied",
+                "department-dispatch",
+                actor="system",
+                reason="credential_invalid_or_revoked",
             )
             raise HTTPException(401, "invalid department worker credential") from exc
         if identity.principal_id != "department-worker":
             broker.audit.record(
-                "workload_auth_denied", "department-dispatch",
-                actor=identity.principal_id, credential_id=identity.credential_id,
+                "workload_auth_denied",
+                "department-dispatch",
+                actor=identity.principal_id,
+                credential_id=identity.credential_id,
                 reason="wrong_principal",
             )
             raise HTTPException(403, "credential is not assigned to department-worker")
         broker.audit.record(
-            "workload_auth_success", "department-dispatch",
-            actor=identity.principal_id, credential_id=identity.credential_id,
+            "workload_auth_success",
+            "department-dispatch",
+            actor=identity.principal_id,
+            credential_id=identity.credential_id,
             key_id=identity.key_id,
         )
         try:
@@ -514,7 +603,6 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-
     @app.post("/v1/technical-analysis/assess", dependencies=secure)
     def technical_analysis_assess(body: TechnicalAnalysisRequest) -> Any:
         """Return deterministic completed-bar technical features, not trade advice."""
@@ -523,12 +611,10 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-
     @app.post("/v1/fundamental-analysis/assess", dependencies=secure)
     def fundamental_analysis_assess(body: FundamentalAnalysisRequest) -> Any:
         """Return statement-derived fundamental metrics; no fair value or trade action."""
         return assess_fundamentals(body).model_dump(mode="json")
-
 
     @app.post("/v1/quantitative-research/assess", dependencies=secure)
     def quantitative_research_assess(body: QuantResearchRequest) -> Any:
@@ -578,18 +664,15 @@ def create_app(
 
     @app.get("/v1/agents/registry/{department_id}", dependencies=secure)
     def agent_department_registry(department_id: str) -> dict[str, Any]:
-        roles = [
-            item
-            for item in role_catalogue.list_all()
-            if item.department == department_id
-        ]
+        roles = [item for item in role_catalogue.list_all() if item.department == department_id]
         if not roles:
             raise HTTPException(404, "department not found")
         definitions = {
             item["id"]: item
             for item in json.loads(
-                (Path(__file__).resolve().parents[2] / "config" / "agent_registry.json")
-                .read_text(encoding="utf-8")
+                (Path(__file__).resolve().parents[2] / "config" / "agent_registry.json").read_text(
+                    encoding="utf-8"
+                )
             )
         }
         return {
@@ -618,9 +701,7 @@ def create_app(
         "/v1/agents/registry/{department_id}/routing/{cohort_limit}",
         dependencies=secure,
     )
-    def agent_department_routing(
-        department_id: str, cohort_limit: int
-    ) -> dict[str, Any]:
+    def agent_department_routing(department_id: str, cohort_limit: int) -> dict[str, Any]:
         if not 1 <= cohort_limit <= 5:
             raise HTTPException(422, "cohort_limit must be between 1 and 5")
         cohort = role_catalogue.cohort(department_id, cohort_limit)
@@ -630,8 +711,7 @@ def create_app(
         return {
             **route,
             "catalogue_role_count": len(
-                [role for role in role_catalogue.list_all()
-                 if role.department == department_id]
+                [role for role in role_catalogue.list_all() if role.department == department_id]
             ),
             "cohort_limit": cohort_limit,
             "candidate_roles": [
@@ -797,14 +877,10 @@ def create_app(
                         else "registered_not_running"
                     ),
                     "supervisor_processed": (
-                        supervisor_state["processed"]
-                        if supervisor_state is not None
-                        else 0
+                        supervisor_state["processed"] if supervisor_state is not None else 0
                     ),
                     "supervisor_error_type": (
-                        supervisor_state["error_type"]
-                        if supervisor_state is not None
-                        else None
+                        supervisor_state["error_type"] if supervisor_state is not None else None
                     ),
                     "task_counts": counts,
                 }
@@ -825,8 +901,7 @@ def create_app(
         return {
             "correlation_id": correlation_id,
             "artifacts": [item.model_dump(mode="json") for item in artifacts],
-            "complete": departments
-            == ["market-intelligence", "quant-research", "risk-guardian"],
+            "complete": departments == ["market-intelligence", "quant-research", "risk-guardian"],
             "paper_only": True,
             "execution_authorized": False,
         }
@@ -838,7 +913,13 @@ def create_app(
             last = quotes.get(q.metadata.instrument_id)
             if last and q.metadata.event_time <= last.metadata.event_time:
                 raise HTTPException(409, "quote is not newer than the last one")
-            report = check_events([q], clock(), age, settings.allow_provenance)
+            report = check_events(
+                [q],
+                clock(),
+                age,
+                settings.allow_provenance,
+                practice_mode=settings.practice_mode,
+            )
             if not report.eligible:
                 raise HTTPException(409, "; ".join(report.reasons))
             if q.bid_price >= q.ask_price or min(q.bid_quantity, q.ask_quantity) <= 0:
@@ -1071,9 +1152,7 @@ def create_app(
         return {"registered": True, "client_order_id": body.client_order_id}
 
     @app.post("/v1/reconciliation/orders/{client_order_id}/events", dependencies=secure)
-    def ingest_reconciliation_event(
-        client_order_id: str, body: BrokerOrderEvent
-    ) -> dict[str, Any]:
+    def ingest_reconciliation_event(client_order_id: str, body: BrokerOrderEvent) -> dict[str, Any]:
         """Ingest a broker observation; this endpoint never sends broker commands."""
         try:
             result = reconciliation_store.apply(client_order_id, body)
@@ -1121,6 +1200,7 @@ def create_app(
         with lock:
             return {
                 "mode": "paper",
+                "practice_mode": settings.practice_mode,
                 "killed": broker.killed,
                 "capital": settings.capital,
                 "realised_today": broker.realised_today,
@@ -1155,7 +1235,18 @@ def from_env() -> FastAPI:
     """Settings come from AKHAND_DATA_DIR/settings.json; the token only from the environment."""
     folder = Path(os.environ["AKHAND_DATA_DIR"])
     settings = Settings.model_validate_json((folder / "settings.json").read_text("utf-8"))
-    output_adapter, output_credential = load_department_output_runtime(folder)
+    output_vars = (
+        "AKHAND_DEPARTMENT_CREDENTIAL_KEY_ID",
+        "AKHAND_DEPARTMENT_CREDENTIAL_KEY_HEX",
+        "AKHAND_DEPARTMENT_WORKLOAD_CREDENTIAL",
+    )
+    if any(os.environ.get(name, "").strip() for name in output_vars):
+        # Partially configured department output security still fails closed.
+        output_adapter, output_credential = load_department_output_runtime(folder)
+    else:
+        # Not configured: the department output adapter stays off; core-research
+        # results are then kept in-process only. Paper trading is unaffected.
+        output_adapter, output_credential = None, None
     worker_key_id = os.environ.get("AKHAND_DEPARTMENT_WORKER_KEY_ID", "").strip()
     worker_key_hex = os.environ.get("AKHAND_DEPARTMENT_WORKER_KEY_HEX", "").strip()
     if not worker_key_id or not worker_key_hex:

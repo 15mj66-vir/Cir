@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>अखंड अर्थ परम AI — ट्रेडिंग हब</title>
+  <link rel="stylesheet" href="/app/app.css">
+  <script src="/app/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">अखंड अर्थ परम <span>AI</span></div>
+    <div class="topbar-right">
+      <span id="mode-badge" class="badge badge-paper">PAPER मोड</span>
+      <span id="kill-badge" class="badge badge-ok" hidden>सक्रिय</span>
+      <button id="logout" class="btn btn-ghost" hidden>लॉग आउट</button>
+    </div>
+  </header>
+
+  <!-- Login -->
+  <section id="login-view" class="card login">
+    <h1>लॉग इन</h1>
+    <p class="muted">सर्वर पर सेट किया गया API token डालें। यह ब्राउज़र में सेव नहीं होता;
+      सर्वर बदले में एक सुरक्षित session देता है।</p>
+    <form id="login-form">
+      <label>API token <input id="login-token" type="password" autocomplete="current-password" required minlength="32"></label>
+      <button class="btn btn-primary" type="submit">प्रवेश करें</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="app-view" hidden>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="overview">सारांश</button>
+      <button class="tab" data-tab="trade">नया ट्रेड</button>
+      <button class="tab" data-tab="options">ऑप्शन्स</button>
+      <button class="tab" data-tab="risk">रिस्क</button>
+      <button class="tab" data-tab="agents">एजेंट</button>
+      <button class="tab" data-tab="live">Live तैयारी</button>
+    </nav>
+
+    <!-- Overview -->
+    <section class="panel" data-panel="overview">
+      <div class="grid stats">
+        <div class="card stat"><div class="label">पूँजी (paper)</div><div class="value" id="s-capital">—</div></div>
+        <div class="card stat"><div class="label">आज का realised P&amp;L</div><div class="value" id="s-realised">—</div></div>
+        <div class="card stat"><div class="label">खुली पोज़िशन</div><div class="value" id="s-positions">—</div></div>
+        <div class="card stat"><div class="label">Audit trail</div><div class="value" id="s-audit">—</div></div>
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <h2>Kill switch</h2>
+          <div class="row">
+            <input id="kill-reason" placeholder="कारण (जैसे: बाज़ार असामान्य)" maxlength="200">
+            <button id="kill-btn" class="btn btn-danger">सब रोकें (KILL)</button>
+            <button id="resume-btn" class="btn">फिर शुरू करें</button>
+          </div>
+        </div>
+        <p class="muted">Kill दबाते ही नए ट्रेड बंद और काम कर रहे entry orders रद्द हो जाते हैं। मौजूदा पोज़िशन अपने stop के साथ बनी रहती हैं।</p>
+      </div>
+      <div class="card">
+        <h2>पोज़िशन</h2>
+        <table><thead><tr><th>ID</th><th>Instrument</th><th>दिशा</th><th>Units</th><th>औसत</th><th>Stop</th><th></th></tr></thead>
+          <tbody id="positions-body"><tr><td colspan="7" class="muted">कोई पोज़िशन नहीं</td></tr></tbody></table>
+      </div>
+      <div class="card">
+        <h2>Orders</h2>
+        <table><thead><tr><th>ID</th><th>Instrument</th><th>स्थिति</th><th>Units</th><th>Filled</th></tr></thead>
+          <tbody id="orders-body"><tr><td colspan="5" class="muted">कोई order नहीं</td></tr></tbody></table>
+      </div>
+    </section>
+
+    <!-- New trade -->
+    <section class="panel" data-panel="trade" hidden>
+      <div class="grid two">
+        <div class="card">
+          <h2>1. ताज़ा भाव (quote)</h2>
+          <p class="muted">Live feed जुड़ने तक भाव यहाँ से डालें। ये "synthetic" के रूप में दर्ज होते हैं, कभी exchange data नहीं कहलाते।</p>
+          <form id="quote-form" class="form">
+            <label>Instrument <input name="instrument" required value="NIFTY-FUT"></label>
+            <label>Venue <select name="venue"><option>NSE</option><option>BSE</option><option>MCX</option><option>SIMULATED</option></select></label>
+            <label>Bid <input name="bid" type="number" step="0.05" min="0.05" required></label>
+            <label>Ask <input name="ask" type="number" step="0.05" min="0.05" required></label>
+            <label>मात्रा (दोनों तरफ़) <input name="qty" type="number" min="1" value="1000" required></label>
+            <button class="btn btn-primary" type="submit">भाव भेजें</button>
+          </form>
+          <p id="quote-msg" class="msg" role="status"></p>
+        </div>
+        <div class="card">
+          <h2>2. ट्रेड प्रस्ताव</h2>
+          <p class="muted">आकार (size) और जोखिम सर्वर तय करता है: प्रति ट्रेड अधिकतम 0.5% पूँजी, लागत सहित।</p>
+          <form id="proposal-form" class="form">
+            <label>Instrument <input name="instrument" required value="NIFTY-FUT"></label>
+            <label>दिशा <select name="side"><option value="buy">खरीद (BUY)</option><option value="sell">बिक्री (SELL)</option></select></label>
+            <label>Entry <input name="entry" type="number" step="0.05" min="0.05" required></label>
+            <label>Stop-loss <input name="stop" type="number" step="0.05" min="0.05" required></label>
+            <label>Lot size <input name="lot" type="number" min="1" value="75" required></label>
+            <label>Strategy <select name="strategy">
+              <option value="trend-pullback">Trend Pullback</option>
+              <option value="liquidity-sweep">Liquidity Sweep</option>
+              <option value="breakout-retest">Breakout + Retest</option>
+              <option value="manual">Manual</option>
+            </select></label>
+            <button class="btn btn-primary" type="submit">प्रस्ताव बनाएँ</button>
+          </form>
+          <p id="proposal-msg" class="msg" role="status"></p>
+        </div>
+      </div>
+      <div id="approval-card" class="card approval" hidden>
+        <h2>3. आपकी मंज़ूरी चाहिए</h2>
+        <dl id="approval-details" class="details"></dl>
+        <p class="warn">यह paper trade है। "हाँ" दबाने पर ही order बनेगा; प्रस्ताव कुछ मिनट में अपने आप समाप्त हो जाता है।</p>
+        <div class="row">
+          <button id="approve-yes" class="btn btn-yes">हाँ — ट्रेड करें</button>
+          <button id="approve-no" class="btn btn-no">ना — रद्द करें</button>
+        </div>
+        <p id="approval-msg" class="msg" role="status"></p>
+      </div>
+    </section>
+
+    <!-- Options -->
+    <section class="panel" data-panel="options" hidden>
+      <div class="card">
+        <h2>Strategy builder</h2>
+        <div class="form inline">
+          <label>तैयार strategy <select id="opt-template">
+            <optgroup label="Option selling">
+              <option value="short_straddle">Short Straddle</option>
+              <option value="short_strangle">Short Strangle</option>
+              <option value="iron_condor">Iron Condor</option>
+              <option value="iron_butterfly">Iron Butterfly</option>
+              <option value="bull_put">Bull Put Spread</option>
+              <option value="bear_call">Bear Call Spread</option>
+            </optgroup>
+            <optgroup label="Hedging">
+              <option value="protective_put">Protective Put</option>
+              <option value="covered_call">Covered Call</option>
+              <option value="collar">Collar</option>
+              <option value="hedged_straddle">Hedged Straddle (wings)</option>
+            </optgroup>
+            <optgroup label="Directional">
+              <option value="bull_call">Bull Call Spread</option>
+              <option value="bear_put">Bear Put Spread</option>
+              <option value="long_straddle">Long Straddle</option>
+            </optgroup>
+          </select></label>
+          <label>Spot <input id="opt-spot" type="number" value="24000" step="50"></label>
+          <label>Strike gap <input id="opt-gap" type="number" value="100" step="50"></label>
+          <label>Lot (units) <input id="opt-units" type="number" value="75" min="1"></label>
+          <button id="opt-load" class="btn">लोड करें</button>
+        </div>
+        <p class="muted">Premium अनुमानित हैं — असली option chain से भरें। Option selling में जोखिम असीमित हो सकता है; बिना hedge के बेचना रिस्क engine से मंज़ूर नहीं होगा।</p>
+        <table class="legs"><thead><tr><th>प्रकार</th><th>दिशा</th><th>Strike</th><th>Premium</th><th>Units</th><th></th></tr></thead>
+          <tbody id="legs-body"></tbody></table>
+        <div class="row">
+          <button id="leg-add" class="btn btn-ghost">+ Leg जोड़ें</button>
+          <label class="inline-label">लागत ₹ <input id="opt-costs" type="number" value="0" min="0"></label>
+          <button id="payoff-btn" class="btn btn-primary">Payoff देखें</button>
+        </div>
+        <div id="payoff-summary" class="grid three"></div>
+        <svg id="payoff-chart" class="chart" viewBox="0 0 640 260" role="img" aria-label="Expiry payoff chart"></svg>
+      </div>
+      <div class="card">
+        <h2>Greeks (Black-Scholes)</h2>
+        <form id="greeks-form" class="form inline">
+          <label>प्रकार <select name="kind"><option value="call">Call</option><option value="put">Put</option></select></label>
+          <label>Spot <input name="spot" type="number" value="24000" required></label>
+          <label>Strike <input name="strike" type="number" value="24000" required></label>
+          <label>दिन बाकी <input name="days" type="number" value="7" min="1" required></label>
+          <label>IV % <input name="vol" type="number" value="14" step="0.1" required></label>
+          <label>ब्याज दर % <input name="rate" type="number" value="6.5" step="0.1" required></label>
+          <button class="btn btn-primary" type="submit">गणना करें</button>
+        </form>
+        <div id="greeks-out" class="grid three"></div>
+      </div>
+    </section>
+
+    <!-- Risk -->
+    <section class="panel" data-panel="risk" hidden>
+      <div class="card">
+        <h2>पोज़िशन साइज़ कैलकुलेटर</h2>
+        <form id="risk-form" class="form inline">
+          <label>पूँजी ₹ <input name="capital" type="number" value="2000000" required></label>
+          <label>जोखिम % (अधिकतम 0.5) <input name="risk" type="number" value="0.5" step="0.05" min="0.05" max="0.5" required></label>
+          <label>Entry <input name="entry" type="number" step="0.05" required></label>
+          <label>Stop <input name="stop" type="number" step="0.05" required></label>
+          <label>Lot size <input name="lot" type="number" value="75" required></label>
+          <label>कुल लागत ₹ <input name="cost" type="number" value="100" min="0" required></label>
+          <button class="btn btn-primary" type="submit">गणना करें</button>
+        </form>
+        <div id="risk-out"></div>
+      </div>
+    </section>
+
+    <!-- Agents -->
+    <section class="panel" data-panel="agents" hidden>
+      <div class="card">
+        <h2>AI विभाग और एजेंट</h2>
+        <p class="muted">एजेंट केवल सलाह देते हैं। अंतिम फ़ैसला रिस्क engine और आपकी हाँ/ना का होता है।</p>
+        <div id="agents-out">लोड हो रहा है…</div>
+      </div>
+    </section>
+
+    <!-- Live readiness -->
+    <section class="panel" data-panel="live" hidden>
+      <div class="card">
+        <h2>Live ट्रेडिंग की तैयारी (checklist)</h2>
+        <p class="muted">हर शर्त का सबूत आपके पास होना चाहिए। सब पूरी होने पर भी यह screen live trading चालू नहीं करती।</p>
+        <form id="live-form">
+          <label>Broker <input name="broker" value="Dhan" required></label>
+          <div id="live-gates" class="checklist"></div>
+          <button class="btn btn-primary" type="submit">जाँचें</button>
+        </form>
+        <div id="live-out"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="foot muted">Paper trading · हर entry पर आपकी हाँ/ना ज़रूरी · कोई मुनाफ़ा गारंटी नहीं</footer>
+</body>
+</html>

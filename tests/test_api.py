@@ -27,7 +27,10 @@ def start(tmp_path, costs, clock):
         settings = Settings(capital=2_000_000, costs=costs, limits=limits, owner="owner")
         return TestClient(
             create_app(
-                settings, TOKEN, tmp_path, clock=clock,
+                settings,
+                TOKEN,
+                tmp_path,
+                clock=clock,
                 department_workload_credentials=WORKER_CREDENTIALS,
             ),
             headers=AUTH,
@@ -88,8 +91,10 @@ def decide(client, made, decision="yes", **changes):
 
 def test_token_is_required_everywhere_but_health(client):
     assert client.get("/health").json()["mode"] == "paper"
+    login = client.post("/v1/session", json={"token": "wrong-token-of-enough-length-xx"})
+    assert login.status_code == 401
     for route in client.app.routes:
-        if route.path.startswith("/v1"):
+        if route.path.startswith("/v1") and route.path not in {"/v1/session", "/v1/session/close"}:
             url = route.path.replace("{proposal_id}", "x").replace("{task_id}", "x")
             for headers in ({"Authorization": ""}, {"Authorization": "Bearer wrong"}):
                 reply = client.request(next(iter(route.methods)), url, headers=headers, json={})
@@ -178,7 +183,6 @@ def test_kill_blocks_and_resume_allows_same_pending_proposal(client, clock):
     assert decide(client, made).status_code == 200
 
 
-
 def test_kill_cancels_working_entries_but_preserves_existing_positions(client, clock):
     # Establish a filled X position.
     assert quote(client, clock).status_code == 200
@@ -191,16 +195,13 @@ def test_kill_cancels_working_entries_but_preserves_existing_positions(client, c
 
     # Establish a separate, approved but still-working Y entry.
     clock.now += timedelta(seconds=1)
-    assert quote(
-        client, clock, instrument_id="Y", sequence_id=1
-    ).status_code == 200
-    second = propose(
-        client, "working-y", instrument="Y"
-    ).json()
+    assert quote(client, clock, instrument_id="Y", sequence_id=1).status_code == 200
+    second = propose(client, "working-y", instrument="Y").json()
     assert decide(client, second).status_code == 200
     pending = client.get("/v1/paper/state").json()
     assert {item["id"]: item["state"] for item in pending["orders"]} == {
-        "filled-x": "filled", "working-y": "open"
+        "filled-x": "filled",
+        "working-y": "open",
     }
 
     stopped = client.post("/v1/paper/kill", json={"reason": "operator test"})
@@ -208,7 +209,8 @@ def test_kill_cancels_working_entries_but_preserves_existing_positions(client, c
     after = client.get("/v1/paper/state").json()
     assert after["killed"] is True
     assert {item["id"]: item["state"] for item in after["orders"]} == {
-        "filled-x": "filled", "working-y": "cancelled"
+        "filled-x": "filled",
+        "working-y": "cancelled",
     }
     assert [item["id"] for item in after["positions"]] == ["filled-x"]
 
@@ -235,9 +237,7 @@ def test_paper_reconciliation_match_and_mismatch_fail_closed(client, clock):
     assert len(before["positions"]) == 1
     assert before["positions"][0]["units"] > 0
 
-    mismatch = client.post(
-        "/v1/paper/reconcile", json={"external_units": {"X": 0}}
-    )
+    mismatch = client.post("/v1/paper/reconcile", json={"external_units": {"X": 0}})
     assert mismatch.status_code == 200, mismatch.text
     body = mismatch.json()
     assert body["matched"] is False
@@ -308,13 +308,19 @@ def test_order_preview_returns_non_executable_risk_bounded_preview(client, clock
 def test_order_preview_requires_authentication(client):
     response = client.post(
         "/v1/order-preview",
-        json={"preview_id": "p", "instrument": "X", "side": "buy",
-              "entry_price": 100, "stop_price": 95, "lot_size": 50,
-              "strategy": "s", "strategy_version": "1"},
+        json={
+            "preview_id": "p",
+            "instrument": "X",
+            "side": "buy",
+            "entry_price": 100,
+            "stop_price": 95,
+            "lot_size": 50,
+            "strategy": "s",
+            "strategy_version": "1",
+        },
         headers={"Authorization": "Bearer wrong"},
     )
     assert response.status_code == 401
-
 
 
 def make_order_preview(client, clock, preview_id="approval-preview"):
@@ -369,7 +375,6 @@ def test_preview_approval_is_one_time_and_no_is_recorded(client, clock):
     assert client.get("/v1/paper/state").json()["orders"] == []
 
 
-
 def test_preview_approval_rejects_expired_preview(client, clock):
     preview = make_order_preview(client, clock, "preview-expired")
     clock.now += timedelta(minutes=2)
@@ -379,7 +384,6 @@ def test_preview_approval_rejects_expired_preview(client, clock):
     )
     assert response.status_code == 409
     assert "expired" in response.text
-
 
 
 def test_preview_and_approval_survive_api_restart(start, client, clock):
@@ -417,14 +421,12 @@ def test_duplicate_preview_id_is_rejected(client, clock):
     assert response.status_code == 409
 
 
-
 def test_preview_approval_rejects_unknown_preview(client):
     response = client.post(
         "/v1/order-preview/not-created/approval",
         json={"preview_hash": "a" * 64, "decision": "yes"},
     )
     assert response.status_code == 404
-
 
 
 def test_reconciliation_api_persists_broker_observations(client, start):
@@ -445,21 +447,15 @@ def test_reconciliation_api_persists_broker_observations(client, start):
         "average_fill_price": 100.5,
         "event_at": "2026-01-05T05:00:01+00:00",
     }
-    applied = client.post(
-        "/v1/reconciliation/orders/paper-link-001/events", json=event
-    )
+    applied = client.post("/v1/reconciliation/orders/paper-link-001/events", json=event)
     assert applied.status_code == 200
     assert applied.json()["record"]["cumulative_filled_units"] == 40
-    duplicate = client.post(
-        "/v1/reconciliation/orders/paper-link-001/events", json=event
-    )
+    duplicate = client.post("/v1/reconciliation/orders/paper-link-001/events", json=event)
     assert duplicate.status_code == 200
     assert duplicate.json()["duplicate"] is True
 
     restarted = start()
-    state = restarted.get(
-        "/v1/reconciliation/orders/paper-link-001"
-    )
+    state = restarted.get("/v1/reconciliation/orders/paper-link-001")
     assert state.status_code == 200
     assert state.json()["status"] == "partially_filled"
     assert state.json()["cumulative_filled_units"] == 40
@@ -474,9 +470,7 @@ def test_reconciliation_api_rejects_unregistered_order_and_bad_fill(client):
         "average_fill_price": 0,
         "event_at": "2026-01-05T05:00:01+00:00",
     }
-    assert client.post(
-        "/v1/reconciliation/orders/missing/events", json=event
-    ).status_code == 404
+    assert client.post("/v1/reconciliation/orders/missing/events", json=event).status_code == 404
     bad = client.post(
         "/v1/reconciliation/orders",
         json={
@@ -488,7 +482,6 @@ def test_reconciliation_api_rejects_unregistered_order_and_bad_fill(client):
         },
     )
     assert bad.status_code == 422
-
 
 
 def test_reconciliation_api_rejects_event_id_reuse_across_orders(client):
@@ -507,13 +500,9 @@ def test_reconciliation_api_rejects_event_id_reuse_across_orders(client):
         "average_fill_price": 0,
         "event_at": "2026-01-05T05:00:01+00:00",
     }
-    accepted = client.post(
-        "/v1/reconciliation/orders/client-A/events", json=event
-    )
+    accepted = client.post("/v1/reconciliation/orders/client-A/events", json=event)
     assert accepted.status_code == 200
-    rejected = client.post(
-        "/v1/reconciliation/orders/client-B/events", json=event
-    )
+    rejected = client.post("/v1/reconciliation/orders/client-B/events", json=event)
     assert rejected.status_code == 409
     state = client.get("/v1/reconciliation/orders/client-B")
     assert state.status_code == 200
@@ -671,6 +660,7 @@ def test_department_task_api_rejects_unregistered_department(client, clock):
     response = client.post("/v1/departments/tasks", json=body)
     assert response.status_code == 422
 
+
 def test_enabled_non_operational_department_task_stays_queued(client, clock):
     body = department_task(clock, department_id="options-intelligence", task_id="options-001")
     accepted = client.post("/v1/departments/tasks", json=body)
@@ -704,9 +694,7 @@ def test_department_task_api_dispatches_only_advisory_findings(client, clock, tm
     assert status.json()["result"]["task_id"] == "research-001"
     audit_text = (tmp_path / "audit.jsonl").read_text()
     audit_entries = [json.loads(line) for line in audit_text.splitlines()]
-    auth_event = next(
-        item for item in audit_entries if item["action"] == "workload_auth_success"
-    )
+    auth_event = next(item for item in audit_entries if item["action"] == "workload_auth_success")
     assert auth_event["actor"] == "department-worker"
     assert auth_event["detail"]["credential_id"]
     assert WORKER_AUTH["Authorization"].split(" ", 1)[1] not in audit_text
@@ -735,7 +723,6 @@ def test_department_task_api_rejects_already_expired_task(client, clock):
 def test_department_task_api_status_returns_404_for_unknown_task(client):
     response = client.get("/v1/departments/tasks/missing")
     assert response.status_code == 404
-
 
 
 def test_department_task_api_concurrent_enqueue_is_idempotent(client, clock):
@@ -1004,9 +991,7 @@ def test_department_worker_cannot_claim_another_registered_department(client, cl
 
 
 def test_department_dispatch_rejects_application_token(client):
-    response = client.post(
-        "/v1/departments/dispatch-next", json={}, headers=AUTH
-    )
+    response = client.post("/v1/departments/dispatch-next", json={}, headers=AUTH)
     assert response.status_code == 401
 
 

@@ -1,4 +1,5 @@
 """Fail-closed checks: any problem makes a stream ineligible for a proposal."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -23,8 +24,14 @@ def check_events(
     max_age: timedelta,
     allow_provenance: frozenset[str] = frozenset({"exchange", "vendor"}),
     clock_tolerance: timedelta = timedelta(seconds=1),
+    practice_mode: bool = False,
 ) -> QualityReport:
-    """Events must be in the order received, so late or repeated ones are visible."""
+    """Events must be in the order received, so late or repeated ones are visible.
+
+    ``practice_mode`` waives the licence check only for events whose provenance is
+    ``synthetic`` (hand-entered or simulated prices). Exchange/vendor data must
+    always carry a verified entitlement.
+    """
     items = list(events)
     if not items:
         return QualityReport(["no market data"])
@@ -36,7 +43,7 @@ def check_events(
         key = (m.source_id, m.venue, m.instrument_id)
         if m.provenance not in allow_provenance:
             reasons.add(f"origin not allowed: {m.provenance}")
-        if not m.entitled:
+        if not m.entitled and not (practice_mode and m.provenance == "synthetic"):
             reasons.add("data entitlement not verified")
         if m.event_time > now + clock_tolerance:
             reasons.add("event is dated in the future")
