@@ -42,9 +42,9 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
-from .department_workers import DepartmentWorkerSupervisor
 from .department_api import create_department_router
 from .department_auth import DepartmentAuthorizer
+from .department_workers import DepartmentWorkerSupervisor
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .microstructure import FlowFeatures
@@ -200,7 +200,10 @@ def create_app(
         research_artifacts,
         clock=clock,
     )
-    if research_supervisor is not None and set(research_supervisor.snapshot()) != set(research_pipeline.handlers()):
+    if (
+        research_supervisor is not None
+        and set(research_supervisor.snapshot()) != set(research_pipeline.handlers())
+    ):
         raise ValueError("research_supervisor departments must match registered research handlers")
     broker = PaperBroker(
         settings.capital,
