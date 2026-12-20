@@ -5,8 +5,9 @@ margin, early assignment, taxes, or execution quality.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable, Literal
+from typing import Literal
 
 OptionType = Literal["call", "put"]
 PositionSide = Literal["buy", "sell"]
