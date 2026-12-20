@@ -325,3 +325,61 @@ def test_agent_department_registry_requires_owner_auth(tmp_path, costs, clock):
     response = client.get("/v1/agents/registry/Risk%20Management")
 
     assert response.status_code == 401
+
+
+
+@pytest.mark.parametrize(
+    ("department", "handler_id", "implemented"),
+    [
+        ("Market Intelligence", "market-intelligence", True),
+        ("Quantitative Research", "quant-research", True),
+        ("Risk Management", "risk-guardian", True),
+        ("Options Intelligence", None, False),
+    ],
+)
+def test_department_routing_is_explicit_bounded_and_non_activating(
+    tmp_path, costs, clock, department, handler_id, implemented
+):
+    client = make_client(tmp_path, costs, clock)
+
+    response = client.get(
+        f"/v1/agents/registry/{department}/routing/3",
+        headers=AUTH,
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["department"] == department
+    assert body["handler_id"] == handler_id
+    assert body["implemented"] is implemented
+    assert body["activation_performed"] is False
+    assert body["execution_authorized"] is False
+    assert body["paper_only"] is True
+    assert body["cohort_limit"] == 3
+    assert len(body["candidate_roles"]) == 3
+    assert all(role["enabled"] is False for role in body["candidate_roles"])
+
+
+def test_department_routing_rejects_invalid_limit_and_unknown_department(
+    tmp_path, costs, clock
+):
+    client = make_client(tmp_path, costs, clock)
+
+    assert client.get(
+        "/v1/agents/registry/Market%20Intelligence/routing/6",
+        headers=AUTH,
+    ).status_code == 422
+    assert client.get(
+        "/v1/agents/registry/Unknown/routing/3",
+        headers=AUTH,
+    ).status_code == 404
+
+
+def test_department_routing_requires_owner_auth(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+
+    response = client.get(
+        "/v1/agents/registry/Market%20Intelligence/routing/3"
+    )
+
+    assert response.status_code == 401
