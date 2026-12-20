@@ -120,7 +120,7 @@ class MarketDataCircuitBreaker:
         if health.status is not FeedStatus.HEALTHY:
             raise CircuitBreakerError("cannot reset while feed is not HEALTHY")
         if self._snapshot.state is BreakerState.OPEN:
-            if health.checked_at < self._snapshot.changed_at:
+            if health.checked_at <= self._snapshot.changed_at:
                 raise CircuitBreakerError("reset evidence predates breaker trip")
             return self._set(BreakerSnapshot(
                 BreakerState.CLOSED, f"manual reset by {operator.strip()}",
