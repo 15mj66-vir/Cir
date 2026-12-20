@@ -223,3 +223,61 @@ def test_pipeline_requires_declared_source_reference(tmp_path):
             source_refs=["feed:test:nifty:sequence-001"],
             risk_request=risk_request(),
         )
+
+
+
+def test_pipeline_recovers_when_downstream_handoff_fails_after_artifact_commit(tmp_path):
+    now = datetime.now(UTC)
+    durable_queue = SQLiteTaskQueue(tmp_path / "handoff-recovery.sqlite")
+    artifacts = ResearchArtifactStore(tmp_path / "handoff-artifacts.sqlite")
+
+    class FailOnceOnQuantEnqueue:
+        def __init__(self, delegate):
+            self.delegate = delegate
+            self.failed = False
+
+        def __getattr__(self, name):
+            return getattr(self.delegate, name)
+
+        def enqueue(self, envelope):
+            if envelope.department_id == "quant-research" and not self.failed:
+                self.failed = True
+                raise RuntimeError("simulated downstream handoff outage")
+            return self.delegate.enqueue(envelope)
+
+    fault_queue = FailOnceOnQuantEnqueue(durable_queue)
+    pipeline = ResearchDepartmentPipeline(
+        fault_queue,
+        artifacts,
+        clock=lambda: now,
+    )
+    pipeline.enqueue_market_task(
+        task_id="market-task-handoff-recovery",
+        correlation_id="corr-handoff-recovery",
+        market_input=market_input(now),
+        source_refs=["feed:test:nifty:sequence-001"],
+        risk_request=risk_request(),
+    )
+
+    first = pipeline.dispatcher().run_department("market-intelligence")
+    assert [result.state for result in first] == ["rejected"]
+    market_artifacts = artifacts.list_correlation("corr-handoff-recovery")
+    assert len(market_artifacts) == 1
+    assert market_artifacts[0].department_id == "market-intelligence"
+    assert durable_queue.counts()["queued"] == 1
+
+    second = pipeline.dispatcher().run_department("market-intelligence")
+    assert [result.state for result in second] == ["succeeded"]
+    assert len(artifacts.list_correlation("corr-handoff-recovery")) == 1
+    assert durable_queue.counts()["queued"] == 1
+
+    results = pipeline.dispatcher().run_cycle(max_tasks_per_department=5)
+    assert [result.state for result in results["quant-research"]] == ["succeeded"]
+    assert [result.state for result in results["risk-guardian"]] == ["succeeded"]
+    stored = artifacts.list_correlation("corr-handoff-recovery")
+    assert [item.department_id for item in stored] == [
+        "market-intelligence",
+        "quant-research",
+        "risk-guardian",
+    ]
+    assert durable_queue.counts()["succeeded"] == 3
