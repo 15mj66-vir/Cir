@@ -61,7 +61,6 @@ class SQLiteExecutionLease:
             current_expiry = datetime.fromisoformat(row[2]) if row[2] else None
             if (
                 row[0] is not None
-                and row[0] != owner_id
                 and current_expiry is not None
                 and current_expiry > now
             ):
