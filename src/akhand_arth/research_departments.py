@@ -101,7 +101,10 @@ def market_intelligence_handler(
     age = max(0.0, (now - bars[-1].timestamp).total_seconds())
     quality_ok = age <= max_data_age.total_seconds()
     limitations: list[str] = []
-    if not quality_ok:
+    if bars[-1].timestamp > now + timedelta(minutes=5):
+        quality_ok = False
+        limitations.append("latest supplied bar timestamp is unexpectedly in the future")
+    if not quality_ok and not limitations:
         limitations.append("latest supplied bar is stale")
     sma20 = None
     return_pct = None
@@ -199,7 +202,9 @@ def risk_guardian_handler(
     planned_risk = None
     risk_ceiling = None
     risk_input = payload.get("risk_request")
-    if risk_input is not None:
+    if risk_input is None:
+        reasons.append("planned risk request is missing")
+    else:
         request = RiskRequest.model_validate(risk_input)
         if request.risk_fraction > 0.005:
             reasons.append("planned risk exceeds the 0.5% per-trade ceiling")
