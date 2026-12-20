@@ -36,7 +36,7 @@ class PaperExecutionCoordinator:
         breaker_state_provider: Callable[[], BreakerState] | None = None,
         recovery_ready_provider: Callable[[], bool] | None = None,
         state_snapshot_provider: Callable[[], ExecutionStateSnapshot] | None = None,
-        snapshot_policy: SafetySnapshotPolicy = SafetySnapshotPolicy(),
+        snapshot_policy: SafetySnapshotPolicy | None = None,
         execution_lease: SQLiteExecutionLease | None = None,
         coordinator_id: str | None = None,
         lease_ttl: timedelta = timedelta(seconds=5),
@@ -49,7 +49,7 @@ class PaperExecutionCoordinator:
             raise ValueError("a versioned snapshot or legacy recovery provider is required")
         self._recovery_ready_provider = recovery_ready_provider
         self._state_snapshot_provider = state_snapshot_provider
-        self._snapshot_policy = snapshot_policy
+        self._snapshot_policy = snapshot_policy or SafetySnapshotPolicy()
         self._execution_lease = execution_lease
         self._coordinator_id = coordinator_id
         self._lease_ttl = lease_ttl
