@@ -4,7 +4,9 @@ import pytest
 
 from akhand_arth.paper_orders import PaperOrderLifecycle, PaperOrderStatus
 from akhand_arth.protective_monitor import (
-    PaperProtectiveMonitor, ProtectiveMark, ProtectiveMonitorError,
+    PaperProtectiveMonitor,
+    ProtectiveMark,
+    ProtectiveMonitorError,
     SQLiteProtectiveAudit,
 )
 
