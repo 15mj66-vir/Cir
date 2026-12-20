@@ -10,9 +10,9 @@ from datetime import UTC, datetime, timedelta
 from math import isfinite
 from typing import Any, Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 
-from .contracts import Contract, RiskRequest, Side
+from .contracts import Contract, RiskRequest
 from .risk import evaluate_risk
 
 
