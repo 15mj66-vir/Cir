@@ -50,7 +50,30 @@ class SQLiteExecutionAudit:
 
 
     @classmethod
-    def append_in_transaction(
+    def _verify_connection(cls, db: sqlite3.Connection) -> bool:
+        """Verify every persisted row using the caller's current DB snapshot."""
+        rows = db.execute(
+            "SELECT * FROM execution_audit_events ORDER BY sequence"
+        ).fetchall()
+        previous_hash = cls.GENESIS
+        for row in rows:
+            if row["previous_hash"] != previous_hash:
+                return False
+            body = {
+                "event_id": row["event_id"],
+                "occurred_at": row["occurred_at"],
+                "event_type": row["event_type"],
+                "proposal_id": row["proposal_id"],
+                "payload_json": row["payload_json"],
+                "previous_hash": row["previous_hash"],
+            }
+            if cls._digest(body) != row["event_hash"]:
+                return False
+            previous_hash = row["event_hash"]
+        return True
+
+    @classmethod
+    def _append_verified(
         cls,
         db: sqlite3.Connection,
         *,
@@ -59,7 +82,6 @@ class SQLiteExecutionAudit:
         proposal_id: str,
         payload: dict,
     ) -> str:
-        """Append an event using the caller's already-open SQLite transaction."""
         if occurred_at.tzinfo is None:
             raise ExecutionAuditError("timezone-aware audit timestamps are required")
         if not event_type.strip() or not proposal_id.strip():
@@ -70,6 +92,8 @@ class SQLiteExecutionAudit:
             )
         except (TypeError, ValueError) as exc:
             raise ExecutionAuditError("audit payload must be JSON serializable") from exc
+        if not cls._verify_connection(db):
+            raise ExecutionAuditError("audit chain integrity verification failed")
         previous = db.execute(
             "SELECT event_hash FROM execution_audit_events ORDER BY sequence DESC LIMIT 1"
         ).fetchone()
@@ -94,6 +118,25 @@ class SQLiteExecutionAudit:
         )
         return event_hash
 
+    @classmethod
+    def append_in_transaction(
+        cls,
+        db: sqlite3.Connection,
+        *,
+        occurred_at: datetime,
+        event_type: str,
+        proposal_id: str,
+        payload: dict,
+    ) -> str:
+        """Append only after validating the existing chain in this transaction."""
+        return cls._append_verified(
+            db,
+            occurred_at=occurred_at,
+            event_type=event_type,
+            proposal_id=proposal_id,
+            payload=payload,
+        )
+
     def append(
         self,
         *,
@@ -102,64 +145,19 @@ class SQLiteExecutionAudit:
         proposal_id: str,
         payload: dict,
     ) -> str:
-        if occurred_at.tzinfo is None:
-            raise ExecutionAuditError("timezone-aware audit timestamps are required")
-        if not event_type.strip() or not proposal_id.strip():
-            raise ExecutionAuditError("event_type and proposal_id are required")
-        try:
-            payload_json = json.dumps(
-                payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-            )
-        except (TypeError, ValueError) as exc:
-            raise ExecutionAuditError("audit payload must be JSON serializable") from exc
-        event_id = str(uuid4())
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            previous = db.execute(
-                "SELECT event_hash FROM execution_audit_events ORDER BY sequence DESC LIMIT 1"
-            ).fetchone()
-            previous_hash = previous["event_hash"] if previous else self.GENESIS
-            body = {
-                "event_id": event_id,
-                "occurred_at": occurred_at.isoformat(),
-                "event_type": event_type,
-                "proposal_id": proposal_id,
-                "payload_json": payload_json,
-                "previous_hash": previous_hash,
-            }
-            event_hash = self._digest(body)
-            db.execute(
-                """INSERT INTO execution_audit_events
-                (event_id, occurred_at, event_type, proposal_id, payload_json,
-                 previous_hash, event_hash)
-                VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (event_id, body["occurred_at"], event_type, proposal_id,
-                 payload_json, previous_hash, event_hash),
+            return self._append_verified(
+                db,
+                occurred_at=occurred_at,
+                event_type=event_type,
+                proposal_id=proposal_id,
+                payload=payload,
             )
-        return event_hash
 
     def verify(self) -> bool:
         with self._connect() as db:
-            rows = db.execute(
-                "SELECT * FROM execution_audit_events ORDER BY sequence"
-            ).fetchall()
-        previous_hash = self.GENESIS
-        for row in rows:
-            if row["previous_hash"] != previous_hash:
-                return False
-            body = {
-                "event_id": row["event_id"],
-                "occurred_at": row["occurred_at"],
-                "event_type": row["event_type"],
-                "proposal_id": row["proposal_id"],
-                "payload_json": row["payload_json"],
-                "previous_hash": row["previous_hash"],
-            }
-            calculated = self._digest(body)
-            if calculated != row["event_hash"]:
-                return False
-            previous_hash = row["event_hash"]
-        return True
+            return self._verify_connection(db)
 
     def list_events(self) -> list[dict]:
         with self._connect() as db:
