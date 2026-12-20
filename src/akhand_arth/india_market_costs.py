@@ -132,8 +132,13 @@ def estimate_india_trade_costs(
     if as_of.date() < rates.effective_from or as_of.date() < instrument.effective_from:
         raise MarketContractError("instrument or charge rates are not yet effective")
     units = quantity_lots * instrument.lot_size
-    buy_turnover = entry_price * units * instrument.contract_multiplier
-    sell_turnover = exit_price * units * instrument.contract_multiplier
+    entry_turnover = entry_price * units * instrument.contract_multiplier
+    exit_turnover = exit_price * units * instrument.contract_multiplier
+    buy_turnover, sell_turnover = (
+        (entry_turnover, exit_turnover)
+        if exit_side == "sell"
+        else (exit_turnover, entry_turnover)
+    )
     total_turnover = buy_turnover + sell_turnover
     brokerage = min(buy_turnover * rates.brokerage_rate, rates.brokerage_cap_per_order)
     brokerage += min(sell_turnover * rates.brokerage_rate, rates.brokerage_cap_per_order)
@@ -143,12 +148,14 @@ def estimate_india_trade_costs(
     stamp = buy_turnover * rates.stamp_buy_rate
     gst = (brokerage + exchange_charge + sebi_charge) * rates.gst_rate
     slippage = total_turnover * rates.slippage_bps_per_side / 10_000
-    components = (brokerage, exchange_charge, sebi_charge, stt, stamp, gst, slippage)
+    components = tuple(_money(value) for value in (
+        brokerage, exchange_charge, sebi_charge, stt, stamp, gst, slippage
+    ))
     return TradeCostEstimate(
         buy_turnover=_money(buy_turnover), sell_turnover=_money(sell_turnover),
-        brokerage=_money(brokerage), exchange_transaction=_money(exchange_charge),
-        sebi_turnover=_money(sebi_charge), stt=_money(stt), stamp_duty=_money(stamp),
-        gst=_money(gst), slippage=_money(slippage),
+        brokerage=components[0], exchange_transaction=components[1],
+        sebi_turnover=components[2], stt=components[3], stamp_duty=components[4],
+        gst=components[5], slippage=components[6],
         total_estimated_cost=_money(sum(components)), currency=instrument.currency,
         rates_source=rates.source, rates_verified_at=rates.verified_at,
         instrument_source=instrument.source,
