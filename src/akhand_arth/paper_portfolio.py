@@ -114,7 +114,7 @@ def value_paper_portfolio(
         if min(mark.estimated_entry_cost_per_unit, mark.estimated_exit_cost_per_unit) < 0:
             raise PortfolioValuationError(f"estimated costs cannot be negative: {order.order_id}")
         if not mark.source.strip() or not mark.currency.strip():
-            raise PortfolioValuationError(f"mark source and currency are required: {order.order_id}")
+            raise PortfolioValuationError(\n                f"mark source and currency are required: {order.order_id}"\n            )
         if order.average_entry_price is None and (order.open_quantity or order.exited_quantity):
             raise PortfolioValuationError(
                 f"entry price missing: {order.order_id}"
