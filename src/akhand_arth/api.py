@@ -252,7 +252,7 @@ def create_app(
 
     @app.get("/v1/research/runs/{correlation_id}", dependencies=secure)
     def read_research(correlation_id: str) -> dict[str, Any]:
-        artifacts = research_pipeline._artifacts.list_correlation(correlation_id)
+        artifacts = research_pipeline.artifacts_for_correlation(correlation_id)
         return {
             "correlation_id": correlation_id,
             "artifacts": [item.model_dump(mode="json") for item in artifacts],
