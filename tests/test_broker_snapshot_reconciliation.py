@@ -134,3 +134,37 @@ def test_snapshot_evidence_detects_tampering(tmp_path):
         )
     with pytest.raises(ValueError, match="digest verification failed"):
         evidence_store.get_verified("tamper-test")
+
+
+def test_cursor_recovery_rechecks_local_state_after_snapshot(tmp_path):
+    processor = make_processor(tmp_path)
+    evidence_store = SQLiteBrokerSnapshotEvidenceStore(tmp_path / "evidence.sqlite3")
+    report = reconcile_broker_snapshot(
+        processor=processor,
+        broker_orders=processor.list_orders(),
+        stream_id="orders",
+        broker_sequence=52,
+        evidence_store=evidence_store,
+        evidence_id="snapshot-stale-local-state",
+        evidence_source="broker-rest-snapshot",
+        observed_at=NOW,
+    )
+    processor.register_order(
+        NormalizedOrder(
+            client_order_id="client-added-after-snapshot",
+            idempotency_key="idem-added-after-snapshot",
+            instrument_id="NSE:OTHER",
+            side="buy",
+            quantity=1,
+        ),
+        now=NOW,
+    )
+    with pytest.raises(ValueError, match="local broker order state changed"):
+        reinitialize_stream_from_verified_snapshot(
+            processor=processor,
+            report=report,
+            confirmed_by="operator",
+            confirmed_at=NOW,
+            evidence_store=evidence_store,
+        )
+    assert processor.get_stream_sequence("orders") == 40
