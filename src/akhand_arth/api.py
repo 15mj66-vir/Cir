@@ -181,6 +181,7 @@ def create_app(
     clock: Callable[[], datetime] = utc_now,
     department_authorizer: DepartmentAuthorizer | None = None,
     department_queue: SQLiteTaskQueue | None = None,
+    research_queue: SQLiteTaskQueue | None = None,
 ) -> FastAPI:
     if len(token) < 32:
         raise ValueError("the API token must have at least 32 characters")
@@ -193,7 +194,7 @@ def create_app(
         Path(__file__).resolve().parents[2] / "config" / "agent_registry.json"
     )
     research_pipeline = ResearchDepartmentPipeline(
-        SQLiteTaskQueue(folder / "research_tasks.sqlite", clock=clock),
+        research_queue or SQLiteTaskQueue(folder / "research_tasks.sqlite", clock=clock),
         research_artifacts,
         clock=clock,
     )
