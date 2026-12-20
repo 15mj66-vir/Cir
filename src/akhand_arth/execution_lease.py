@@ -74,6 +74,49 @@ class SQLiteExecutionLease:
             )
         return ExecutionLease(owner_id, token, expires_at)
 
+
+    def renew(
+        self, *, lease: ExecutionLease, now: datetime, ttl: timedelta
+    ) -> ExecutionLease:
+        """Extend a still-live lease without changing its fencing token."""
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise ValueError("lease renewal time must be timezone-aware")
+        if ttl.total_seconds() <= 0:
+            raise ValueError("lease ttl must be positive")
+        expires_at = now + ttl
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT owner_id,fencing_token,expires_at FROM execution_lease "
+                "WHERE singleton_id=1"
+            ).fetchone()
+            current_expiry = datetime.fromisoformat(row[2]) if row and row[2] else None
+            if (
+                row is None
+                or row[0] != lease.owner_id
+                or row[1] != lease.fencing_token
+                or current_expiry is None
+                or current_expiry <= now
+            ):
+                raise ExecutionLeaseDenied("cannot renew an expired or superseded lease")
+            db.execute(
+                "UPDATE execution_lease SET expires_at=? WHERE singleton_id=1 "
+                "AND owner_id=? AND fencing_token=?",
+                (expires_at.isoformat(), lease.owner_id, lease.fencing_token),
+            )
+        return ExecutionLease(lease.owner_id, lease.fencing_token, expires_at)
+
+    def current(self) -> ExecutionLease | None:
+        """Return persisted owner/token/expiry for diagnostics and restart recovery."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT owner_id,fencing_token,expires_at FROM execution_lease "
+                "WHERE singleton_id=1"
+            ).fetchone()
+        if row is None or row[0] is None or row[2] is None:
+            return None
+        return ExecutionLease(row[0], row[1], datetime.fromisoformat(row[2]))
+
     def release(self, *, lease: ExecutionLease, now: datetime) -> None:
         if now.tzinfo is None or now.utcoffset() is None:
             raise ValueError("lease release time must be timezone-aware")
