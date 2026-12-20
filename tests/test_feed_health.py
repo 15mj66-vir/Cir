@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from akhand_arth.feed_health import (
-    FeedHealthError, FeedStatus, assess_feed_health, allows_new_proposals,
+    FeedHealthError,\n    FeedStatus,\n    assess_feed_health,\n    allows_new_proposals,
 )
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
