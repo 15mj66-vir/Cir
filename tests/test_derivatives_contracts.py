@@ -4,7 +4,7 @@ from io import StringIO
 import pytest
 
 from akhand_arth.derivatives_contracts import (
-    DerivativeContract, DerivativeContractError, validate_derivative_contract,
+    DerivativeContract,\n    DerivativeContractError,\n    validate_derivative_contract,
 )
 from akhand_arth.instrument_master import load_instrument_master_csv
 
