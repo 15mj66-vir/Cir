@@ -278,3 +278,50 @@ def test_agent_registry_endpoint_requires_owner_auth(tmp_path, costs, clock):
     response = client.get("/v1/agents/registry")
 
     assert response.status_code == 401
+
+
+
+def test_agent_department_registry_returns_only_scoped_disabled_roles(
+    tmp_path, costs, clock
+):
+    client = make_client(tmp_path, costs, clock)
+
+    response = client.get(
+        "/v1/agents/registry/Risk%20Management",
+        headers=AUTH,
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["department_id"] == "Risk Management"
+    assert body["role_count"] == 25
+    assert len(body["roles"]) == 25
+    assert all(role["enabled"] is False for role in body["roles"])
+    assert all(role["status"] == "defined_not_deployed" for role in body["roles"])
+    assert all(role["requires_evidence"] for role in body["roles"])
+    assert all(role["requires_independent_review"] for role in body["roles"])
+    assert all(role["permissions"]["broker_order"] is False for role in body["roles"])
+    assert all(role["permissions"]["live_execution"] is False for role in body["roles"])
+    assert all(role["permissions"]["risk_override"] is False for role in body["roles"])
+    assert body["paper_only"] is True
+
+
+def test_agent_department_registry_rejects_unknown_department(
+    tmp_path, costs, clock
+):
+    client = make_client(tmp_path, costs, clock)
+
+    response = client.get(
+        "/v1/agents/registry/not-a-department",
+        headers=AUTH,
+    )
+
+    assert response.status_code == 404
+
+
+def test_agent_department_registry_requires_owner_auth(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+
+    response = client.get("/v1/agents/registry/Risk%20Management")
+
+    assert response.status_code == 401
