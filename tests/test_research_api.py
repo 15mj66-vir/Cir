@@ -788,3 +788,79 @@ def test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatc
             clock=clock,
             research_supervisor=mismatched,
         )
+
+
+
+def test_worker_health_redacts_supervisor_thread_failure_type_only(
+    tmp_path, costs, clock, monkeypatch
+):
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from akhand_arth.api import Settings, create_app
+    from akhand_arth.department_workers import DepartmentWorkerSupervisor
+    from akhand_arth.research_artifacts import ResearchArtifactStore
+    from akhand_arth.research_pipeline import ResearchDepartmentPipeline
+    from akhand_arth.sqlite_task_queue import SQLiteTaskQueue
+
+    queue = SQLiteTaskQueue(tmp_path / "supervisor-failure.sqlite", clock=clock)
+    pipeline = ResearchDepartmentPipeline(
+        queue,
+        ResearchArtifactStore(tmp_path / "supervisor-failure-artifacts.sqlite"),
+        clock=clock,
+    )
+    supervisor = DepartmentWorkerSupervisor(
+        queue,
+        pipeline.handlers(),
+        idle_poll_seconds=0.01,
+    )
+
+    def broken_claim(*_args, **_kwargs):
+        raise RuntimeError("sensitive database connection string")
+
+    monkeypatch.setattr(queue, "claim", broken_claim)
+    settings = Settings(
+        capital=2_000_000,
+        costs=costs,
+        limits={
+            "max_open_risk": 20_000,
+            "max_open_trades": 2,
+            "max_daily_loss": 10_000,
+        },
+        owner="owner",
+    )
+    client = TestClient(
+        create_app(
+            settings,
+            OWNER_TOKEN,
+            tmp_path,
+            clock=clock,
+            research_queue=queue,
+            research_supervisor=supervisor,
+        )
+    )
+
+    supervisor.start()
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        response = client.get("/v1/research/workers/health", headers=AUTH)
+        assert response.status_code == 200, response.text
+        if all(
+            item["runtime_state"] == "failed"
+            for item in response.json()["departments"]
+        ):
+            break
+        time.sleep(0.01)
+    else:
+        supervisor.stop(timeout_seconds=2)
+        pytest.fail("supervisor failure state was not surfaced")
+
+    body = response.json()
+    assert all(
+        item["supervisor_error_type"] == "RuntimeError"
+        and item["supervisor_processed"] == 0
+        for item in body["departments"]
+    )
+    assert "sensitive database connection string" not in response.text
+    assert supervisor.stop(timeout_seconds=2) is True
