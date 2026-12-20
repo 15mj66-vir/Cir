@@ -71,3 +71,28 @@ def test_recovery_consistency_detects_audit_newer_than_checkpoint(tmp_path):
     report = validate_recovery_consistency(ledger=ledger, checkpoint=checkpoint, audit=audit)
     assert not report.ready
     assert any("newer than service checkpoint" in issue for issue in report.issues)
+
+
+
+def test_recovery_consistency_rejects_open_durable_breaker(tmp_path):
+    from akhand_arth.feed_health import FeedStatus, assess_feed_health
+    from akhand_arth.market_data_circuit_breaker import (
+        BreakerState, MarketDataCircuitBreaker, SQLiteCircuitBreakerStore,
+    )
+    ledger, checkpoint, audit, _ = build(tmp_path)
+    store = SQLiteCircuitBreakerStore(tmp_path / "breaker.sqlite3")
+    breaker = MarketDataCircuitBreaker(started_at=NOW, store=store)
+    down = assess_feed_health(
+        feed_name="nse", last_message_at=NOW, last_sequence=5, checked_at=NOW,
+    )
+    breaker.observe(down)
+    restarted = MarketDataCircuitBreaker(
+        started_at=NOW + timedelta(seconds=4),
+        store=SQLiteCircuitBreakerStore(tmp_path / "breaker.sqlite3"),
+    )
+    assert restarted.snapshot.state is BreakerState.OPEN
+    report = validate_recovery_consistency(
+        ledger=ledger, checkpoint=checkpoint, audit=audit, breaker=restarted,
+    )
+    assert not report.ready
+    assert any("breaker remains OPEN" in issue for issue in report.issues)
