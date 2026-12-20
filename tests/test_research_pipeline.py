@@ -164,7 +164,7 @@ def test_pipeline_vetoes_missing_risk_request(tmp_path):
 
 def test_pipeline_rejects_cross_correlation_artifact_reference(tmp_path):
     now = datetime.now(UTC)
-    queue = SQLiteTaskQueue(tmp_path / "queue.sqlite")
+    queue = SQLiteTaskQueue(tmp_path / "queue.sqlite", max_attempts=1)
     artifacts = ResearchArtifactStore(tmp_path / "artifacts.sqlite")
     pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=lambda: now)
     artifacts.put(
