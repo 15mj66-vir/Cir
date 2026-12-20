@@ -100,12 +100,16 @@ class PaperExecutionCoordinator:
                         previous_recovery_version=self._last_recovery_version,
                         policy=self._snapshot_policy,
                     )
-                    self._last_breaker_version = max(
-                        snapshot.breaker_version, self._last_breaker_version or 0
-                    )
-                    self._last_recovery_version = max(
-                        snapshot.recovery_version, self._last_recovery_version or 0
-                    )
+                    # Invalid snapshots must not advance the monotonic-version
+                    # baseline; otherwise a future/stale high version can poison
+                    # later healthy snapshots and cause a permanent fail-closed loop.
+                    if not snapshot_issues:
+                        self._last_breaker_version = max(
+                            snapshot.breaker_version, self._last_breaker_version or 0
+                        )
+                        self._last_recovery_version = max(
+                            snapshot.recovery_version, self._last_recovery_version or 0
+                        )
                     breaker_state = snapshot.breaker_state
                     recovery_ready = snapshot.recovery_ready
                 else:
