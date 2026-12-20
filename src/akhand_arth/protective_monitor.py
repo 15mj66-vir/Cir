@@ -30,6 +30,7 @@ class ProtectiveAction:
     reason: str
     mark_price: float | None
     observed_at: datetime
+    checked_at: datetime
     simulated: bool = True
 
 
