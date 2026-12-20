@@ -11,7 +11,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from .contracts import DepartmentTaskEnvelope
-from .department_workers import DepartmentDispatcher, TaskHandler
+from .department_workers import (
+    DepartmentDispatcher,
+    DepartmentWorkerSupervisor,
+    TaskHandler,
+)
 from .research_artifacts import ResearchArtifact, ResearchArtifactStore
 from .research_departments import (
     market_intelligence_handler,
@@ -283,4 +287,22 @@ class ResearchDepartmentPipeline:
             self._queue,
             self.handlers(),
             worker_prefix=worker_prefix,
+        )
+
+    def supervisor(
+        self,
+        *,
+        worker_prefix: str = "research-supervisor",
+        lease_seconds: float = 30.0,
+        idle_poll_seconds: float = 0.25,
+        max_tasks_per_department: int = 1000,
+    ) -> DepartmentWorkerSupervisor:
+        """Build an opt-in bounded supervisor; callers must explicitly start it."""
+        return DepartmentWorkerSupervisor(
+            self._queue,
+            self.handlers(),
+            worker_prefix=worker_prefix,
+            lease_seconds=lease_seconds,
+            idle_poll_seconds=idle_poll_seconds,
+            max_tasks_per_department=max_tasks_per_department,
         )
