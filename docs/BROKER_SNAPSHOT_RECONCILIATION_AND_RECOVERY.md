@@ -34,3 +34,6 @@ against an incomplete or non-atomic snapshot is not proof of broker state.
 The implementation is single-host SQLite and does not connect to Dhan or any
 other broker. Operator identity is recorded as supplied; production requires
 authenticated identity, authorization, and tamper-resistant audit controls.
+
+
+A reconciliation result is an in-memory assessment, not a signed proof of broker state. Callers must retain the raw broker snapshot, endpoint response metadata, and adapter provenance in the production evidence store before treating the checkpoint as operationally verified. The current SQLite recovery audit is an operator-action log, not a substitute for that evidence.
