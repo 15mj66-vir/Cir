@@ -344,3 +344,35 @@ def test_concurrent_duplicate_artifact_writes_are_idempotent(tmp_path):
     reopened = ResearchArtifactStore(store_path)
     assert reopened.get("concurrent-market-1") == artifact
     assert reopened.list_correlation("concurrent-corr-1") == [artifact]
+
+def test_concurrent_conflicting_artifact_writes_reject_loser(tmp_path):
+    store_path = tmp_path / "conflicting-artifacts.sqlite"
+    stores = [ResearchArtifactStore(store_path) for _ in range(2)]
+    now = datetime.now(UTC)
+    artifacts = [
+        ResearchArtifact(
+            artifact_id="contended-artifact",
+            correlation_id="contended-correlation",
+            department_id="market-intelligence",
+            created_at=now,
+            payload={"stance": stance},
+        )
+        for stance in ("bullish", "bearish")
+    ]
+    barrier = Barrier(2)
+
+    def write(item):
+        store, artifact = item
+        barrier.wait()
+        try:
+            return store.put(artifact)
+        except ValueError as exc:
+            return str(exc)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(write, zip(stores, artifacts)))
+
+    assert outcomes.count(True) == 1
+    assert outcomes.count("artifact ID reused with different content") == 1
+    persisted = ResearchArtifactStore(store_path).get("contended-artifact")
+    assert persisted in artifacts
