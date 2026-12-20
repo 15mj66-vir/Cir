@@ -144,6 +144,45 @@ class SQLitePaperOrderLedger:
                 return next_version
         except sqlite3.IntegrityError as exc:
             raise OrderLifecycleError("duplicate proposal or event in durable paper ledger") from exc
+    def integrity_check(self) -> dict:
+        """Check snapshot/event correspondence without attempting silent repair."""
+        issues: list[str] = []
+        with self._connect() as connection:
+            order_rows = connection.execute("SELECT order_id,snapshot_json,updated_at,version FROM paper_orders").fetchall()
+            event_rows = connection.execute("SELECT event_id,order_id,event_json FROM paper_order_events ORDER BY rowid").fetchall()
+        events_by_order: dict[str, list[dict]] = {}
+        seen_ids: set[str] = set()
+        for row in event_rows:
+            if row["event_id"] in seen_ids:
+                issues.append("duplicate event id: " + row["event_id"])
+            seen_ids.add(row["event_id"])
+            try:
+                event = json.loads(row["event_json"])
+                if event.get("event_id") != row["event_id"] or event.get("order_id") != row["order_id"]:
+                    issues.append("event index mismatch: " + row["event_id"])
+                events_by_order.setdefault(row["order_id"], []).append(event)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                issues.append("invalid event JSON: " + row["event_id"])
+        for row in order_rows:
+            order_id = row["order_id"]
+            try:
+                snapshot = json.loads(row["snapshot_json"])
+            except (TypeError, ValueError, json.JSONDecodeError):
+                issues.append("invalid snapshot JSON: " + order_id)
+                continue
+            events = events_by_order.get(order_id, [])
+            if not events or events[0].get("event_type") != "placed":
+                issues.append("missing initial placed event: " + order_id)
+            if len(events) != row["version"]:
+                issues.append(f"event/version mismatch: {order_id} snapshot={row['version']} events={len(events)}")
+            if snapshot.get("version") != row["version"]:
+                issues.append("snapshot/database version mismatch: " + order_id)
+        orphan_ids = set(events_by_order) - {row["order_id"] for row in order_rows}
+        for order_id in sorted(orphan_ids):
+            issues.append("orphan event history: " + order_id)
+        return {"ok": not issues, "order_count": len(order_rows),
+                "event_count": len(event_rows), "issues": tuple(issues)}
+
     def load_orders(self) -> list[PaperOrder]:
         with self._connect() as connection:
             rows = connection.execute(
