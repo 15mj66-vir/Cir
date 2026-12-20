@@ -578,3 +578,85 @@ def test_duplicate_proposal_is_rejected_after_coordinator_process_restart(tmp_pa
             risk_budget=RiskBudget(2_000_000),
         )
     assert len(restarted_ledger.list_fills()) == 1
+
+
+def test_coordinator_audits_authorization_and_paper_fill(tmp_path):
+    from akhand_arth.execution_audit import SQLiteExecutionAudit
+
+    database = tmp_path / "coordinator-audit.db"
+    audit = SQLiteExecutionAudit(database)
+    ledger = SQLitePaperLedger(database)
+    item = proposal("audited-fill")
+    service = PaperExecutionCoordinator(
+        engine=PaperExecutionEngine(ledger=ledger),
+        breaker_state_provider=lambda: BreakerState.CLOSED,
+        recovery_ready_provider=lambda: True,
+        audit_store=audit,
+    )
+    fill = service.submit(
+        proposal=item, approval=approval(item), risk=risk(),
+        checked_at=NOW + timedelta(seconds=1),
+        risk_budget=RiskBudget(2_000_000),
+    )
+    assert fill.simulated
+    assert audit.verify()
+    events = audit.list_events()
+    assert [event["event_type"] for event in events] == [
+        "execution_authorized", "paper_fill_recorded"
+    ]
+    assert events[0]["payload"]["proposal_hash"] == item.digest
+    assert events[0]["payload"]["approver"] == "operator"
+    assert events[1]["payload"]["simulated"] is True
+
+
+def test_coordinator_audits_risk_guard_denial_without_fill(tmp_path):
+    from akhand_arth.execution_audit import SQLiteExecutionAudit
+
+    database = tmp_path / "denied-audit.db"
+    audit = SQLiteExecutionAudit(database)
+    ledger = SQLitePaperLedger(database)
+    item = proposal("audited-denial")
+    denied_risk = RiskDecision(
+        allowed=False, max_planned_loss=0, estimated_loss=2500,
+        quantity=0, units=0, reasons=["independent risk veto"],
+    )
+    service = PaperExecutionCoordinator(
+        engine=PaperExecutionEngine(ledger=ledger),
+        breaker_state_provider=lambda: BreakerState.CLOSED,
+        recovery_ready_provider=lambda: True,
+        audit_store=audit,
+    )
+    with pytest.raises(ExecutionCoordinatorDenied, match="independent risk veto"):
+        service.submit(
+            proposal=item, approval=approval(item), risk=denied_risk,
+            checked_at=NOW + timedelta(seconds=1),
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert ledger.list_fills() == []
+    assert audit.verify()
+    events = audit.list_events()
+    assert len(events) == 1
+    assert events[0]["event_type"] == "execution_denied"
+    assert "independent risk veto" in events[0]["payload"]["reasons"]
+
+
+def test_audit_store_failure_fails_closed_before_paper_fill(tmp_path):
+    class BrokenAudit:
+        def append(self, **kwargs):
+            raise OSError("audit database unavailable")
+
+    ledger = SQLitePaperLedger(tmp_path / "audit-failure.db")
+    item = proposal("audit-failure")
+    service = PaperExecutionCoordinator(
+        engine=PaperExecutionEngine(ledger=ledger),
+        breaker_state_provider=lambda: BreakerState.CLOSED,
+        recovery_ready_provider=lambda: True,
+        audit_store=BrokenAudit(),
+    )
+    with pytest.raises(OSError, match="audit database unavailable"):
+        service.submit(
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW + timedelta(seconds=1),
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert ledger.list_fills() == []
