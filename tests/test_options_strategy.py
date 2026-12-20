@@ -79,3 +79,23 @@ def test_strategy_rejects_duplicate_scenario_names():
             "duplicate", [leg], [pos], AS_OF, [90, 100, 110],
             [shock, shock],
         )
+
+
+def test_strategy_sizing_applies_half_percent_cap_and_costs():
+    from akhand_arth.options_strategy import size_option_strategy
+
+    sized = size_option_strategy(
+        capital=2_000_000,
+        max_loss_per_strategy_unit=2_000,
+        estimated_round_trip_cost_per_unit=100,
+    )
+    assert sized.contracts == 4
+    assert sized.total_planned_risk == 8_400
+    assert sized.total_planned_risk <= 10_000
+
+
+def test_strategy_sizing_rejects_risk_above_half_percent():
+    from akhand_arth.options_strategy import size_option_strategy
+
+    with pytest.raises(ValueError, match="0.5%"):
+        size_option_strategy(2_000_000, 1_000, 0, risk_fraction=0.01)
