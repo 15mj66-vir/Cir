@@ -419,13 +419,10 @@ def create_app(
     def research_worker_health() -> dict[str, Any]:
         """Report configured synchronous handlers and persisted queue counts."""
         handlers = research_pipeline.handlers()
-        task_counts = research_pipeline._queue.counts_by_department()
+        task_counts = research_pipeline.worker_health_snapshot()
         departments = []
         for department_id in handlers:
-            counts = task_counts.get(
-                department_id,
-                {"queued": 0, "leased": 0, "succeeded": 0, "failed": 0, "expired": 0},
-            )
+            counts = task_counts[department_id]
             departments.append(
                 {
                     "department_id": department_id,
