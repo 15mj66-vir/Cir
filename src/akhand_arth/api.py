@@ -141,7 +141,7 @@ def create_app(
     folder.mkdir(parents=True, exist_ok=True)
     research_artifacts = ResearchArtifactStore(folder / "research_artifacts.sqlite")
     research_pipeline = ResearchDepartmentPipeline(
-        SQLiteTaskQueue(folder / "research_tasks.sqlite"),
+        SQLiteTaskQueue(folder / "research_tasks.sqlite", clock=clock),
         research_artifacts,
         clock=clock,
     )
@@ -174,7 +174,7 @@ def create_app(
     if department_authorizer is not None:
         app.include_router(
             create_department_router(
-                department_queue or SQLiteTaskQueue(folder / "department_tasks.sqlite"),
+                department_queue or SQLiteTaskQueue(folder / "department_tasks.sqlite", clock=clock),
                 department_authorizer,
             )
         )
