@@ -136,7 +136,10 @@ class AgentReviewIn(Contract):
     def validate_evidence(self):
         if self.source_ref not in self.source_refs:
             raise ValueError("primary source_ref must be declared in source_refs")
-        if any(later.time <= earlier.time for earlier, later in zip(self.bars, self.bars[1:], strict=False)):
+        if any(
+            later.time <= earlier.time
+            for earlier, later in zip(self.bars, self.bars[1:], strict=False)
+        ):
             raise ValueError("bars must be strictly increasing in time")
         return self
 
