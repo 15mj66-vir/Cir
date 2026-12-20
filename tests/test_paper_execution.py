@@ -1,8 +1,18 @@
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, UTC
 import pytest
-from akhand_arth.contracts import ApprovalDecision, ApprovalRecord, Side, TradeProposal
+from akhand_arth.contracts import (
+    ApprovalDecision,
+    ApprovalRecord,
+    Side,
+    TradeProposal,
+)
 from akhand_arth.options_risk import RiskBudget
-from akhand_arth.paper_execution import KillSwitchState, PaperExecutionEngine, PaperExecutionError, SQLitePaperLedger
+from akhand_arth.paper_execution import (
+    KillSwitchState,
+    PaperExecutionEngine,
+    PaperExecutionError,
+    SQLitePaperLedger,
+)
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
