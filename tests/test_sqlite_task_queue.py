@@ -600,3 +600,61 @@ def test_failed_enqueue_rolls_back_terminal_eviction_and_audit(tmp_path):
     assert queue.enqueue(envelope("replacement-fails")) is True
     assert queue.get("keep-terminal") is None
     assert queue.get("replacement-fails").status is TaskStatus.QUEUED
+
+def test_lease_expiry_sweep_rolls_back_when_audit_write_fails(tmp_path):
+    now = datetime.now(UTC)
+    clock_value = [now]
+    database = tmp_path / "lease-sweep-rollback.sqlite"
+    queue = SQLiteTaskQueue(
+        database,
+        max_attempts=3,
+        clock=lambda: clock_value[0],
+    )
+    task = envelope(
+        "sweep-rollback-task",
+        created_at=now,
+        expires_at=now + timedelta(minutes=5),
+    )
+    queue.enqueue(task)
+    first_lease = queue.claim("worker-before-expiry", lease_seconds=1)
+    assert first_lease is not None
+
+    clock_value[0] = now + timedelta(seconds=2)
+    with queue._connect() as db:
+        db.execute(
+            """
+            CREATE TRIGGER reject_lease_expiry_audit
+            BEFORE INSERT ON department_task_audit
+            WHEN NEW.event_type = 'lease_expired'
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated lease expiry audit failure');
+            END
+            """
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="simulated lease expiry audit failure"):
+        queue.claim("worker-after-restart")
+    snapshot = queue.get(task.task_id)
+    assert snapshot.status is TaskStatus.LEASED
+    assert snapshot.worker_id == "worker-before-expiry"
+    assert snapshot.attempts == 1
+    event_types = [
+        event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
+    ]
+    assert event_types == ["task_enqueued", "lease_claimed"]
+
+    with queue._connect() as db:
+        db.execute("DROP TRIGGER reject_lease_expiry_audit")
+    recovered = queue.claim("worker-after-restart")
+    assert recovered is not None
+    assert recovered.attempt == 2
+    assert queue.get(task.task_id).worker_id == "worker-after-restart"
+    event_types = [
+        event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
+    ]
+    assert event_types == [
+        "task_enqueued",
+        "lease_claimed",
+        "lease_expired",
+        "lease_claimed",
+    ]
