@@ -336,7 +336,10 @@ def test_risk_guardian_vetoes_opposite_trade_direction():
     )
     assert market["stance"] == "bearish"
     assert result["decision"] == "veto"
-    assert any("bearish market evidence cannot authorize BUY" in reason for reason in result["reasons"])
+    assert any(
+        "bearish market evidence cannot authorize BUY" in reason
+        for reason in result["reasons"]
+    )
 
 
 def test_research_handlers_are_registered_for_department_dispatcher():
