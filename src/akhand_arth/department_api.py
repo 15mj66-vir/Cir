@@ -6,7 +6,7 @@ It never starts workers or invokes trading execution.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -20,6 +20,12 @@ from .department_auth import (
 )
 from .sqlite_task_queue import SQLiteTaskQueue
 from .task_queue import LeaseError, QueueCapacityError, TaskLease
+
+
+WorkerCredentials = Annotated[
+    HTTPAuthorizationCredentials | None,
+    Depends(HTTPBearer(auto_error=False)),
+]
 
 
 class LeaseActionIn(Contract):
@@ -45,12 +51,10 @@ def create_department_router(
 ) -> APIRouter:
     """Create an opt-in router; department identity is bound to the bearer token."""
     router = APIRouter(prefix="/v1/departments", tags=["department-tasks"])
-    bearer = HTTPBearer(auto_error=False)
-
     def principal(
         department_id: str,
         permission: DepartmentPermission,
-        sent: HTTPAuthorizationCredentials | None = Depends(bearer),
+        sent: WorkerCredentials,
     ):
         if sent is None:
             raise HTTPException(401, "missing or invalid worker credentials")
