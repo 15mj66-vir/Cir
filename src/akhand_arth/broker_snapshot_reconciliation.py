@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections.abc import Iterable
 from datetime import datetime
-from typing import Iterable
 
-from akhand_arth.broker_order_lifecycle import NormalizedOrder
 from akhand_arth.broker_event_processor import SQLiteBrokerEventProcessor
+from akhand_arth.broker_order_lifecycle import NormalizedOrder
 
 
 @dataclass(frozen=True)
