@@ -93,7 +93,9 @@ class SQLitePaperLedger:
                     (fill.proposal_id, fill.proposal_hash, json.dumps(payload, sort_keys=True), fill.assumed_at.isoformat()),
                 )
         except sqlite3.IntegrityError as exc:
-            raise PaperExecutionError("proposal has already been consumed") from exc
+            if "UNIQUE constraint failed" in str(exc) or "PRIMARY KEY" in str(exc):
+                raise PaperExecutionError("proposal has already been consumed") from exc
+            raise PaperExecutionError("paper ledger integrity failure") from exc
 
     def list_fills(self) -> list[PaperFill]:
         with self._connect() as connection:
