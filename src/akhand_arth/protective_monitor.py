@@ -159,7 +159,7 @@ class PaperProtectiveMonitor:
             else:
                 action = ProtectiveAction(
                     order.order_id, "MONITORED", "fresh mark; protective levels not crossed",
-                    mark.price, mark.observed_at,
+                    mark.price, mark.observed_at, checked_at,
                 )
             actions.append(action)
             self.audit.record(action)
