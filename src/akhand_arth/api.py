@@ -415,6 +415,40 @@ def create_app(
             "execution_authorized": False,
         }
 
+    @app.get("/v1/research/workers/dead-letters", dependencies=secure)
+    def research_worker_dead_letters(
+        department_id: str | None = None,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        """Read terminal failed tasks; redrive is intentionally a separate approval."""
+        if limit < 1 or limit > 1000:
+            raise HTTPException(422, "limit must be between 1 and 1000")
+        try:
+            records = research_pipeline.dead_letters(
+                department_id=department_id,
+                limit=limit,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {
+            "dead_letters": [
+                {
+                    "task_id": item.task_id,
+                    "status": item.status,
+                    "attempts": item.attempts,
+                    "created_at": item.created_at,
+                    "expires_at": item.expires_at,
+                }
+                for item in records
+            ],
+            "count": len(records),
+            "limit": limit,
+            "raw_errors_exposed": False,
+            "payloads_exposed": False,
+            "paper_only": True,
+            "execution_authorized": False,
+        }
+
     @app.get("/v1/research/workers/audit", dependencies=secure)
     def research_worker_audit(
         task_id: str | None = None,
