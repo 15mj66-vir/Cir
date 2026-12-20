@@ -122,6 +122,43 @@ def test_research_api_runs_three_departments_and_persists_evidence(
     assert client.get("/v1/paper/state", headers=AUTH).json()["orders"] == []
 
 
+def test_research_worker_health_reports_only_registered_handlers_and_queue_counts(
+    tmp_path, costs, clock
+):
+    client = make_client(tmp_path, costs, clock)
+
+    before = client.get("/v1/research/workers/health", headers=AUTH)
+    assert before.status_code == 200, before.text
+    body = before.json()
+    assert body["configured_handler_count"] == 3
+    assert body["catalogue_only_departments_are_excluded"] is True
+    assert body["payloads_exposed"] is False
+    assert body["paper_only"] is True
+    assert body["execution_authorized"] is False
+    assert {item["department_id"] for item in body["departments"]} == {
+        "market-intelligence", "quant-research", "risk-guardian"
+    }
+    assert all(item["handler_registered"] for item in body["departments"])
+    assert all(item["runtime_state"] == "registered_not_running" for item in body["departments"])
+    assert all(item["task_counts"]["queued"] == 0 for item in body["departments"])
+
+    accepted = client.post(
+        "/v1/research/runs", headers=AUTH, json=research_payload(clock)
+    )
+    assert accepted.status_code == 202, accepted.text
+    queued = client.get("/v1/research/workers/health", headers=AUTH).json()
+    market = next(
+        item for item in queued["departments"]
+        if item["department_id"] == "market-intelligence"
+    )
+    assert market["task_counts"]["queued"] == 1
+
+
+def test_research_worker_health_requires_owner_auth(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+    assert client.get("/v1/research/workers/health").status_code == 401
+
+
 def test_research_api_rejects_undeclared_market_source(tmp_path, costs, clock):
     client = make_client(tmp_path, costs, clock)
     payload = research_payload(clock)
