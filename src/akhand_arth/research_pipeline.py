@@ -116,6 +116,8 @@ class ResearchDepartmentPipeline:
     ) -> bool:
         """Start a traceable pipeline run with explicit market evidence and risk inputs."""
         now = self._clock()
+        if self._artifacts.list_correlation(correlation_id):
+            raise ValueError("correlation ID already has artifacts; use the original task for retry")
         deadline = expires_at or (now + self._task_ttl)
         return self._queue.enqueue(
             DepartmentTaskEnvelope(
