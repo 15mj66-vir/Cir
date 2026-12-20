@@ -1,0 +1,184 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from akhand_arth.contracts import DepartmentTaskEnvelope
+from akhand_arth.research_artifacts import ResearchArtifact, ResearchArtifactStore
+from akhand_arth.research_pipeline import ResearchDepartmentPipeline
+from akhand_arth.sqlite_task_queue import SQLiteTaskQueue
+
+
+def market_input(now):
+    bars = []
+    for index in range(25):
+        close = 100 + index
+        bars.append(
+            {
+                "timestamp": (now - timedelta(minutes=25 - index)).isoformat(),
+                "open": close - 0.5,
+                "high": close + 1,
+                "low": close - 1,
+                "close": close,
+                "volume": 1000 + index * 10,
+            }
+        )
+    return {
+        "instrument": "NIFTY",
+        "timeframe": "5m",
+        "source_ref": "feed:test:nifty:sequence-001",
+        "bars": bars,
+    }
+
+
+def risk_request():
+    return {
+        "capital": 2_000_000,
+        "risk_fraction": 0.005,
+        "entry_price": 125,
+        "stop_price": 123,
+        "side": "buy",
+        "quantity_multiplier": 1,
+        "estimated_round_trip_cost": 100,
+        "estimated_cost_per_unit": 0,
+    }
+
+
+def test_artifact_store_is_idempotent_and_immutable(tmp_path):
+    store = ResearchArtifactStore(tmp_path / "artifacts.sqlite")
+    now = datetime.now(UTC)
+    artifact = ResearchArtifact(
+        artifact_id="market-1",
+        correlation_id="corr-1",
+        department_id="market-intelligence",
+        source_refs=["feed:one"],
+        created_at=now,
+        payload={"stance": "bullish"},
+    )
+    assert store.put(artifact) is True
+    assert store.put(artifact) is False
+    assert store.get("market-1") == artifact
+    changed = artifact.model_copy(update={"payload": {"stance": "bearish"}})
+    with pytest.raises(ValueError, match="different content"):
+        store.put(changed)
+
+
+def test_artifact_store_lists_by_correlation_and_checks_integrity(tmp_path):
+    database = tmp_path / "artifacts.sqlite"
+    store = ResearchArtifactStore(database)
+    now = datetime.now(UTC)
+    artifact = ResearchArtifact(
+        artifact_id="quant-1",
+        correlation_id="corr-2",
+        department_id="quant-research",
+        source_refs=["artifact://market-1"],
+        created_at=now,
+        payload={"scenario": "range_or_conflict"},
+    )
+    store.put(artifact)
+    assert store.list_correlation("corr-2") == [artifact]
+    with store._connect() as db:
+        db.execute(
+            "UPDATE research_artifacts SET body_json = ? WHERE artifact_id = ?",
+            ('{"payload":{"scenario":"tampered"}}', "quant-1"),
+        )
+    with pytest.raises(ValueError, match="integrity check"):
+        store.get("quant-1")
+
+
+def test_queue_returns_original_envelope_for_provenance(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "queue.sqlite")
+    now = datetime.now(UTC)
+    envelope = DepartmentTaskEnvelope(
+        task_id="market-task",
+        department_id="market-intelligence",
+        correlation_id="corr-3",
+        source_refs=["feed:one", "feed:two"],
+        created_at=now,
+        expires_at=now + timedelta(hours=1),
+        payload={"input": {"value": 1}},
+    )
+    queue.enqueue(envelope)
+    assert queue.get_envelope("market-task", department_id="market-intelligence") == envelope
+    assert queue.get_envelope("market-task", department_id="quant-research") is None
+
+
+def test_three_department_pipeline_persists_and_hands_off_artifacts(tmp_path):
+    now = datetime.now(UTC)
+    clock = lambda: now
+    queue = SQLiteTaskQueue(tmp_path / "queue.sqlite")
+    artifacts = ResearchArtifactStore(tmp_path / "artifacts.sqlite")
+    pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=clock)
+    assert pipeline.enqueue_market_task(
+        task_id="market-task-corr-4",
+        correlation_id="corr-4",
+        market_input=market_input(now),
+        source_refs=["feed:test:nifty:sequence-001"],
+        risk_request=risk_request(),
+    ) is True
+
+    results = pipeline.dispatcher().run_cycle(max_tasks_per_department=10)
+    assert [item.state for item in results["market-intelligence"]] == ["succeeded"]
+    assert [item.state for item in results["quant-research"]] == ["succeeded"]
+    assert [item.state for item in results["risk-guardian"]] == ["succeeded"]
+
+    stored = artifacts.list_correlation("corr-4")
+    assert [item.department_id for item in stored] == [
+        "market-intelligence",
+        "quant-research",
+        "risk-guardian",
+    ]
+    assert stored[0].source_refs == ["feed:test:nifty:sequence-001"]
+    assert any(ref.startswith("artifact://market-") for ref in stored[1].source_refs)
+    risk = stored[2].payload
+    assert risk["decision"] == "review_required"
+    assert risk["requires_human_yes_no"] is True
+    assert risk["paper_only"] is True
+    assert queue.counts()["succeeded"] == 3
+
+
+def test_pipeline_vetoes_missing_risk_request(tmp_path):
+    now = datetime.now(UTC)
+    queue = SQLiteTaskQueue(tmp_path / "queue.sqlite")
+    artifacts = ResearchArtifactStore(tmp_path / "artifacts.sqlite")
+    pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=lambda: now)
+    pipeline.enqueue_market_task(
+        task_id="market-task-corr-5",
+        correlation_id="corr-5",
+        market_input=market_input(now),
+        source_refs=["feed:test:nifty:sequence-005"],
+    )
+    pipeline.dispatcher().run_cycle(max_tasks_per_department=10)
+    risk = artifacts.list_correlation("corr-5")[-1]
+    assert risk.department_id == "risk-guardian"
+    assert risk.payload["decision"] == "veto"
+    assert "planned risk request is missing" in risk.payload["reasons"]
+
+
+def test_pipeline_rejects_cross_correlation_artifact_reference(tmp_path):
+    now = datetime.now(UTC)
+    queue = SQLiteTaskQueue(tmp_path / "queue.sqlite")
+    artifacts = ResearchArtifactStore(tmp_path / "artifacts.sqlite")
+    pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=lambda: now)
+    artifacts.put(
+        ResearchArtifact(
+            artifact_id="market-outside",
+            correlation_id="other-correlation",
+            department_id="market-intelligence",
+            source_refs=["feed:foreign"],
+            created_at=now,
+            payload={"instrument": "NIFTY"},
+        )
+    )
+    envelope = DepartmentTaskEnvelope(
+        task_id="quant-task-corr-6",
+        department_id="quant-research",
+        correlation_id="corr-6",
+        source_refs=["artifact://market-outside"],
+        created_at=now,
+        expires_at=now + timedelta(hours=1),
+        payload={"market_artifact_id": "market-outside"},
+    )
+    queue.enqueue(envelope)
+    result = pipeline.dispatcher().run_department("quant-research")
+    assert result[0].state == "rejected"
+    assert queue.counts()["queued"] == 0
