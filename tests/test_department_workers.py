@@ -191,7 +191,7 @@ def test_dispatcher_rejects_invalid_department_registration(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "invalid-dispatcher.sqlite")
     with pytest.raises(ValueError, match="department handler keys"):
         DepartmentDispatcher(queue, {"": lambda _task_id, _payload: None})
-    with pytest.raises(ValueError, match="department_id"):
+    with pytest.raises(ValueError, match="department handler keys"):
         DepartmentDispatcher(queue, {"x" * 81: lambda _task_id, _payload: None})
     with pytest.raises(ValueError, match="lease_seconds"):
         DepartmentDispatcher(

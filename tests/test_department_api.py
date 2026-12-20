@@ -13,7 +13,6 @@ from akhand_arth.department_auth import (
 )
 from akhand_arth.sqlite_task_queue import SQLiteTaskQueue
 
-
 TOKEN = "m" * 40
 DEPARTMENT = "market-intelligence"
 PERMISSIONS = frozenset(DepartmentPermission)
@@ -60,7 +59,7 @@ def test_department_api_requires_valid_worker_token(client):
         f"/v1/departments/{DEPARTMENT}/tasks",
         json=envelope().model_dump(mode="json"),
     )
-    assert response.status_code == 401
+    assert response.status_code == 401, response.text
     denied = http.post(
         f"/v1/departments/{DEPARTMENT}/tasks",
         headers=auth("x" * 40),
@@ -77,7 +76,7 @@ def test_department_api_enqueues_and_claims_only_scoped_tasks(client):
         headers=auth(),
         json=envelope().model_dump(mode="json"),
     )
-    assert response.status_code == 202
+    assert response.status_code == 202, response.text
     assert response.json()["created"] is True
     claimed = http.post(
         f"/v1/departments/{DEPARTMENT}/claim",
