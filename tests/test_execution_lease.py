@@ -1,6 +1,4 @@
-from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from threading import Event
 
 import pytest
 
@@ -9,7 +7,6 @@ from akhand_arth.execution_lease import (
     SQLiteExecutionLease,
 )
 from akhand_arth.paper_execution import (
-    PaperExecutionError,
     PaperFill,
     SQLitePaperLedger,
 )
