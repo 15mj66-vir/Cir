@@ -51,6 +51,7 @@ class PaperOrder:
     exited_quantity: int = 0
     average_entry_price: float | None = None
     average_exit_price: float | None = None
+    version: int = 0
     events: list[PaperOrderEvent] = field(default_factory=list)
 
     @property
@@ -75,6 +76,9 @@ class SQLitePaperOrderLedger:
                     updated_at TEXT NOT NULL
                 )
             """)
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(paper_orders)")}
+            if "version" not in columns:
+                connection.execute("ALTER TABLE paper_orders ADD COLUMN version INTEGER NOT NULL DEFAULT 1")
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS paper_order_events (
                     event_id TEXT PRIMARY KEY,
@@ -101,6 +105,7 @@ class SQLitePaperOrderLedger:
             "exited_quantity": order.exited_quantity,
             "average_entry_price": order.average_entry_price,
             "average_exit_price": order.average_exit_price,
+            "version": order.version,
         }
 
     @staticmethod
@@ -109,27 +114,36 @@ class SQLitePaperOrderLedger:
         payload["timestamp"] = event.timestamp.isoformat()
         return payload
 
-    def persist(self, order: PaperOrder, event: PaperOrderEvent) -> None:
-        snapshot = self._order_payload(order)
+    def persist(self, order: PaperOrder, event: PaperOrderEvent) -> int:
+        """Compare-and-swap snapshot and append event in one SQLite transaction."""
         try:
             with self._connect() as connection:
                 connection.execute("BEGIN IMMEDIATE")
-                connection.execute("""
-                    INSERT INTO paper_orders(order_id, proposal_id, snapshot_json, updated_at)
-                    VALUES (?, ?, ?, ?)
-                    ON CONFLICT(order_id) DO UPDATE SET
-                        snapshot_json=excluded.snapshot_json,
-                        updated_at=excluded.updated_at
-                """, (order.order_id, order.proposal_id, json.dumps(snapshot, sort_keys=True),
-                      event.timestamp.isoformat()))
-                connection.execute(
-                    "INSERT INTO paper_order_events(event_id, order_id, event_json) VALUES (?, ?, ?)",
-                    (event.event_id, order.order_id,
-                     json.dumps(self._event_payload(event), sort_keys=True)),
-                )
+                row = connection.execute("SELECT version FROM paper_orders WHERE order_id=?", (order.order_id,)).fetchone()
+                if row is None:
+                    if order.version != 0:
+                        raise OrderLifecycleError("stale order version; reload before retrying")
+                    next_version = 1
+                    snapshot_order = copy.deepcopy(order)
+                    snapshot_order.version = next_version
+                    connection.execute("INSERT INTO paper_orders(order_id,proposal_id,snapshot_json,updated_at,version) VALUES (?,?,?,?,?)",
+                        (order.order_id, order.proposal_id, json.dumps(self._order_payload(snapshot_order), sort_keys=True), event.timestamp.isoformat(), next_version))
+                else:
+                    stored_version = row["version"]
+                    if stored_version != order.version:
+                        raise OrderLifecycleError(f"stale order version: expected {order.version}, found {stored_version}")
+                    next_version = stored_version + 1
+                    snapshot_order = copy.deepcopy(order)
+                    snapshot_order.version = next_version
+                    cursor = connection.execute("UPDATE paper_orders SET snapshot_json=?,updated_at=?,version=? WHERE order_id=? AND version=?",
+                        (json.dumps(self._order_payload(snapshot_order), sort_keys=True), event.timestamp.isoformat(), next_version, order.order_id, stored_version))
+                    if cursor.rowcount != 1:
+                        raise OrderLifecycleError("concurrent order update; reload before retrying")
+                connection.execute("INSERT INTO paper_order_events(event_id,order_id,event_json) VALUES (?,?,?)",
+                    (event.event_id, order.order_id, json.dumps(self._event_payload(event), sort_keys=True)))
+                return next_version
         except sqlite3.IntegrityError as exc:
             raise OrderLifecycleError("duplicate proposal or event in durable paper ledger") from exc
-
     def load_orders(self) -> list[PaperOrder]:
         with self._connect() as connection:
             rows = connection.execute(
@@ -147,6 +161,7 @@ class SQLitePaperOrderLedger:
         orders = []
         for row in rows:
             payload = json.loads(row["snapshot_json"])
+            payload.setdefault("version", row["version"] if "version" in row.keys() else 1)
             payload["status"] = PaperOrderStatus(payload["status"])
             orders.append(PaperOrder(**payload, events=events_by_order.get(row["order_id"], [])))
         return orders
@@ -177,7 +192,7 @@ class PaperOrderLifecycle:
             price=price, reason=reason,
         )
         if self.ledger is not None:
-            self.ledger.persist(order, event)
+            order.version = self.ledger.persist(order, event)
         order.events.append(event)
         return event
 
