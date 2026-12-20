@@ -243,3 +243,38 @@ def test_agent_review_rejects_undeclared_source_reference(tmp_path, costs, clock
 
     assert response.status_code == 422
     assert "primary source_ref must be declared" in response.text
+
+
+
+def test_agent_registry_endpoint_reports_catalogue_separately_from_working_agents(
+    tmp_path, costs, clock
+):
+    client = make_client(tmp_path, costs, clock)
+
+    response = client.get("/v1/agents/registry", headers=AUTH)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["logical_roles"] == 500
+    assert len(body["departments"]) == 20
+    assert set(body["departments"].values()) == {25}
+    assert body["catalogue_enabled_roles"] == 0
+    assert {agent["agent_id"] for agent in body["working_specialists"]} == {
+        "market-intelligence",
+        "microstructure",
+        "risk-review",
+    }
+    assert body["execution_permissions"] == {
+        "broker_order": False,
+        "live_execution": False,
+        "risk_override": False,
+    }
+    assert body["paper_only"] is True
+
+
+def test_agent_registry_endpoint_requires_owner_auth(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+
+    response = client.get("/v1/agents/registry")
+
+    assert response.status_code == 401
