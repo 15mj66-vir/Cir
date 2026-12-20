@@ -72,6 +72,11 @@ class PaperProtectiveService:
                 return ProtectiveCycle(now, "DEGRADED", "one or more open positions lack fresh marks", report)
             return ProtectiveCycle(now, "OK", "protective cycle completed", report)
         except Exception as exc:
+            self.breaker.observe(FeedHealth(
+                feed_name="protective-service", status=FeedStatus.DOWN,
+                last_message_at=None, last_sequence=None, checked_at=now,
+                reason=f"protective service failure: {type(exc).__name__}",
+            ))
             return ProtectiveCycle(now, "ERROR", f"{type(exc).__name__}: {exc}", None)
 
     def run_forever(
