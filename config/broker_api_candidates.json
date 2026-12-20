@@ -59,7 +59,7 @@
     {
       "provider_id": "kotak_neo",
       "display_name": "Kotak Neo Trade API",
-      "role": "preferred_candidate_pending_uat_and_mcX_tariff_confirmation",
+      "role": "equity_fno_only_candidate_mcx_api_disabled",
       "connection_status": "not_connected",
       "published_claims_are_benchmarks": false,
       "official_docs": "https://www.kotakneo.com/platform/kotak-neo-trade-api/",
@@ -87,16 +87,21 @@
     "operator_approval"
   ],
   "recommendation": {
-    "primary_candidate": "kotak_neo",
-    "decision": "best_documented_zero_brokerage_api_candidate_for_equity_and_fno",
+    "primary_candidate": "dhanhq_for_mcX_execution_baseline",
+    "decision": "do_not_select_one_broker_for_all_segments; Kotak Neo API is eligible only for equity_and_fno; MCX API orders disabled",
     "plan_condition": "Trade Free Plan (TFP); API-specific FAQ states zero brokerage per order on API-routed trades for Trade Free plans",
     "api_fee": "zero subscription/API fee",
     "brokerage_scope_caveat": "Kotak confirms MCX commodity F&O is supported by Neo Trade API, but its commodity tariff page separately lists commodity charges; obtain written account-specific confirmation that the API zero-brokerage waiver applies to MCX before routing commodity orders.",
     "non_brokerage_costs": "Exchange, SEBI, GST, stamp duty and other statutory charges still apply; DP and other account charges may apply.",
     "limits": "10 orders/second; official page advertises 10,000 orders/day and <50ms average order execution (vendor claim, not independently benchmarked).",
     "infrastructure_requirements": "Static IP whitelist; API session must be created from the same whitelisted IP; TOTP/session security.",
-    "live_status": "not_connected_not_tested_no_live_route",
+    "live_status": "no_broker_credentials_used_no_uat_run_no_live_route",
     "secondary_baseline": "dhanhq",
-    "decision_basis": "Official broker pages reviewed 2026-12-20; no independent equivalent-path latency benchmark completed."
+    "decision_basis": "Official broker pages reviewed 2026-12-20; no independent equivalent-path latency benchmark completed.",
+    "kotak_neo_equity_fno": "preferred zero-brokerage API candidate only if Trade API tariff applies to the user's account; official site states ₹0 API-routed brokerage on Trade Free Plans, subject to statutory charges",
+    "kotak_neo_mcx": "not_supported_for_api_orders_since_2026-04-01 according to Kotak official bulletin; do not use for MCX API routing",
+    "dhanhq_mcx": "keep as current MCX API candidate pending account-level tariff and UAT verification; trading API is free but brokerage applies, data API costs extra",
+    "nubra": "promising low-latency UAT candidate; vendor advertises <5ms but no independent benchmark or zero-brokerage tariff verified; do not assume zero brokerage",
+    "latency_conclusion": "No fastest broker can be named without equivalent UAT measurements; vendor latency claims are not verified"
   }
 }
