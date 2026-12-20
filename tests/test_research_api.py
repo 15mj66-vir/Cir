@@ -1,11 +1,10 @@
-import datetime
-
-
 OWNER_TOKEN = "o" * 40
 AUTH = {"Authorization": f"Bearer {OWNER_TOKEN}"}
 
 
 def research_payload(clock):
+    import datetime
+
     bars = []
     for index in range(25):
         close = 100 + index
