@@ -30,3 +30,8 @@ perform automatic cursor reset, or submit/cancel orders.
 The implementation is single-host SQLite, not a distributed multi-host
 coordinator. It must share a reliable local database and must not be deployed
 on a network filesystem without verified SQLite locking guarantees.
+
+
+## Explicit sequence contract
+
+`BrokerStreamContract` requires the adapter to declare the stream ID, sequence scope (account, connection, instrument, or channel), whether sequence values are contiguous, the official broker document supporting that claim, and the adapter version. Strict gap detection must call `require_gap_detection()` and fails closed when continuity is not documented. Observed event patterns are not sufficient evidence to infer a contiguous sequence contract. The adapter must bind each runtime stream ID to the correct documented scope and must revalidate the contract when broker documentation or adapter versions change.
