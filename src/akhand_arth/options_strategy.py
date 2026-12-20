@@ -13,6 +13,7 @@ from akhand_arth.options_payoff import (
     breakeven_estimates,
     payoff_curve,
 )
+from akhand_arth.options_risk import RiskBudget, SizingResult, size_defined_risk_position
 from akhand_arth.options_portfolio import (
     OptionPosition,
     PortfolioGreekReport,
@@ -102,4 +103,25 @@ def analyze_option_strategy(
         ),
         portfolio_greeks=greek_report,
         scenario_pnl=scenario_results,
+    )
+
+
+def size_option_strategy(
+    capital: float,
+    max_loss_per_strategy_unit: float,
+    estimated_round_trip_cost_per_unit: float,
+    risk_fraction: float = 0.005,
+    safety_buffer_fraction: float = 0.10,
+) -> SizingResult:
+    """Size whole strategy units against the hard 0.5% per-trade risk ceiling.
+
+    Max loss and costs must be independently calculated/verified by the caller.
+    The function deliberately does not infer broker margin or execution fills.
+    """
+    budget = RiskBudget(capital=capital, risk_fraction=risk_fraction)
+    return size_defined_risk_position(
+        budget,
+        max_loss_per_contract=max_loss_per_strategy_unit,
+        estimated_cost_per_contract=estimated_round_trip_cost_per_unit,
+        safety_buffer_fraction=safety_buffer_fraction,
     )
