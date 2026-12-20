@@ -1,13 +1,15 @@
 from datetime import UTC, datetime, timedelta
 from threading import Event
 
-from akhand_arth.feed_health import FeedStatus, assess_feed_health
+from akhand_arth.feed_health import assess_feed_health
 from akhand_arth.market_data_circuit_breaker import BreakerState, MarketDataCircuitBreaker
 from akhand_arth.paper_orders import PaperOrderLifecycle
-from akhand_arth.protective_monitor import (
-    PaperProtectiveMonitor, ProtectiveMark, SQLiteProtectiveAudit,
-)
 from akhand_arth.protective_checkpoint import SQLiteProtectiveCheckpoint
+from akhand_arth.protective_monitor import (
+    PaperProtectiveMonitor,
+    ProtectiveMark,
+    SQLiteProtectiveAudit,
+)
 from akhand_arth.protective_service import PaperProtectiveService
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
@@ -51,20 +53,22 @@ def test_run_cycle_checks_positions_and_reports_ok(tmp_path):
 
 
 def test_unhealthy_or_stale_feed_blocks_mark_processing(tmp_path):
-    degraded = lambda: assess_feed_health(
-        feed_name="nse", last_message_at=NOW - timedelta(seconds=3),
-        last_sequence=9, checked_at=NOW,
-    )
+    def degraded():
+        return assess_feed_health(
+            feed_name="nse", last_message_at=NOW - timedelta(seconds=3),
+            last_sequence=9, checked_at=NOW,
+        )
     service, breaker, order = build_service(tmp_path, health_provider=degraded)
     result = service.run_cycle()
     assert result.outcome == "BLOCKED"
     assert order.open_quantity == 2
     assert breaker.snapshot.state is BreakerState.OPEN
 
-    old_health = lambda: assess_feed_health(
-        feed_name="nse", last_message_at=NOW - timedelta(seconds=1),
-        last_sequence=10, checked_at=NOW - timedelta(seconds=5),
-    )
+    def old_health():
+        return assess_feed_health(
+            feed_name="nse", last_message_at=NOW - timedelta(seconds=1),
+            last_sequence=10, checked_at=NOW - timedelta(seconds=5),
+        )
     service2, breaker2, _ = build_service(
         tmp_path, health_provider=old_health,
     )
