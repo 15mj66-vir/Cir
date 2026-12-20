@@ -88,3 +88,61 @@ def test_benchmark_runs():
     assert report["failure_rate"] == 0
     assert report["scenarios"]["mixed"]["wrong_direction"] <= 2
     assert sum(r["wrong_direction"] for k, r in report["scenarios"].items() if k != "mixed") == 0
+
+
+
+def test_orchestrator_bounds_parallel_worker_count():
+    active = 0
+    maximum = 0
+    guard = threading.Lock()
+
+    def runner(agent_id):
+        def execute(_):
+            nonlocal active, maximum
+            with guard:
+                active += 1
+                maximum = max(maximum, active)
+            threading.Event().wait(0.02)
+            with guard:
+                active -= 1
+            return finding(agent_id)
+
+        return execute
+
+    runners = {f"agent-{i}": runner(f"agent-{i}") for i in range(8)}
+    result = AdvisoryOrchestrator(runners, timeout=2, max_workers=2).run(task())
+    assert len(result) == 8
+    assert all(item.finding is not None for item in result)
+    assert maximum == 2
+
+
+@pytest.mark.parametrize("kwargs", [{"max_workers": 0}, {"timeout": 0}])
+def test_orchestrator_rejects_invalid_worker_configuration(kwargs):
+    with pytest.raises(ValueError):
+        AdvisoryOrchestrator({}, **kwargs)
+
+
+
+def test_orchestrator_does_not_start_queued_work_after_timeout():
+    release = threading.Event()
+    started = []
+    guard = threading.Lock()
+
+    def make_runner(agent_id):
+        def execute(_):
+            with guard:
+                started.append(agent_id)
+            if agent_id == "agent-0":
+                release.wait(1)
+            return finding(agent_id)
+
+        return execute
+
+    runners = {f"agent-{i}": make_runner(f"agent-{i}") for i in range(4)}
+    result = AdvisoryOrchestrator(
+        runners, timeout=0.02, max_workers=1
+    ).run(task())
+    assert all(item.error == "timeout" for item in result)
+    release.set()
+    threading.Event().wait(0.05)
+    assert started == ["agent-0"]

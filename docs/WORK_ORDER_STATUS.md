@@ -7,8 +7,10 @@
 
 | PR | दायरा | वास्तविक स्थिति |
 |---|---|---|
-| [#13](https://github.com/15mj66-vir/Cir/pull/13) | 500 specialist-role catalogue, least-privilege permissions, bounded orchestration, timeout controls, cross-review/shared memory | Draft/open; current head `24b4b9f` पर Python 3.11, Python 3.13 और CrewAI CI पास। 500 roles catalogue हैं, 500 deployed runtime agents नहीं। |
-| [#16](https://github.com/15mj66-vir/Cir/pull/16) | Dhan read-only REST snapshot adapter, MCX mapping, FeedRouter provenance checks, risk/approval gate, paper broker/API, SQLite persistence, audit, versioned event envelope और in-process event bus | Draft/open; latest code head `f487172`; CI run `50535800502` queued (Python 3.11, 3.13, CrewAI)। पिछले run में Ruff pass हुआ, पर तीन persistence-fixture tests गलत JSON concatenation के कारण fail हुए; fixtures ठीक किए। Latest run का परिणाम pending। |
+| [#8](https://github.com/15mj66-vir/Cir/pull/8) | Audited trading foundation; includes Dhan read-only REST adapter, paper execution, risk/approval gates, persistence and audit | Merged into `main` at `125092d`; source CI passed Python 3.11, Python 3.13 and CrewAI. Live order routes are not present. |
+| [#13](https://github.com/15mj66-vir/Cir/pull/13) | 500-role governance, bounded orchestration, timeout controls and cross-review | Merged into the feature integration branch, not `main`. Its conflict-resolved main integration is under [#19](https://github.com/15mj66-vir/Cir/pull/19). |
+| [#19](https://github.com/15mj66-vir/Cir/pull/19) | Strict agent manifests, unique role catalogue, least-privilege permissions and bounded orchestration | Draft; final head adds duplicate-name/role checks and broker-order denial. Python 3.11/3.13/CrewAI CI is pending on this exact head. |
+| [#16](https://github.com/15mj66-vir/Cir/pull/16) | Dhan read-only REST snapshot adapter, MCX mapping, FeedRouter provenance checks, risk/approval gate, paper broker/API, SQLite persistence, audit and in-process event bus | Merged into the audited feature branch and subsequently included in [#8](https://github.com/15mj66-vir/Cir/pull/8), now in `main`. Dhan remains read-only; WebSocket streaming and licensed exchange-grade feed are not connected. |
 
 किसी PR को merge नहीं किया गया है। Live trading/order placement enabled नहीं है।
 
@@ -20,7 +22,7 @@
 
 | क्षेत्र | कोड / स्थिति | शेष सत्यापन या सीमा |
 |---|---|---|
-| 500-agent role registry और orchestration | `agent_registry.py`, `agents.py`, `orchestration.py`; PR #13 | 500 roles परिभाषित; runtime deployment/provider credentials/cost budget अभी verified नहीं। |
+| 500-agent role registry और orchestration | `agent_registry.py`, `agents.py`, `orchestration.py`; base in `main`, governance hardening in PR #19 | Main has the 500-role catalogue; PR #19 adds manifest gates, unique labels, explicit broker-order denial and bounded concurrency. No 500-worker runtime deployment. |
 | CrewAI adapter | `crewai_adapter.py`; CI adapter test पास | वास्तविक external LLM provider/account connectivity अभी verified नहीं। |
 | Market data contracts और routing | `market_data.py`, `feeds.py`, `replay.py`, `data_quality.py`, `instruments.py` | NSE/BSE/MCX का वास्तविक entitled feed अभी connected/verified नहीं। |
 | Dhan REST snapshot adapter | `dhan_feed.py`; PR #16 | REST snapshots only; WebSocket streaming और exchange-grade tick-by-tick नहीं। Valid token ≠ market-data entitlement। |
@@ -47,9 +49,9 @@
 
 ## अगले implementation gates
 
-1. PR #16 के API/paper lifecycle की independent technical review और failure-injection coverage बढ़ाना।
-2. SQLite restore को malformed/corrupt persisted state पर fail-closed बनाना; concurrent/multi-worker deployment के लिए shared lock/transaction design तय करना।
-3. Common event/task/result contracts के ऊपर department integration map और API/event ownership स्पष्ट करना।
+1. PR #19 के final-head CI को pass कराना और स्वतंत्र review करना; merge अलग approval के बाद ही।
+2. SQLite restore hardening और paper lifecycle tests को बनाए रखना; concurrent/multi-worker deployment के लिए shared lock/transaction design तय करना।
+3. Common event/task/result contracts के ऊपर durable department event routing, ownership और transactional outbox बनाना।
 4. Floot server-side API integration: secret storage, authenticated health/state calls, dashboard binding और deployment smoke test।
 5. Real Dhan connection तभी जब user स्वयं secure server-side secret और market-data entitlement उपलब्ध कराए; chat में credentials नहीं।
 6. WebSocket adapter और licensed NSE/BSE/MCX feeds का अलग implementation/entitlement validation।
