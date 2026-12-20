@@ -5,14 +5,9 @@ import pytest
 from akhand_arth.execution_reconciliation import ExecutionReconciliationReport
 from akhand_arth.paper_execution import KillSwitchState
 from akhand_arth.recovery_orchestrator import assess_paper_recovery
-NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
-GOOD = ExecutionReconciliationReport(
-    consistent=True,
-    ledger_fill_count=2,
-    audited_fill_count=2,
-    issues=(),
-)
 
+
+NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 def test_recovery_requires_all_gates_to_pass():
     decision = assess_paper_recovery(
