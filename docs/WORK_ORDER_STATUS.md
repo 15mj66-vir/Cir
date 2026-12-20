@@ -14,7 +14,7 @@
 | [#66](https://github.com/15mj66-vir/Cir/pull/66) | Department-scoped research artifact read API | Open, Draft; unmerged |
 | [#67](https://github.com/15mj66-vir/Cir/pull/67) | Artifact API import-order retest | Open, Draft; unmerged |
 | [#69](https://github.com/15mj66-vir/Cir/pull/69) | Host API में department-scoped artifact reads mount करना | Open, Draft; unmerged |
-| [#70](https://github.com/15mj66-vir/Cir/pull/70) | Bounded research pipeline, durable worker lifecycle और paper reconciliation host API | Open, Draft; latest test correction commit `4915b01102436a4180cbead1d4eb0c06f44d4034`; exact-head CI परिणाम pending |
+| [#70](https://github.com/15mj66-vir/Cir/pull/70) | Bounded research pipeline, durable worker lifecycle और paper reconciliation host API | Open, Draft; latest test correction commit `4915b01102436a4180cbead1d4eb0c06f44d4034`; exact-head CI run `50599518209` **passed** — Python 3.11 और 3.13 दोनों में 397 passed, 1 skipped, 93.81% coverage; CrewAI adapter job भी passed |
 | [#71](https://github.com/15mj66-vir/Cir/pull/71) | यह build-ledger/status documentation update | Open, Draft; unmerged |
 
 PR #64–#70 में stacked dependencies हैं; इन्हें अलग-अलग production-ready features या merged baseline नहीं गिनना चाहिए। PR open होना, code मौजूद होना या CI pass होना production deployment नहीं है। इस ledger के अनुसार अभी कोई live broker order route, Floot end-to-end deployment या verified live NSE/BSE/MCX feed स्थापित नहीं है।
