@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from threading import Event, Thread
 from typing import Any
 
 from .sqlite_task_queue import SQLiteTaskQueue
@@ -50,6 +51,7 @@ class DepartmentWorker:
         self.department_id = department_id
         self._handler = handler
         self._lease_seconds = lease_seconds
+        self._heartbeat_interval = lease_seconds / 3
 
     def run_once(self) -> WorkerResult | None:
         """Claim and process one task; return None when this department is idle."""
@@ -58,6 +60,24 @@ class DepartmentWorker:
         )
         if lease is None:
             return None
+        heartbeat_stop = Event()
+        heartbeat_errors: list[Exception] = []
+
+        def maintain_lease() -> None:
+            while not heartbeat_stop.wait(self._heartbeat_interval):
+                try:
+                    self._queue.heartbeat(lease, self._lease_seconds)
+                except Exception as exc:
+                    heartbeat_errors.append(exc)
+                    heartbeat_stop.set()
+                    return
+
+        heartbeat_thread = Thread(
+            target=maintain_lease,
+            name=f"lease-heartbeat:{self.worker_id}",
+            daemon=True,
+        )
+        heartbeat_thread.start()
         try:
             output = self._handler(lease.task_id, lease.payload)
             if output is not None and not isinstance(output, Mapping):
@@ -67,14 +87,16 @@ class DepartmentWorker:
                 import json
 
                 json.dumps(dict(output), allow_nan=False)
-            self._queue.acknowledge(lease)
-            return WorkerResult(
-                task_id=lease.task_id,
-                state="succeeded",
-                attempt=lease.attempt,
-                output=dict(output) if output is not None else None,
-            )
         except Exception as exc:
+            heartbeat_stop.set()
+            heartbeat_thread.join(timeout=self._lease_seconds)
+            if heartbeat_errors:
+                return WorkerResult(
+                    task_id=lease.task_id,
+                    state="lease_lost",
+                    attempt=lease.attempt,
+                    error_type=type(heartbeat_errors[0]).__name__,
+                )
             try:
                 self._queue.reject(
                     lease,
@@ -82,8 +104,7 @@ class DepartmentWorker:
                     retryable=True,
                 )
             except LeaseError:
-                # Lease may have expired while the handler was running. A stale
-                # worker must never overwrite the new owner's task state.
+                # A stale worker must never overwrite the new owner's task state.
                 return WorkerResult(
                     task_id=lease.task_id,
                     state="lease_lost",
@@ -96,6 +117,31 @@ class DepartmentWorker:
                 attempt=lease.attempt,
                 error_type=type(exc).__name__,
             )
+
+        heartbeat_stop.set()
+        heartbeat_thread.join(timeout=self._lease_seconds)
+        if heartbeat_errors:
+            return WorkerResult(
+                task_id=lease.task_id,
+                state="lease_lost",
+                attempt=lease.attempt,
+                error_type=type(heartbeat_errors[0]).__name__,
+            )
+        try:
+            self._queue.acknowledge(lease)
+        except LeaseError as exc:
+            return WorkerResult(
+                task_id=lease.task_id,
+                state="lease_lost",
+                attempt=lease.attempt,
+                error_type=type(exc).__name__,
+            )
+        return WorkerResult(
+            task_id=lease.task_id,
+            state="succeeded",
+            attempt=lease.attempt,
+            output=dict(output) if output is not None else None,
+        )
 
     def run_until_idle(self, *, max_tasks: int = 100) -> list[WorkerResult]:
         """Drain at most max_tasks tasks, never an unbounded worker loop."""
