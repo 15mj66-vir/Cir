@@ -37,6 +37,10 @@ A stale worker cannot acknowledge or mutate a task after its lease has expired o
 - Agent findings remain advisory. The deterministic Risk Guardian and explicit human approval gate remain mandatory.
 - No broker credentials, broker orders, live execution, or autonomous live-trading permission are introduced.
 
+## Validation coverage
+
+The contract tests exercise version rejection, provenance bounds, timezone-aware expiry, and finite JSON payload validation. The queue tests use a deterministic clock to cover retries and lease fencing.
+
 ## Next production gates
 
 1. Replace the in-memory queue with a durable transactional backend (PostgreSQL or a managed queue) using atomic claim/lease updates.
