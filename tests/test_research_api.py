@@ -230,6 +230,29 @@ def test_research_pipeline_artifacts_are_readable_through_scoped_host_api(
     assert worker_read.json()["artifact_id"] == market_artifact["artifact_id"]
     assert client.get(path, headers=AUTH).status_code == 403
 
+    # The same pipeline-backed store must enforce department boundaries for
+    # both direct artifact reads and correlation listings.
+    quant_artifact = next(
+        item
+        for item in result.json()["artifacts"]
+        if item["department_id"] == "quant-research"
+    )
+    quant_path = (
+        "/v1/departments/market-intelligence/artifacts/"
+        + quant_artifact["artifact_id"]
+    )
+    assert client.get(quant_path, headers={"Authorization": "Bearer " + worker_token}).status_code == 404
+
+    listed = client.get(
+        "/v1/departments/market-intelligence/correlations/"
+        "api-correlation-1/artifacts",
+        headers={"Authorization": "Bearer " + worker_token},
+    )
+    assert listed.status_code == 200, listed.text
+    assert [item["department_id"] for item in listed.json()["artifacts"]] == [
+        "market-intelligence"
+    ]
+
 
 
 def test_agent_review_is_advisory_and_risk_veto_fails_closed(tmp_path, costs, clock):
