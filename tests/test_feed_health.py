@@ -5,8 +5,8 @@ import pytest
 from akhand_arth.feed_health import (
     FeedHealthError,
     FeedStatus,
-    assess_feed_health,
     allows_new_proposals,
+    assess_feed_health,
 )
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
