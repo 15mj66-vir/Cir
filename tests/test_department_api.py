@@ -1,8 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pytest import fixture
 
 from akhand_arth.contracts import DepartmentTaskEnvelope
 from akhand_arth.department_api import create_department_router
@@ -19,7 +19,7 @@ DEPARTMENT = "market-intelligence"
 PERMISSIONS = frozenset(DepartmentPermission)
 
 
-@fixture
+@pytest.fixture
 def client(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "department.sqlite")
     authorizer = DepartmentAuthorizer(
