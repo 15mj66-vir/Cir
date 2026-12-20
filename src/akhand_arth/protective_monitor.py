@@ -6,6 +6,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from uuid import NAMESPACE_URL, uuid5
 
 from akhand_arth.paper_orders import PaperOrderLifecycle, PaperOrderStatus
 
@@ -32,6 +33,7 @@ class ProtectiveAction:
     observed_at: datetime
     checked_at: datetime
     simulated: bool = True
+    event_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,24 +56,30 @@ class SQLiteProtectiveAudit:
         with self._connect() as connection:
             connection.execute("""CREATE TABLE IF NOT EXISTS protective_events (
                 event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                idempotency_key TEXT UNIQUE,
                 order_id TEXT NOT NULL, action TEXT NOT NULL, reason TEXT NOT NULL,
                 mark_price REAL, observed_at TEXT NOT NULL, checked_at TEXT NOT NULL
             )""")
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(protective_events)")}
+            if "idempotency_key" not in columns:
+                connection.execute("ALTER TABLE protective_events ADD COLUMN idempotency_key TEXT")
+                connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_protective_event_key ON protective_events(idempotency_key)")
 
     def _connect(self):
         connection = sqlite3.connect(self.database_path, timeout=15)
         connection.row_factory = sqlite3.Row
         return connection
 
-    def record(self, action: ProtectiveAction) -> None:
+    def record(self, action: ProtectiveAction) -> bool:
         with self._connect() as connection:
-            connection.execute(
-                """INSERT INTO protective_events
-                (order_id, action, reason, mark_price, observed_at, checked_at)
-                VALUES (?, ?, ?, ?, ?, ?)""",
-                (action.order_id, action.action, action.reason, action.mark_price,
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO protective_events
+                (idempotency_key, order_id, action, reason, mark_price, observed_at, checked_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (action.event_id, action.order_id, action.action, action.reason, action.mark_price,
                  action.observed_at.isoformat(), action.checked_at.isoformat()),
             )
+            return cursor.rowcount == 1
 
     def list_events(self) -> list[dict]:
         with self._connect() as connection:
