@@ -1,0 +1,194 @@
+{
+  "layer_id": "options_advanced_risk_profit_optimization",
+  "objective": "Minimize loss probability and severity; improve risk-adjusted returns without bypassing hard risk controls.",
+  "status": "SPECIFIED_AND_INITIAL_RISK_CORE_IMPLEMENTED",
+  "tactics": [
+    {
+      "id": "TAC-01",
+      "name": "Volatility Regime Adaptive Strategy Selection",
+      "tools": [
+        "IV-RV spread",
+        "volatility percentile",
+        "volatility-of-volatility proxy",
+        "regime classifier"
+      ],
+      "rule": "Select buying, selling or no-trade structures only after regime and event checks."
+    },
+    {
+      "id": "TAC-02",
+      "name": "Skew and Term-Structure Relative Value",
+      "tools": [
+        "put-call skew",
+        "calendar IV spread",
+        "term structure slope",
+        "surface anomaly checks"
+      ],
+      "rule": "Compare relative pricing; reject signals with stale or illiquid quotes."
+    },
+    {
+      "id": "TAC-03",
+      "name": "Defined-Risk Spread Preference",
+      "tools": [
+        "vertical spreads",
+        "iron condor",
+        "iron butterfly",
+        "collars",
+        "backspreads"
+      ],
+      "rule": "Prefer bounded-risk structures when the thesis permits; compute worst-case expiry payoff and stress beyond expiry assumptions."
+    },
+    {
+      "id": "TAC-04",
+      "name": "Dynamic Delta Hedging",
+      "tools": [
+        "portfolio delta",
+        "hedge ratio",
+        "hedge bands",
+        "transaction-cost-aware rebalance"
+      ],
+      "rule": "Rebalance only when expected risk reduction exceeds spread, fees and slippage."
+    },
+    {
+      "id": "TAC-05",
+      "name": "Gamma Scalping Research",
+      "tools": [
+        "gamma exposure",
+        "realized-vs-implied volatility",
+        "hedge P&L attribution"
+      ],
+      "rule": "Paper-test hedge frequency and costs; never assume gamma scalping is automatically profitable."
+    },
+    {
+      "id": "TAC-06",
+      "name": "Vega and Volatility Event Hedge",
+      "tools": [
+        "vega exposure",
+        "event calendar",
+        "IV shock scenarios",
+        "calendar spreads"
+      ],
+      "rule": "Stress volatility expansion and contraction before carrying event exposure."
+    },
+    {
+      "id": "TAC-07",
+      "name": "Theta Decay and Time-to-Expiry Control",
+      "tools": [
+        "theta exposure",
+        "days-to-expiry",
+        "intraday decay curve",
+        "expiry cutoffs"
+      ],
+      "rule": "Model decay alongside gamma acceleration and gap risk; no automatic hold-to-expiry."
+    },
+    {
+      "id": "TAC-08",
+      "name": "Tail-Risk and Gap Protection",
+      "tools": [
+        "wing protection",
+        "protective options",
+        "overnight stress",
+        "jump scenarios"
+      ],
+      "rule": "Stress discontinuous moves; theoretical hedge effectiveness must be checked against liquidity and execution."
+    },
+    {
+      "id": "TAC-09",
+      "name": "Liquidity-Aware Multi-Leg Execution",
+      "tools": [
+        "bid-ask width",
+        "depth",
+        "open interest",
+        "volume",
+        "legging risk",
+        "slippage estimator"
+      ],
+      "rule": "Reject or reduce size when any critical leg fails liquidity thresholds."
+    },
+    {
+      "id": "TAC-10",
+      "name": "Portfolio Correlation and Concentration Control",
+      "tools": [
+        "underlying correlation",
+        "sector concentration",
+        "net Greeks",
+        "factor exposure"
+      ],
+      "rule": "Aggregate correlated positions; do not treat each trade's risk independently."
+    },
+    {
+      "id": "TAC-11",
+      "name": "Walk-Forward and Robustness Validation",
+      "tools": [
+        "out-of-sample tests",
+        "walk-forward analysis",
+        "parameter sensitivity",
+        "Monte Carlo resampling"
+      ],
+      "rule": "Reject strategies dependent on one parameter set or one market period."
+    },
+    {
+      "id": "TAC-12",
+      "name": "Execution and Cost Optimization",
+      "tools": [
+        "limit-price bands",
+        "passive/aggressive execution policy",
+        "fee and tax model",
+        "partial-fill handling"
+      ],
+      "rule": "Evaluate net P&L after all costs, not theoretical mid-price returns."
+    },
+    {
+      "id": "TAC-13",
+      "name": "Expiry and Assignment Risk Controls",
+      "tools": [
+        "expiry calendar",
+        "pin-risk scenarios",
+        "exercise/assignment checks",
+        "broker contract rules"
+      ],
+      "rule": "Use instrument-specific settlement rules; reduce or close exposure when operational uncertainty remains."
+    },
+    {
+      "id": "TAC-14",
+      "name": "No-Trade and Signal Quality Gate",
+      "tools": [
+        "minimum liquidity score",
+        "data freshness",
+        "signal agreement",
+        "expected-value after costs"
+      ],
+      "rule": "No trade is a valid decision; block low-quality or conflicting signals."
+    }
+  ],
+  "risk_controls": [
+    "Central per-trade planned-risk ceiling inherited from hub policy",
+    "Portfolio aggregate risk and correlated exposure ceiling",
+    "Defined maximum-loss calculation where payoff is genuinely bounded",
+    "Stress tests for underlying gap, IV shock, skew twist, spread widening and liquidity loss",
+    "Position sizing from worst-case risk estimate, not premium received",
+    "Short-option margin buffer and broker margin recheck",
+    "Daily loss and drawdown circuit breakers",
+    "Independent Risk Guardian veto",
+    "User YES/NO approval for every live trade",
+    "Paper-first; live order routing disabled until separate compliance and operational sign-off"
+  ],
+  "optimization_metrics": [
+    "Net expected return after fees, taxes and slippage",
+    "Expected shortfall / CVaR",
+    "Maximum drawdown",
+    "Risk of ruin estimate",
+    "Profit factor",
+    "Sharpe and Sortino ratios",
+    "Return on defined risk and return on margin",
+    "Hedge effectiveness and residual portfolio Greeks",
+    "Fill quality and implementation shortfall"
+  ],
+  "guardrails": {
+    "no_profit_guarantee": true,
+    "no_loss_guarantee": true,
+    "do_not_increase_size_to_recover_losses": true,
+    "no_unbounded_short_risk_without_explicit_policy_approval": true,
+    "stop_if_market_data_stale_or_inconsistent": true,
+    "do_not_optimize_backtest_without_out_of_sample_validation": true
+  }
+}
