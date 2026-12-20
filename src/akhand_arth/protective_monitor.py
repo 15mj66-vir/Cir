@@ -84,7 +84,7 @@ class SQLiteProtectiveAudit:
     def list_events(self) -> list[dict]:
         with self._connect() as connection:
             rows = connection.execute(
-                "SELECT order_id, action, reason, mark_price, observed_at, checked_at "
+                "SELECT order_id, action, reason, mark_price, observed_at, checked_at, idempotency_key "
                 "FROM protective_events ORDER BY event_id"
             ).fetchall()
         return [dict(row) for row in rows]
@@ -128,6 +128,7 @@ class PaperProtectiveMonitor:
                 action = ProtectiveAction(
                     order.order_id, "ALERT", "missing mark; position remains open",
                     None, checked_at, checked_at,
+                    event_id=str(uuid5(NAMESPACE_URL, f'{order.order_id}|ALERT_MISSING|{checked_at.isoformat()}')),
                 )
                 actions.append(action)
                 self.audit.record(action)
@@ -150,6 +151,7 @@ class PaperProtectiveMonitor:
                 action = ProtectiveAction(
                     order.order_id, "ALERT", "stale mark; no simulated exit applied",
                     mark.price, mark.observed_at, checked_at,
+                    event_id=str(uuid5(NAMESPACE_URL, f'{order.order_id}|ALERT_STALE|{mark.observed_at.isoformat()}|{checked_at.isoformat()}')),
                 )
                 actions.append(action)
                 self.audit.record(action)
@@ -163,11 +165,13 @@ class PaperProtectiveMonitor:
                     order.order_id, "SIMULATED_EXIT",
                     "stop priority" if order.status is PaperOrderStatus.STOPPED else "target reached",
                     mark.price, mark.observed_at, checked_at,
+                    event_id=str(uuid5(NAMESPACE_URL, f"{order.order_id}|SIMULATED_EXIT|{checked_at.isoformat()}")),
                 )
             else:
                 action = ProtectiveAction(
                     order.order_id, "MONITORED", "fresh mark; protective levels not crossed",
                     mark.price, mark.observed_at, checked_at,
+                    event_id=str(uuid5(NAMESPACE_URL, f'{order.order_id}|MONITORED|{mark.source}|{mark.observed_at.isoformat()}|{checked_at.isoformat()}')),
                 )
             actions.append(action)
             self.audit.record(action)
