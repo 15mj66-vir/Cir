@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from akhand_arth.options_advanced_greeks import AdvancedGreeks, advanced_greeks
 from akhand_arth.options_greeks import Greeks, OptionKind, black_scholes_greeks
