@@ -366,6 +366,29 @@ class SQLiteTaskQueue:
             lease_until=self._parse(row["lease_until"]), last_error=row["last_error"],
         )
 
+    def counts_by_department(self) -> dict[str, dict[str, int]]:
+        """Return swept task counts grouped by department without exposing payloads."""
+        now = self._now()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._sweep(db, now)
+            rows = db.execute(
+                "SELECT department_id, status, COUNT(*) AS n "
+                "FROM department_tasks GROUP BY department_id, status "
+                "ORDER BY department_id, status"
+            ).fetchall()
+            db.commit()
+        result: dict[str, dict[str, int]] = {}
+        for row in rows:
+            department = row["department_id"]
+            if department is None:
+                continue
+            counts = result.setdefault(
+                department, {status.value: 0 for status in TaskStatus}
+            )
+            counts[row["status"]] = row["n"]
+        return result
+
     def counts(self) -> dict[str, int]:
         now = self._now()
         with self._connect() as db:
