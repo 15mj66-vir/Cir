@@ -3,6 +3,8 @@
 `PaperOrderLifecycle(SQLitePaperOrderLedger(path))` persists order snapshots and append-only event rows in a local SQLite database.
 
 - Order state and the transition event are written in one `BEGIN IMMEDIATE` transaction.
+- Mutating transitions are prepared on a deep-copied candidate. The candidate is persisted first; only after the database transaction succeeds is the existing in-memory object updated. Caller-held order references therefore remain valid, and a failed write leaves memory unchanged.
+- Failure-injection tests abort event inserts after the snapshot write attempt and verify SQLite rollback plus unchanged in-memory and reloaded state.
 - Proposal IDs and event IDs are unique in the database.
 - Restart recovery reconstructs orders, statuses, quantities, average prices, and their event history.
 - A partially filled cancellation preserves its already-filled open quantity; it cancels only the unfilled remainder.
