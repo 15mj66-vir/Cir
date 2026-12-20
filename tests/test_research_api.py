@@ -547,3 +547,62 @@ def test_risk_veto_through_api_never_creates_paper_orders(tmp_path, costs, clock
     paper_state = client.get("/v1/paper/state", headers=AUTH).json()
     assert paper_state["orders"] == []
     assert paper_state["positions"] == []
+
+
+
+def test_research_worker_health_tracks_completed_queue_state_without_claiming_runtime(
+    tmp_path, costs, clock
+):
+    client = make_client(tmp_path, costs, clock)
+    payload = research_payload(clock)
+    payload["task_id"] = "health-lifecycle-market-task"
+    payload["correlation_id"] = "health-lifecycle-correlation"
+
+    accepted = client.post("/v1/research/runs", headers=AUTH, json=payload)
+    assert accepted.status_code == 202, accepted.text
+
+    before = client.get("/v1/research/workers/health", headers=AUTH)
+    assert before.status_code == 200, before.text
+    queued = {
+        item["department_id"]: item
+        for item in before.json()["departments"]
+    }
+    assert queued["market-intelligence"]["task_counts"]["queued"] == 1
+    assert queued["market-intelligence"]["task_counts"]["succeeded"] == 0
+    assert queued["market-intelligence"]["runtime_state"] == "registered_not_running"
+    assert queued["market-intelligence"]["process_supervisor_configured"] is False
+
+    processed = client.post(
+        "/v1/research/worker/cycle",
+        headers=AUTH,
+        json={"max_tasks_per_department": 1},
+    )
+    assert processed.status_code == 200, processed.text
+
+    after = client.get("/v1/research/workers/health", headers=AUTH)
+    assert after.status_code == 200, after.text
+    departments = {
+        item["department_id"]: item
+        for item in after.json()["departments"]
+    }
+    assert set(departments) == {
+        "market-intelligence",
+        "quant-research",
+        "risk-guardian",
+    }
+    for department in departments.values():
+        counts = department["task_counts"]
+        assert counts["queued"] == 0
+        assert counts["leased"] == 0
+        assert counts["succeeded"] == 1
+        assert counts["failed"] == 0
+        assert counts["expired"] == 0
+        # A synchronous cycle is complete; no background supervisor was started.
+        assert department["runtime_state"] == "registered_not_running"
+        assert department["process_supervisor_configured"] is False
+    body = after.json()
+    assert body["configured_handler_count"] == 3
+    assert body["catalogue_only_departments_are_excluded"] is True
+    assert body["payloads_exposed"] is False
+    assert body["paper_only"] is True
+    assert body["execution_authorized"] is False
