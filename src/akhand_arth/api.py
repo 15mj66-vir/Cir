@@ -21,7 +21,11 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field, model_validator
 
-from .agent_registry import build_initial_registry, load_catalogue
+from .agent_registry import (
+    build_initial_registry,
+    department_runtime_route,
+    load_catalogue,
+)
 from .agents import initial_cohort
 from .audit import AuditLog
 from .bars import Bar
@@ -305,6 +309,38 @@ def create_app(
                 for role in roles
             ],
             "paper_only": True,
+        }
+
+    @app.get(
+        "/v1/agents/registry/{department_id}/routing/{cohort_limit}",
+        dependencies=secure,
+    )
+    def agent_department_routing(
+        department_id: str, cohort_limit: int
+    ) -> dict[str, Any]:
+        if not 1 <= cohort_limit <= 5:
+            raise HTTPException(422, "cohort_limit must be between 1 and 5")
+        cohort = role_catalogue.cohort(department_id, cohort_limit)
+        if not cohort:
+            raise HTTPException(404, "department not found")
+        route = department_runtime_route(department_id)
+        return {
+            **route,
+            "catalogue_role_count": len(
+                [role for role in role_catalogue.list_all()
+                 if role.department == department_id]
+            ),
+            "cohort_limit": cohort_limit,
+            "candidate_roles": [
+                {
+                    "agent_id": role.agent_id,
+                    "name": role.role,
+                    "enabled": role.enabled,
+                }
+                for role in cohort
+            ],
+            "activation_performed": False,
+            "human_approval_required_for_trading": True,
         }
 
     @app.post("/v1/agents/review", dependencies=secure)
