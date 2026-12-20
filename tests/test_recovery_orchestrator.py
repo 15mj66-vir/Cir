@@ -6,8 +6,6 @@ from akhand_arth.execution_reconciliation import ExecutionReconciliationReport
 from akhand_arth.paper_execution import KillSwitchState
 from akhand_arth.recovery_orchestrator import assess_paper_recovery
 
-
-
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 GOOD = ExecutionReconciliationReport(True, 1, 1, ())
 
