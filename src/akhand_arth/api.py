@@ -39,6 +39,9 @@ from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .paper import GateError, PaperBroker, PortfolioLimits
+from .research_artifacts import ResearchArtifactStore
+from .research_departments import MarketIntelligenceInput
+from .research_pipeline import ResearchDepartmentPipeline
 from .risk import evaluate_risk
 from .sqlite_task_queue import SQLiteTaskQueue
 from .store import SqliteStore
@@ -97,6 +100,21 @@ class KillIn(Contract):
     reason: str = Field(min_length=1, max_length=200)
 
 
+class ResearchRunIn(Contract):
+    """Validated, evidence-backed input for the deterministic research pipeline."""
+
+    task_id: str = Field(min_length=1, max_length=128)
+    correlation_id: str = Field(min_length=1, max_length=128)
+    market_input: MarketIntelligenceInput
+    source_refs: list[str] = Field(min_length=1, max_length=100)
+    risk_request: RiskRequest | None = None
+    expires_at: datetime | None = None
+
+
+class ResearchProcessIn(Contract):
+    max_tasks_per_department: int = Field(default=1, ge=1, le=5)
+
+
 class Settings(Contract):
     capital: Positive
     costs: CostSchedule
@@ -147,14 +165,18 @@ def create_app(
     app = FastAPI(title="Akhand Arth engine", docs_url=None, redoc_url=None, openapi_url=None)
     secure = [Depends(authorised)]
     if department_authorizer is not None:
-        app.include_router(
-            create_department_router(
-                department_queue or SQLiteTaskQueue(folder / "department_tasks.sqlite"),
-                department_authorizer,
-            )
-        )
+        task_queue = department_queue or SQLiteTaskQueue(folder / "department_tasks.sqlite")
+        app.include_router(create_department_router(task_queue, department_authorizer))
     elif department_queue is not None:
         raise ValueError("department_queue requires department_authorizer")
+    else:
+        task_queue = SQLiteTaskQueue(folder / "department_tasks.sqlite")
+
+    research_pipeline = ResearchDepartmentPipeline(
+        task_queue,
+        ResearchArtifactStore(folder / "research_artifacts.sqlite"),
+        clock=clock,
+    )
 
     @app.exception_handler(GateError)
     def denied(_: Request, exc: GateError) -> JSONResponse:
@@ -178,6 +200,68 @@ def create_app(
             return analyse_payoff(body.legs, body.costs)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/v1/research/runs", status_code=202, dependencies=secure)
+    def enqueue_research(body: ResearchRunIn) -> dict[str, Any]:
+        try:
+            created = research_pipeline.enqueue_market_task(
+                task_id=body.task_id,
+                correlation_id=body.correlation_id,
+                market_input=body.market_input.model_dump(mode="json"),
+                source_refs=body.source_refs,
+                risk_request=(
+                    body.risk_request.model_dump(mode="json")
+                    if body.risk_request is not None
+                    else None
+                ),
+                expires_at=body.expires_at,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {
+            "accepted": True,
+            "created": created,
+            "task_id": body.task_id,
+            "correlation_id": body.correlation_id,
+            "paper_only": True,
+            "execution_authorized": False,
+        }
+
+    @app.post("/v1/research/worker/cycle", dependencies=secure)
+    def process_research(body: ResearchProcessIn) -> dict[str, Any]:
+        results = research_pipeline.dispatcher().run_cycle(
+            max_tasks_per_department=body.max_tasks_per_department
+        )
+        return {
+            "departments": {
+                department: [
+                    {
+                        "task_id": item.task_id,
+                        "state": item.state,
+                        "attempt": item.attempt,
+                        "output": item.output,
+                        "error_type": item.error_type,
+                    }
+                    for item in items
+                ]
+                for department, items in results.items()
+            },
+            "paper_only": True,
+            "execution_authorized": False,
+        }
+
+    @app.get("/v1/research/runs/{correlation_id}", dependencies=secure)
+    def read_research(correlation_id: str) -> dict[str, Any]:
+        artifacts = research_pipeline._artifacts.list_correlation(correlation_id)
+        return {
+            "correlation_id": correlation_id,
+            "artifacts": [item.model_dump(mode="json") for item in artifacts],
+            "complete": len(artifacts) == 3
+            and [item.department_id for item in artifacts]
+            == ["market-intelligence", "quant-research", "risk-guardian"],
+            "paper_only": True,
+            "execution_authorized": False,
+        }
 
     @app.post("/v1/paper/quotes", dependencies=secure)
     def quote(body: QuoteIn) -> dict[str, bool]:
