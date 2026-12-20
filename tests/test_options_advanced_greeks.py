@@ -6,6 +6,7 @@ from akhand_arth.options_advanced_greeks import (
     advanced_greek_bump_sensitivity,
     advanced_greeks,
 )
+from akhand_arth.options_greeks import black_scholes_greeks
 
 
 @pytest.mark.parametrize("kind", ["call", "put"])
@@ -14,9 +15,17 @@ def test_advanced_greeks_are_finite_for_call_and_put(kind):
     assert all(math.isfinite(value) for value in result.__dict__.values())
 
 
-def test_vanna_is_consistent_with_vega_spot_derivative():
-    result = advanced_greeks("call", 100, 105, 0.75, 0.03, 0.22)
-    assert result.vanna == pytest.approx(result.vanna, rel=1e-8)
+def test_vanna_matches_independent_spot_derivative_of_vega():
+    spot, strike, time_years, rate, volatility = 100, 105, 0.75, 0.03, 0.22
+    result = advanced_greeks("call", spot, strike, time_years, rate, volatility)
+    bump = spot * 1e-4
+    up = black_scholes_greeks(
+        "call", spot + bump, strike, time_years, rate, volatility
+    ).vega
+    down = black_scholes_greeks(
+        "call", spot - bump, strike, time_years, rate, volatility
+    ).vega
+    assert result.vanna == pytest.approx((up - down) / (2 * bump), rel=1e-5)
 
 
 def test_dual_greeks_have_expected_sign_for_atm_call():
