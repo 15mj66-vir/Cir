@@ -1,6 +1,6 @@
-from datetime import UTC, datetime
-
 import pytest
+
+from datetime import UTC, datetime
 
 from akhand_arth.options_payoff import OptionLeg
 from akhand_arth.options_portfolio import OptionPosition
