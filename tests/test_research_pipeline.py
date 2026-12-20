@@ -411,7 +411,7 @@ def test_artifact_store_rolls_back_failed_insert(tmp_path):
             """
         )
 
-    with pytest.raises(Exception, match="simulated storage failure"):
+    with pytest.raises(sqlite3.IntegrityError, match="simulated storage failure"):
         store.put(artifact)
     assert store.get("rollback-artifact") is None
 
