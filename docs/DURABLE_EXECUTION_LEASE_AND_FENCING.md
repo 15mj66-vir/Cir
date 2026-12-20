@@ -7,3 +7,9 @@ When enabled, `PaperExecutionCoordinator` requires the lease store and durable p
 ## Limits
 
 This is a single-host SQLite coordination mechanism, not a distributed consensus service. It assumes a reliable, sufficiently synchronized host clock and one shared local database file. It does not support multi-host NFS-style SQLite deployment, broker orders, or live trading. Use a dedicated distributed lease/fencing service before multi-host execution.
+
+## Renewal and restart behavior
+
+The lease owner may call `renew(lease, now, ttl)` while its lease is still live. Renewal preserves the fencing token and is denied after expiry or takeover; expired leases cannot be resurrected. `current()` exposes the persisted owner/token/expiry for diagnostics after process restart. A crashed process needs no cleanup action: another owner may acquire after the stored expiry, receiving a strictly higher token. Release is conditional on the exact owner and token, so a stale process cannot release a successor's lease.
+
+The coordinator renews and revalidates its lease immediately before the paper-ledger commit. The current coordinator API performs a bounded submit operation rather than holding a lease for an indefinite worker loop; a future long-running worker must schedule repeated renewals and fail closed on any renewal error.
