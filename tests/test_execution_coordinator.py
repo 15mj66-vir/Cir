@@ -642,6 +642,8 @@ def test_coordinator_audits_risk_guard_denial_without_fill(tmp_path):
 
 def test_audit_store_failure_fails_closed_before_paper_fill(tmp_path):
     class BrokenAudit:
+        database_path = str(tmp_path / "audit-failure.db")
+
         def append(self, **kwargs):
             raise OSError("audit database unavailable")
 
@@ -697,3 +699,39 @@ def test_fill_and_fill_audit_event_roll_back_together(tmp_path):
     events = audit.list_events()
     assert [event["event_type"] for event in events] == ["execution_authorized"]
     assert audit.verify()
+
+
+
+def test_audit_requires_durable_file_backed_ledger(tmp_path):
+    from akhand_arth.execution_audit import SQLiteExecutionAudit
+
+    audit_db = tmp_path / "audit.db"
+    audit = SQLiteExecutionAudit(audit_db)
+    with pytest.raises(ValueError, match="durable paper ledger"):
+        PaperExecutionCoordinator(
+            engine=PaperExecutionEngine(),
+            breaker_state_provider=lambda: BreakerState.CLOSED,
+            recovery_ready_provider=lambda: True,
+            audit_store=audit,
+        )
+    with pytest.raises(ValueError, match="file-backed database"):
+        PaperExecutionCoordinator(
+            engine=PaperExecutionEngine(ledger=SQLitePaperLedger(":memory:")),
+            breaker_state_provider=lambda: BreakerState.CLOSED,
+            recovery_ready_provider=lambda: True,
+            audit_store=audit,
+        )
+
+
+def test_audit_and_ledger_must_share_exact_database_path(tmp_path):
+    from akhand_arth.execution_audit import SQLiteExecutionAudit
+
+    audit = SQLiteExecutionAudit(tmp_path / "audit.db")
+    ledger = SQLitePaperLedger(tmp_path / "ledger.db")
+    with pytest.raises(ValueError, match="must share one database"):
+        PaperExecutionCoordinator(
+            engine=PaperExecutionEngine(ledger=ledger),
+            breaker_state_provider=lambda: BreakerState.CLOSED,
+            recovery_ready_provider=lambda: True,
+            audit_store=audit,
+        )
