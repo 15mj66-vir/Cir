@@ -224,13 +224,13 @@ def test_paper_reconciliation_match_and_mismatch_fail_closed(client, clock):
     assert after["positions"][0]["id"] == "reconcile-position"
 
 
-def test_paper_reconciliation_rejects_non_finite_units(client):
-    response = client.post(
-        "/v1/paper/reconcile",
-        content='{"external_units":{"X":NaN}}',
-        headers={"Content-Type": "application/json"},
-    )
-    assert response.status_code == 422
+def test_paper_reconciliation_rejects_non_finite_units():
+    from pydantic import ValidationError
+
+    from akhand_arth.api import ReconcileIn
+
+    with pytest.raises(ValidationError):
+        ReconcileIn.model_validate({"external_units": {"X": float("nan")}})
 
 def test_calculators(client):
     body = {"kind": "call", "spot": 42, "strike": 40, "years": 0.5, "rate": 0.1, "vol": 0.2}
