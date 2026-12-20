@@ -6,6 +6,10 @@ This module adds deterministic, first-pass handlers for three departments:
 2. **Quant Research** maps the market finding to a transparent scenario label. Its signed research score is a rule label (-1, 0, +1), not a probability, expected return, or calibrated edge.
 3. **Risk Guardian** checks data freshness, abstentions, instrument consistency and source-reference continuity. If a risk request is supplied, it calls the deterministic risk engine, which enforces the existing maximum 0.5% planned risk fraction and requires estimated costs.
 
+## Dispatcher registration
+
+Call `research_handler_registry()` to obtain the three named handlers for `DepartmentDispatcher`. The handlers are registered as `market-intelligence`, `quant-research` and `risk-guardian`. The task payload for Quant Research must include a serialized `market_finding`; the Risk Guardian payload must include both `market_finding` and `quant_finding`, plus a valid `risk_request`.
+
 ## Input contract
 
 Market Intelligence accepts:
