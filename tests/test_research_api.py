@@ -1,0 +1,133 @@
+from datetime import timedelta
+
+from fastapi.testclient import TestClient
+
+from akhand_arth.api import Settings, create_app
+
+
+OWNER_TOKEN = "o" * 40
+AUTH = {"Authorization": f"Bearer {OWNER_TOKEN}"}
+
+
+def research_payload(clock):
+    bars = []
+    for index in range(25):
+        close = 100 + index
+        bars.append(
+            {
+                "timestamp": (clock.now - timedelta(minutes=25 - index)).isoformat(),
+                "open": close - 0.5,
+                "high": close + 1,
+                "low": close - 1,
+                "close": close,
+                "volume": 1000 + index * 10,
+            }
+        )
+    return {
+        "task_id": "market-task-api-1",
+        "correlation_id": "api-correlation-1",
+        "market_input": {
+            "instrument": "NIFTY",
+            "timeframe": "5m",
+            "source_ref": "feed:test:nifty:sequence-001",
+            "bars": bars,
+        },
+        "source_refs": ["feed:test:nifty:sequence-001"],
+        "risk_request": {
+            "capital": 2_000_000,
+            "risk_fraction": 0.005,
+            "entry_price": 125,
+            "stop_price": 123,
+            "side": "buy",
+            "quantity_multiplier": 1,
+            "estimated_round_trip_cost": 100,
+            "estimated_cost_per_unit": 0,
+        },
+    }
+
+
+def make_client(tmp_path, costs, clock):
+    settings = Settings(
+        capital=2_000_000,
+        costs=costs,
+        limits={
+            "max_open_risk": 20_000,
+            "max_open_trades": 2,
+            "max_daily_loss": 10_000,
+        },
+        owner="owner",
+    )
+    return TestClient(create_app(settings, OWNER_TOKEN, tmp_path, clock=clock))
+
+
+def test_research_api_requires_owner_token(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+    response = client.post(
+        "/v1/research/runs",
+        json=research_payload(clock),
+    )
+    assert response.status_code == 401
+    assert client.post(
+        "/v1/research/worker/cycle",
+        json={},
+    ).status_code == 401
+
+
+def test_research_api_runs_three_departments_and_persists_evidence(
+    tmp_path, costs, clock
+):
+    client = make_client(tmp_path, costs, clock)
+    accepted = client.post(
+        "/v1/research/runs",
+        headers=AUTH,
+        json=research_payload(clock),
+    )
+    assert accepted.status_code == 202, accepted.text
+    assert accepted.json()["accepted"] is True
+    assert accepted.json()["paper_only"] is True
+    assert accepted.json()["execution_authorized"] is False
+
+    processed = client.post(
+        "/v1/research/worker/cycle",
+        headers=AUTH,
+        json={"max_tasks_per_department": 1},
+    )
+    assert processed.status_code == 200, processed.text
+    departments = processed.json()["departments"]
+    expected = ["market-intelligence", "quant-research", "risk-guardian"]
+    assert all(departments[name][0]["state"] == "succeeded" for name in expected)
+
+    result = client.get(
+        "/v1/research/runs/api-correlation-1",
+        headers=AUTH,
+    )
+    assert result.status_code == 200
+    body = result.json()
+    assert body["complete"] is True
+    assert {item["department_id"] for item in body["artifacts"]} == set(expected)
+    risk_artifact = next(
+        item for item in body["artifacts"] if item["department_id"] == "risk-guardian"
+    )
+    assert risk_artifact["payload"]["requires_human_yes_no"] is True
+    assert risk_artifact["payload"]["paper_only"] is True
+    assert client.get("/v1/paper/state", headers=AUTH).json()["orders"] == []
+
+
+def test_research_api_rejects_undeclared_market_source(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+    payload = research_payload(clock)
+    payload["source_refs"] = ["feed:another-source"]
+
+    response = client.post("/v1/research/runs", headers=AUTH, json=payload)
+    assert response.status_code == 422
+    assert "must be declared" in response.json()["detail"]
+
+
+def test_research_api_bounds_worker_cycle(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+    response = client.post(
+        "/v1/research/worker/cycle",
+        headers=AUTH,
+        json={"max_tasks_per_department": 6},
+    )
+    assert response.status_code == 422
