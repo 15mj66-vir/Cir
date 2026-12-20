@@ -25,7 +25,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 | Bounded research pipeline host API | Open PR | PR #70; PR description documents paper-only and single-host limitations; verify latest exact head before treating as CI-validated |
 | Research expiry timezone validation | Exact-head CI passed | PR #72 reports run #1175 / run ID 50600943120, 3 jobs successful |
 | 20-department / 60-subdepartment initial registry and options foundation | Open PR; validation failure found | PR #73 run #1232 failed Ruff in Python 3.11/3.13 jobs; pytest did not run in those jobs |
-| Options portfolio lint correction | Follow-up open PR | PR #74 commit `303bfa9551329ad9f41d96e2f5af78e9a2160bfc`; exact-head workflow lookup returned no run. Do not mark passed |
+| Options portfolio lint correction | Follow-up open PR; further fix committed | PR #74 commit `303bfa9` ran as #1235 and failed Ruff I001 in `tests/test_options_portfolio.py`; pytest was skipped in Python 3.11/3.13 jobs while CrewAI passed. Follow-up import-order commits `2d55f7e` and `e1b4e45` are newer; no workflow run for latest head `e1b4e45207d423d185d3b3646496145d0b8c476a` was returned at this check. Do not mark passed |
 | Stacked-PR CI trigger correction | Open PR | PR #57 proposes adding `chatgpt/**` and `phase-*/**` to pull_request base-branch filters. Current default-branch workflow still lists only `main` and `claude/**` under `pull_request.branches`; correction is not on default branch |
 | Event-bus in-flight retention protection | Earlier exact-head CI reported successful | PR #40; retain the run evidence on the PR, do not generalize to unrelated branches |
 | Live NSE/BSE/MCX feed entitlement | Not verified | No claim of licensed live/tick/order-book access |
