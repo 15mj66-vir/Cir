@@ -31,6 +31,7 @@ def assess_feed_health(
     last_sequence: int | None, checked_at: datetime,
     max_age: timedelta = timedelta(seconds=5),
     degraded_age: timedelta = timedelta(seconds=2),
+    previous_sequence: int | None = None,
 ) -> FeedHealth:
     if not feed_name.strip():
         raise FeedHealthError("feed_name is required")
@@ -42,6 +43,15 @@ def assess_feed_health(
         raise FeedHealthError("degraded_age cannot exceed max_age")
     if last_sequence is not None and last_sequence < 0:
         raise FeedHealthError("last_sequence must be non-negative")
+    if previous_sequence is not None and previous_sequence < 0:
+        raise FeedHealthError("previous_sequence must be non-negative")
+    if previous_sequence is not None and last_sequence is not None:
+        if last_sequence <= previous_sequence:
+            return FeedHealth(feed_name, FeedStatus.DOWN, last_message_at, last_sequence,
+                              checked_at, "feed sequence did not advance")
+        if last_sequence != previous_sequence + 1:
+            return FeedHealth(feed_name, FeedStatus.DOWN, last_message_at, last_sequence,
+                              checked_at, "feed sequence gap detected")
     if last_message_at is None:
         return FeedHealth(feed_name, FeedStatus.DOWN, None, last_sequence, checked_at,
                           "no feed message received")
