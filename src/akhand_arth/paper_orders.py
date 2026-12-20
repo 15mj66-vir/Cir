@@ -221,8 +221,16 @@ class PaperOrderLifecycle:
             if price <= 0:
                 raise OrderLifecycleError("fill price must be positive")
             old_value = (order.average_entry_price or 0.0) * order.filled_quantity
-            order.filled_quantity += quantity
-            order.average_entry_price = (old_value + price * quantity) / order.filled_quantity
+            new_filled_quantity = order.filled_quantity + quantity
+            new_average = (old_value + price * quantity) / new_filled_quantity
+            if order.side == "buy":
+                invalid_bracket = price <= order.stop_price or (order.target_price is not None and price >= order.target_price)
+            else:
+                invalid_bracket = price >= order.stop_price or (order.target_price is not None and price <= order.target_price)
+            if invalid_bracket:
+                raise OrderLifecycleError("fill price is outside the protective stop/target bracket")
+            order.filled_quantity = new_filled_quantity
+            order.average_entry_price = new_average
             order.status = PaperOrderStatus.FILLED if order.filled_quantity == order.quantity else PaperOrderStatus.PARTIALLY_FILLED
             self._event(order, "fill", at, quantity, price)
             return order
@@ -256,7 +264,7 @@ class PaperOrderLifecycle:
             if price <= 0:
                 raise OrderLifecycleError("mark price must be positive")
             if order.open_quantity <= 0 or order.status not in {
-                PaperOrderStatus.FILLED, PaperOrderStatus.PARTIALLY_FILLED
+                PaperOrderStatus.FILLED, PaperOrderStatus.PARTIALLY_FILLED, PaperOrderStatus.CANCELLED
             }:
                 return order
             stop_hit = price <= order.stop_price if order.side == "buy" else price >= order.stop_price
@@ -271,6 +279,11 @@ class PaperOrderLifecycle:
             order.status = PaperOrderStatus.STOPPED if stop_hit else PaperOrderStatus.TARGET_HIT
             self._event(order, "stop_triggered" if stop_hit else "target_triggered", at, quantity, price)
             return order
+
+    def open_positions(self) -> list[PaperOrder]:
+        """Return all orders with filled quantity still open."""
+        with self._lock:
+            return [order for order in self.orders.values() if order.open_quantity > 0]
 
     def _get(self, order_id: str) -> PaperOrder:
         try:
