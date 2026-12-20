@@ -161,3 +161,37 @@ def test_versioned_snapshot_provider_blocks_stale_state(tmp_path):
             risk_budget=RiskBudget(2_000_000),
         )
     assert engine.ledger.list_fills() == []
+
+
+def test_coordinator_can_use_durable_sqlite_state_provider(tmp_path):
+    from akhand_arth.execution_state_snapshot import SQLiteExecutionStateProvider
+    from akhand_arth.market_data_circuit_breaker import (
+        BreakerSnapshot,
+        SQLiteCircuitBreakerStore,
+    )
+    from akhand_arth.protective_checkpoint import SQLiteProtectiveCheckpoint
+
+    database = tmp_path / "all-safety.db"
+    breaker_store = SQLiteCircuitBreakerStore(database)
+    checkpoint_store = SQLiteProtectiveCheckpoint(database)
+    breaker_store.save(BreakerSnapshot(BreakerState.CLOSED, "healthy", NOW))
+    checkpoint_store.record(checked_at=NOW, outcome="OK")
+    checkpoint_store.record(checked_at=NOW + timedelta(seconds=1), outcome="OK")
+    provider = SQLiteExecutionStateProvider(
+        breaker_store=breaker_store,
+        checkpoint_store=checkpoint_store,
+        clock=lambda: NOW + timedelta(seconds=1),
+    )
+    item = proposal("durable-provider")
+    engine = PaperExecutionEngine(ledger=SQLitePaperLedger(database))
+    service = PaperExecutionCoordinator(
+        engine=engine,
+        state_snapshot_provider=provider,
+    )
+    fill = service.submit(
+        proposal=item, approval=approval(item), risk=risk(),
+        checked_at=NOW + timedelta(seconds=1),
+        risk_budget=RiskBudget(2_000_000),
+    )
+    assert fill.simulated
+    assert service.last_decision is not None and service.last_decision.allowed
