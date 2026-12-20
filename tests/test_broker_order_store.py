@@ -4,8 +4,6 @@ import pytest
 
 from akhand_arth.broker_order_lifecycle import NormalizedOrder
 from akhand_arth.broker_order_store import OrderTransportStoreError, SQLiteBrokerOrderStore
-
-
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 
