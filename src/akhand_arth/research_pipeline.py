@@ -271,6 +271,18 @@ class ResearchDepartmentPipeline:
             "risk-guardian": self.risk_handler,
         }
 
+    def dead_letters(
+        self,
+        *,
+        department_id: str | None = None,
+        limit: int = 100,
+    ):
+        """List terminal failed tasks without exposing raw failure diagnostics."""
+        return self._queue.dead_letters(
+            department_id=department_id,
+            limit=limit,
+        )
+
     def audit_events(
         self,
         *,
