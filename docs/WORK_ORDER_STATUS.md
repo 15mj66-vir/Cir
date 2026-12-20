@@ -3,14 +3,21 @@
 यह स्थिति GitHub repo `15mj66-vir/Cir` की जाँची गई branch/PR सामग्री पर आधारित है।
 "पूरा" का अर्थ केवल वही है जिसका code और automated test evidence उपलब्ध है। PR खुला होना या code मौजूद होना production deployment नहीं है।
 
-## वर्तमान engineering PRs
+## वर्तमान engineering PRs — GitHub पर सत्यापित
 
-| PR | दायरा | वास्तविक स्थिति |
+| PR | दायरा | GitHub स्थिति |
 |---|---|---|
-| [#13](https://github.com/15mj66-vir/Cir/pull/13) | 500 specialist-role catalogue, least-privilege permissions, bounded orchestration, timeout controls, cross-review/shared memory | Draft/open; current head `24b4b9f` पर Python 3.11, Python 3.13 और CrewAI CI पास। 500 roles catalogue हैं, 500 deployed runtime agents नहीं। |
-| [#16](https://github.com/15mj66-vir/Cir/pull/16) | Dhan read-only REST snapshot adapter, MCX mapping, FeedRouter provenance checks, risk/approval gate, paper broker/API, SQLite persistence, audit, versioned event envelope और in-process event bus | Draft/open; latest code head `f487172`; CI run `50535800502` queued (Python 3.11, 3.13, CrewAI)। पिछले run में Ruff pass हुआ, पर तीन persistence-fixture tests गलत JSON concatenation के कारण fail हुए; fixtures ठीक किए। Latest run का परिणाम pending। |
+| [#13](https://github.com/15mj66-vir/Cir/pull/13) | 500 specialist-role catalogue, least-privilege permissions और bounded orchestration | **Merged** (19 दिसंबर 2026)। 500 logical roles catalogue हैं; 500 deployed runtime agents नहीं। |
+| [#16](https://github.com/15mj66-vir/Cir/pull/16) | Dhan read-only REST snapshot adapter, MCX mapping, feed provenance और paper foundation | **Merged** (19 दिसंबर 2026)। इससे live broker execution या entitled exchange feed सिद्ध नहीं होता। |
+| [#64](https://github.com/15mj66-vir/Cir/pull/64) | FastAPI department bearer dependency binding | Open, Draft; unmerged |
+| [#65](https://github.com/15mj66-vir/Cir/pull/65) | Durable Market → Quant → Risk Guardian research pipeline | Open, Draft; PR विवरण में CI pass दर्ज है, merge नहीं |
+| [#66](https://github.com/15mj66-vir/Cir/pull/66) | Department-scoped research artifact read API | Open, Draft; unmerged |
+| [#67](https://github.com/15mj66-vir/Cir/pull/67) | Artifact API import-order retest | Open, Draft; unmerged |
+| [#69](https://github.com/15mj66-vir/Cir/pull/69) | Host API में department-scoped artifact reads mount करना | Open, Draft; unmerged |
+| [#70](https://github.com/15mj66-vir/Cir/pull/70) | Bounded research pipeline, durable worker lifecycle और paper reconciliation host API | Open, Draft; latest test correction commit `4915b01102436a4180cbead1d4eb0c06f44d4034`; exact-head CI परिणाम pending |
+| [#71](https://github.com/15mj66-vir/Cir/pull/71) | यह build-ledger/status documentation update | Open, Draft; unmerged |
 
-किसी PR को merge नहीं किया गया है। Live trading/order placement enabled नहीं है।
+PR #64–#70 में stacked dependencies हैं; इन्हें अलग-अलग production-ready features या merged baseline नहीं गिनना चाहिए। PR open होना, code मौजूद होना या CI pass होना production deployment नहीं है। इस ledger के अनुसार अभी कोई live broker order route, Floot end-to-end deployment या verified live NSE/BSE/MCX feed स्थापित नहीं है।
 
 ## Implemented code और सीमाएँ
 
