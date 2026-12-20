@@ -40,8 +40,8 @@ from .department_api import create_department_router
 from .department_auth import DepartmentAuthorizer
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
-from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .microstructure import FlowFeatures
+from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .orchestration import AdvisoryOrchestrator, Review
 from .paper import GateError, PaperBroker, PortfolioLimits
 from .research_artifact_api import create_research_artifact_router
@@ -136,7 +136,7 @@ class AgentReviewIn(Contract):
     def validate_evidence(self):
         if self.source_ref not in self.source_refs:
             raise ValueError("primary source_ref must be declared in source_refs")
-        if any(later.time <= earlier.time for earlier, later in zip(self.bars, self.bars[1:])):
+        if any(later.time <= earlier.time for earlier, later in zip(self.bars, self.bars[1:], strict=False)):
             raise ValueError("bars must be strictly increasing in time")
         return self
 
