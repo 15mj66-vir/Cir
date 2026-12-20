@@ -4,7 +4,8 @@ on:
   push:
     branches: [main, "phase-*/**", "claude/**", "chatgpt/**"]
   pull_request:
-    branches: [main, "claude/**"]
+    branches: [main, "claude/**", "chatgpt/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
