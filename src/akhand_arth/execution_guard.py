@@ -65,3 +65,37 @@ def evaluate_execution_guard(
         proposal_id=proposal.proposal_id,
         proposal_hash=proposal.digest,
     )
+
+def submit_with_execution_guard(
+    *,
+    engine,
+    proposal: TradeProposal,
+    approval: ApprovalRecord,
+    risk: RiskDecision,
+    breaker_state: BreakerState,
+    recovery_ready: bool,
+    checked_at: datetime,
+    risk_budget,
+):
+    """Run the unified guard immediately before the existing atomic paper submit."""
+    from akhand_arth.paper_execution import KillSwitchState
+
+    kill_state = (
+        engine.ledger.kill_switch
+        if engine.ledger is not None
+        else engine.kill_switch
+    )
+    decision = evaluate_execution_guard(
+        proposal=proposal,
+        approval=approval,
+        risk=risk,
+        breaker_state=breaker_state,
+        kill_switch_state=kill_state,
+        recovery_ready=recovery_ready,
+        checked_at=checked_at,
+    )
+    if not decision.allowed:
+        raise PermissionError("execution guard denied: " + "; ".join(decision.reasons))
+    if kill_state is not KillSwitchState.ARMED:
+        raise PermissionError("kill switch is not armed")
+    return engine.submit(proposal, approval, checked_at, risk_budget)
