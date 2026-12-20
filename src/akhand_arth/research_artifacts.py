@@ -53,6 +53,7 @@ class ResearchArtifactStore:
         db = sqlite3.connect(self._database, isolation_level=None, timeout=5.0)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA busy_timeout = 5000")
+        db.execute("PRAGMA synchronous = FULL")
         return db
 
     @staticmethod
@@ -72,7 +73,7 @@ class ResearchArtifactStore:
         if artifact.created_at.tzinfo is None or artifact.created_at.utcoffset() is None:
             raise ValueError("artifact timestamp must be timezone-aware")
         body, digest = self._canonical(artifact)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             previous = db.execute(
                 "SELECT content_hash FROM research_artifacts WHERE artifact_id = ?",
