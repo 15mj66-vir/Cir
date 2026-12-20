@@ -33,6 +33,13 @@ class SQLiteBrokerEventProcessor:
                     updated_at TEXT NOT NULL
                 )"""
             )
+            db.execute(
+                """CREATE TABLE IF NOT EXISTS broker_stream_cursor (
+                    stream_id TEXT PRIMARY KEY,
+                    last_sequence INTEGER NOT NULL CHECK(last_sequence >= 0),
+                    updated_at TEXT NOT NULL
+                )"""
+            )
 
     def register_order(self, order: NormalizedOrder, *, now: datetime) -> None:
         self._aware(now)
@@ -54,10 +61,19 @@ class SQLiteBrokerEventProcessor:
         event_id: str,
         event: BrokerOrderEvent,
         received_at: datetime,
+        stream_id: str | None = None,
+        sequence: int | None = None,
     ) -> tuple[InboxResult, NormalizedOrder]:
         self._aware(received_at)
         if not event_id.strip():
             raise BrokerEventProcessingError("event ID is required")
+        if (stream_id is None) != (sequence is None):
+            raise BrokerEventProcessingError("stream ID and sequence must be supplied together")
+        if stream_id is not None:
+            if not stream_id.strip():
+                raise BrokerEventProcessingError("stream ID is required")
+            if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
+                raise BrokerEventProcessingError("sequence must be a non-negative integer")
         payload = self._encode_event(event)
         try:
             with sqlite3.connect(self.store.database_path, timeout=10) as db:
@@ -86,6 +102,19 @@ class SQLiteBrokerEventProcessor:
                         InboxResult(False, True, event_id),
                         self._decode_order(state_row["state_json"]),
                     )
+                if stream_id is not None:
+                    cursor_row = db.execute(
+                        "SELECT last_sequence FROM broker_stream_cursor WHERE stream_id=?",
+                        (stream_id,),
+                    ).fetchone()
+                    if cursor_row is None:
+                        raise BrokerEventProcessingError("stream cursor is not initialized")
+                    expected = cursor_row["last_sequence"] + 1
+                    if sequence != expected:
+                        kind = "duplicate or stale" if sequence <= cursor_row["last_sequence"] else "sequence gap"
+                        raise BrokerEventProcessingError(
+                            f"{kind}: expected sequence {expected}, received {sequence}"
+                        )
                 state_row = db.execute(
                     "SELECT state_json FROM broker_order_state WHERE client_order_id=?",
                     (event.client_order_id,),
@@ -104,9 +133,45 @@ class SQLiteBrokerEventProcessor:
                     "WHERE client_order_id=?",
                     (self._encode_order(updated), received_at.isoformat(), event.client_order_id),
                 )
+                if stream_id is not None:
+                    db.execute(
+                        "UPDATE broker_stream_cursor SET last_sequence=?, updated_at=? "
+                        "WHERE stream_id=?",
+                        (sequence, received_at.isoformat(), stream_id),
+                    )
         except BrokerOrderError as exc:
             raise BrokerEventProcessingError(str(exc)) from exc
         return InboxResult(True, False, event_id), updated
+
+    def initialize_stream_cursor(
+        self, stream_id: str, *, sequence: int, observed_at: datetime
+    ) -> None:
+        """Initialize from a trusted broker snapshot/reconciliation checkpoint."""
+        self._aware(observed_at)
+        if not stream_id.strip():
+            raise BrokerEventProcessingError("stream ID is required")
+        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
+            raise BrokerEventProcessingError("sequence must be a non-negative integer")
+        try:
+            with sqlite3.connect(self.store.database_path, timeout=10) as db:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute(
+                    "INSERT INTO broker_stream_cursor(stream_id, last_sequence, updated_at) "
+                    "VALUES (?, ?, ?)",
+                    (stream_id, sequence, observed_at.isoformat()),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise BrokerEventProcessingError("stream cursor already initialized") from exc
+
+    def get_stream_sequence(self, stream_id: str) -> int:
+        with sqlite3.connect(self.store.database_path, timeout=10) as db:
+            row = db.execute(
+                "SELECT last_sequence FROM broker_stream_cursor WHERE stream_id=?",
+                (stream_id,),
+            ).fetchone()
+        if row is None:
+            raise BrokerEventProcessingError("stream cursor is not initialized")
+        return int(row[0])
 
     def get_order(self, client_order_id: str) -> NormalizedOrder:
         with sqlite3.connect(self.store.database_path, timeout=10) as db:
