@@ -184,20 +184,20 @@ class PaperExecutionCoordinator:
                     proposal, approval, checked_at, risk_budget,
                     lease_owner_id=lease.owner_id if lease else None,
                     fencing_token=lease.fencing_token if lease else None,
+                    audit_context=(
+                        {
+                            "proposal_hash": proposal.digest,
+                            "instrument": proposal.instrument,
+                            "side": proposal.side.value,
+                            "lots": proposal.lots,
+                            "lot_size": proposal.lot_size,
+                            "assumed_price": proposal.entry_price,
+                            "simulated": True,
+                            "execution_mode": proposal.execution_mode,
+                        }
+                        if self._audit_store is not None else None
+                    ),
                 )
-                if self._audit_store is not None:
-                    self._audit_store.append(
-                        occurred_at=checked_at, event_type="paper_fill_recorded",
-                        proposal_id=proposal.proposal_id,
-                        payload={
-                            "proposal_hash": fill.proposal_hash,
-                            "instrument": fill.instrument, "side": fill.side,
-                            "lots": fill.lots, "lot_size": fill.lot_size,
-                            "assumed_price": fill.assumed_price,
-                            "simulated": fill.simulated,
-                            "execution_mode": fill.execution_mode,
-                        },
-                    )
                 return fill
             finally:
                 if lease is not None:
