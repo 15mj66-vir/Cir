@@ -12,8 +12,7 @@ import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
-
+from akhand_arth.contracts import DepartmentTaskEnvelope
 from akhand_arth.task_queue import (
     LeaseError,
     QueueCapacityError,
@@ -21,7 +20,6 @@ from akhand_arth.task_queue import (
     TaskSnapshot,
     TaskStatus,
 )
-from akhand_arth.contracts import DepartmentTaskEnvelope
 
 
 class SQLiteTaskQueue:
