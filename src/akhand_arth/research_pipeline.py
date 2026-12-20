@@ -1,0 +1,223 @@
+"""Durable, idempotent hand-offs across Market, Quant and Risk departments.
+
+This orchestrator uses separate SQLite stores for task state and research artifacts.
+Handlers are bounded by DepartmentDispatcher; no scheduler or execution path is created.
+"""
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from .contracts import DepartmentTaskEnvelope
+from .department_workers import DepartmentDispatcher, TaskHandler
+from .research_artifacts import ResearchArtifact, ResearchArtifactStore
+from .research_departments import (
+    market_intelligence_handler,
+    quant_research_handler,
+    risk_guardian_handler,
+)
+from .sqlite_task_queue import SQLiteTaskQueue
+
+
+def _stable_id(stage: str, correlation_id: str) -> str:
+    digest = hashlib.sha256(correlation_id.encode("utf-8")).hexdigest()[:32]
+    return f"{stage}-{digest}"
+
+
+class ResearchDepartmentPipeline:
+    """Build a dispatcher whose successful handlers persist then enqueue the next stage."""
+
+    def __init__(
+        self,
+        queue: SQLiteTaskQueue,
+        artifacts: ResearchArtifactStore,
+        *,
+        clock: Any = lambda: datetime.now(UTC),
+        task_ttl: timedelta = timedelta(hours=2),
+    ) -> None:
+        if task_ttl <= timedelta(0):
+            raise ValueError("task_ttl must be positive")
+        self._queue = queue
+        self._artifacts = artifacts
+        self._clock = clock
+        self._task_ttl = task_ttl
+
+    def _envelope(self, task_id: str, department_id: str) -> DepartmentTaskEnvelope:
+        envelope = self._queue.get_envelope(task_id, department_id=department_id)
+        if envelope is None:
+            raise ValueError("original task envelope is missing; refusing untraceable hand-off")
+        return envelope
+
+    def _artifact(
+        self,
+        *,
+        artifact_id: str,
+        correlation_id: str,
+        department_id: str,
+        source_refs: list[str],
+        payload_factory: Any,
+    ) -> ResearchArtifact:
+        existing = self._artifacts.get(artifact_id)
+        if existing is not None:
+            if (
+                existing.correlation_id != correlation_id
+                or existing.department_id != department_id
+            ):
+                raise ValueError("stored artifact scope does not match current task")
+            return existing
+        artifact = ResearchArtifact(
+            artifact_id=artifact_id,
+            correlation_id=correlation_id,
+            department_id=department_id,
+            source_refs=source_refs,
+            created_at=self._clock(),
+            payload=payload_factory(),
+        )
+        self._artifacts.put(artifact)
+        return artifact
+
+    def _enqueue_next(
+        self,
+        *,
+        task_id: str,
+        department_id: str,
+        correlation_id: str,
+        source_refs: list[str],
+        payload: dict[str, Any],
+        expires_at: datetime,
+    ) -> None:
+        now = self._clock()
+        deadline = min(expires_at, now + self._task_ttl)
+        if deadline <= now:
+            raise ValueError("research pipeline task deadline has expired")
+        self._queue.enqueue(
+            DepartmentTaskEnvelope(
+                task_id=task_id,
+                department_id=department_id,
+                correlation_id=correlation_id,
+                source_refs=source_refs[:100],
+                created_at=now,
+                expires_at=deadline,
+                payload=payload,
+            )
+        )
+
+    def market_handler(self, task_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        envelope = self._envelope(task_id, "market-intelligence")
+        artifact_id = _stable_id("market", envelope.correlation_id)
+        artifact = self._artifact(
+            artifact_id=artifact_id,
+            correlation_id=envelope.correlation_id,
+            department_id="market-intelligence",
+            source_refs=envelope.source_refs,
+            payload_factory=lambda: market_intelligence_handler(
+                task_id, payload, clock=self._clock
+            ),
+        )
+        quant_task_id = _stable_id("quant-task", envelope.correlation_id)
+        self._enqueue_next(
+            task_id=quant_task_id,
+            department_id="quant-research",
+            correlation_id=envelope.correlation_id,
+            source_refs=[*envelope.source_refs, f"artifact://{artifact.artifact_id}"],
+            payload={"market_artifact_id": artifact.artifact_id},
+            expires_at=envelope.expires_at,
+        )
+        return {"artifact_id": artifact.artifact_id, "next_task_id": quant_task_id}
+
+    def quant_handler(self, task_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        envelope = self._envelope(task_id, "quant-research")
+        market_id = payload.get("market_artifact_id")
+        if not isinstance(market_id, str) or not market_id:
+            raise ValueError("market artifact reference is required")
+        market_artifact = self._artifacts.get(market_id)
+        if (
+            market_artifact is None
+            or market_artifact.correlation_id != envelope.correlation_id
+            or market_artifact.department_id != "market-intelligence"
+        ):
+            raise ValueError("market artifact is missing or outside this correlation")
+        artifact_id = _stable_id("quant", envelope.correlation_id)
+        artifact = self._artifact(
+            artifact_id=artifact_id,
+            correlation_id=envelope.correlation_id,
+            department_id="quant-research",
+            source_refs=[*envelope.source_refs, f"artifact://{market_id}"],
+            payload_factory=lambda: quant_research_handler(
+                task_id, {"market_finding": market_artifact.payload}
+            ),
+        )
+        risk_task_id = _stable_id("risk-task", envelope.correlation_id)
+        self._enqueue_next(
+            task_id=risk_task_id,
+            department_id="risk-guardian",
+            correlation_id=envelope.correlation_id,
+            source_refs=[*envelope.source_refs, f"artifact://{artifact.artifact_id}"],
+            payload={
+                "market_artifact_id": market_id,
+                "quant_artifact_id": artifact.artifact_id,
+                "risk_request": payload.get("risk_request"),
+            },
+            expires_at=envelope.expires_at,
+        )
+        return {"artifact_id": artifact.artifact_id, "next_task_id": risk_task_id}
+
+    def risk_handler(self, task_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        envelope = self._envelope(task_id, "risk-guardian")
+        market_id = payload.get("market_artifact_id")
+        quant_id = payload.get("quant_artifact_id")
+        if not isinstance(market_id, str) or not isinstance(quant_id, str):
+            raise ValueError("market and quant artifact references are required")
+        market_artifact = self._artifacts.get(market_id)
+        quant_artifact = self._artifacts.get(quant_id)
+        for artifact, department in (
+            (market_artifact, "market-intelligence"),
+            (quant_artifact, "quant-research"),
+        ):
+            if (
+                artifact is None
+                or artifact.correlation_id != envelope.correlation_id
+                or artifact.department_id != department
+            ):
+                raise ValueError(f"{department} artifact is missing or outside this correlation")
+        artifact_id = _stable_id("risk", envelope.correlation_id)
+        artifact = self._artifact(
+            artifact_id=artifact_id,
+            correlation_id=envelope.correlation_id,
+            department_id="risk-guardian",
+            source_refs=[
+                *envelope.source_refs,
+                f"artifact://{market_id}",
+                f"artifact://{quant_id}",
+            ],
+            payload_factory=lambda: risk_guardian_handler(
+                task_id,
+                {
+                    "market_finding": market_artifact.payload,
+                    "quant_finding": quant_artifact.payload,
+                    "risk_request": payload.get("risk_request"),
+                },
+            ),
+        )
+        return {
+            "artifact_id": artifact.artifact_id,
+            "decision": artifact.payload["decision"],
+            "requires_human_yes_no": artifact.payload["requires_human_yes_no"],
+            "paper_only": artifact.payload["paper_only"],
+        }
+
+    def handlers(self) -> dict[str, TaskHandler]:
+        return {
+            "market-intelligence": self.market_handler,
+            "quant-research": self.quant_handler,
+            "risk-guardian": self.risk_handler,
+        }
+
+    def dispatcher(self, *, worker_prefix: str = "research-pipeline") -> DepartmentDispatcher:
+        return DepartmentDispatcher(
+            self._queue,
+            self.handlers(),
+            worker_prefix=worker_prefix,
+        )
