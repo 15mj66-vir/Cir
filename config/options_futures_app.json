@@ -1,0 +1,207 @@
+{
+  "app_id": "options_futures_intelligence",
+  "name": "Options & Futures Intelligence",
+  "status": "FOUNDATION_SPECIFIED",
+  "parent_hub": "Akhand Arth Param AI Trading Super Hub",
+  "primary_department_id": "D08",
+  "specialist_departments": [
+    {
+      "id": "OF-01",
+      "name": "Option Buying Intelligence",
+      "scope": [
+        "long_call",
+        "long_put",
+        "debit_spreads",
+        "momentum",
+        "breakout",
+        "volatility_expansion"
+      ]
+    },
+    {
+      "id": "OF-02",
+      "name": "Option Selling Intelligence",
+      "scope": [
+        "short_call",
+        "short_put",
+        "credit_spreads",
+        "iron_condor",
+        "iron_butterfly",
+        "short_strangle",
+        "short_straddle"
+      ]
+    },
+    {
+      "id": "OF-03",
+      "name": "Options Hedging & Portfolio Greeks",
+      "scope": [
+        "protective_put",
+        "covered_call",
+        "collar",
+        "delta_hedging",
+        "gamma_hedging",
+        "vega_hedging",
+        "portfolio_hedge"
+      ]
+    },
+    {
+      "id": "OF-04",
+      "name": "Futures Intelligence",
+      "scope": [
+        "basis",
+        "cost_of_carry",
+        "calendar_spread",
+        "rollover",
+        "term_structure",
+        "cash_futures_arbitrage_research"
+      ]
+    },
+    {
+      "id": "OF-05",
+      "name": "Strategy Engineering & Payoff Lab",
+      "scope": [
+        "strategy_builder",
+        "payoff",
+        "breakeven",
+        "greeks",
+        "margin_estimation",
+        "scenario_analysis"
+      ]
+    },
+    {
+      "id": "OF-06",
+      "name": "Volatility & Surface Lab",
+      "scope": [
+        "implied_volatility",
+        "realized_volatility",
+        "volatility_surface",
+        "skew",
+        "term_structure",
+        "event_volatility"
+      ]
+    },
+    {
+      "id": "OF-07",
+      "name": "Options Execution & Liquidity",
+      "scope": [
+        "spread_quality",
+        "bid_ask",
+        "market_depth",
+        "slippage",
+        "partial_fill",
+        "execution_cost"
+      ]
+    },
+    {
+      "id": "OF-08",
+      "name": "Options Risk Guardian",
+      "scope": [
+        "defined_risk_gate",
+        "stress_tests",
+        "gap_risk",
+        "assignment_risk",
+        "expiry_risk",
+        "kill_switch"
+      ]
+    }
+  ],
+  "specialist_engines": [
+    "Option Chain Intelligence",
+    "Greeks & Sensitivity Engine",
+    "IV-RV & Volatility Surface Engine",
+    "Probability & Expected-Value Engine",
+    "Payoff & Breakeven Engine",
+    "Margin & Capital Engine",
+    "Defined-Risk Strategy Filter",
+    "Dynamic Delta-Gamma Hedge Engine",
+    "Volatility Regime Classifier",
+    "Skew & Term-Structure Analyzer",
+    "Expiry & Event Risk Engine",
+    "Liquidity & Slippage Engine",
+    "Futures Basis & Rollover Engine",
+    "Multi-Leg Execution Planner",
+    "Portfolio Stress & Correlation Engine",
+    "Strategy Backtest & Walk-Forward Engine",
+    "Paper Trading Simulator",
+    "Risk Guardian Veto Engine"
+  ],
+  "strategy_families": {
+    "buying": [
+      "Long Call",
+      "Long Put",
+      "Bull Call Spread",
+      "Bear Put Spread",
+      "Call Ratio Backspread",
+      "Put Ratio Backspread",
+      "Call Calendar",
+      "Put Calendar",
+      "Diagonal Debit Spread"
+    ],
+    "selling": [
+      "Covered Call",
+      "Cash-Secured Put",
+      "Bull Put Spread",
+      "Bear Call Spread",
+      "Iron Condor",
+      "Iron Butterfly",
+      "Short Strangle",
+      "Short Straddle",
+      "Call Credit Spread",
+      "Put Credit Spread"
+    ],
+    "hedging": [
+      "Protective Put",
+      "Collar",
+      "Married Put",
+      "Call Hedge",
+      "Put Hedge",
+      "Delta-Neutral Hedge",
+      "Gamma Hedge",
+      "Vega Hedge",
+      "Futures Overlay"
+    ],
+    "futures": [
+      "Cash-Futures Basis",
+      "Calendar Spread",
+      "Inter-Month Spread",
+      "Futures-Options Hedge",
+      "Synthetic Future"
+    ]
+  },
+  "mandatory_analysis": [
+    "entry_and_exit_rules",
+    "max_profit",
+    "max_loss",
+    "breakeven",
+    "delta",
+    "gamma",
+    "theta",
+    "vega",
+    "rho",
+    "margin",
+    "liquidity",
+    "bid_ask_spread",
+    "slippage",
+    "fees_and_taxes",
+    "gap_stress",
+    "expiry_scenarios",
+    "walk_forward_validation"
+  ],
+  "governance": {
+    "mode": "PAPER_FIRST",
+    "live_trading_enabled": false,
+    "user_confirmation_required_for_each_live_trade": true,
+    "independent_risk_guardian_veto": true,
+    "risk_limit_source": "hub_risk_policy",
+    "no_profit_or_no_loss_guarantee": true,
+    "reject_undefined_or_unbounded_risk_without_explicit_approval": true
+  },
+  "rollout": [
+    "specification",
+    "payoff_and_greeks_core",
+    "strategy_builder",
+    "historical_data_validation",
+    "backtesting",
+    "paper_execution",
+    "broker_adapter_after_compliance_review"
+  ]
+}
