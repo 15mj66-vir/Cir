@@ -185,3 +185,57 @@ def test_market_intelligence_rejects_naive_clock():
         market_intelligence_handler(
             "market-task", payload, clock=lambda: datetime(2026, 12, 20)
         )
+
+
+def test_market_intelligence_identifies_bearish_alignment():
+    now = datetime.now(UTC)
+    payload = make_payload(now)
+    for index, bar in enumerate(payload["bars"]):
+        close = 200 - index
+        bar.update(
+            {"open": close + 0.5, "high": close + 1, "low": close - 1, "close": close}
+        )
+    result = market_intelligence_handler(
+        "market-task", payload, clock=lambda: now
+    )
+    assert result["stance"] == "bearish"
+    assert result["return_pct"] < 0
+
+
+def test_market_intelligence_returns_neutral_when_trend_and_return_conflict():
+    now = datetime.now(UTC)
+    payload = make_payload(now)
+    for bar in payload["bars"]:
+        bar.update({"open": 100, "high": 101, "low": 99, "close": 100})
+    payload["bars"][-1]["close"] = 101
+    payload["bars"][-1]["high"] = 102
+    result = market_intelligence_handler(
+        "market-task", payload, clock=lambda: now
+    )
+    assert result["stance"] == "neutral"
+
+
+def test_market_intelligence_handles_zero_reference_volume():
+    now = datetime.now(UTC)
+    payload = make_payload(now)
+    for bar in payload["bars"][-20:-1]:
+        bar["volume"] = 0
+    payload["bars"][-1]["volume"] = 0
+    result = market_intelligence_handler(
+        "market-task", payload, clock=lambda: now
+    )
+    assert result["volume_ratio"] is None
+
+
+def test_risk_guardian_vetoes_mismatched_instruments():
+    now = datetime.now(UTC)
+    market = market_intelligence_handler(
+        "market-task", make_payload(now), clock=lambda: now
+    )
+    quant = quant_research_handler("quant-task", {"market_finding": market})
+    mismatched = dict(quant, instrument="BANKNIFTY")
+    result = risk_guardian_handler(
+        "risk-task", {"market_finding": market, "quant_finding": mismatched}
+    )
+    assert result["decision"] == "veto"
+    assert any("instrument identifiers differ" in reason for reason in result["reasons"])
