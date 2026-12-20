@@ -358,3 +358,41 @@ def test_enqueue_rolls_back_task_when_audit_insert_fails(tmp_path):
     assert queue.get(task.task_id).status is TaskStatus.QUEUED
     events = queue.audit_events(task_id=task.task_id)
     assert [event["event_type"] for event in events] == ["task_enqueued"]
+
+def test_acknowledgement_rolls_back_when_audit_persistence_fails(tmp_path):
+    database = tmp_path / "ack-audit-rollback.sqlite"
+    queue = SQLiteTaskQueue(database)
+    task = envelope("ack-audit-rollback-task")
+    queue.enqueue(task)
+    lease = queue.claim("ack-worker")
+    assert lease is not None
+
+    with queue._connect() as db:
+        db.execute(
+            """
+            CREATE TRIGGER reject_task_ack_audit
+            BEFORE INSERT ON department_task_audit
+            WHEN NEW.event_type = 'task_acknowledged'
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated acknowledgement audit failure');
+            END
+            """
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="simulated acknowledgement audit failure"):
+        queue.acknowledge(lease)
+
+    snapshot = queue.get(task.task_id)
+    assert snapshot.status is TaskStatus.LEASED
+    assert snapshot.worker_id == "ack-worker"
+    assert [
+        event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
+    ] == ["task_enqueued", "lease_claimed"]
+
+    with queue._connect() as db:
+        db.execute("DROP TRIGGER reject_task_ack_audit")
+    queue.acknowledge(lease)
+    assert queue.get(task.task_id).status is TaskStatus.SUCCEEDED
+    assert [
+        event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
+    ] == ["task_enqueued", "lease_claimed", "task_acknowledged"]
