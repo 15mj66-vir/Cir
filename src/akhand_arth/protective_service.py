@@ -7,6 +7,7 @@ from typing import Callable, Iterable
 from akhand_arth.feed_health import FeedHealth, FeedStatus
 from akhand_arth.market_data_circuit_breaker import MarketDataCircuitBreaker
 from akhand_arth.protective_checkpoint import SQLiteProtectiveCheckpoint
+from akhand_arth.recovery_consistency import RecoveryConsistencyReport
 from akhand_arth.protective_monitor import PaperProtectiveMonitor, ProtectiveMark, ProtectiveMonitorReport
 
 class ProtectiveServiceError(RuntimeError):
@@ -28,7 +29,8 @@ class PaperProtectiveService:
                  interval: timedelta = timedelta(seconds=1),
                  max_health_age: timedelta = timedelta(seconds=2),
                  checkpoint: SQLiteProtectiveCheckpoint | None = None,
-                 recovery_cycles_required: int = 2):
+                 recovery_cycles_required: int = 2,
+                 recovery_check: Callable[[], RecoveryConsistencyReport] | None = None):
         if interval.total_seconds() <= 0 or max_health_age.total_seconds() <= 0:
             raise ProtectiveServiceError("interval and max_health_age must be positive")
         if recovery_cycles_required < 1:
@@ -37,6 +39,7 @@ class PaperProtectiveService:
         self.mark_provider, self.health_provider, self.clock = mark_provider, health_provider, clock
         self.interval, self.max_health_age = interval, max_health_age
         self.checkpoint, self.recovery_cycles_required = checkpoint, recovery_cycles_required
+        self.recovery_check = recovery_check
 
     def _record(self, now: datetime, outcome: str):
         if self.checkpoint is None:
@@ -65,6 +68,15 @@ class PaperProtectiveService:
             if recovery is not None and recovery.recovery_required:
                 return ProtectiveCycle(now, "RECOVERING",
                     f"healthy recovery cycle {recovery.consecutive_healthy_cycles}/{self.recovery_cycles_required}; positions not processed", None)
+            if self.recovery_check is not None:
+                consistency = self.recovery_check()
+                if not consistency.ready:
+                    self.breaker.observe(FeedHealth(feed_name="recovery-consistency",
+                        status=FeedStatus.DOWN, last_message_at=None, last_sequence=None,
+                        checked_at=now, reason="durable recovery stores failed consistency validation"))
+                    self._record(now, "BLOCKED")
+                    return ProtectiveCycle(now, "BLOCKED",
+                        "recovery consistency gate failed: " + "; ".join(consistency.issues), None)
             marks = list(self.mark_provider())
             report = self.monitor.check(marks, checked_at=now)
             if not report.complete:
