@@ -281,3 +281,37 @@ def test_pipeline_recovers_when_downstream_handoff_fails_after_artifact_commit(t
         "risk-guardian",
     ]
     assert durable_queue.counts()["succeeded"] == 3
+
+
+
+def test_risk_guardian_vetoes_over_ceiling_and_pipeline_never_authorizes_execution(
+    tmp_path,
+):
+    now = datetime.now(UTC)
+    queue = SQLiteTaskQueue(tmp_path / "risk-veto.sqlite")
+    artifacts = ResearchArtifactStore(tmp_path / "risk-veto-artifacts.sqlite")
+    pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=lambda: now)
+    excessive_risk = {**risk_request(), "risk_fraction": 0.006}
+    pipeline.enqueue_market_task(
+        task_id="market-task-risk-veto",
+        correlation_id="corr-risk-veto",
+        market_input=market_input(now),
+        source_refs=["feed:test:nifty:sequence-001"],
+        risk_request=excessive_risk,
+    )
+
+    results = pipeline.dispatcher().run_cycle(max_tasks_per_department=5)
+    assert [item.state for item in results["market-intelligence"]] == ["succeeded"]
+    assert [item.state for item in results["quant-research"]] == ["succeeded"]
+    assert [item.state for item in results["risk-guardian"]] == ["succeeded"]
+
+    risk = next(
+        item for item in artifacts.list_correlation("corr-risk-veto")
+        if item.department_id == "risk-guardian"
+    )
+    assert risk.payload["decision"] == "veto"
+    assert risk.payload["requires_human_yes_no"] is True
+    assert risk.payload["paper_only"] is True
+    assert risk.payload["planned_risk_allowed"] is False
+    assert any("0.5%" in reason for reason in risk.payload["reasons"])
+    assert queue.counts()["succeeded"] == 3
