@@ -1,5 +1,8 @@
 from datetime import UTC, datetime
 
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
 from akhand_arth.api import Settings, create_app
 from akhand_arth.department_auth import (
     DepartmentAuthorizer,
@@ -8,8 +11,6 @@ from akhand_arth.department_auth import (
 )
 from akhand_arth.research_artifact_api import create_research_artifact_router
 from akhand_arth.research_artifacts import ResearchArtifact, ResearchArtifactStore
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 
 TOKEN = "r" * 40
