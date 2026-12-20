@@ -174,15 +174,17 @@ def test_sqlite_budget_persists_actual_spend_across_instances(tmp_path):
 def test_sqlite_budget_reservations_are_shared_and_atomic(tmp_path):
     database = str(tmp_path / "shared-usage.sqlite3")
     prices = {(ProviderName.OPENAI, "test-model"): PRICE}
+    # One reservation is deliberately below the cap; two are deliberately above it.
+    # The test therefore isolates cross-instance atomicity, not single-call rejection.
     first = SQLiteUsageBudget(
         database,
         prices=prices,
-        daily_total_cap_usd=dec("0.0001"),
+        daily_total_cap_usd=dec("0.0003"),
     )
     second = SQLiteUsageBudget(
         database,
         prices=prices,
-        daily_total_cap_usd=dec("0.0001"),
+        daily_total_cap_usd=dec("0.0003"),
     )
     first.reserve(
         reservation_id="worker-a",
