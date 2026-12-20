@@ -1,0 +1,104 @@
+from datetime import UTC, datetime, timedelta
+from threading import Event
+
+from akhand_arth.feed_health import FeedStatus, assess_feed_health
+from akhand_arth.market_data_circuit_breaker import BreakerState, MarketDataCircuitBreaker
+from akhand_arth.paper_orders import PaperOrderLifecycle
+from akhand_arth.protective_monitor import (
+    PaperProtectiveMonitor, ProtectiveMark, SQLiteProtectiveAudit,
+)
+from akhand_arth.protective_service import PaperProtectiveService
+
+NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+
+
+def healthy():
+    return assess_feed_health(
+        feed_name="nse", last_message_at=NOW, last_sequence=10, checked_at=NOW,
+    )
+
+
+def build_service(tmp_path, *, health_provider=None, marks=None, clock=lambda: NOW):
+    lifecycle = PaperOrderLifecycle()
+    order = lifecycle.place(
+        proposal_id="p", instrument="NIFTY-FUT", side="buy", quantity=2,
+        stop_price=99, target_price=105, at=NOW,
+    )
+    lifecycle.fill(order.order_id, quantity=2, price=100, at=NOW)
+    monitor = PaperProtectiveMonitor(
+        lifecycle=lifecycle,
+        audit=SQLiteProtectiveAudit(tmp_path / "protective.sqlite3"),
+    )
+    breaker = MarketDataCircuitBreaker(started_at=NOW)
+    service = PaperProtectiveService(
+        monitor=monitor, breaker=breaker,
+        mark_provider=lambda: marks if marks is not None else [
+            ProtectiveMark(order.order_id, 100, NOW, NOW, "test-feed")
+        ],
+        health_provider=health_provider or healthy, clock=clock,
+    )
+    return service, breaker, order
+
+
+def test_run_cycle_checks_positions_and_reports_ok(tmp_path):
+    service, breaker, order = build_service(tmp_path)
+    result = service.run_cycle()
+    assert result.outcome == "OK"
+    assert result.report.complete
+    assert order.open_quantity == 2
+    assert breaker.snapshot.state is BreakerState.CLOSED
+
+
+def test_unhealthy_or_stale_feed_blocks_mark_processing(tmp_path):
+    degraded = lambda: assess_feed_health(
+        feed_name="nse", last_message_at=NOW - timedelta(seconds=3),
+        last_sequence=9, checked_at=NOW,
+    )
+    service, breaker, order = build_service(tmp_path, health_provider=degraded)
+    result = service.run_cycle()
+    assert result.outcome == "BLOCKED"
+    assert order.open_quantity == 2
+    assert breaker.snapshot.state is BreakerState.OPEN
+
+    old_health = lambda: assess_feed_health(
+        feed_name="nse", last_message_at=NOW - timedelta(seconds=1),
+        last_sequence=10, checked_at=NOW - timedelta(seconds=5),
+    )
+    service2, breaker2, _ = build_service(
+        tmp_path, health_provider=old_health,
+    )
+    assert service2.run_cycle().outcome == "BLOCKED"
+    assert breaker2.snapshot.state is BreakerState.OPEN
+
+
+def test_missing_mark_degrades_cycle_and_does_not_fake_exit(tmp_path):
+    service, _, order = build_service(tmp_path, marks=[])
+    result = service.run_cycle()
+    assert result.outcome == "DEGRADED"
+    assert order.open_quantity == 2
+
+
+def test_run_forever_stops_on_external_event(tmp_path):
+    service, _, _ = build_service(tmp_path)
+    stop = Event()
+    cycles = []
+
+    def wait(_seconds):
+        stop.set()
+        return True
+
+    service.run_forever(stop_event=stop, wait=wait, on_cycle=cycles.append)
+    assert len(cycles) == 1
+    assert cycles[0].outcome == "OK"
+
+
+def test_bad_clock_is_rejected(tmp_path):
+    service, _, _ = build_service(
+        tmp_path, clock=lambda: datetime(2026, 12, 20, 12, 0),
+    )
+    try:
+        service.run_cycle()
+    except Exception as exc:
+        assert "timezone-aware" in str(exc)
+    else:
+        raise AssertionError("naive clock must be rejected")
