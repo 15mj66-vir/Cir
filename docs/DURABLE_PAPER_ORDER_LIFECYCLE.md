@@ -6,6 +6,8 @@
 - Mutating transitions are prepared on a deep-copied candidate. The candidate is persisted first; only after the database transaction succeeds is the existing in-memory object updated. Caller-held order references therefore remain valid, and a failed write leaves memory unchanged.
 - Failure-injection tests abort event inserts after the snapshot write attempt and verify SQLite rollback plus unchanged in-memory and reloaded state.
 - Proposal IDs and event IDs are unique in the database.
+- Each durable order carries a monotonically increasing version. Writes compare the caller's expected version under `BEGIN IMMEDIATE`; stale service instances are rejected rather than overwriting newer state. Snapshot version increment and event insert commit atomically.
+- Existing SQLite databases are migrated by adding a version column with a conservative initial version; new databases create it directly.
 - Restart recovery reconstructs orders, statuses, quantities, average prices, and their event history.
 - A partially filled cancellation preserves its already-filled open quantity; it cancels only the unfilled remainder.
 - Stop/target triggers record the observed mark as an assumed simulated exit price.
