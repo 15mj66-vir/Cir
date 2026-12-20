@@ -154,7 +154,7 @@ def test_pipeline_vetoes_missing_risk_request(tmp_path):
         task_id="market-task-corr-5",
         correlation_id="corr-5",
         market_input=market_input(now),
-        source_refs=["feed:test:nifty:sequence-005"],
+        source_refs=["feed:test:nifty:sequence-001"],
     )
     pipeline.dispatcher().run_cycle(max_tasks_per_department=10)
     risk = artifacts.list_correlation("corr-5")[-1]
