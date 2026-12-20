@@ -1,0 +1,106 @@
+import sqlite3
+from dataclasses import replace
+from datetime import UTC, datetime
+
+import pytest
+
+from akhand_arth.broker_event_processor import SQLiteBrokerEventProcessor
+from akhand_arth.broker_order_lifecycle import NormalizedOrder
+from akhand_arth.broker_order_store import SQLiteBrokerOrderStore
+from akhand_arth.broker_snapshot_reconciliation import (
+    reconcile_broker_snapshot,
+    reinitialize_stream_from_verified_snapshot,
+)
+
+
+NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+
+
+def make_processor(tmp_path):
+    processor = SQLiteBrokerEventProcessor(
+        SQLiteBrokerOrderStore(tmp_path / "broker.sqlite3")
+    )
+    processor.register_order(
+        NormalizedOrder(
+            client_order_id="client-snapshot",
+            idempotency_key="idem-snapshot",
+            instrument_id="NSE:TEST",
+            side="buy",
+            quantity=5,
+        ),
+        now=NOW,
+    )
+    processor.initialize_stream_cursor("orders", sequence=40, observed_at=NOW)
+    return processor
+
+
+def test_matching_snapshot_produces_verified_checkpoint_without_mutation(tmp_path):
+    processor = make_processor(tmp_path)
+    local = processor.list_orders()
+    report = reconcile_broker_snapshot(
+        processor=processor,
+        broker_orders=local,
+        stream_id="orders",
+        broker_sequence=52,
+    )
+    assert report.consistent
+    assert report.verified_sequence == 52
+    assert processor.get_stream_sequence("orders") == 40
+
+
+def test_snapshot_mismatch_fails_closed_and_does_not_reset_cursor(tmp_path):
+    processor = make_processor(tmp_path)
+    broker_order = replace(processor.list_orders()[0], quantity=6)
+    report = reconcile_broker_snapshot(
+        processor=processor,
+        broker_orders=[broker_order],
+        stream_id="orders",
+        broker_sequence=52,
+    )
+    assert not report.consistent
+    assert any("quantity" in issue for issue in report.issues)
+    with pytest.raises(ValueError, match="inconsistent"):
+        reinitialize_stream_from_verified_snapshot(
+            processor=processor,
+            report=report,
+            confirmed_by="operator",
+            confirmed_at=NOW,
+        )
+    assert processor.get_stream_sequence("orders") == 40
+
+
+def test_verified_snapshot_requires_operator_and_audits_cursor_reset(tmp_path):
+    processor = make_processor(tmp_path)
+    report = reconcile_broker_snapshot(
+        processor=processor,
+        broker_orders=processor.list_orders(),
+        stream_id="orders",
+        broker_sequence=52,
+    )
+    reinitialize_stream_from_verified_snapshot(
+        processor=processor,
+        report=report,
+        confirmed_by="authorized-operator",
+        confirmed_at=NOW,
+    )
+    assert processor.get_stream_sequence("orders") == 52
+    with sqlite3.connect(processor.store.database_path) as db:
+        row = db.execute(
+            "SELECT previous_sequence, new_sequence, confirmed_by "
+            "FROM broker_stream_recovery_audit"
+        ).fetchone()
+    assert row == (40, 52, "authorized-operator")
+
+
+def test_snapshot_rejects_duplicate_or_missing_orders(tmp_path):
+    processor = make_processor(tmp_path)
+    order = processor.list_orders()[0]
+    duplicate = reconcile_broker_snapshot(
+        processor=processor,
+        broker_orders=[order, order],
+    )
+    assert not duplicate.consistent
+    assert any("duplicate broker snapshot" in issue for issue in duplicate.issues)
+    missing = reconcile_broker_snapshot(processor=processor, broker_orders=[])
+    assert not missing.consistent
+    assert any("missing from broker snapshot" in issue for issue in missing.issues)
