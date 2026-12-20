@@ -59,6 +59,7 @@ from .sqlite_task_queue import SQLiteTaskQueue
 from .store import SqliteStore
 
 Positive = Annotated[float, Field(gt=0)]
+Finite = Annotated[float, Field(allow_inf_nan=False)]
 
 
 class GreeksIn(Contract):
@@ -147,6 +148,18 @@ class AgentReviewIn(Contract):
             for earlier, later in zip(self.bars, self.bars[1:], strict=False)
         ):
             raise ValueError("bars must be strictly increasing in time")
+        return self
+
+
+class ReconcileIn(Contract):
+    """A caller-supplied position snapshot; this endpoint does not contact a broker."""
+
+    external_units: dict[str, Finite] = Field(max_length=500)
+
+    @model_validator(mode="after")
+    def validate_instruments(self):
+        if any(not name.strip() or len(name) > 100 for name in self.external_units):
+            raise ValueError("instrument names must contain 1..100 non-whitespace characters")
         return self
 
 
@@ -610,6 +623,20 @@ def create_app(
         with lock:
             broker.resume(settings.owner)
         return {"killed": False}
+
+    @app.post("/v1/paper/reconcile", dependencies=secure)
+    def reconcile(body: ReconcileIn) -> dict[str, Any]:
+        """Compare a caller-supplied snapshot; mismatch fails closed via the kill switch."""
+        with lock:
+            mismatches = broker.reconcile(body.external_units)
+            return {
+                "matched": not mismatches,
+                "mismatches": mismatches,
+                "killed": broker.killed,
+                "paper_only": True,
+                "snapshot_source": "caller_supplied",
+                "broker_connection_verified": False,
+            }
 
     @app.get("/v1/paper/state", dependencies=secure)
     def state() -> dict[str, Any]:
