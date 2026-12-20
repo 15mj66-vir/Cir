@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
@@ -376,3 +377,14 @@ def test_concurrent_conflicting_artifact_writes_reject_loser(tmp_path):
     assert outcomes.count("artifact ID reused with different content") == 1
     persisted = ResearchArtifactStore(store_path).get("contended-artifact")
     assert persisted in artifacts
+
+def test_artifact_store_does_not_reinitialize_corrupt_database(tmp_path):
+    database = tmp_path / "corrupt-artifacts.sqlite"
+    store = ResearchArtifactStore(database)
+    store._connect().close()
+    database.write_bytes(b"not a valid sqlite database")
+
+    with pytest.raises(sqlite3.DatabaseError):
+        ResearchArtifactStore(database)
+
+    assert database.read_bytes() == b"not a valid sqlite database"
