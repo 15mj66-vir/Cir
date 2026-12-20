@@ -1,8 +1,6 @@
 """Department-scoped, read-only HTTP access to immutable research artifacts."""
 from __future__ import annotations
 
-from typing import Literal
-
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
