@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from akhand_arth.broker_stream_contract import BrokerStreamContract, SequenceScope
 from akhand_arth.broker_stream_cursor import (
     BrokerStreamSequenceError,
     SQLiteBrokerStreamCursorStore,
@@ -52,3 +53,45 @@ def test_stream_cursor_rejects_duplicate_initialization_and_invalid_values(tmp_p
         store.initialize("trades", sequence=-1, observed_at=NOW)
     with pytest.raises(BrokerStreamSequenceError, match="integer"):
         store.initialize("trades", sequence=True, observed_at=NOW)
+
+
+def test_stream_contract_requires_documented_contiguous_sequence_scope():
+    contract = BrokerStreamContract(
+        stream_id="account-orders",
+        scope=SequenceScope.ACCOUNT,
+        contiguous=True,
+        source_document="official broker websocket sequence specification",
+        adapter_version="adapter-0.1",
+    )
+    contract.require_gap_detection()
+
+
+def test_stream_contract_rejects_undocumented_noncontiguous_sequence():
+    contract = BrokerStreamContract(
+        stream_id="connection-events",
+        scope=SequenceScope.CONNECTION,
+        contiguous=False,
+        source_document="official broker websocket specification",
+        adapter_version="adapter-0.1",
+    )
+    with pytest.raises(ValueError, match="not documented as contiguous"):
+        contract.require_gap_detection()
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        ("", SequenceScope.ACCOUNT, True, "docs", "v1"),
+        ("orders", SequenceScope.ACCOUNT, True, "", "v1"),
+        ("orders", SequenceScope.ACCOUNT, True, "docs", ""),
+    ],
+)
+def test_stream_contract_requires_complete_provenance(values):
+    with pytest.raises(ValueError):
+        BrokerStreamContract(
+            stream_id=values[0],
+            scope=values[1],
+            contiguous=values[2],
+            source_document=values[3],
+            adapter_version=values[4],
+        )
