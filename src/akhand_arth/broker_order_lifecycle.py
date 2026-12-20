@@ -5,10 +5,10 @@ not connect to a broker or submit live orders.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-import math
 from typing import Protocol
 
 
