@@ -7,6 +7,7 @@ from threading import RLock
 
 from akhand_arth.contracts import ApprovalRecord, RiskDecision, TradeProposal
 from akhand_arth.execution_guard import ExecutionGuardDecision, evaluate_execution_guard
+from akhand_arth.execution_audit import SQLiteExecutionAudit
 from akhand_arth.execution_lease import SQLiteExecutionLease
 from akhand_arth.execution_state_snapshot import (
     ExecutionStateSnapshot,
@@ -40,6 +41,7 @@ class PaperExecutionCoordinator:
         execution_lease: SQLiteExecutionLease | None = None,
         coordinator_id: str | None = None,
         lease_ttl: timedelta = timedelta(seconds=5),
+        audit_store: SQLiteExecutionAudit | None = None,
     ) -> None:
         self.engine = engine
         self._breaker_state_provider = breaker_state_provider
@@ -53,6 +55,7 @@ class PaperExecutionCoordinator:
         self._execution_lease = execution_lease
         self._coordinator_id = coordinator_id
         self._lease_ttl = lease_ttl
+        self._audit_store = audit_store
         if execution_lease is not None:
             if engine.ledger is None:
                 raise ValueError("durable paper ledger is required when execution lease is enabled")
@@ -133,24 +136,69 @@ class PaperExecutionCoordinator:
                         proposal_hash=decision.proposal_hash,
                     )
                 self.last_decision = decision
+                audit_context = {
+                    "proposal_hash": proposal.digest,
+                    "approval_decision": approval.decision.value,
+                    "approver": approval.approver,
+                    "approved_at": approval.approved_at.isoformat(),
+                    "risk_allowed": risk.allowed,
+                    "risk_max_planned_loss": risk.max_planned_loss,
+                    "risk_estimated_loss": risk.estimated_loss,
+                    "risk_quantity": risk.quantity,
+                    "risk_units": risk.units,
+                    "risk_reasons": list(risk.reasons),
+                    "breaker_state": breaker_state.value,
+                    "kill_switch_state": kill_state.value,
+                    "recovery_ready": recovery_ready,
+                    "snapshot_issues": list(snapshot_issues),
+                    "coordinator_id": self._coordinator_id,
+                }
                 if not decision.allowed:
+                    if self._audit_store is not None:
+                        self._audit_store.append(
+                            occurred_at=checked_at, event_type="execution_denied",
+                            proposal_id=proposal.proposal_id,
+                            payload={**audit_context, "reasons": list(decision.reasons)},
+                        )
                     raise ExecutionCoordinatorDenied(
                         "coordinator denied: " + "; ".join(decision.reasons)
                     )
                 if kill_state is not KillSwitchState.ARMED:
+                    if self._audit_store is not None:
+                        self._audit_store.append(
+                            occurred_at=checked_at, event_type="execution_denied",
+                            proposal_id=proposal.proposal_id,
+                            payload={**audit_context, "reasons": ["kill switch is not armed"]},
+                        )
                     raise ExecutionCoordinatorDenied("kill switch is not armed")
+                if self._audit_store is not None:
+                    self._audit_store.append(
+                        occurred_at=checked_at, event_type="execution_authorized",
+                        proposal_id=proposal.proposal_id, payload=audit_context,
+                    )
                 if lease is not None:
                     lease = self._execution_lease.renew(
                         lease=lease, now=checked_at, ttl=self._lease_ttl
                     )
-                return self.engine.submit(
-                    proposal,
-                    approval,
-                    checked_at,
-                    risk_budget,
+                fill = self.engine.submit(
+                    proposal, approval, checked_at, risk_budget,
                     lease_owner_id=lease.owner_id if lease else None,
                     fencing_token=lease.fencing_token if lease else None,
                 )
+                if self._audit_store is not None:
+                    self._audit_store.append(
+                        occurred_at=checked_at, event_type="paper_fill_recorded",
+                        proposal_id=proposal.proposal_id,
+                        payload={
+                            "proposal_hash": fill.proposal_hash,
+                            "instrument": fill.instrument, "side": fill.side,
+                            "lots": fill.lots, "lot_size": fill.lot_size,
+                            "assumed_price": fill.assumed_price,
+                            "simulated": fill.simulated,
+                            "execution_mode": fill.execution_mode,
+                        },
+                    )
+                return fill
             finally:
                 if lease is not None:
                     self._execution_lease.release(lease=lease, now=checked_at)
