@@ -122,7 +122,8 @@
     "Portfolio Stress & Correlation Engine",
     "Strategy Backtest & Walk-Forward Engine",
     "Paper Trading Simulator",
-    "Risk Guardian Veto Engine"
+    "Risk Guardian Veto Engine",
+    "Advanced Greeks Engine (Vanna, Volga/Vomma, Charm, Veta, Color, Speed, Zomma, Ultima, Dual Greeks)"
   ],
   "strategy_families": {
     "buying": [
