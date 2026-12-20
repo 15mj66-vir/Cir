@@ -1,6 +1,6 @@
-import sqlite3
 from dataclasses import replace
 from datetime import UTC, datetime
+import sqlite3
 
 import pytest
 
