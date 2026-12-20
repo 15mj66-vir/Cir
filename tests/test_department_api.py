@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+# ruff: noqa: I001 - mixed FastAPI/pytest imports retained for this test module.
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -60,7 +62,7 @@ def test_department_api_requires_valid_worker_token(client):
         f"/v1/departments/{DEPARTMENT}/tasks",
         json=envelope().model_dump(mode="json"),
     )
-    assert response.status_code == 401
+    assert response.status_code == 401, response.text
     denied = http.post(
         f"/v1/departments/{DEPARTMENT}/tasks",
         headers=auth("x" * 40),
