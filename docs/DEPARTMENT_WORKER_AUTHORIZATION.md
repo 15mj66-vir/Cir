@@ -22,4 +22,4 @@ The DepartmentAuthorizer is a small policy boundary for internal worker identiti
 
 ## Deployment boundary
 
-This is a policy primitive, not a complete identity provider. Production API integration must load credentials from a secret manager, require TLS, rotate/revoke credentials, rate-limit failed authentication, audit successful and denied actions, and avoid placing bearer tokens in browser/mobile clients. Do not reuse the existing single-owner API token as a department-worker credential.
+This is a policy primitive, not a complete identity provider. Authorization decisions should be recorded by the calling API with worker ID, department, action, outcome, and request correlation ID; never record the bearer token itself. Production API integration must load credentials from a secret manager, require TLS, rotate/revoke credentials, rate-limit failed authentication, audit successful and denied actions, and avoid placing bearer tokens in browser/mobile clients. Do not reuse the existing single-owner API token as a department-worker credential.
