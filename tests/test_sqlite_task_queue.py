@@ -563,3 +563,40 @@ def test_full_active_queue_rejects_enqueue_without_mutating_existing_tasks(tmp_p
     assert queue.get("must-not-enter") is None
     assert queue.counts()["leased"] == 2
     assert queue.audit_events(task_id="must-not-enter") == []
+
+def test_failed_enqueue_rolls_back_terminal_eviction_and_audit(tmp_path):
+    database = tmp_path / "capacity-eviction-rollback.sqlite"
+    queue = SQLiteTaskQueue(database, max_tasks=1)
+    queue.enqueue(envelope("keep-terminal"))
+    lease = queue.claim("terminal-worker")
+    assert lease is not None
+    queue.acknowledge(lease)
+
+    with queue._connect() as db:
+        db.execute(
+            """
+            CREATE TRIGGER reject_replacement_audit
+            BEFORE INSERT ON department_task_audit
+            WHEN NEW.event_type = 'task_enqueued'
+            AND NEW.task_id = 'replacement-fails'
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated replacement audit failure');
+            END
+            """
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="simulated replacement audit failure"):
+        queue.enqueue(envelope("replacement-fails"))
+
+    assert queue.get("keep-terminal").status is TaskStatus.SUCCEEDED
+    assert queue.get("replacement-fails") is None
+    assert [
+        event["event_type"] for event in reversed(queue.audit_events(task_id="keep-terminal"))
+    ] == ["task_enqueued", "lease_claimed", "task_acknowledged"]
+    assert queue.audit_events(task_id="replacement-fails") == []
+
+    with queue._connect() as db:
+        db.execute("DROP TRIGGER reject_replacement_audit")
+    assert queue.enqueue(envelope("replacement-fails")) is True
+    assert queue.get("keep-terminal") is None
+    assert queue.get("replacement-fails").status is TaskStatus.QUEUED
