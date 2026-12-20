@@ -757,3 +757,49 @@ def test_expired_tasks_are_not_retried_or_exposed_as_dead_letters(tmp_path):
         "lease_claimed",
         "task_expired",
     ]
+
+
+
+def test_repeated_worker_crashes_dead_letter_on_final_lease_expiry(tmp_path):
+    now = datetime.now(UTC)
+    clock_value = [now]
+    queue = SQLiteTaskQueue(
+        tmp_path / "crash-dead-letter.sqlite",
+        max_attempts=2,
+        clock=lambda: clock_value[0],
+    )
+    task = envelope(
+        "crash-dead-letter-task",
+        created_at=now,
+        expires_at=now + timedelta(minutes=5),
+    )
+    queue.enqueue(task)
+
+    first = queue.claim("crashed-worker-1", lease_seconds=1)
+    assert first is not None and first.attempt == 1
+    clock_value[0] = now + timedelta(seconds=2)
+    second = queue.claim("recovery-worker-2", lease_seconds=1)
+    assert second is not None and second.attempt == 2
+
+    # The second worker crashes too; the final expired lease exhausts attempts.
+    clock_value[0] = now + timedelta(seconds=4)
+    assert queue.claim("recovery-worker-3") is None
+    dead_letters = queue.dead_letters()
+    assert len(dead_letters) == 1
+    assert dead_letters[0].task_id == task.task_id
+    assert dead_letters[0].status is TaskStatus.FAILED
+    assert dead_letters[0].attempts == 2
+    assert dead_letters[0].worker_id is None
+    assert dead_letters[0].lease_until is None
+
+    event_types = [
+        event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
+    ]
+    assert event_types == [
+        "task_enqueued",
+        "lease_claimed",
+        "lease_expired",
+        "lease_claimed",
+        "lease_expired",
+        "task_dead_lettered",
+    ]
