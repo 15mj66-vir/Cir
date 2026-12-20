@@ -131,8 +131,18 @@ class SQLitePaperOrderLedger:
                     next_version = 1
                     snapshot_order = copy.deepcopy(order)
                     snapshot_order.version = next_version
-                    connection.execute("INSERT INTO paper_orders(order_id,proposal_id,snapshot_json,updated_at,version) VALUES (?,?,?,?,?)",
-                        (order.order_id, order.proposal_id, json.dumps(self._order_payload(snapshot_order), sort_keys=True), event.timestamp.isoformat(), next_version))
+                    connection.execute(
+                        "INSERT INTO paper_orders("
+                        "order_id,proposal_id,snapshot_json,updated_at,version"
+                        ") VALUES (?,?,?,?,?)",
+                        (
+                            order.order_id,
+                            order.proposal_id,
+                            json.dumps(self._order_payload(snapshot_order), sort_keys=True),
+                            event.timestamp.isoformat(),
+                            next_version,
+                        ),
+                    )
                 else:
                     stored_version = row["version"]
                     if stored_version != order.version:
@@ -143,21 +153,43 @@ class SQLitePaperOrderLedger:
                     next_version = stored_version + 1
                     snapshot_order = copy.deepcopy(order)
                     snapshot_order.version = next_version
-                    cursor = connection.execute("UPDATE paper_orders SET snapshot_json=?,updated_at=?,version=? WHERE order_id=? AND version=?",
-                        (json.dumps(self._order_payload(snapshot_order), sort_keys=True), event.timestamp.isoformat(), next_version, order.order_id, stored_version))
+                    cursor = connection.execute(
+                        "UPDATE paper_orders SET snapshot_json=?,updated_at=?,version=? "
+                        "WHERE order_id=? AND version=?",
+                        (
+                            json.dumps(self._order_payload(snapshot_order), sort_keys=True),
+                            event.timestamp.isoformat(),
+                            next_version,
+                            order.order_id,
+                            stored_version,
+                        ),
+                    )
                     if cursor.rowcount != 1:
                         raise OrderLifecycleError("concurrent order update; reload before retrying")
-                connection.execute("INSERT INTO paper_order_events(event_id,order_id,event_json) VALUES (?,?,?)",
-                    (event.event_id, order.order_id, json.dumps(self._event_payload(event), sort_keys=True)))
+                connection.execute(
+                    "INSERT INTO paper_order_events(event_id,order_id,event_json) "
+                    "VALUES (?,?,?)",
+                    (
+                        event.event_id,
+                        order.order_id,
+                        json.dumps(self._event_payload(event), sort_keys=True),
+                    ),
+                )
                 return next_version
         except sqlite3.IntegrityError as exc:
-            raise OrderLifecycleError("duplicate proposal or event in durable paper ledger") from exc
+            raise OrderLifecycleError(
+                "duplicate proposal or event in durable paper ledger"
+            ) from exc
     def integrity_check(self) -> dict:
         """Check snapshot/event correspondence without attempting silent repair."""
         issues: list[str] = []
         with self._connect() as connection:
-            order_rows = connection.execute("SELECT order_id,snapshot_json,updated_at,version FROM paper_orders").fetchall()
-            event_rows = connection.execute("SELECT event_id,order_id,event_json FROM paper_order_events ORDER BY rowid").fetchall()
+            order_rows = connection.execute(
+                "SELECT order_id,snapshot_json,updated_at,version FROM paper_orders"
+            ).fetchall()
+            event_rows = connection.execute(
+                "SELECT event_id,order_id,event_json FROM paper_order_events ORDER BY rowid"
+            ).fetchall()
         events_by_order: dict[str, list[dict]] = {}
         seen_ids: set[str] = set()
         for row in event_rows:
@@ -185,7 +217,10 @@ class SQLitePaperOrderLedger:
             if not events or events[0].get("event_type") != "placed":
                 issues.append("missing initial placed event: " + order_id)
             if len(events) != row["version"]:
-                issues.append(f"event/version mismatch: {order_id} snapshot={row['version']} events={len(events)}")
+                issues.append(
+                    f"event/version mismatch: {order_id} "
+                    f"snapshot={row['version']} events={len(events)}"
+                )
             if snapshot.get("version") != row["version"]:
                 issues.append("snapshot/database version mismatch: " + order_id)
         orphan_ids = set(events_by_order) - {row["order_id"] for row in order_rows}
@@ -304,9 +339,15 @@ class PaperOrderLifecycle:
             new_filled_quantity = candidate.filled_quantity + quantity
             new_average = (old_value + price * quantity) / new_filled_quantity
             if candidate.side == "buy":
-                invalid_bracket = price <= candidate.stop_price or (candidate.target_price is not None and price >= candidate.target_price)
+                invalid_bracket = price <= candidate.stop_price or (
+                    candidate.target_price is not None
+                    and price >= candidate.target_price
+                )
             else:
-                invalid_bracket = price >= candidate.stop_price or (candidate.target_price is not None and price <= candidate.target_price)
+                invalid_bracket = price >= candidate.stop_price or (
+                    candidate.target_price is not None
+                    and price <= candidate.target_price
+                )
             if invalid_bracket:
                 raise OrderLifecycleError(
                     "fill price is outside the protective stop/target bracket"
@@ -331,7 +372,13 @@ class PaperOrderLifecycle:
                 )
             candidate = copy.deepcopy(order)
             candidate.status = PaperOrderStatus.CANCELLED
-            self._event(candidate, "cancelled", at, candidate.quantity - candidate.filled_quantity, reason=reason)
+            self._event(
+                candidate,
+                "cancelled",
+                at,
+                candidate.quantity - candidate.filled_quantity,
+                reason=reason,
+            )
             return self._commit_candidate(order, candidate)
 
     def reject(self, order_id: str, *, at: datetime, reason: str) -> PaperOrder:
@@ -354,7 +401,9 @@ class PaperOrderLifecycle:
             if price <= 0:
                 raise OrderLifecycleError("mark price must be positive")
             if order.open_quantity <= 0 or order.status not in {
-                PaperOrderStatus.FILLED, PaperOrderStatus.PARTIALLY_FILLED, PaperOrderStatus.CANCELLED
+                PaperOrderStatus.FILLED,
+                PaperOrderStatus.PARTIALLY_FILLED,
+                PaperOrderStatus.CANCELLED
             }:
                 return order
             stop_hit = (
