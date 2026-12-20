@@ -112,7 +112,8 @@ def test_queue_returns_original_envelope_for_provenance(tmp_path):
 
 def test_three_department_pipeline_persists_and_hands_off_artifacts(tmp_path):
     now = datetime.now(UTC)
-    clock = lambda: now
+    def clock():
+        return now
     queue = SQLiteTaskQueue(tmp_path / "queue.sqlite")
     artifacts = ResearchArtifactStore(tmp_path / "artifacts.sqlite")
     pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=clock)
