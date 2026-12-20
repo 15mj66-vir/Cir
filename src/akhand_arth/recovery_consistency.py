@@ -38,9 +38,25 @@ def validate_recovery_consistency(
     orders = ledger.load_orders()
     order_ids = {order.order_id for order in orders}
     open_positions = [order for order in orders if order.open_quantity > 0]
+    for order in orders:
+        if not (0 <= order.exited_quantity <= order.filled_quantity <= order.quantity):
+            issues.append("invalid quantity invariant: " + order.order_id)
+        if order.open_quantity < 0:
+            issues.append("negative open quantity: " + order.order_id)
+        if order.status.value in {"stopped", "target_hit"} and order.open_quantity != 0:
+            issues.append("protective exit status has remaining quantity: " + order.order_id)
+        if order.filled_quantity > 0 and (
+            order.average_entry_price is None or order.average_entry_price <= 0
+        ):
+            issues.append("filled order lacks a valid average entry price: " + order.order_id)
     checkpoint_state = checkpoint.load()
     if checkpoint_state.last_cycle_at is None:
         issues.append("protective checkpoint has no completed cycle")
+    elif (
+        checkpoint_state.last_cycle_at.tzinfo is None
+        or checkpoint_state.last_cycle_at.utcoffset() is None
+    ):
+        issues.append("protective checkpoint timestamp is not timezone-aware")
     if checkpoint_state.recovery_required:
         issues.append("protective service recovery is still required")
     if checkpoint_state.last_outcome != "OK":
