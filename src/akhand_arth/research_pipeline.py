@@ -267,6 +267,17 @@ class ResearchDepartmentPipeline:
             "risk-guardian": self.risk_handler,
         }
 
+    def worker_health_snapshot(self) -> dict[str, dict[str, int]]:
+        """Return queue counts only for departments with real registered handlers."""
+        counts = self._queue.counts_by_department()
+        return {
+            department_id: counts.get(
+                department_id,
+                {"queued": 0, "leased": 0, "succeeded": 0, "failed": 0, "expired": 0},
+            )
+            for department_id in self.handlers()
+        }
+
     def dispatcher(self, *, worker_prefix: str = "research-pipeline") -> DepartmentDispatcher:
         return DepartmentDispatcher(
             self._queue,
