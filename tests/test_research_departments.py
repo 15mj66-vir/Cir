@@ -1,0 +1,188 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from akhand_arth.research_departments import (
+    market_intelligence_handler,
+    quant_research_handler,
+    risk_guardian_handler,
+)
+
+
+def make_payload(now=None, count=25, *, stale=False):
+    now = now or datetime.now(UTC)
+    end = now - (timedelta(hours=2) if stale else timedelta(seconds=5))
+    bars = []
+    for index in range(count):
+        close = 100 + index
+        bars.append(
+            {
+                "timestamp": (end - timedelta(minutes=(count - index - 1))).isoformat(),
+                "open": close - 0.5,
+                "high": close + 1,
+                "low": close - 1,
+                "close": close,
+                "volume": 1000 + index * 10,
+            }
+        )
+    return {
+        "instrument": "NIFTY",
+        "timeframe": "5m",
+        "source_ref": "feed:test:sequence:123",
+        "bars": bars,
+    }
+
+
+def test_market_intelligence_derives_transparent_bullish_finding():
+    now = datetime.now(UTC)
+    result = market_intelligence_handler(
+        "market-task", make_payload(now), clock=lambda: now
+    )
+    assert result["stance"] == "bullish"
+    assert result["quality_ok"] is True
+    assert result["sma20"] == pytest.approx(115.5)
+    assert result["return_pct"] > 0
+    assert result["evidence_refs"] == ["feed:test:sequence:123"]
+
+
+def test_market_intelligence_abstains_on_stale_data():
+    now = datetime.now(UTC)
+    result = market_intelligence_handler(
+        "market-task", make_payload(now, stale=True), clock=lambda: now
+    )
+    assert result["stance"] == "abstain"
+    assert result["quality_ok"] is False
+    assert "latest supplied bar is stale" in result["limitations"]
+
+
+def test_market_intelligence_abstains_with_insufficient_bars():
+    now = datetime.now(UTC)
+    result = market_intelligence_handler(
+        "market-task", make_payload(now, count=5), clock=lambda: now
+    )
+    assert result["stance"] == "abstain"
+    assert result["sma20"] is None
+    assert "at least 20 bars are required for the SMA20 rule" in result["limitations"]
+
+
+def test_market_intelligence_rejects_non_chronological_bars():
+    now = datetime.now(UTC)
+    payload = make_payload(now)
+    payload["bars"][2], payload["bars"][3] = payload["bars"][3], payload["bars"][2]
+    with pytest.raises(ValueError, match="strictly chronological"):
+        market_intelligence_handler("market-task", payload, clock=lambda: now)
+
+
+def test_market_intelligence_rejects_naive_timestamp():
+    payload = make_payload()
+    payload["bars"][-1]["timestamp"] = "2026-12-20T10:00:00"
+    with pytest.raises(ValueError, match="timezone-aware"):
+        market_intelligence_handler("market-task", payload)
+
+
+def test_quant_research_uses_scenario_not_probability():
+    now = datetime.now(UTC)
+    market = market_intelligence_handler(
+        "market-task", make_payload(now), clock=lambda: now
+    )
+    result = quant_research_handler("quant-task", {"market_finding": market})
+    assert result["scenario"] == "trend_continuation_watch"
+    assert result["research_score"] == 1.0
+    assert result["advisory_only"] is True
+    assert any("not a probability" in item for item in result["assumptions"])
+
+
+def test_quant_research_marks_stale_market_data_insufficient():
+    now = datetime.now(UTC)
+    market = market_intelligence_handler(
+        "market-task", make_payload(now, stale=True), clock=lambda: now
+    )
+    result = quant_research_handler("quant-task", {"market_finding": market})
+    assert result["scenario"] == "insufficient_data"
+    assert result["stance"] == "abstain"
+
+
+def test_risk_guardian_requires_human_review_even_when_checks_pass():
+    now = datetime.now(UTC)
+    market = market_intelligence_handler(
+        "market-task", make_payload(now), clock=lambda: now
+    )
+    quant = quant_research_handler("quant-task", {"market_finding": market})
+    result = risk_guardian_handler(
+        "risk-task", {"market_finding": market, "quant_finding": quant}
+    )
+    assert result["decision"] == "review_required"
+    assert result["requires_human_yes_no"] is True
+    assert result["paper_only"] is True
+    assert "not an execution authorization" in result["reasons"][0]
+
+
+def test_risk_guardian_vetoes_stale_data_and_untraceable_quant():
+    now = datetime.now(UTC)
+    market = market_intelligence_handler(
+        "market-task", make_payload(now, stale=True), clock=lambda: now
+    )
+    quant = quant_research_handler("quant-task", {"market_finding": market})
+    altered = dict(quant, evidence_refs=["unrelated:source"])
+    result = risk_guardian_handler(
+        "risk-task", {"market_finding": market, "quant_finding": altered}
+    )
+    assert result["decision"] == "veto"
+    assert any("freshness" in reason for reason in result["reasons"])
+    assert any("traceable" in reason for reason in result["reasons"])
+
+
+def test_risk_guardian_applies_deterministic_005_percent_risk_gate():
+    now = datetime.now(UTC)
+    market = market_intelligence_handler(
+        "market-task", make_payload(now), clock=lambda: now
+    )
+    quant = quant_research_handler("quant-task", {"market_finding": market})
+    risk_request = {
+        "capital": 2_000_000,
+        "risk_fraction": 0.005,
+        "entry_price": 100,
+        "stop_price": 98,
+        "side": "buy",
+        "quantity_multiplier": 1,
+        "estimated_round_trip_cost": 100,
+        "estimated_cost_per_unit": 0,
+    }
+    result = risk_guardian_handler(
+        "risk-task",
+        {"market_finding": market, "quant_finding": quant, "risk_request": risk_request},
+    )
+    assert result["decision"] == "review_required"
+    assert result["planned_risk_allowed"] is True
+    assert result["risk_ceiling"] == pytest.approx(10_000)
+
+
+def test_risk_guardian_vetoes_invalid_planned_risk():
+    now = datetime.now(UTC)
+    market = market_intelligence_handler(
+        "market-task", make_payload(now), clock=lambda: now
+    )
+    quant = quant_research_handler("quant-task", {"market_finding": market})
+    risk_request = {
+        "capital": 2_000_000,
+        "risk_fraction": 0.005,
+        "entry_price": 100,
+        "stop_price": 101,
+        "side": "buy",
+        "quantity_multiplier": 1,
+        "estimated_round_trip_cost": 100,
+    }
+    result = risk_guardian_handler(
+        "risk-task",
+        {"market_finding": market, "quant_finding": quant, "risk_request": risk_request},
+    )
+    assert result["decision"] == "veto"
+    assert result["planned_risk_allowed"] is False
+
+
+def test_market_intelligence_rejects_naive_clock():
+    payload = make_payload()
+    with pytest.raises(ValueError, match="timezone-aware"):
+        market_intelligence_handler(
+            "market-task", payload, clock=lambda: datetime(2026, 12, 20)
+        )
