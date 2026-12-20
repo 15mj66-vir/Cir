@@ -278,6 +278,67 @@ def test_risk_guardian_vetoes_missing_risk_request():
     assert "planned risk request is missing" in result["reasons"]
 
 
+
+def test_risk_guardian_rechecks_freshness_after_market_stage_delay():
+    from datetime import timedelta
+
+    now = datetime.now(UTC)
+    market = market_intelligence_handler(
+        "market-task", make_payload(now), clock=lambda: now
+    )
+    quant = quant_research_handler("quant-task", {"market_finding": market})
+    result = risk_guardian_handler(
+        "risk-task",
+        {
+            "market_finding": market,
+            "quant_finding": quant,
+            "risk_request": {
+                "capital": 2_000_000,
+                "risk_fraction": 0.005,
+                "entry_price": 100,
+                "stop_price": 98,
+                "side": "buy",
+                "estimated_round_trip_cost": 100,
+            },
+            "market_artifact_created_at": (now - timedelta(minutes=60)).isoformat(),
+        },
+        clock=lambda: now,
+    )
+    assert result["decision"] == "veto"
+    assert any("stale at Risk Guardian" in reason for reason in result["reasons"])
+
+
+def test_risk_guardian_vetoes_opposite_trade_direction():
+    now = datetime.now(UTC)
+    payload = make_payload(now)
+    for index, bar in enumerate(payload["bars"]):
+        close = 200 - index
+        bar.update(
+            {"open": close + 0.5, "high": close + 1, "low": close - 1, "close": close}
+        )
+    market = market_intelligence_handler("market-task", payload, clock=lambda: now)
+    quant = quant_research_handler("quant-task", {"market_finding": market})
+    result = risk_guardian_handler(
+        "risk-task",
+        {
+            "market_finding": market,
+            "quant_finding": quant,
+            "risk_request": {
+                "capital": 2_000_000,
+                "risk_fraction": 0.005,
+                "entry_price": 100,
+                "stop_price": 102,
+                "side": "buy",
+                "estimated_round_trip_cost": 100,
+            },
+        },
+        clock=lambda: now,
+    )
+    assert market["stance"] == "bearish"
+    assert result["decision"] == "veto"
+    assert any("bearish market evidence cannot authorize BUY" in reason for reason in result["reasons"])
+
+
 def test_research_handlers_are_registered_for_department_dispatcher():
     handlers = research_handler_registry()
     assert set(handlers) == {
