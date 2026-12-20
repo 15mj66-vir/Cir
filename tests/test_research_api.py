@@ -494,6 +494,7 @@ def test_risk_veto_through_api_never_creates_paper_orders(tmp_path, costs, clock
     payload = research_payload(clock)
     payload["task_id"] = "market-task-api-risk-veto"
     payload["correlation_id"] = "api-correlation-risk-veto"
+    payload["risk_request"]["risk_fraction"] = 0.005
     payload["risk_request"]["estimated_round_trip_cost"] = 10000
 
     accepted = client.post("/v1/research/runs", headers=AUTH, json=payload)
