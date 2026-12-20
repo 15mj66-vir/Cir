@@ -1,14 +1,16 @@
 """Supervised periodic runner for paper protective monitoring; no broker actions."""
 from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from threading import Event
 from typing import Callable, Iterable
+
 from akhand_arth.feed_health import FeedHealth, FeedStatus
 from akhand_arth.market_data_circuit_breaker import MarketDataCircuitBreaker
 from akhand_arth.protective_checkpoint import SQLiteProtectiveCheckpoint
-from akhand_arth.recovery_consistency import RecoveryConsistencyReport
 from akhand_arth.protective_monitor import PaperProtectiveMonitor, ProtectiveMark, ProtectiveMonitorReport
+from akhand_arth.recovery_consistency import RecoveryConsistencyReport
 
 class ProtectiveServiceError(RuntimeError):
     "Raised when the supervised protective service cannot safely run."
