@@ -121,7 +121,9 @@ class ResearchDepartmentPipeline:
         if not isinstance(source_ref, str) or source_ref not in source_refs:
             raise ValueError("market input source_ref must be declared in the task envelope")
         if self._artifacts.list_correlation(correlation_id):
-            raise ValueError("correlation ID already has artifacts; use the original task for retry")
+            raise ValueError(
+                "correlation ID already has artifacts; use the original task for retry"
+            )
         deadline = expires_at or (now + self._task_ttl)
         return self._queue.enqueue(
             DepartmentTaskEnvelope(
