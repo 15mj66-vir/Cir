@@ -267,6 +267,10 @@ class ResearchDepartmentPipeline:
             "risk-guardian": self.risk_handler,
         }
 
+    def artifacts_for_correlation(self, correlation_id: str) -> list[ResearchArtifact]:
+        """Return integrity-checked artifacts for one research run."""
+        return self._artifacts.list_correlation(correlation_id)
+
     def dispatcher(self, *, worker_prefix: str = "research-pipeline") -> DepartmentDispatcher:
         return DepartmentDispatcher(
             self._queue,
