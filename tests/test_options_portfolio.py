@@ -7,8 +7,6 @@ from akhand_arth.options_portfolio import (
     aggregate_portfolio_greeks,
     portfolio_scenario_pnl,
 )
-
-
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 
