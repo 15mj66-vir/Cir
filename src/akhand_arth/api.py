@@ -40,8 +40,8 @@ from .market_data import QuoteEvent
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .paper import GateError, PaperBroker, PortfolioLimits
 from .risk import evaluate_risk
-from .store import SqliteStore
 from .sqlite_task_queue import SQLiteTaskQueue
+from .store import SqliteStore
 
 Positive = Annotated[float, Field(gt=0)]
 
