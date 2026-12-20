@@ -31,3 +31,16 @@ the simulated fill may already exist and requires reconciliation against the
 ledger. This remains paper-only and single-node. Production would need atomic
 audit/execution persistence via a transactional outbox, authenticated approval,
 signed or externally anchored chain checkpoints, and independent retention.
+
+
+## Atomic paper-fill outbox
+
+The simulated fill row and its `paper_fill_recorded` hash-chain event now use
+the same SQLite `BEGIN IMMEDIATE` transaction. If the audit insert fails,
+the fill insert rolls back too. The earlier `execution_authorized` event is
+intentionally separate because it records the decision before execution; a
+failed fill therefore leaves authorization evidence without a fill event.
+A regression test injects an audit-table failure and verifies that no fill is
+committed. This is atomic only when the paper ledger and audit store share the
+same file-backed SQLite database. It does not provide distributed atomicity,
+signed approval identity, WORM retention, or live broker reconciliation.
