@@ -1,4 +1,6 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -315,3 +317,30 @@ def test_risk_guardian_vetoes_over_ceiling_and_pipeline_never_authorizes_executi
     assert risk.payload["planned_risk_allowed"] is False
     assert any("costs consume" in reason for reason in risk.payload["reasons"])
     assert queue.counts()["succeeded"] == 3
+
+def test_concurrent_duplicate_artifact_writes_are_idempotent(tmp_path):
+    store_path = tmp_path / "concurrent-artifacts.sqlite"
+    stores = [ResearchArtifactStore(store_path) for _ in range(8)]
+    now = datetime.now(UTC)
+    artifact = ResearchArtifact(
+        artifact_id="concurrent-market-1",
+        correlation_id="concurrent-corr-1",
+        department_id="market-intelligence",
+        source_refs=["feed:test:concurrent"],
+        created_at=now,
+        payload={"stance": "neutral", "evidence_count": 25},
+    )
+    barrier = Barrier(len(stores))
+
+    def write(store):
+        barrier.wait()
+        return store.put(artifact)
+
+    with ThreadPoolExecutor(max_workers=len(stores)) as pool:
+        results = list(pool.map(write, stores))
+
+    assert sum(results) == 1
+    assert results.count(False) == len(stores) - 1
+    reopened = ResearchArtifactStore(store_path)
+    assert reopened.get("concurrent-market-1") == artifact
+    assert reopened.list_correlation("concurrent-corr-1") == [artifact]
