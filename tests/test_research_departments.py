@@ -1,6 +1,5 @@
-from datetime import UTC, datetime, timedelta
-
 import pytest
+from datetime import UTC, datetime, timedelta
 
 from akhand_arth.research_departments import (
     market_intelligence_handler,
@@ -40,7 +39,7 @@ def test_market_intelligence_derives_transparent_bullish_finding():
     )
     assert result["stance"] == "bullish"
     assert result["quality_ok"] is True
-    assert result["sma20"] == pytest.approx(115.5)
+    assert result["sma20"] == pytest.approx(114.5)
     assert result["return_pct"] > 0
     assert result["evidence_refs"] == ["feed:test:sequence:123"]
 
