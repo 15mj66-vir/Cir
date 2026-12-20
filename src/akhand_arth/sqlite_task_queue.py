@@ -396,7 +396,9 @@ class SQLiteTaskQueue:
         now = self._now()
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            self._leased_row(db, lease.task_id, lease.worker_id, lease.lease_token, now)
+            row = self._leased_row(
+                db, lease.task_id, lease.worker_id, lease.lease_token, now
+            )
             db.execute(
                 """
                 UPDATE department_tasks SET status = ?, worker_id = NULL,
