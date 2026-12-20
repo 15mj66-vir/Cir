@@ -18,10 +18,13 @@ from typing import Annotated, Any, Literal
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import Field
+from pydantic import Field, model_validator
 
+from .agents import initial_cohort
 from .audit import AuditLog
+from .bars import Bar
 from .contracts import (
+    AgentTask,
     ApprovalDecision,
     ApprovalRecord,
     Contract,
@@ -38,6 +41,8 @@ from .department_auth import DepartmentAuthorizer
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
+from .microstructure import FlowFeatures
+from .orchestration import AdvisoryOrchestrator, Review
 from .paper import GateError, PaperBroker, PortfolioLimits
 from .research_artifact_api import create_research_artifact_router
 from .research_artifacts import ResearchArtifactStore
@@ -116,6 +121,26 @@ class ResearchProcessIn(Contract):
     max_tasks_per_department: int = Field(default=1, ge=1, le=5)
 
 
+class AgentReviewIn(Contract):
+    task_id: str = Field(min_length=1, max_length=128)
+    objective: str = Field(min_length=1, max_length=1000)
+    instrument: str = Field(min_length=1, max_length=64)
+    source_ref: str = Field(min_length=1, max_length=512)
+    source_refs: list[str] = Field(min_length=1, max_length=100)
+    bars: list[Bar] = Field(default_factory=list, max_length=500)
+    flow: FlowFeatures | None = None
+    risk_request: RiskRequest
+    data_problems: list[str] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def validate_evidence(self):
+        if self.source_ref not in self.source_refs:
+            raise ValueError("primary source_ref must be declared in source_refs")
+        if any(later.time <= earlier.time for earlier, later in zip(self.bars, self.bars[1:])):
+            raise ValueError("bars must be strictly increasing in time")
+        return self
+
+
 class Settings(Contract):
     capital: Positive
     costs: CostSchedule
@@ -140,6 +165,7 @@ def create_app(
     folder = Path(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
     research_artifacts = ResearchArtifactStore(folder / "research_artifacts.sqlite")
+    agent_orchestrator = AdvisoryOrchestrator(initial_cohort(), timeout=5.0)
     research_pipeline = ResearchDepartmentPipeline(
         SQLiteTaskQueue(folder / "research_tasks.sqlite", clock=clock),
         research_artifacts,
@@ -207,6 +233,29 @@ def create_app(
             return analyse_payoff(body.legs, body.costs)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/v1/agents/review", dependencies=secure)
+    def review_agents(body: AgentReviewIn) -> dict[str, Any]:
+        task = AgentTask(
+            task_id=body.task_id,
+            objective=body.objective,
+            instrument=body.instrument,
+            context={
+                "bars": [bar.model_dump(mode="json") for bar in body.bars],
+                "flow": body.flow.model_dump(mode="json") if body.flow else None,
+                "risk_request": body.risk_request.model_dump(mode="json"),
+                "data_problems": body.data_problems,
+                "source_ref": body.source_ref,
+                "source_refs": body.source_refs,
+            },
+        )
+        review: Review = agent_orchestrator.review(task, quorum=2)
+        return {
+            "review": review.model_dump(mode="json"),
+            "paper_only": True,
+            "execution_authorized": False,
+            "human_approval_required": True,
+        }
 
     @app.post("/v1/research/runs", status_code=202, dependencies=secure)
     def enqueue_research(body: ResearchRunIn) -> dict[str, Any]:
