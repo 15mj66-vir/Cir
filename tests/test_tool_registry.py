@@ -5,7 +5,12 @@ from akhand_arth.tool_registry import ToolRegistry
 
 def fixtures():
     departments = [
-        {"id": f"D{i:02d}", "name": f"Department {i}", "mandate": "test", "expected_tools": 619 // 20 + (1 if i <= 619 % 20 else 0)}
+        {
+            "id": f"D{i:02d}",
+            "name": f"Department {i}",
+            "mandate": "test",
+            "expected_tools": 619 // 20 + (1 if i <= 619 % 20 else 0),
+        }
         for i in range(1, 21)
     ]
     tools = []
