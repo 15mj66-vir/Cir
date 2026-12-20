@@ -131,6 +131,10 @@ def reinitialize_stream_from_verified_snapshot(
         or evidence.sequence != report.verified_sequence
     ):
         raise ValueError("snapshot evidence does not match reconciliation checkpoint")
+    persisted_orders = evidence_store.get_verified_orders(report.evidence_id)
+    current_orders = processor.list_orders()
+    if persisted_orders != current_orders:
+        raise ValueError("local broker order state changed after snapshot reconciliation")
     processor.reinitialize_stream_cursor(
         report.verified_stream_id,
         sequence=report.verified_sequence,
