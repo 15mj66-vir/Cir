@@ -117,6 +117,14 @@ def test_short_trade(broker, make):
     assert broker.realised_today < -2900
 
 
+
+def test_reconcile_ignores_floating_point_noise(broker, make):
+    broker.submit(*make(), GOOD)
+    broker.on_quote("X", 99.9, 100, 1e6)
+    assert broker.positions["p1"].units == 500
+    assert broker.reconcile({"X": 500.000000001}) == []
+    assert broker.killed is False
+
 def test_reconcile_mismatch_kills(broker):
     assert broker.reconcile({"X": 50}) == ["X"] and broker.killed
 
