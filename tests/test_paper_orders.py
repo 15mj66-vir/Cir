@@ -184,3 +184,35 @@ def test_duplicate_proposal_is_rejected_after_restart(tmp_path):
 def test_memory_database_is_rejected_as_not_durable():
     with pytest.raises(OrderLifecycleError, match="file-backed"):
         SQLitePaperOrderLedger(":memory:")
+
+
+
+def test_cancelled_partial_fill_remains_under_stop_target_monitoring():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    engine.fill(order.order_id, quantity=3, price=100, at=NOW)
+    engine.cancel(order.order_id, at=NOW + timedelta(seconds=1))
+    assert order.status is PaperOrderStatus.CANCELLED
+    assert engine.open_positions() == [order]
+    engine.mark_price(order.order_id, price=98, at=NOW + timedelta(seconds=2))
+    assert order.status is PaperOrderStatus.STOPPED
+    assert order.open_quantity == 0
+
+
+def test_fill_outside_protective_bracket_is_rejected_without_mutation():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    with pytest.raises(OrderLifecycleError, match="protective"):
+        engine.fill(order.order_id, quantity=2, price=98, at=NOW)
+    assert order.filled_quantity == 0
+    assert order.status is PaperOrderStatus.PENDING
+
+
+def test_open_positions_include_partial_filled_and_exclude_flat_orders():
+    engine = PaperOrderLifecycle()
+    partial = make_order(engine, proposal_id="partial")
+    engine.fill(partial.order_id, quantity=2, price=100, at=NOW)
+    make_order(engine, proposal_id="flat")
+    assert engine.open_positions() == [partial]
+    engine.mark_price(partial.order_id, price=98, at=NOW + timedelta(seconds=1))
+    assert engine.open_positions() == []
