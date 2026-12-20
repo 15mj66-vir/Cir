@@ -7,6 +7,7 @@ from datetime import datetime
 from akhand_arth.paper_orders import SQLitePaperOrderLedger
 from akhand_arth.protective_checkpoint import SQLiteProtectiveCheckpoint
 from akhand_arth.protective_monitor import SQLiteProtectiveAudit
+from akhand_arth.market_data_circuit_breaker import BreakerState, MarketDataCircuitBreaker
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ def validate_recovery_consistency(
     ledger: SQLitePaperOrderLedger,
     checkpoint: SQLiteProtectiveCheckpoint,
     audit: SQLiteProtectiveAudit,
+    breaker: MarketDataCircuitBreaker | None = None,
 ) -> RecoveryConsistencyReport:
     """Return readiness only when all durable stores agree sufficiently to resume paper monitoring."""
     issues: list[str] = []
@@ -40,6 +42,8 @@ def validate_recovery_consistency(
         issues.append("protective service recovery is still required")
     if checkpoint_state.last_outcome != "OK":
         issues.append("last protective service outcome is not OK")
+    if breaker is not None and breaker.snapshot.state is not BreakerState.CLOSED:
+        issues.append("market-data circuit breaker remains OPEN")
 
     audit_events = audit.list_events()
     for event in audit_events:
