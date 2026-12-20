@@ -23,7 +23,8 @@ import threading
 
 
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
-_TOKEN_VERSION = "AAW1"
+# token format label, not a secret
+_TOKEN_VERSION = "AAW1"  # nosec B105
 _MIN_KEY_BYTES = 32
 _DEFAULT_MAX_LIFETIME = datetime.timedelta(minutes=15)
 _DEFAULT_CREDENTIAL_LIFETIME = datetime.timedelta(minutes=5)

@@ -115,7 +115,8 @@ class PaperProtectiveService:
                 reason=f"protective service failure: {type(exc).__name__}"))
             try:
                 self._record(now, "ERROR")
-            except Exception:
+            # recording must not mask the ERROR cycle
+            except Exception:  # nosec B110
                 pass
             return ProtectiveCycle(now, "ERROR", f"{type(exc).__name__}: {exc}", None)
 

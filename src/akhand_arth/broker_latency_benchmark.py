@@ -87,7 +87,8 @@ def measure_read_only_get(
 
     def default_get(target: str, *, request_headers: dict[str, str], timeout: float):
         request = Request(target, headers=request_headers, method="GET")
-        with urlopen(request, timeout=timeout) as response:  # noqa: S310
+        # HTTPS enforced above
+        with urlopen(request, timeout=timeout) as response:  # noqa: S310  # nosec B310
             response.read(1)
             return response.status
 

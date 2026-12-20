@@ -12,7 +12,8 @@ START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def bars(n: int, seed: int = 1, drift: float = 0.0, vol: float = 0.01, price: float = 100.0):
-    rng, out = Random(seed), []
+    # reproducible test data
+    rng, out = Random(seed), []  # nosec B311
     for i in range(n):
         open_ = price * (1 + rng.gauss(0, vol / 4))
         close = max(0.01, open_ * (1 + rng.gauss(drift, vol)))
@@ -41,7 +42,8 @@ def order_flow(
     instrument: str = "TEST",
 ) -> tuple[list[DepthSnapshot], list[TradeEvent]]:
     """`pressure` in -1..+1 tilts depth, prints and price."""
-    rng, mid = Random(seed), 100.0
+    # reproducible test data
+    rng, mid = Random(seed), 100.0  # nosec B311
     books, trades = [], []
     for i in range(n):
         at = end - timedelta(milliseconds=100 * (n - i))

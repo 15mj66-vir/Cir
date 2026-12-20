@@ -27,6 +27,15 @@ def _serialized(method: Callable[..., Any]) -> Callable[..., Any]:
     return wrapped
 
 
+
+_CLAIM_SQL_HEAD = """
+    SELECT task_id, envelope_json, attempts, expires_at FROM department_tasks
+    WHERE expires_at > ? AND (
+        status = 'queued' OR
+        (status = 'running' AND lease_until <= ?)
+    )"""
+_CLAIM_SQL_TAIL = " ORDER BY created_at, task_id LIMIT 1"
+
 class DepartmentTaskLease(Contract):
     envelope: RoutedTaskEnvelope
     lease_token: int
@@ -180,15 +189,10 @@ class SqliteDepartmentTaskStore:
                 placeholders = ",".join("?" for _ in department_ids)
                 department_filter = f" AND department_id IN ({placeholders})"
                 parameters += tuple(sorted(department_ids))
+            # Only "?" placeholders are interpolated; values are bound parameters.
+            claim_sql = _CLAIM_SQL_HEAD + department_filter + _CLAIM_SQL_TAIL  # nosec B608
             row = self._db.execute(
-                f"""
-                SELECT task_id, envelope_json, attempts, expires_at FROM department_tasks
-                WHERE expires_at > ? AND (
-                    status = 'queued' OR
-                    (status = 'running' AND lease_until <= ?)
-                ){department_filter}
-                ORDER BY created_at, task_id LIMIT 1
-                """,
+                claim_sql,
                 parameters,
             ).fetchone()
             if row is None:

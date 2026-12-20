@@ -23,6 +23,11 @@ from akhand_arth.task_queue import (
     TaskStatus,
 )
 
+_AUDIT_SELECT = (
+    "SELECT event_id, task_id, department_id, event_type, worker_id, "
+    "attempt, occurred_at FROM department_task_audit"
+)
+
 
 class SQLiteTaskQueue:
     """Durable, transactional task queue for a single host.
@@ -243,11 +248,10 @@ class SQLiteTaskQueue:
         where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         params.append(limit)
         with self._connect() as db:
+            # WHERE holds fixed "column = ?" clauses; values are bound parameters.
+            audit_sql = _AUDIT_SELECT + where + " ORDER BY event_id DESC LIMIT ?"  # nosec B608
             rows = db.execute(
-                "SELECT event_id, task_id, department_id, event_type, worker_id, "
-                "attempt, occurred_at FROM department_task_audit"
-                + where
-                + " ORDER BY event_id DESC LIMIT ?",
+                audit_sql,
                 params,
             ).fetchall()
         return [dict(row) for row in rows]

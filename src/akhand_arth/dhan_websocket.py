@@ -297,7 +297,8 @@ class DhanWebSocketClient:
             if socket is not None:
                 try:
                     await socket.close()
-                except Exception:
+                # best-effort close; original error re-raised
+                except Exception:  # nosec B110
                     pass
             raise DhanWebSocketError("Dhan WebSocket connection or subscription failed") from exc
 
