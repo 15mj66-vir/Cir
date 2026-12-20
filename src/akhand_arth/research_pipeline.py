@@ -104,8 +104,42 @@ class ResearchDepartmentPipeline:
             )
         )
 
+    def enqueue_market_task(
+        self,
+        *,
+        task_id: str,
+        correlation_id: str,
+        market_input: Mapping[str, Any],
+        source_refs: list[str],
+        risk_request: Mapping[str, Any] | None = None,
+        expires_at: datetime | None = None,
+    ) -> bool:
+        """Start a traceable pipeline run with explicit market evidence and risk inputs."""
+        now = self._clock()
+        deadline = expires_at or (now + self._task_ttl)
+        return self._queue.enqueue(
+            DepartmentTaskEnvelope(
+                task_id=task_id,
+                department_id="market-intelligence",
+                correlation_id=correlation_id,
+                source_refs=source_refs,
+                created_at=now,
+                expires_at=deadline,
+                payload={
+                    "market_input": dict(market_input),
+                    "risk_request": dict(risk_request) if risk_request is not None else None,
+                },
+            )
+        )
+
     def market_handler(self, task_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
         envelope = self._envelope(task_id, "market-intelligence")
+        market_input = payload.get("market_input")
+        if not isinstance(market_input, Mapping):
+            raise ValueError("market_input object is required")
+        risk_request = payload.get("risk_request")
+        if risk_request is not None and not isinstance(risk_request, Mapping):
+            raise ValueError("risk_request must be an object when supplied")
         artifact_id = _stable_id("market", envelope.correlation_id)
         artifact = self._artifact(
             artifact_id=artifact_id,
@@ -113,7 +147,7 @@ class ResearchDepartmentPipeline:
             department_id="market-intelligence",
             source_refs=envelope.source_refs,
             payload_factory=lambda: market_intelligence_handler(
-                task_id, payload, clock=self._clock
+                task_id, market_input, clock=self._clock
             ),
         )
         quant_task_id = _stable_id("quant-task", envelope.correlation_id)
@@ -121,8 +155,11 @@ class ResearchDepartmentPipeline:
             task_id=quant_task_id,
             department_id="quant-research",
             correlation_id=envelope.correlation_id,
-            source_refs=[*envelope.source_refs, f"artifact://{artifact.artifact_id}"],
-            payload={"market_artifact_id": artifact.artifact_id},
+            source_refs=[*envelope.source_refs[:99], f"artifact://{artifact.artifact_id}"],
+            payload={
+                "market_artifact_id": artifact.artifact_id,
+                "risk_request": dict(risk_request) if risk_request is not None else None,
+            },
             expires_at=envelope.expires_at,
         )
         return {"artifact_id": artifact.artifact_id, "next_task_id": quant_task_id}
@@ -154,7 +191,11 @@ class ResearchDepartmentPipeline:
             task_id=risk_task_id,
             department_id="risk-guardian",
             correlation_id=envelope.correlation_id,
-            source_refs=[*envelope.source_refs, f"artifact://{artifact.artifact_id}"],
+            source_refs=[
+                *envelope.source_refs[:98],
+                f"artifact://{market_id}",
+                f"artifact://{artifact.artifact_id}",
+            ],
             payload={
                 "market_artifact_id": market_id,
                 "quant_artifact_id": artifact.artifact_id,
