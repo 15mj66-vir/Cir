@@ -88,3 +88,59 @@ A safer project implementation has now been added:
 This is a read-only baseline utility, not yet a full multi-broker UAT runner.
 It has not made network calls to broker accounts. Tests have been authored but
 must be confirmed by CI before the module is considered verified.
+
+## 7. Verified commercial comparison and preferred candidate (2026-12-20)
+
+**Preferred candidate: Kotak Neo Trade API on the Trade Free Plan (TFP)** for
+API-routed equity and F&O, subject to account eligibility and UAT validation.
+
+Official Kotak pages state:
+- API service/subscription fee is currently ₹0.
+- API-routed orders on Trade Free plans have ₹0 brokerage per order; statutory
+  exchange, SEBI, GST and other applicable charges remain.
+- The API FAQ makes an exception for Bracket Order square-off legs, which can
+  attract standard brokerage.
+- Order placement limit is 10 orders/second. The product page advertises
+  10,000 orders/day and average order execution below 50 ms; the latency is a
+  vendor-published claim, not an independent measurement.
+- Static IP whitelisting is required for order APIs; create the session from
+  the same whitelisted IP. TOTP/session security is required.
+
+Official sources:
+- API product and limits: https://www.kotakneo.com/platform/kotak-neo-trade-api/
+- API-specific brokerage FAQ: https://www.kotakneo.com/support/what-is-the-brokerage-for-using-neo-trade-api/
+- Trade Free Plan eligibility/tariff: https://www.kotakneo.com/pricing/trade-free-plan/
+- Static IP and session binding: https://www.kotakneo.com/platform/kotak-neo-trade-api/static-ip-details/
+- Commodity API support: https://www.kotakneo.com/support/can-i-place-trades-in-currency-or-commodities/
+
+**MCX caveat:** Kotak confirms MCX commodity F&O is supported through Neo Trade
+API, but its commodity tariff page separately lists charges (including
+age/plan-dependent terms). Do not assume the API zero-brokerage waiver covers
+MCX until Kotak confirms the exact account + segment + API order tariff in
+writing. Until then, keep DhanHQ as the existing MCX comparison baseline.
+
+Comparison:
+- DhanHQ: trading API access is advertised at ₹0, but Dhan's current tariff
+  charges brokerage on intraday/F&O/commodity trades; market-data API pricing
+  is separately advertised at ₹499. API free does not mean trades are free.
+  Sources: https://dhanhq.co/trading-apis/ and https://dhan.co/pricing/
+- FYERS: Standard API access is free, but current brokerage is charged per
+  executed order (₹20 standard for F&O options; Prime ₹15), and Prime is a
+  paid API tier. Sources:
+  https://support.fyers.in/portal/en/kb/articles/does-fyers-charge-any-subscription-fees-for-trading-api
+  and https://fyers.in/pricing
+- Nubra: API and UAT access are advertised as free, with a vendor claim of
+  sub-5-ms latency and 10 orders/second. Its public pricing page lists AMC,
+  DP and other charges, but the accessible pricing evidence did not establish
+  an unambiguous zero-brokerage tariff for every relevant segment. Treat the
+  latency as a vendor claim and request the written segment-wise tariff.
+  Sources: https://nubra.io/products/api/ and https://nubra.io/pricing
+
+### Decision and activation gate
+
+Use Kotak Neo as the preferred zero-brokerage API candidate for equity/F&O;
+do not replace DhanHQ or activate any live broker route yet. First confirm
+the user's eligibility for TFP, account-specific tariff, MCX API brokerage,
+static-IP setup, and UAT order/status/cancel/reconnect behavior. Run the
+benchmark only in UAT or with read-only endpoints. Live routing remains
+disabled until explicit operator approval and compliance/security gates pass.
