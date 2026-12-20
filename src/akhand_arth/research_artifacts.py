@@ -87,7 +87,10 @@ class ResearchArtifactStore:
             db.execute(
                 """
                 INSERT INTO research_artifacts
-                    (artifact_id, correlation_id, department_id, content_hash, body_json, created_at)
+                    (
+                        artifact_id, correlation_id, department_id,
+                        content_hash, body_json, created_at
+                    )
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
