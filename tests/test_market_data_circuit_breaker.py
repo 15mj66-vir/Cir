@@ -66,3 +66,30 @@ def test_invalid_sequence_values_rejected():
             feed_name="nse", last_message_at=NOW, last_sequence=2,
             previous_sequence=-1, checked_at=NOW,
         )
+
+
+
+def test_durable_breaker_remains_open_after_restart(tmp_path):
+    from akhand_arth.market_data_circuit_breaker import SQLiteCircuitBreakerStore
+    database = tmp_path / "breaker.sqlite3"
+    store = SQLiteCircuitBreakerStore(database)
+    breaker = MarketDataCircuitBreaker(started_at=NOW, store=store)
+    degraded = assess_feed_health(
+        feed_name="nse", last_message_at=NOW - timedelta(seconds=3),
+        last_sequence=100, checked_at=NOW,
+    )
+    breaker.observe(degraded)
+    restarted = MarketDataCircuitBreaker(
+        started_at=NOW + timedelta(seconds=1),
+        store=SQLiteCircuitBreakerStore(database),
+    )
+    assert restarted.snapshot.state is BreakerState.OPEN
+    assert restarted.snapshot.reason == degraded.reason
+    assert not restarted.allows_new_proposals(healthy(NOW + timedelta(seconds=1)))
+    recovered = healthy(NOW + timedelta(seconds=2), 103)
+    restarted.manual_reset(health=recovered, operator="operator-1")
+    after_reset = MarketDataCircuitBreaker(
+        started_at=NOW + timedelta(seconds=3),
+        store=SQLiteCircuitBreakerStore(database),
+    )
+    assert after_reset.snapshot.state is BreakerState.CLOSED
