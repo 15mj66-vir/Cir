@@ -280,3 +280,36 @@ def test_dispatcher_rejects_invalid_department_registration(tmp_path):
         DepartmentDispatcher(
             queue, {"market-intelligence": lambda _task_id, _payload: None}, lease_seconds=0
         )
+
+
+
+def test_supervisor_stop_waits_for_inflight_handler_and_can_finish_gracefully(tmp_path):
+    from threading import Event
+
+    queue = SQLiteTaskQueue(tmp_path / "supervisor-inflight.sqlite")
+    add_task(queue, "inflight-task", "market-intelligence")
+    started = Event()
+    release = Event()
+
+    def handler(_task_id, _payload):
+        started.set()
+        assert release.wait(2)
+        return {"completed": True}
+
+    supervisor = DepartmentWorkerSupervisor(
+        queue,
+        {"market-intelligence": handler},
+        idle_poll_seconds=0.01,
+        max_tasks_per_department=1,
+    )
+    supervisor.start()
+    assert started.wait(2)
+    assert supervisor.stop(timeout_seconds=0.01) is False
+    assert supervisor.snapshot()["market-intelligence"]["state"] == "stopping"
+
+    release.set()
+    assert supervisor.stop(timeout_seconds=2) is True
+    snapshot = supervisor.snapshot()["market-intelligence"]
+    assert snapshot["state"] == "stopped"
+    assert snapshot["processed"] == 1
+    assert queue.get("inflight-task").status is TaskStatus.SUCCEEDED
