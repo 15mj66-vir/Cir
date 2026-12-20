@@ -195,3 +195,42 @@ def test_coordinator_can_use_durable_sqlite_state_provider(tmp_path):
     )
     assert fill.simulated
     assert service.last_decision is not None and service.last_decision.allowed
+
+
+def test_coordinator_uses_durable_lease_and_fencing(tmp_path):
+    from datetime import timedelta
+
+    from akhand_arth.execution_lease import SQLiteExecutionLease
+
+    database = tmp_path / "coordinated.db"
+    ledger = SQLitePaperLedger(database)
+    engine = PaperExecutionEngine(ledger=ledger)
+    item = proposal("leased-proposal")
+    service = PaperExecutionCoordinator(
+        engine=engine,
+        breaker_state_provider=lambda: BreakerState.CLOSED,
+        recovery_ready_provider=lambda: True,
+        execution_lease=SQLiteExecutionLease(database),
+        coordinator_id="paper-coordinator-A",
+        lease_ttl=timedelta(seconds=5),
+    )
+    fill = service.submit(
+        proposal=item, approval=approval(item), risk=risk(),
+        checked_at=NOW + timedelta(seconds=1),
+        risk_budget=RiskBudget(2_000_000),
+    )
+    assert fill.simulated
+    assert len(ledger.list_fills()) == 1
+
+
+def test_coordinator_requires_durable_ledger_for_lease(tmp_path):
+    from akhand_arth.execution_lease import SQLiteExecutionLease
+
+    with pytest.raises(ValueError, match="durable paper ledger"):
+        PaperExecutionCoordinator(
+            engine=PaperExecutionEngine(),
+            breaker_state_provider=lambda: BreakerState.CLOSED,
+            recovery_ready_provider=lambda: True,
+            execution_lease=SQLiteExecutionLease(tmp_path / "shared.db"),
+            coordinator_id="paper-coordinator-A",
+        )
