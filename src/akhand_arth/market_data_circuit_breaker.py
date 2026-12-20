@@ -42,7 +42,10 @@ class SQLiteCircuitBreakerStore:
             )""")
             columns = {row[1] for row in db.execute("PRAGMA table_info(breaker_state)")}
             if "version" not in columns:
-                db.execute("ALTER TABLE breaker_state ADD COLUMN version INTEGER NOT NULL DEFAULT 0")
+                db.execute(
+                    "ALTER TABLE breaker_state "
+                    "ADD COLUMN version INTEGER NOT NULL DEFAULT 0"
+                )
 
     def _connect(self):
         return sqlite3.connect(self.database_path, timeout=15)
