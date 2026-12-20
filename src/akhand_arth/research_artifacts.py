@@ -106,12 +106,21 @@ class ResearchArtifactStore:
             db.commit()
         return True
 
-    def get(self, artifact_id: str) -> ResearchArtifact | None:
-        with self._connect() as db:
-            row = db.execute(
-                "SELECT body_json, content_hash FROM research_artifacts WHERE artifact_id = ?",
-                (artifact_id,),
-            ).fetchone()
+    def get(
+        self, artifact_id: str, *, department_id: str | None = None
+    ) -> ResearchArtifact | None:
+        with closing(self._connect()) as db:
+            if department_id is None:
+                row = db.execute(
+                    "SELECT body_json, content_hash FROM research_artifacts WHERE artifact_id = ?",
+                    (artifact_id,),
+                ).fetchone()
+            else:
+                row = db.execute(
+                    "SELECT body_json, content_hash FROM research_artifacts "
+                    "WHERE artifact_id = ? AND department_id = ?",
+                    (artifact_id, department_id),
+                ).fetchone()
         if row is None:
             return None
         artifact = ResearchArtifact.model_validate_json(row["body_json"])
@@ -120,12 +129,24 @@ class ResearchArtifactStore:
             raise ValueError("research artifact integrity check failed")
         return artifact
 
-    def list_correlation(self, correlation_id: str) -> list[ResearchArtifact]:
-        with self._connect() as db:
-            rows = db.execute(
-                "SELECT artifact_id FROM research_artifacts "
-                "WHERE correlation_id = ? ORDER BY created_at, artifact_id",
-                (correlation_id,),
-            ).fetchall()
-        artifacts = [self.get(row["artifact_id"]) for row in rows]
+    def list_correlation(
+        self, correlation_id: str, *, department_id: str | None = None
+    ) -> list[ResearchArtifact]:
+        with closing(self._connect()) as db:
+            if department_id is None:
+                rows = db.execute(
+                    "SELECT artifact_id FROM research_artifacts "
+                    "WHERE correlation_id = ? ORDER BY created_at, artifact_id",
+                    (correlation_id,),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT artifact_id FROM research_artifacts "
+                    "WHERE correlation_id = ? AND department_id = ? "
+                    "ORDER BY created_at, artifact_id",
+                    (correlation_id, department_id),
+                ).fetchall()
+        artifacts = [
+            self.get(row["artifact_id"], department_id=department_id) for row in rows
+        ]
         return [item for item in artifacts if item is not None]
