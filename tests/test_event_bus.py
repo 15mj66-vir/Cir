@@ -153,7 +153,7 @@ def test_event_bus_does_not_evict_an_inflight_delivery():
     worker.start()
     assert entered.wait(timeout=3)
 
-    with pytest.raises(RuntimeError, match="capacity exhausted by in-flight"):
+    with pytest.raises(RuntimeError, match="capacity exhausted by unfinished"):
         bus.publish(make_event("second"))
 
     assert bus.retained_event_ids() == ("first",)
@@ -185,7 +185,7 @@ def test_event_bus_retains_failed_delivery_until_retry_succeeds():
     first = bus.publish(event)
     assert first.failures[0].subscriber == "worker"
 
-    with pytest.raises(RuntimeError, match="capacity exhausted by in-flight"):
+    with pytest.raises(RuntimeError, match="capacity exhausted by unfinished"):
         bus.publish(make_event("next"))
 
     retry = bus.publish(event)
