@@ -172,7 +172,7 @@ def test_ledger_insert_failure_rolls_back_without_consuming_proposal(tmp_path):
             """CREATE TRIGGER reject_paper_fill BEFORE INSERT ON paper_fills
             BEGIN SELECT RAISE(ABORT, 'injected write failure'); END"""
         )
-    with pytest.raises(Exception, match="injected write failure"):
+    with pytest.raises(PaperExecutionError, match="ledger integrity failure"):
         ledger.record_fill(
             fill,
             lease_owner_id=lease.owner_id,
