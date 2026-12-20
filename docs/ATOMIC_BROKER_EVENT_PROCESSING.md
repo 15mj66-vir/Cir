@@ -54,3 +54,6 @@ review when the broker cannot prove whether the order was accepted.
 SQLiteBrokerEventProcessor can now initialize a stream cursor from a trusted snapshot/reconciliation checkpoint and apply an event with its stream ID and sequence number. Within one BEGIN IMMEDIATE transaction it validates the next sequence, reduces normalized order state, inserts the inbox event, and advances the cursor. Any invalid transition or sequence gap rolls back all three changes. Duplicate delivery of the same event ID and payload is idempotent and does not advance the cursor twice.
 
 The adapter must only enable this path when the broker documents a contiguous sequence domain. A gap still requires pausing the stream and reconciling against an authoritative broker snapshot; this processor does not fetch broker data or perform automatic cursor resets. The cursor and event processor must use the same SQLite database file.
+
+
+Inbox records now persist the optional stream ID and sequence alongside the normalized event payload. Duplicate event IDs must match both the original payload and stream metadata; reusing an event ID with a different sequence is rejected. Existing inbox databases are upgraded in place by adding nullable metadata columns, so legacy non-stream inbox events remain supported.
