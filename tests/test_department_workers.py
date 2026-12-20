@@ -129,3 +129,71 @@ def test_dispatcher_requires_at_least_one_registered_department(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "dispatcher.sqlite")
     with pytest.raises(ValueError, match="at least one"):
         DepartmentDispatcher(queue, {})
+
+
+@pytest.mark.parametrize(
+    ("worker_id", "department_id", "lease_seconds", "handler", "error"),
+    [
+        ("", "market-intelligence", 30, lambda _task_id, _payload: None, ValueError),
+        ("w" * 129, "market-intelligence", 30, lambda _task_id, _payload: None, ValueError),
+        ("worker", "", 30, lambda _task_id, _payload: None, ValueError),
+        ("worker", "d" * 81, 30, lambda _task_id, _payload: None, ValueError),
+        ("worker", "market-intelligence", 0, lambda _task_id, _payload: None, ValueError),
+        ("worker", "market-intelligence", 301, lambda _task_id, _payload: None, ValueError),
+        ("worker", "market-intelligence", 30, None, TypeError),
+    ],
+)
+def test_worker_rejects_invalid_configuration(
+    tmp_path, worker_id, department_id, lease_seconds, handler, error
+):
+    queue = SQLiteTaskQueue(tmp_path / "invalid-worker.sqlite")
+    with pytest.raises(error):
+        DepartmentWorker(
+            queue,
+            worker_id=worker_id,
+            department_id=department_id,
+            handler=handler,
+            lease_seconds=lease_seconds,
+        )
+
+
+def test_worker_rejects_non_mapping_handler_output(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "non-mapping.sqlite")
+    add_task(queue, "bad-result", "market-intelligence")
+    worker = DepartmentWorker(
+        queue,
+        worker_id="market-worker",
+        department_id="market-intelligence",
+        handler=lambda _task_id, _payload: ["not", "a", "mapping"],
+    )
+    result = worker.run_once()
+    assert result is not None and result.state == "rejected"
+    assert result.error_type == "TypeError"
+
+
+def test_worker_retries_until_queue_attempt_limit(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "retry-limit.sqlite", max_attempts=2)
+    add_task(queue, "retry-me", "market-intelligence")
+    worker = DepartmentWorker(
+        queue,
+        worker_id="market-worker",
+        department_id="market-intelligence",
+        handler=lambda _task_id, _payload: (_ for _ in ()).throw(RuntimeError("failed")),
+    )
+    first = worker.run_once()
+    second = worker.run_once()
+    assert first is not None and first.state == "rejected"
+    assert second is not None and second.state == "rejected"
+    assert queue.get("retry-me", department_id="market-intelligence").status is TaskStatus.FAILED
+
+
+def test_dispatcher_rejects_invalid_department_registration(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "invalid-dispatcher.sqlite")
+    with pytest.raises(ValueError, match="department handler keys"):
+        DepartmentDispatcher(queue, {"": lambda _task_id, _payload: None})
+    with pytest.raises(ValueError, match="department_id"):
+        DepartmentDispatcher(queue, {"x" * 81: lambda _task_id, _payload: None})
+    with pytest.raises(ValueError, match="lease_seconds"):
+        DepartmentDispatcher(
+            queue, {"market-intelligence": lambda _task_id, _payload: None}, lease_seconds=0
+        )
