@@ -1,57 +1,58 @@
 # Akhand Arth Param AI — Engineering Build Status
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20 21:49 IST
 
 ## Operating rule
 
-ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs its app runtime, UI, database, deployment or connected resources. Use Replit/Claude/Grok/Manus only for specific work that cannot be completed here or for independent review. Do not claim external review or execution without evidence.
+ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs its app runtime, UI, database, deployment or connected resources. Use other tools only for a specific capability unavailable here or evidenced independent review.
 
-## Current GitHub work
+## Evidence refresh
 
-- Phase 1 foundation: draft PR #2; typed contracts, agent registry/orchestration boundary and deterministic planned-risk calculation.
-- Phase 2 market microstructure: draft PR #5; market event contracts, deterministic replay and descriptive microstructure metrics.
-- Phase 3 governed coordination: draft PR #6; independent-agent quorum, advisory-only findings, and explicit proposal approval state machine.
+This section is based on live GitHub connector inspection on 2026-12-20. Historical PR descriptions are not proof of current mainline implementation.
 
-## Status by evidence level
+### Default-branch CI configuration
 
-| Capability | Status | Evidence / limitation |
-|---|---|---|
-| Typed agent/task/risk contracts | Implemented | PR #2 |
-| Planned risk ceiling | Implemented | 0.5% max planned risk including estimated costs; not a realized-loss guarantee |
-| Market event contracts | Implemented | PR #5 |
-| Deterministic event replay | Implemented | PR #5 |
-| Spread/depth/trade-intensity metrics | Implemented | PR #5; descriptive proxies only |
-| Governed agent quorum | Implemented; CI pending | PR #6 |
-| Human YES/NO proposal lifecycle | Implemented; CI pending | PR #6; approval does not place an order |
-| External LLM provider integration | Not verified in this repository | Credentials and runtime connectivity not established |
-| Live NSE/BSE/MCX feed entitlement | Not connected/verified | No live feed claim |
-| Strategy runtime/backtest | Implemented | Walk-forward on real Nifty and Bank Nifty bars: no proven edge, see AUDIT_2026-12-19.md |
-| Paper order lifecycle | Implemented | Approval hash, kill switch, SQLite state; paper only |
-| 500 agents actively running | Not claimed | 500 is a staged logical-role target, not current runtime capacity |
+- The current main workflow at .github/workflows/python-ci.yml has pull_request.branches set to main and claude/** only. It does not include chatgpt/**.
+- push.branches includes chatgpt/**. Push and pull-request events are separate evidence.
+- PR #81 proposes adding chatgpt/**, but its exact-head run #1713 failed Ruff in both Python jobs; CrewAI passed. Ruff reported I001 in tests/test_sqlite_execution_state_provider.py: BreakerSnapshot must precede BreakerState.
+- The CI trigger change is not merged and is not active on main.
 
-## CI and validation
+### Exact-head failures inspected
 
-- Phase 2 CI run 50521964554 failed Ruff on two import-order findings in tests. Those two files were corrected in follow-up commits.
-- The connector did not return a subsequent workflow run/status for the correction commits at the time of this update. Therefore Phase 2 is not marked CI-passing.
-- Phase 3 CI has not yet returned a workflow run/status for the current branch. Therefore Phase 3 is not marked CI-passing.
-- No PR has been merged. No broker orders have been sent. No live trading is enabled.
+- PR #82 commit 1ee1aacbd162a9d5b2277375d92e2654399b8cf5: Ruff passed in both Python jobs, but pytest collection failed because akhand_arth.execution_state_snapshot is absent from the tested checkout. This is a missing source dependency, not an import-order failure. The durability/recovery assertions did not execute.
+- PR #78 run 50625069058: Ruff passed; 425 passed, 2 failed, 1 skipped; coverage 93.92%. Failures:
+  - test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatch
+  - test_pipeline_rechecks_market_freshness_at_risk_stage (review_required returned where veto was expected).
+- PR #80 run 50636325141: Ruff failed in both Python jobs on the I001 import ordering in tests/test_sqlite_execution_state_provider.py; pytest was skipped.
+- PR #81 run 50643067147: Python 3.11 and 3.13 Ruff failed; CrewAI passed.
+- PR #82 run 50643130903: Ruff passed; pytest failed at collection with ModuleNotFoundError for akhand_arth.execution_state_snapshot; CrewAI passed.
 
-## Next sequence
+### Evidence classification
 
-1. Restore reliable CI feedback and obtain green Ruff + pytest for Phases 1–3.
-2. Add provenance, freshness and conflict classification to agent findings.
-3. Extend risk checks to market-data quality, instrument lot/tick, liquidity and execution-cost inputs.
-4. Build setup/indicator contracts with completed-bar-only semantics and no look-ahead.
-5. Add stop/target/time-exit calculations and cost-aware sizing.
-6. Build deterministic historical replay/backtest, then walk-forward/OOS and robustness validation.
-7. Build paper order/position/kill-switch lifecycle with human approval and audit.
-8. Prepare an exact integration handoff list for Floot/Replit/other tools only after the ChatGPT/GitHub work is exhausted.
+| Area | Current classification |
+|---|---|
+| CI guardrails PR #79 | Previously reported successful exact-head run; not equivalent to mainline protection |
+| chatgpt/** PR trigger | Proposed in PR #81; default-branch workflow unchanged |
+| SQLite execution-state test | Import order corrected in PR #82; required source module missing in tested base |
+| Research Guardian | Two failed tests remain in PR #78 |
+| 619-tool taxonomy | PR #73 draft scope; not proof that 619 tools are implemented |
+| 500 specialist roles | Staged logical-role target; not 500 active agents |
+| Paper trading | Repository paper-only code; external broker reconciliation and paper-forward validation not established |
+| Live NSE/BSE/MCX feed | Entitlement and connectivity not verified |
+
+## Next engineering actions
+
+1. Reconcile PR #82 with the branch that introduces src/akhand_arth/execution_state_snapshot.py; do not add a dummy module or weaken tests to hide collection failure.
+2. Correct the two PR #78 failures at source and rerun exact-head CI.
+3. Correct PR #81/PR #80 Ruff import ordering, then verify a new exact-head run.
+4. Refresh this ledger after exact-head results change.
+5. Preserve human approval, independent risk veto, kill switch and audit invariants.
 
 ## Safety invariants
 
-- ₹20,00,000 is simulated paper capital only.
-- Planned risk ceiling: 0.5% per trade including estimated costs.
-- Gaps, slippage, outages and rejected exits can exceed planned loss; no guaranteed maximum realized loss.
-- Missing, stale or unauthorized data must fail closed.
-- Every paper-trade proposal requires explicit human YES/NO.
-- No live order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+- ₹20,00,000 simulated paper capital only.
+- Planned per-trade risk ceiling 0.5%, including estimated costs; not a realized-loss guarantee.
+- Missing, stale or unauthorized data fails closed.
+- Every paper proposal requires explicit human YES/NO.
+- No live broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+- No PR has been merged as part of this run.
