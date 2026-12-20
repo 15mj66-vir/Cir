@@ -95,9 +95,10 @@ def test_bounded_queue_evicts_only_terminal_records(tmp_path):
 
 def test_task_expiry_is_applied_when_reading_status(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "tasks.sqlite")
-    task = envelope(expires_at=datetime.now(UTC) + timedelta(milliseconds=1))
+    now = datetime.now(UTC)
+    task = envelope(created_at=now, expires_at=now + timedelta(milliseconds=150))
     queue.enqueue(task)
-    time.sleep(0.02)
+    time.sleep(0.2)
     assert queue.get(task.task_id).status is TaskStatus.EXPIRED
 
 
