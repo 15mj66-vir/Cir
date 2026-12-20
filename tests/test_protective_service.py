@@ -146,3 +146,25 @@ def test_restart_recovery_validates_feed_before_processing_positions(tmp_path):
     assert second.outcome == 'OK'
     assert marks_called == [True]
     assert order.open_quantity == 2
+
+
+def test_failed_recovery_consistency_gate_blocks_mark_provider(tmp_path):
+    from akhand_arth.recovery_consistency import RecoveryConsistencyReport
+    service, breaker, order = build_service(tmp_path)
+    checkpoint = SQLiteProtectiveCheckpoint(tmp_path / "checkpoint.sqlite3")
+    checkpoint.record(checked_at=NOW, outcome="OK")
+    checkpoint.record(checked_at=NOW + timedelta(seconds=1), outcome="OK")
+    service.clock = lambda: NOW + timedelta(seconds=1)
+    service.checkpoint = checkpoint
+    service.recovery_check = lambda: RecoveryConsistencyReport(
+        ready=False, order_count=1, open_position_count=1,
+        audit_event_count=0, issues=("snapshot/event mismatch",),
+    )
+    called = []
+    service.mark_provider = lambda: called.append(True) or []
+    result = service.run_cycle()
+    assert result.outcome == "BLOCKED"
+    assert "snapshot/event mismatch" in result.reason
+    assert called == []
+    assert breaker.snapshot.state is BreakerState.OPEN
+    assert order.open_quantity == 2
