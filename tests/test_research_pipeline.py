@@ -319,6 +319,89 @@ def test_risk_guardian_vetoes_over_ceiling_and_pipeline_never_authorizes_executi
     assert any("costs consume" in reason for reason in risk.payload["reasons"])
     assert queue.counts()["succeeded"] == 3
 
+
+def test_pipeline_rechecks_market_freshness_at_risk_stage(tmp_path):
+    now = [datetime.now(UTC)]
+    queue = SQLiteTaskQueue(tmp_path / "delayed-risk.sqlite")
+    artifacts = ResearchArtifactStore(tmp_path / "delayed-risk-artifacts.sqlite")
+    pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=lambda: now[0])
+    pipeline.enqueue_market_task(
+        task_id="market-task-delayed-risk",
+        correlation_id="corr-delayed-risk",
+        market_input=market_input(now[0]),
+        source_refs=["feed:test:nifty:sequence-001"],
+        risk_request=risk_request(),
+    )
+    pipeline.dispatcher().run_department("market-intelligence", max_tasks=1)
+    pipeline.dispatcher().run_department("quant-research", max_tasks=1)
+    now[0] += timedelta(minutes=60)
+    result = pipeline.dispatcher().run_department("risk-guardian", max_tasks=1)
+    assert [item.state for item in result] == ["succeeded"]
+    risk = artifacts.list_correlation("corr-delayed-risk")[-1]
+    assert risk.payload["decision"] == "veto"
+    assert any("stale at Risk Guardian" in reason for reason in risk.payload["reasons"])
+
+
+def test_pipeline_accepts_97_external_sources_with_two_internal_artifacts(tmp_path):
+    now = datetime.now(UTC)
+    queue = SQLiteTaskQueue(tmp_path / "many-sources.sqlite")
+    artifacts = ResearchArtifactStore(tmp_path / "many-sources-artifacts.sqlite")
+    pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=lambda: now)
+    refs = [f"feed:source:{index:03d}" for index in range(97)]
+    refs[0] = "feed:test:nifty:sequence-001"
+    pipeline.enqueue_market_task(
+        task_id="market-task-97-sources",
+        correlation_id="corr-97-sources",
+        market_input=market_input(now),
+        source_refs=refs,
+        risk_request=risk_request(),
+    )
+    results = pipeline.dispatcher().run_cycle(max_tasks_per_department=5)
+    assert all(results[department][0].state == "succeeded" for department in (
+        "market-intelligence", "quant-research", "risk-guardian"
+    ))
+    stored = artifacts.list_correlation("corr-97-sources")
+    assert len(stored) == 3
+    assert all(len(item.source_refs) <= 100 for item in stored)
+
+
+def test_pipeline_retry_is_idempotent_if_handoff_committed_before_timeout(tmp_path):
+    now = datetime.now(UTC)
+    durable_queue = SQLiteTaskQueue(tmp_path / "commit-then-timeout.sqlite")
+    artifacts = ResearchArtifactStore(tmp_path / "commit-then-timeout-artifacts.sqlite")
+
+    class CommitThenTimeoutOnce:
+        def __init__(self, delegate):
+            self.delegate = delegate
+            self.failed = False
+
+        def __getattr__(self, name):
+            return getattr(self.delegate, name)
+
+        def enqueue(self, envelope):
+            result = self.delegate.enqueue(envelope)
+            if envelope.department_id == "quant-research" and not self.failed:
+                self.failed = True
+                raise RuntimeError("simulated lost enqueue acknowledgement")
+            return result
+
+    pipeline = ResearchDepartmentPipeline(
+        CommitThenTimeoutOnce(durable_queue), artifacts, clock=lambda: now
+    )
+    pipeline.enqueue_market_task(
+        task_id="market-task-commit-timeout",
+        correlation_id="corr-commit-timeout",
+        market_input=market_input(now),
+        source_refs=["feed:test:nifty:sequence-001"],
+        risk_request=risk_request(),
+    )
+    first = pipeline.dispatcher().run_department("market-intelligence", max_tasks=1)
+    assert [item.state for item in first] == ["rejected"]
+    second = pipeline.dispatcher().run_department("market-intelligence", max_tasks=1)
+    assert [item.state for item in second] == ["succeeded"]
+    assert durable_queue.counts_by_department()["quant-research"]["queued"] == 1
+
+
 def test_concurrent_duplicate_artifact_writes_are_idempotent(tmp_path):
     store_path = tmp_path / "concurrent-artifacts.sqlite"
     stores = [ResearchArtifactStore(store_path) for _ in range(8)]
