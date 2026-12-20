@@ -1,3 +1,4 @@
+import sqlite3
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -346,7 +347,7 @@ def test_enqueue_rolls_back_task_when_audit_insert_fails(tmp_path):
             """
         )
 
-    with pytest.raises(Exception, match="simulated audit storage failure"):
+    with pytest.raises(sqlite3.IntegrityError, match="simulated audit storage failure"):
         queue.enqueue(task)
     assert queue.get(task.task_id) is None
     assert queue.audit_events(task_id=task.task_id) == []
