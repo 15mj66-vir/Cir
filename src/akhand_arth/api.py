@@ -33,12 +33,15 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
+from .department_api import create_department_router
+from .department_auth import DepartmentAuthorizer
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .paper import GateError, PaperBroker, PortfolioLimits
 from .risk import evaluate_risk
 from .store import SqliteStore
+from .sqlite_task_queue import SQLiteTaskQueue
 
 Positive = Annotated[float, Field(gt=0)]
 
@@ -110,6 +113,8 @@ def create_app(
     data_dir: str | Path,
     instruments: InstrumentMaster | None = None,
     clock: Callable[[], datetime] = utc_now,
+    department_authorizer: DepartmentAuthorizer | None = None,
+    department_queue: SQLiteTaskQueue | None = None,
 ) -> FastAPI:
     if len(token) < 32:
         raise ValueError("the API token must have at least 32 characters")
@@ -141,6 +146,15 @@ def create_app(
 
     app = FastAPI(title="Akhand Arth engine", docs_url=None, redoc_url=None, openapi_url=None)
     secure = [Depends(authorised)]
+    if department_authorizer is not None:
+        app.include_router(
+            create_department_router(
+                department_queue or SQLiteTaskQueue(folder / "department_tasks.sqlite"),
+                department_authorizer,
+            )
+        )
+    elif department_queue is not None:
+        raise ValueError("department_queue requires department_authorizer")
 
     @app.exception_handler(GateError)
     def denied(_: Request, exc: GateError) -> JSONResponse:
