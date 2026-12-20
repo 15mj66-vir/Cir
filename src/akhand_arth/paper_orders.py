@@ -1,9 +1,13 @@
-"""Paper-only order lifecycle and deterministic stop/target simulation."""
+"""Paper-only order lifecycle with optional durable SQLite event ledger."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import json
+import sqlite3
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from enum import StrEnum
+from pathlib import Path
+from threading import RLock
 from uuid import uuid4
 
 
@@ -53,15 +57,113 @@ class PaperOrder:
         return self.filled_quantity - self.exited_quantity
 
 
-class PaperOrderLifecycle:
-    """In-memory paper order state machine. No broker or exchange calls."""
+class SQLitePaperOrderLedger:
+    """Single-node durable order/event store. SQLite is not a distributed broker."""
 
-    def __init__(self) -> None:
+    def __init__(self, database_path: str | Path) -> None:
+        self.database_path = str(database_path)
+        if self.database_path == ":memory:":
+            raise OrderLifecycleError("use a file-backed SQLite database for durable order state")
+        Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as connection:
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS paper_orders (
+                    order_id TEXT PRIMARY KEY,
+                    proposal_id TEXT NOT NULL UNIQUE,
+                    snapshot_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS paper_order_events (
+                    event_id TEXT PRIMARY KEY,
+                    order_id TEXT NOT NULL,
+                    event_json TEXT NOT NULL,
+                    FOREIGN KEY(order_id) REFERENCES paper_orders(order_id)
+                )
+            """)
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database_path, timeout=15)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys=ON")
+        return connection
+
+    @staticmethod
+    def _order_payload(order: PaperOrder) -> dict:
+        return {
+            "order_id": order.order_id, "proposal_id": order.proposal_id,
+            "instrument": order.instrument, "side": order.side,
+            "quantity": order.quantity, "stop_price": order.stop_price,
+            "target_price": order.target_price, "status": order.status.value,
+            "filled_quantity": order.filled_quantity,
+            "exited_quantity": order.exited_quantity,
+            "average_entry_price": order.average_entry_price,
+            "average_exit_price": order.average_exit_price,
+        }
+
+    @staticmethod
+    def _event_payload(event: PaperOrderEvent) -> dict:
+        payload = asdict(event)
+        payload["timestamp"] = event.timestamp.isoformat()
+        return payload
+
+    def persist(self, order: PaperOrder, event: PaperOrderEvent) -> None:
+        snapshot = self._order_payload(order)
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute("""
+                    INSERT INTO paper_orders(order_id, proposal_id, snapshot_json, updated_at)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(order_id) DO UPDATE SET
+                        snapshot_json=excluded.snapshot_json,
+                        updated_at=excluded.updated_at
+                """, (order.order_id, order.proposal_id, json.dumps(snapshot, sort_keys=True),
+                      event.timestamp.isoformat()))
+                connection.execute(
+                    "INSERT INTO paper_order_events(event_id, order_id, event_json) VALUES (?, ?, ?)",
+                    (event.event_id, order.order_id,
+                     json.dumps(self._event_payload(event), sort_keys=True)),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise OrderLifecycleError("duplicate proposal or event in durable paper ledger") from exc
+
+    def load_orders(self) -> list[PaperOrder]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT order_id, snapshot_json FROM paper_orders ORDER BY updated_at, order_id"
+            ).fetchall()
+            event_rows = connection.execute(
+                "SELECT event_json FROM paper_order_events ORDER BY rowid"
+            ).fetchall()
+        events_by_order: dict[str, list[PaperOrderEvent]] = {}
+        for row in event_rows:
+            payload = json.loads(row["event_json"])
+            payload["timestamp"] = datetime.fromisoformat(payload["timestamp"])
+            event = PaperOrderEvent(**payload)
+            events_by_order.setdefault(event.order_id, []).append(event)
+        orders = []
+        for row in rows:
+            payload = json.loads(row["snapshot_json"])
+            payload["status"] = PaperOrderStatus(payload["status"])
+            orders.append(PaperOrder(**payload, events=events_by_order.get(row["order_id"], [])))
+        return orders
+
+
+class PaperOrderLifecycle:
+    """Deterministic paper-only state machine; no broker or exchange calls."""
+
+    def __init__(self, ledger: SQLitePaperOrderLedger | None = None) -> None:
+        self.ledger = ledger
         self.orders: dict[str, PaperOrder] = {}
+        self._lock = RLock()
+        if ledger is not None:
+            self.orders = {order.order_id: order for order in ledger.load_orders()}
 
     @staticmethod
     def _timestamp(value: datetime) -> None:
-        if value.tzinfo is None:
+        if value.tzinfo is None or value.utcoffset() is None:
             raise OrderLifecycleError("timezone-aware timestamp required")
 
     def _event(
@@ -73,6 +175,8 @@ class PaperOrderLifecycle:
             event_type=event_type, timestamp=at, quantity=quantity,
             price=price, reason=reason,
         )
+        if self.ledger is not None:
+            self.ledger.persist(order, event)
         order.events.append(event)
         return event
 
@@ -81,93 +185,92 @@ class PaperOrderLifecycle:
         quantity: int, stop_price: float, target_price: float | None,
         at: datetime,
     ) -> PaperOrder:
-        self._timestamp(at)
-        if not proposal_id or not instrument:
-            raise OrderLifecycleError("proposal_id and instrument are required")
-        if side not in {"buy", "sell"}:
-            raise OrderLifecycleError("side must be buy or sell")
-        if quantity <= 0 or stop_price <= 0:
-            raise OrderLifecycleError("quantity and stop_price must be positive")
-        if target_price is not None and target_price <= 0:
-            raise OrderLifecycleError("target_price must be positive")
-        if target_price is not None:
-            invalid_target = target_price <= stop_price if side == "buy" else target_price >= stop_price
-            if invalid_target:
-                raise OrderLifecycleError("target must be beyond stop in profit direction")
-        order = PaperOrder(
-            order_id=str(uuid4()), proposal_id=proposal_id, instrument=instrument,
-            side=side, quantity=quantity, stop_price=stop_price,
-            target_price=target_price,
-        )
-        self.orders[order.order_id] = order
-        self._event(order, "placed", at, quantity, reason="paper simulation only")
-        return order
+        with self._lock:
+            self._timestamp(at)
+            if not proposal_id or not instrument:
+                raise OrderLifecycleError("proposal_id and instrument are required")
+            if any(o.proposal_id == proposal_id for o in self.orders.values()):
+                raise OrderLifecycleError("proposal_id has already been used for a paper order")
+            if side not in {"buy", "sell"}:
+                raise OrderLifecycleError("side must be buy or sell")
+            if quantity <= 0 or stop_price <= 0:
+                raise OrderLifecycleError("quantity and stop_price must be positive")
+            if target_price is not None and target_price <= 0:
+                raise OrderLifecycleError("target_price must be positive")
+            if target_price is not None:
+                invalid_target = target_price <= stop_price if side == "buy" else target_price >= stop_price
+                if invalid_target:
+                    raise OrderLifecycleError("target must be beyond stop in profit direction")
+            order = PaperOrder(
+                order_id=str(uuid4()), proposal_id=proposal_id, instrument=instrument,
+                side=side, quantity=quantity, stop_price=stop_price,
+                target_price=target_price,
+            )
+            self._event(order, "placed", at, quantity, reason="paper simulation only")
+            self.orders[order.order_id] = order
+            return order
 
-    def fill(
-        self, order_id: str, *, quantity: int, price: float, at: datetime,
-    ) -> PaperOrder:
-        self._timestamp(at)
-        order = self._get(order_id)
-        if order.status not in {PaperOrderStatus.PENDING, PaperOrderStatus.PARTIALLY_FILLED}:
-            raise OrderLifecycleError("order cannot be filled in its current state")
-        if quantity <= 0 or order.filled_quantity + quantity > order.quantity:
-            raise OrderLifecycleError("fill quantity exceeds remaining order quantity")
-        if price <= 0:
-            raise OrderLifecycleError("fill price must be positive")
-        old_value = (order.average_entry_price or 0.0) * order.filled_quantity
-        order.filled_quantity += quantity
-        order.average_entry_price = (old_value + price * quantity) / order.filled_quantity
-        order.status = (
-            PaperOrderStatus.FILLED
-            if order.filled_quantity == order.quantity
-            else PaperOrderStatus.PARTIALLY_FILLED
-        )
-        self._event(order, "fill", at, quantity, price)
-        return order
+    def fill(self, order_id: str, *, quantity: int, price: float, at: datetime) -> PaperOrder:
+        with self._lock:
+            self._timestamp(at)
+            order = self._get(order_id)
+            if order.status not in {PaperOrderStatus.PENDING, PaperOrderStatus.PARTIALLY_FILLED}:
+                raise OrderLifecycleError("order cannot be filled in its current state")
+            if quantity <= 0 or order.filled_quantity + quantity > order.quantity:
+                raise OrderLifecycleError("fill quantity exceeds remaining order quantity")
+            if price <= 0:
+                raise OrderLifecycleError("fill price must be positive")
+            old_value = (order.average_entry_price or 0.0) * order.filled_quantity
+            order.filled_quantity += quantity
+            order.average_entry_price = (old_value + price * quantity) / order.filled_quantity
+            order.status = PaperOrderStatus.FILLED if order.filled_quantity == order.quantity else PaperOrderStatus.PARTIALLY_FILLED
+            self._event(order, "fill", at, quantity, price)
+            return order
 
     def cancel(self, order_id: str, *, at: datetime, reason: str = "operator_cancel") -> PaperOrder:
-        self._timestamp(at)
-        order = self._get(order_id)
-        if order.status not in {PaperOrderStatus.PENDING, PaperOrderStatus.PARTIALLY_FILLED}:
-            raise OrderLifecycleError("only pending or partially filled orders can be cancelled")
-        order.status = PaperOrderStatus.CANCELLED
-        self._event(order, "cancelled", at, order.quantity - order.filled_quantity, reason=reason)
-        return order
+        with self._lock:
+            self._timestamp(at)
+            order = self._get(order_id)
+            if order.status not in {PaperOrderStatus.PENDING, PaperOrderStatus.PARTIALLY_FILLED}:
+                raise OrderLifecycleError("only pending or partially filled orders can be cancelled")
+            order.status = PaperOrderStatus.CANCELLED
+            self._event(order, "cancelled", at, order.quantity - order.filled_quantity, reason=reason)
+            return order
 
     def reject(self, order_id: str, *, at: datetime, reason: str) -> PaperOrder:
-        self._timestamp(at)
-        order = self._get(order_id)
-        if order.status is not PaperOrderStatus.PENDING:
-            raise OrderLifecycleError("only pending orders can be rejected")
-        if not reason:
-            raise OrderLifecycleError("rejection reason is required")
-        order.status = PaperOrderStatus.REJECTED
-        self._event(order, "rejected", at, order.quantity, reason=reason)
-        return order
+        with self._lock:
+            self._timestamp(at)
+            order = self._get(order_id)
+            if order.status is not PaperOrderStatus.PENDING:
+                raise OrderLifecycleError("only pending orders can be rejected")
+            if not reason:
+                raise OrderLifecycleError("rejection reason is required")
+            order.status = PaperOrderStatus.REJECTED
+            self._event(order, "rejected", at, order.quantity, reason=reason)
+            return order
 
     def mark_price(self, order_id: str, *, price: float, at: datetime) -> PaperOrder:
-        self._timestamp(at)
-        order = self._get(order_id)
-        if price <= 0:
-            raise OrderLifecycleError("mark price must be positive")
-        if order.open_quantity <= 0 or order.status not in {
-            PaperOrderStatus.FILLED, PaperOrderStatus.PARTIALLY_FILLED
-        }:
+        with self._lock:
+            self._timestamp(at)
+            order = self._get(order_id)
+            if price <= 0:
+                raise OrderLifecycleError("mark price must be positive")
+            if order.open_quantity <= 0 or order.status not in {
+                PaperOrderStatus.FILLED, PaperOrderStatus.PARTIALLY_FILLED
+            }:
+                return order
+            stop_hit = price <= order.stop_price if order.side == "buy" else price >= order.stop_price
+            target_hit = order.target_price is not None and (
+                price >= order.target_price if order.side == "buy" else price <= order.target_price
+            )
+            if not stop_hit and not target_hit:
+                return order
+            quantity = order.open_quantity
+            order.exited_quantity += quantity
+            order.average_exit_price = price
+            order.status = PaperOrderStatus.STOPPED if stop_hit else PaperOrderStatus.TARGET_HIT
+            self._event(order, "stop_triggered" if stop_hit else "target_triggered", at, quantity, price)
             return order
-        stop_hit = price <= order.stop_price if order.side == "buy" else price >= order.stop_price
-        target_hit = (
-            order.target_price is not None
-            and (price >= order.target_price if order.side == "buy" else price <= order.target_price)
-        )
-        if not stop_hit and not target_hit:
-            return order
-        quantity = order.open_quantity
-        order.exited_quantity += quantity
-        order.average_exit_price = price
-        order.status = PaperOrderStatus.STOPPED if stop_hit else PaperOrderStatus.TARGET_HIT
-        event_type = "stop_triggered" if stop_hit else "target_triggered"
-        self._event(order, event_type, at, quantity, price)
-        return order
 
     def _get(self, order_id: str) -> PaperOrder:
         try:
