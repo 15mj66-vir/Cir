@@ -1,3 +1,4 @@
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -25,9 +26,10 @@ def envelope(task_id="task-1", **changes):
 def test_queue_persists_task_across_instances_and_process_style_reopen(tmp_path):
     path = tmp_path / "tasks.sqlite"
     first = SQLiteTaskQueue(path)
-    assert first.enqueue(envelope()) is True
+    task = envelope()
+    assert first.enqueue(task) is True
     second = SQLiteTaskQueue(path)
-    assert second.enqueue(envelope()) is False
+    assert second.enqueue(task) is False
     lease = second.claim("worker-1")
     assert lease is not None
     third = SQLiteTaskQueue(path)
@@ -95,7 +97,6 @@ def test_task_expiry_is_applied_when_reading_status(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "tasks.sqlite")
     task = envelope(expires_at=datetime.now(UTC) + timedelta(milliseconds=1))
     queue.enqueue(task)
-    import time
     time.sleep(0.02)
     assert queue.get(task.task_id).status is TaskStatus.EXPIRED
 
