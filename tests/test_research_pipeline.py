@@ -190,3 +190,35 @@ def test_pipeline_rejects_cross_correlation_artifact_reference(tmp_path):
     result = pipeline.dispatcher().run_department("quant-research")
     assert result[0].state == "rejected"
     assert queue.counts()["queued"] == 0
+
+
+
+def test_pipeline_requires_declared_source_reference(tmp_path):
+    now = datetime.now(UTC)
+    queue = SQLiteTaskQueue(tmp_path / "queue.sqlite")
+    artifacts = ResearchArtifactStore(tmp_path / "artifacts.sqlite")
+    pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=lambda: now)
+    with pytest.raises(ValueError, match="must be declared"):
+        pipeline.enqueue_market_task(
+            task_id="market-task-corr-7",
+            correlation_id="corr-7",
+            market_input=market_input(now),
+            source_refs=["feed:other"],
+            risk_request=risk_request(),
+        )
+    pipeline.enqueue_market_task(
+        task_id="market-task-corr-7",
+        correlation_id="corr-7",
+        market_input=market_input(now),
+        source_refs=["feed:test:nifty:sequence-001"],
+        risk_request=risk_request(),
+    )
+    pipeline.dispatcher().run_cycle(max_tasks_per_department=10)
+    with pytest.raises(ValueError, match="already has artifacts"):
+        pipeline.enqueue_market_task(
+            task_id="different-task-same-correlation",
+            correlation_id="corr-7",
+            market_input=market_input(now),
+            source_refs=["feed:test:nifty:sequence-001"],
+            risk_request=risk_request(),
+        )
