@@ -388,3 +388,34 @@ def test_artifact_store_does_not_reinitialize_corrupt_database(tmp_path):
         ResearchArtifactStore(database)
 
     assert database.read_bytes() == b"not a valid sqlite database"
+
+def test_artifact_store_rolls_back_failed_insert(tmp_path):
+    database = tmp_path / "artifact-rollback.sqlite"
+    store = ResearchArtifactStore(database)
+    now = datetime.now(UTC)
+    artifact = ResearchArtifact(
+        artifact_id="rollback-artifact",
+        correlation_id="rollback-correlation",
+        department_id="market-intelligence",
+        created_at=now,
+        payload={"stance": "neutral"},
+    )
+    with store._connect() as db:
+        db.execute(
+            """
+            CREATE TRIGGER reject_artifact_insert
+            BEFORE INSERT ON research_artifacts
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated storage failure');
+            END
+            """
+        )
+
+    with pytest.raises(Exception, match="simulated storage failure"):
+        store.put(artifact)
+    assert store.get("rollback-artifact") is None
+
+    with store._connect() as db:
+        db.execute("DROP TRIGGER reject_artifact_insert")
+    assert store.put(artifact) is True
+    assert store.get("rollback-artifact") == artifact
