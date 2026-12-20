@@ -4,12 +4,12 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable
 
-from akhand_arth.broker_order_lifecycle import NormalizedOrder, OrderStatus
+from akhand_arth.broker_order_lifecycle import NormalizedOrder
 
 
 @dataclass(frozen=True)
