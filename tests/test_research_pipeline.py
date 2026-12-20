@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -77,9 +78,16 @@ def test_artifact_store_lists_by_correlation_and_checks_integrity(tmp_path):
     store.put(artifact)
     assert store.list_correlation("corr-2") == [artifact]
     with store._connect() as db:
+        body = json.loads(
+            db.execute(
+                "SELECT body_json FROM research_artifacts WHERE artifact_id = ?",
+                ("quant-1",),
+            ).fetchone()["body_json"]
+        )
+        body["payload"]["scenario"] = "tampered"
         db.execute(
             "UPDATE research_artifacts SET body_json = ? WHERE artifact_id = ?",
-            ('{"payload":{"scenario":"tampered"}}', "quant-1"),
+            (json.dumps(body), "quant-1"),
         )
     with pytest.raises(ValueError, match="integrity check"):
         store.get("quant-1")
