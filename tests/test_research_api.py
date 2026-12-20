@@ -422,3 +422,60 @@ def test_department_routing_requires_owner_auth(tmp_path, costs, clock):
     )
 
     assert response.status_code == 401
+
+
+
+def test_research_worker_audit_endpoint_is_authenticated_and_redacted(
+    tmp_path, costs, clock
+):
+    client = make_client(tmp_path, costs, clock)
+    payload = {
+        "task_id": "audit-api-task",
+        "correlation_id": "audit-api-correlation",
+        "market_input": {
+            "instrument": "NIFTY",
+            "bars": [
+                {
+                    "timestamp": clock().isoformat(),
+                    "open": 100,
+                    "high": 102,
+                    "low": 99,
+                    "close": 101,
+                    "volume": 1000,
+                }
+            ],
+        },
+        "source_refs": ["feed:nse:sample"],
+    }
+    response = client.post("/v1/research/runs", headers=AUTH, json=payload)
+    assert response.status_code == 202, response.text
+
+    audit = client.get(
+        "/v1/research/workers/audit?task_id=audit-api-task",
+        headers=AUTH,
+    )
+    assert audit.status_code == 200, audit.text
+    body = audit.json()
+    assert body["count"] == 1
+    assert body["events"][0]["event_type"] == "task_enqueued"
+    assert body["payloads_exposed"] is False
+    assert body["lease_tokens_exposed"] is False
+    assert body["paper_only"] is True
+    assert "payload" not in str(body)
+    assert "lease_token" not in str(body)
+
+    assert client.get("/v1/research/workers/audit").status_code == 401
+
+
+def test_research_worker_audit_endpoint_filters_and_bounds_results(
+    tmp_path, costs, clock
+):
+    client = make_client(tmp_path, costs, clock)
+    assert client.get(
+        "/v1/research/workers/audit?limit=1001",
+        headers=AUTH,
+    ).status_code == 422
+    assert client.get(
+        "/v1/research/workers/audit?department_id=unknown",
+        headers=AUTH,
+    ).json()["count"] == 0
