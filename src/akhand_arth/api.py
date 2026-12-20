@@ -415,6 +415,35 @@ def create_app(
             "execution_authorized": False,
         }
 
+    @app.get("/v1/research/workers/health", dependencies=secure)
+    def research_worker_health() -> dict[str, Any]:
+        """Report configured synchronous handlers and persisted queue counts."""
+        handlers = research_pipeline.handlers()
+        task_counts = research_pipeline._queue.counts_by_department()
+        departments = []
+        for department_id in handlers:
+            counts = task_counts.get(
+                department_id,
+                {"queued": 0, "leased": 0, "succeeded": 0, "failed": 0, "expired": 0},
+            )
+            departments.append(
+                {
+                    "department_id": department_id,
+                    "handler_registered": True,
+                    "process_supervisor_configured": False,
+                    "runtime_state": "registered_not_running",
+                    "task_counts": counts,
+                }
+            )
+        return {
+            "departments": departments,
+            "configured_handler_count": len(handlers),
+            "catalogue_only_departments_are_excluded": True,
+            "payloads_exposed": False,
+            "paper_only": True,
+            "execution_authorized": False,
+        }
+
     @app.get("/v1/research/runs/{correlation_id}", dependencies=secure)
     def read_research(correlation_id: str) -> dict[str, Any]:
         artifacts = research_artifacts.list_correlation(correlation_id)
