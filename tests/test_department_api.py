@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -102,7 +103,7 @@ def test_department_api_reads_only_authorized_department(client):
     queue = client[1]
     queue.enqueue(envelope())
     assert http.get(
-        f"/v1/departments/quant-research/tasks/task-1", headers=auth()
+        "/v1/departments/quant-research/tasks/task-1", headers=auth()
     ).status_code == 403
     assert http.get(
         f"/v1/departments/{DEPARTMENT}/tasks/task-1", headers=auth()
