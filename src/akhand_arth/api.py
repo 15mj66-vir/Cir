@@ -174,7 +174,8 @@ def create_app(
     if department_authorizer is not None:
         app.include_router(
             create_department_router(
-                department_queue or SQLiteTaskQueue(folder / "department_tasks.sqlite", clock=clock),
+                department_queue
+                or SQLiteTaskQueue(folder / "department_tasks.sqlite", clock=clock),
                 department_authorizer,
             )
         )
