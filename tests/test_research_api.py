@@ -1,4 +1,4 @@
-from datetime import timedelta
+import datetime
 
 
 OWNER_TOKEN = "o" * 40
@@ -11,7 +11,7 @@ def research_payload(clock):
         close = 100 + index
         bars.append(
             {
-                "timestamp": (clock.now - timedelta(minutes=25 - index)).isoformat(),
+                "timestamp": (clock.now - datetime.timedelta(minutes=25 - index)).isoformat(),
                 "open": close - 0.5,
                 "high": close + 1,
                 "low": close - 1,
