@@ -1,3 +1,5 @@
+import pytest
+
 OWNER_TOKEN = "o" * 40
 AUTH = {"Authorization": f"Bearer {OWNER_TOKEN}"}
 
