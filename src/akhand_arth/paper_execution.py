@@ -61,12 +61,30 @@ class SQLitePaperLedger:
         with self._connect() as connection:
             connection.execute("UPDATE paper_state SET value='armed' WHERE key='kill_switch'")
 
-    def record_fill(self, fill: PaperFill) -> None:
+    def record_fill(
+        self,
+        fill: PaperFill,
+        *,
+        lease_owner_id: str | None = None,
+        fencing_token: int | None = None,
+        checked_at: datetime | None = None,
+    ) -> None:
         payload = asdict(fill)
         payload["assumed_at"] = fill.assumed_at.isoformat()
         try:
             with self._connect() as connection:
                 connection.execute("BEGIN IMMEDIATE")
+                if lease_owner_id is not None or fencing_token is not None:
+                    if lease_owner_id is None or fencing_token is None or checked_at is None:
+                        raise PaperExecutionError("complete execution fencing details are required")
+                    from .execution_lease import SQLiteExecutionLease
+
+                    SQLiteExecutionLease.validate_in_transaction(
+                        connection,
+                        owner_id=lease_owner_id,
+                        fencing_token=fencing_token,
+                        now=checked_at,
+                    )
                 state = connection.execute("SELECT value FROM paper_state WHERE key='kill_switch'").fetchone()["value"]
                 if state != KillSwitchState.ARMED.value:
                     raise PaperExecutionError("kill switch is tripped")
@@ -107,7 +125,16 @@ class PaperExecutionEngine:
         if self.ledger is not None:
             self.ledger.reset_kill_switch(operator_confirmed=True)
 
-    def submit(self, proposal: TradeProposal, approval: ApprovalRecord, now: datetime, risk_budget: RiskBudget) -> PaperFill:
+    def submit(
+        self,
+        proposal: TradeProposal,
+        approval: ApprovalRecord,
+        now: datetime,
+        risk_budget: RiskBudget,
+        *,
+        lease_owner_id: str | None = None,
+        fencing_token: int | None = None,
+    ) -> PaperFill:
         if now.tzinfo is None or proposal.expires_at.tzinfo is None:
             raise PaperExecutionError("timezone-aware timestamps are required")
         if self.kill_switch is KillSwitchState.TRIPPED:
@@ -141,7 +168,12 @@ class PaperExecutionEngine:
             assumed_price=proposal.entry_price, assumed_at=now,
         )
         if self.ledger is not None:
-            self.ledger.record_fill(fill)
+            self.ledger.record_fill(
+                fill,
+                lease_owner_id=lease_owner_id,
+                fencing_token=fencing_token,
+                checked_at=now,
+            )
         self.fills.append(fill)
         self.consumed_proposals.add(proposal.proposal_id)
         return fill
