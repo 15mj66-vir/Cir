@@ -93,7 +93,7 @@ def market_intelligence_handler(
     del task_id  # The durable queue task ID remains the idempotency key at the caller.
     request = _bars(payload)
     bars = request.bars
-    if any(left.timestamp >= right.timestamp for left, right in zip(bars, bars[1:])):
+    if any(left.timestamp >= right.timestamp for left, right in zip(bars, bars[1:], strict=False)):
         raise ValueError("bars must be strictly chronological")
     now = clock()
     if now.tzinfo is None or now.utcoffset() is None:
