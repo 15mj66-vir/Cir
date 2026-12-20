@@ -135,6 +135,10 @@ class PaperExecutionCoordinator:
                     )
                 if kill_state is not KillSwitchState.ARMED:
                     raise ExecutionCoordinatorDenied("kill switch is not armed")
+                if lease is not None:
+                    lease = self._execution_lease.renew(
+                        lease=lease, now=checked_at, ttl=self._lease_ttl
+                    )
                 return self.engine.submit(
                     proposal,
                     approval,
