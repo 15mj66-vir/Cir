@@ -11,7 +11,13 @@
   "benchmark_policy": {
     "paper_or_uat_only": true,
     "live_order_probes_allowed": false,
-    "required_percentiles": ["p50", "p90", "p95", "p99", "max"],
+    "required_percentiles": [
+      "p50",
+      "p90",
+      "p95",
+      "p99",
+      "max"
+    ],
     "required_measurement_classes": [
       "rest_read_only_rtt",
       "market_data_delivery_lag",
@@ -53,7 +59,7 @@
     {
       "provider_id": "kotak_neo",
       "display_name": "Kotak Neo Trade API",
-      "role": "candidate_for_uat_evaluation",
+      "role": "preferred_candidate_pending_uat_and_mcX_tariff_confirmation",
       "connection_status": "not_connected",
       "published_claims_are_benchmarks": false,
       "official_docs": "https://www.kotakneo.com/platform/kotak-neo-trade-api/",
@@ -79,5 +85,18 @@
     "security_and_secret_management_reviewed",
     "sebi_exchange_and_broker_compliance_reviewed",
     "operator_approval"
-  ]
+  ],
+  "recommendation": {
+    "primary_candidate": "kotak_neo",
+    "decision": "best_documented_zero_brokerage_api_candidate_for_equity_and_fno",
+    "plan_condition": "Trade Free Plan (TFP); API-specific FAQ states zero brokerage per order on API-routed trades for Trade Free plans",
+    "api_fee": "zero subscription/API fee",
+    "brokerage_scope_caveat": "Kotak confirms MCX commodity F&O is supported by Neo Trade API, but its commodity tariff page separately lists commodity charges; obtain written account-specific confirmation that the API zero-brokerage waiver applies to MCX before routing commodity orders.",
+    "non_brokerage_costs": "Exchange, SEBI, GST, stamp duty and other statutory charges still apply; DP and other account charges may apply.",
+    "limits": "10 orders/second; official page advertises 10,000 orders/day and <50ms average order execution (vendor claim, not independently benchmarked).",
+    "infrastructure_requirements": "Static IP whitelist; API session must be created from the same whitelisted IP; TOTP/session security.",
+    "live_status": "not_connected_not_tested_no_live_route",
+    "secondary_baseline": "dhanhq",
+    "decision_basis": "Official broker pages reviewed 2026-12-20; no independent equivalent-path latency benchmark completed."
+  }
 }
