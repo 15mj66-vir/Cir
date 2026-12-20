@@ -40,6 +40,13 @@ class SQLiteBrokerEventProcessor:
                     updated_at TEXT NOT NULL
                 )"""
             )
+            inbox_columns = {
+                row[1] for row in db.execute("PRAGMA table_info(broker_order_inbox)")
+            }
+            if "stream_id" not in inbox_columns:
+                db.execute("ALTER TABLE broker_order_inbox ADD COLUMN stream_id TEXT")
+            if "stream_sequence" not in inbox_columns:
+                db.execute("ALTER TABLE broker_order_inbox ADD COLUMN stream_sequence INTEGER")
 
     def register_order(self, order: NormalizedOrder, *, now: datetime) -> None:
         self._aware(now)
@@ -80,7 +87,7 @@ class SQLiteBrokerEventProcessor:
                 db.row_factory = sqlite3.Row
                 db.execute("BEGIN IMMEDIATE")
                 duplicate = db.execute(
-                    "SELECT client_order_id, payload_json FROM broker_order_inbox "
+                    "SELECT client_order_id, payload_json, stream_id, stream_sequence FROM broker_order_inbox "
                     "WHERE event_id=?",
                     (event_id,),
                 ).fetchone()
@@ -88,6 +95,8 @@ class SQLiteBrokerEventProcessor:
                     if (
                         duplicate["client_order_id"] != event.client_order_id
                         or duplicate["payload_json"] != payload
+                        or duplicate["stream_id"] != stream_id
+                        or duplicate["stream_sequence"] != sequence
                     ):
                         raise BrokerEventProcessingError(
                             "event ID was reused with different event content"
@@ -125,8 +134,10 @@ class SQLiteBrokerEventProcessor:
                 updated = apply_broker_order_event(current, event)
                 db.execute(
                     "INSERT INTO broker_order_inbox "
-                    "(event_id, client_order_id, payload_json, received_at) VALUES (?, ?, ?, ?)",
-                    (event_id, event.client_order_id, payload, received_at.isoformat()),
+                    "(event_id, client_order_id, payload_json, received_at, stream_id, stream_sequence) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (event_id, event.client_order_id, payload, received_at.isoformat(),
+                     stream_id, sequence),
                 )
                 db.execute(
                     "UPDATE broker_order_state SET state_json=?, updated_at=? "
