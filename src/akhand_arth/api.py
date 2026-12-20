@@ -42,6 +42,7 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
+from .department_workers import DepartmentWorkerSupervisor
 from .department_api import create_department_router
 from .department_auth import DepartmentAuthorizer
 from .instruments import InstrumentMaster
@@ -182,6 +183,7 @@ def create_app(
     department_authorizer: DepartmentAuthorizer | None = None,
     department_queue: SQLiteTaskQueue | None = None,
     research_queue: SQLiteTaskQueue | None = None,
+    research_supervisor: DepartmentWorkerSupervisor | None = None,
 ) -> FastAPI:
     if len(token) < 32:
         raise ValueError("the API token must have at least 32 characters")
@@ -198,6 +200,8 @@ def create_app(
         research_artifacts,
         clock=clock,
     )
+    if research_supervisor is not None and set(research_supervisor.snapshot()) != set(research_pipeline.handlers()):
+        raise ValueError("research_supervisor departments must match registered research handlers")
     broker = PaperBroker(
         settings.capital,
         settings.costs,
@@ -493,14 +497,30 @@ def create_app(
         handlers = research_pipeline.handlers()
         task_counts = research_pipeline.worker_health_snapshot()
         departments = []
+        supervisor_states = research_supervisor.snapshot() if research_supervisor else {}
         for department_id in handlers:
             counts = task_counts[department_id]
+            supervisor_state = supervisor_states.get(department_id)
             departments.append(
                 {
                     "department_id": department_id,
                     "handler_registered": True,
-                    "process_supervisor_configured": False,
-                    "runtime_state": "registered_not_running",
+                    "process_supervisor_configured": research_supervisor is not None,
+                    "runtime_state": (
+                        supervisor_state["state"]
+                        if supervisor_state is not None
+                        else "registered_not_running"
+                    ),
+                    "supervisor_processed": (
+                        supervisor_state["processed"]
+                        if supervisor_state is not None
+                        else 0
+                    ),
+                    "supervisor_error_type": (
+                        supervisor_state["error_type"]
+                        if supervisor_state is not None
+                        else None
+                    ),
                     "task_counts": counts,
                 }
             )
