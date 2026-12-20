@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .sqlite_task_queue import SQLiteTaskQueue
-from .task_queue import LeaseError, TaskLease
+from .task_queue import LeaseError
 
 TaskHandler = Callable[[str, Mapping[str, Any]], Mapping[str, Any] | None]
 
