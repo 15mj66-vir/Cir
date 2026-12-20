@@ -9,8 +9,8 @@ import hashlib
 import json
 import secrets
 import sqlite3
-from contextlib import closing
 from collections.abc import Callable
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
