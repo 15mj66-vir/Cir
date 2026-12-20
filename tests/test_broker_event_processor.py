@@ -204,3 +204,25 @@ def test_stream_duplicate_event_delivery_is_idempotent(tmp_path):
     assert duplicate.duplicate
     assert current.status is OrderStatus.SUBMITTING
     assert processor.get_stream_sequence("orders") == 11
+
+
+def test_duplicate_event_id_with_different_stream_sequence_is_rejected(tmp_path):
+    processor = setup_processor(tmp_path)
+    processor.initialize_stream_cursor("orders", sequence=20, observed_at=NOW)
+    event = broker_event(OrderStatus.SUBMITTING)
+    processor.apply_event(
+        event_id="evt-stream-binding",
+        event=event,
+        received_at=NOW + timedelta(seconds=1),
+        stream_id="orders",
+        sequence=21,
+    )
+    with pytest.raises(BrokerEventProcessingError, match="reused"):
+        processor.apply_event(
+            event_id="evt-stream-binding",
+            event=event,
+            received_at=NOW + timedelta(seconds=2),
+            stream_id="orders",
+            sequence=22,
+        )
+    assert processor.get_stream_sequence("orders") == 21
