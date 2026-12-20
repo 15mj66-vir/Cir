@@ -38,7 +38,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 - Main baseline has a successful Python CI run recorded in GitHub Actions; check the latest exact commit before relying on it.
 - PR #39 head `cc9f9258403bb0a66775b7eb6b91eef5e9f2073e` has a successful exact-head Python CI run #844 (run ID `50569823802`, event `pull_request`, completed 2026-12-20 02:21 UTC).
-- PR #40 head `0df7eb3c90c4891f7aa4c7748905fcf74b28760e` has a Python CI push run queued (run #848); exact-head completion and test results are pending.
+- PR #40 source/test commit `0df7eb3c90c4891f7aa4c7748905fcf74b28760e` passed Python CI run #848 (run ID `50574983217`): Python 3.11/3.13 Ruff + pytest/90% coverage and CrewAI adapter job all succeeded. The current PR head adds only a documentation correction; compare confirms no source/test changes after the tested commit.
 - A successful CI run applies only to its recorded commit and jobs; it does not validate other open or historical branches.
 
 ## Next sequence
