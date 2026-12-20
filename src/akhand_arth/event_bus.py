@@ -106,7 +106,7 @@ class InMemoryEventBus:
                     evictable = event_id
                     break
             if evictable is None:
-                raise RuntimeError("event retention capacity exhausted by in-flight deliveries")
+                raise RuntimeError("event retention capacity exhausted by unfinished deliveries")
             self._order.remove(evictable)
             self._seen.pop(evictable, None)
             self._delivered.pop(evictable, None)
