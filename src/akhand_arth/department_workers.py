@@ -124,7 +124,7 @@ class DepartmentDispatcher:
         if not handlers:
             raise ValueError("at least one department handler is required")
         if any(not key or len(key) > 80 for key in handlers):
-            raise ValueError("department_id handler keys must be valid IDs")
+            raise ValueError("department handler keys must use valid department_id values")
         self._workers = {
             department_id: DepartmentWorker(
                 queue,
