@@ -226,7 +226,9 @@ def test_paper_reconciliation_match_and_mismatch_fail_closed(client, clock):
 
 def test_paper_reconciliation_rejects_non_finite_units(client):
     response = client.post(
-        "/v1/paper/reconcile", json={"external_units": {"X": float("nan")}}
+        "/v1/paper/reconcile",
+        content='{"external_units":{"X":NaN}}',
+        headers={"Content-Type": "application/json"},
     )
     assert response.status_code == 422
 
