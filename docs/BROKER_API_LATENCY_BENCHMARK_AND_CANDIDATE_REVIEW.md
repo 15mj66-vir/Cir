@@ -144,3 +144,44 @@ the user's eligibility for TFP, account-specific tariff, MCX API brokerage,
 static-IP setup, and UAT order/status/cancel/reconnect behavior. Run the
 benchmark only in UAT or with read-only endpoints. Live routing remains
 disabled until explicit operator approval and compliance/security gates pass.
+
+## 8. Critical correction after extended segment-level verification
+
+The earlier recommendation must be narrowed. Kotak's official bulletin says
+**MCX API orders are not allowed from 1 April 2026**. Kotak's current Trade
+Free Plan page also states that commodity and currency brokerage is ₹10 per
+executed order. Therefore Kotak Neo is not a suitable API route for this
+project's MCX execution, regardless of its equity/F&O API brokerage offer.
+
+- Kotak MCX API restriction: https://www.kotakneo.com/bulletins/api-orders-disabled-mcx-1-april-2026/
+- Kotak current Trade Free Plan tariff: https://www.kotakneo.com/pricing/trade-free-plan/
+- Kotak API page and equity/F&O zero-brokerage terms:
+  https://www.kotakneo.com/platform/kotak-neo-trade-api/
+
+Segment-specific decision:
+- **Equity/F&O:** Kotak Neo is a preferred zero-brokerage API candidate, if
+  the user's account is on an eligible Trade Free Plan. Statutory charges
+  remain. The <50ms is a vendor claim, not measured.
+- **MCX:** Do not route via Kotak API. Keep DhanHQ as the current MCX API
+  baseline pending account tariff confirmation and UAT. Dhan's trading API
+  itself is free, but brokerage applies and data APIs are separately charged.
+  https://blog.dhan.co/support/platforms/dhanhq-api/what-are-the-available-api-subscription-plans-and-how-can-i-subscribe-to-them/
+  https://dhan.co/support/platforms/dhanhq-api/what-are-the-api-rate-limits-for-dhan/
+- **Nubra:** Promising UAT candidate; vendor advertises <5ms and UAT availability,
+  but no independent latency test or verified segment-wise zero-brokerage
+  schedule is established. Do not treat the latency claim or zero API fee as
+  zero brokerage.
+  https://nubra.io/products/api/
+  https://nubra.io/pricing
+  https://nubra.io/products/api/docs/faq/rate_limits/index.html
+
+No universal fastest broker is proven. Final ranking requires same-region,
+same-session UAT tests covering market-data delivery, order acknowledgement,
+status, fills, cancel/modify, reconnect, throttling, and error rates.
+
+## 9. Benchmark implementation hardening
+
+The read-only benchmark summarizer now counts HTTP 4xx responses (including
+429 rate-limit responses) as failed samples instead of successful latency
+observations. The regression test explicitly includes HTTP 429. This corrects
+a measurement-classification bug found during review.
