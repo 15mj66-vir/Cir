@@ -474,3 +474,42 @@ def test_lease_is_released_when_snapshot_provider_raises(tmp_path):
     )
     assert fill.simulated
     assert len(ledger.list_fills()) == 1
+
+
+def test_invalid_future_snapshot_does_not_poison_version_baseline(tmp_path):
+    from akhand_arth.execution_state_snapshot import ExecutionStateSnapshot
+
+    snapshots = iter([
+        ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=999,
+            recovery_ready=True,
+            recovery_version=999,
+            observed_at=NOW + timedelta(hours=1),
+        ),
+        ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=1,
+            recovery_ready=True,
+            recovery_version=1,
+            observed_at=NOW + timedelta(seconds=1),
+        ),
+    ])
+    ledger = SQLitePaperLedger(tmp_path / "snapshot-recovery.db")
+    service = PaperExecutionCoordinator(
+        engine=PaperExecutionEngine(ledger=ledger),
+        state_snapshot_provider=lambda: next(snapshots),
+    )
+    item = proposal("future-snapshot-recovery")
+    with pytest.raises(ExecutionCoordinatorDenied, match="snapshot is from the future"):
+        service.submit(
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW, risk_budget=RiskBudget(2_000_000),
+        )
+    fill = service.submit(
+        proposal=item, approval=approval(item), risk=risk(),
+        checked_at=NOW + timedelta(seconds=2),
+        risk_budget=RiskBudget(2_000_000),
+    )
+    assert fill.simulated
+    assert len(ledger.list_fills()) == 1
