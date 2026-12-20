@@ -90,6 +90,20 @@ class InMemoryEventBus:
                 raise ValueError(f"duplicate subscriber: {subscriber_id}")
             entries.append((subscriber_id, callback))
 
+    def _make_room_for_event(self) -> None:
+        """Evict the oldest completed event, never an active delivery."""
+        while len(self._order) >= self._max_events:
+            evictable = next(
+                (event_id for event_id in self._order if not self._inflight.get(event_id)),
+                None,
+            )
+            if evictable is None:
+                raise RuntimeError("event retention capacity exhausted by in-flight deliveries")
+            self._order.remove(evictable)
+            self._seen.pop(evictable, None)
+            self._delivered.pop(evictable, None)
+            self._inflight.pop(evictable, None)
+
     def publish(self, event: EventEnvelope) -> DispatchResult:
         now = self._clock()
         if event.expires_at <= now:
@@ -100,15 +114,11 @@ class InMemoryEventBus:
             if duplicate and previous != event.fingerprint:
                 raise ValueError("event ID reused with different content")
             if not duplicate:
+                self._make_room_for_event()
                 self._seen[event.event_id] = event.fingerprint
                 self._delivered[event.event_id] = set()
                 self._inflight[event.event_id] = set()
                 self._order.append(event.event_id)
-                while len(self._order) > self._max_events:
-                    expired_id = self._order.popleft()
-                    self._seen.pop(expired_id, None)
-                    self._delivered.pop(expired_id, None)
-                    self._inflight.pop(expired_id, None)
 
             completed = self._delivered[event.event_id]
             in_flight = self._inflight[event.event_id]
