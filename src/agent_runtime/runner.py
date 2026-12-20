@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from src.agent_runtime.workflow import WorkflowPlan, validate_workflow_plan
+from agent_runtime.workflow import WorkflowPlan, validate_workflow_plan
 
 
 @dataclass

@@ -9,8 +9,8 @@ integrations have passed their own delivery gates.
 from dataclasses import dataclass
 from typing import Literal
 
-from src.agent_runtime.contracts import AgentTask, validate_task
-from src.agent_runtime.registry import NOT_DEPLOYED_STATUSES, build_dispatch_plan
+from agent_runtime.contracts import AgentTask, validate_task
+from agent_runtime.registry import NOT_DEPLOYED_STATUSES, build_dispatch_plan
 
 WORKFLOW_NODES = (
     "validate_task",

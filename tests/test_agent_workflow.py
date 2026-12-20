@@ -1,9 +1,9 @@
 import unittest
 from pathlib import Path
 
-from src.agent_runtime.contracts import AgentTask
-from src.agent_runtime.registry import load_registry
-from src.agent_runtime.workflow import (
+from agent_runtime.contracts import AgentTask
+from agent_runtime.registry import load_registry
+from agent_runtime.workflow import (
     WORKFLOW_NODES,
     WorkflowPlan,
     build_workflow_plan,

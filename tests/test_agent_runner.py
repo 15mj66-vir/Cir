@@ -1,7 +1,7 @@
 import unittest
 
-from src.agent_runtime.runner import WorkflowHandlers, run_workflow
-from src.agent_runtime.workflow import WorkflowPlan
+from agent_runtime.runner import WorkflowHandlers, run_workflow
+from agent_runtime.workflow import WorkflowPlan
 
 TASK_ID = "12345678-1234-5678-1234-567812345678"
 

@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from src.agent_runtime.registry import build_dispatch_plan, load_registry, select_agents
+from agent_runtime.registry import build_dispatch_plan, load_registry, select_agents
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -1,6 +1,6 @@
 import unittest
 
-from src.agent_runtime.contracts import AgentResult, AgentTask, validate_result, validate_task
+from agent_runtime.contracts import AgentResult, AgentTask, validate_result, validate_task
 
 TASK_ID = "12345678-1234-5678-1234-567812345678"
 
