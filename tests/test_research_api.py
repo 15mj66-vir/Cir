@@ -110,6 +110,8 @@ def test_research_api_runs_three_departments_and_persists_evidence(tmp_path, cos
     assert body["artifacts"][2]["payload"]["requires_human_yes_no"] is True
     assert body["artifacts"][2]["payload"]["paper_only"] is True
     assert client.get("/v1/paper/state", headers=AUTH).json()["orders"] == []
+    assert (tmp_path / "research_tasks.sqlite").exists()
+    assert not (tmp_path / "department_tasks.sqlite").exists()
 
 
 def test_research_api_rejects_undeclared_market_source(tmp_path, costs):
