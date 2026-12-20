@@ -313,5 +313,5 @@ def test_risk_guardian_vetoes_over_ceiling_and_pipeline_never_authorizes_executi
     assert risk.payload["requires_human_yes_no"] is True
     assert risk.payload["paper_only"] is True
     assert risk.payload["planned_risk_allowed"] is False
-    assert any("0.5%" in reason for reason in risk.payload["reasons"])
+    assert any("costs consume" in reason for reason in risk.payload["reasons"])
     assert queue.counts()["succeeded"] == 3
