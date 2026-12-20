@@ -99,3 +99,15 @@ The raw main workflow was fetched directly and confirms that `main` remains in t
 - Main-branch test file is present and imports three modules absent from the inspected main source tree: `execution_state_snapshot`, `market_data_circuit_breaker`, and `protective_checkpoint`. The three durability tests assert monotonic breaker/checkpoint versions, cross-instance visibility of a breaker trip, and recovery becoming unready after a DEGRADED checkpoint. Do not invent source APIs or weaken these tests.
 - Related open PR search did not identify an existing open PR specifically implementing these three missing modules. PR #70's description covers research artifact/queue persistence and worker recovery, not these safety-store APIs. The precise blocker remains: source contracts and ownership for the three SQLite safety modules are not present in the inspected main/test/dependency evidence.
 - No runtime code was changed in this run. No tests were run locally; GitHub Actions evidence above is the available test evidence. No PR was merged, no live orders or credentials were used.
+
+## Automation checkpoint — 2026-12-21 04:42 IST
+
+- Re-inspected the live repository through the connected GitHub integration. Main is still at `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc` for the PR #83 base.
+- Re-fetched the main workflow: push includes `chatgpt/**`, but pull_request base filter remains `[main, "claude/**"]`. This means PRs targeting main already qualify; the #81 addition is specifically for stacked PRs whose base is a ChatGPT branch.
+- Re-fetched the main test file. Its imports are still ordered `BreakerState` before `BreakerSnapshot`, confirming the Ruff I001 on main. The test's three imports still have no matching implementation in default-branch code search.
+- Open PR #83 remains draft/unmerged at head `6879b376dc36da43c8e81843ba74e49f4fca7630`; the ledger content inspected from its branch includes earlier evidence and must not be treated as current main state.
+- Created PR #85 from current main for the narrowly scoped mainline test import-order correction. Commit: `ac6fc3da3e1050a5ae393cfc84dac15a80cb78d8`; file: `tests/test_sqlite_execution_state_provider.py`. It preserves all three assertions and does not add placeholder source modules.
+- GitHub Actions runs for PR #85 commit: push run #1741 (`50693213489`) and pull_request run #1742 (`50693221619`) are both queued at the time of inspection. The #1742 jobs (Python 3.11, Python 3.13, CrewAI) are queued; no pass/fail result yet.
+- Issue #84 remains open. Its acceptance criteria correctly cover monotonic breaker/checkpoint versions, shared SQLite visibility, corruption handling, concurrency and full 90% coverage.
+- No source implementation for the three SQLite stores was added in this run. No local test environment was available through the GitHub connector; CI is queued. Do not call the import-only PR a complete SQLite fix.
+- No PR merged; no live broker execution, credentials, billing, paid services or market-data entitlements touched.
