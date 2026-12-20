@@ -329,3 +329,31 @@ def test_heartbeat_cannot_extend_past_task_deadline_or_resurrect_lease(tmp_path)
     with pytest.raises(LeaseError, match="invalid, expired"):
         queue.heartbeat(lease, lease_seconds=30)
     assert queue.get(task.task_id).status is TaskStatus.EXPIRED
+
+def test_enqueue_rolls_back_task_when_audit_insert_fails(tmp_path):
+    database = tmp_path / "enqueue-audit-rollback.sqlite"
+    queue = SQLiteTaskQueue(database)
+    task = envelope("audit-rollback-task")
+    with queue._connect() as db:
+        db.execute(
+            """
+            CREATE TRIGGER reject_task_enqueue_audit
+            BEFORE INSERT ON department_task_audit
+            WHEN NEW.event_type = 'task_enqueued'
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated audit storage failure');
+            END
+            """
+        )
+
+    with pytest.raises(Exception, match="simulated audit storage failure"):
+        queue.enqueue(task)
+    assert queue.get(task.task_id) is None
+    assert queue.audit_events(task_id=task.task_id) == []
+
+    with queue._connect() as db:
+        db.execute("DROP TRIGGER reject_task_enqueue_audit")
+    assert queue.enqueue(task) is True
+    assert queue.get(task.task_id).status is TaskStatus.QUEUED
+    events = queue.audit_events(task_id=task.task_id)
+    assert [event["event_type"] for event in events] == ["task_enqueued"]
