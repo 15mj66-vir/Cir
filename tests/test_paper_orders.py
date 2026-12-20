@@ -1,0 +1,147 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from akhand_arth.paper_orders import (
+    OrderLifecycleError,
+    PaperOrderLifecycle,
+    PaperOrderStatus,
+)
+
+NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+
+
+def make_order(engine, **overrides):
+    values = dict(
+        proposal_id="proposal-001", instrument="NIFTY-FUT", side="buy",
+        quantity=10, stop_price=99, target_price=105, at=NOW,
+    )
+    values.update(overrides)
+    return engine.place(**values)
+
+
+def test_place_creates_pending_order_and_audit_event():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    assert order.status is PaperOrderStatus.PENDING
+    assert order.events[0].event_type == "placed"
+    assert order.events[0].reason == "paper simulation only"
+
+
+def test_partial_then_full_fill_updates_weighted_average_entry():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    engine.fill(order.order_id, quantity=4, price=100, at=NOW + timedelta(seconds=1))
+    assert order.status is PaperOrderStatus.PARTIALLY_FILLED
+    engine.fill(order.order_id, quantity=6, price=102, at=NOW + timedelta(seconds=2))
+    assert order.status is PaperOrderStatus.FILLED
+    assert order.average_entry_price == pytest.approx(101.2)
+
+
+def test_rejects_overfill_and_nonpositive_fill():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    with pytest.raises(OrderLifecycleError, match="exceeds"):
+        engine.fill(order.order_id, quantity=11, price=100, at=NOW)
+    with pytest.raises(OrderLifecycleError, match="positive"):
+        engine.fill(order.order_id, quantity=1, price=0, at=NOW)
+
+
+def test_cancel_pending_order_records_remaining_quantity():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    engine.cancel(order.order_id, at=NOW + timedelta(seconds=1))
+    assert order.status is PaperOrderStatus.CANCELLED
+    assert order.events[-1].quantity == 10
+
+
+def test_cancel_partially_filled_order_preserves_filled_quantity():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    engine.fill(order.order_id, quantity=3, price=100, at=NOW)
+    engine.cancel(order.order_id, at=NOW + timedelta(seconds=1))
+    assert order.status is PaperOrderStatus.CANCELLED
+    assert order.filled_quantity == 3
+    assert order.open_quantity == 3
+
+
+def test_reject_pending_order_requires_reason():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    with pytest.raises(OrderLifecycleError, match="reason"):
+        engine.reject(order.order_id, at=NOW, reason="")
+    engine.reject(order.order_id, at=NOW, reason="risk veto")
+    assert order.status is PaperOrderStatus.REJECTED
+
+
+def test_long_stop_trigger_closes_open_quantity():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    engine.fill(order.order_id, quantity=10, price=100, at=NOW)
+    engine.mark_price(order.order_id, price=98.5, at=NOW + timedelta(seconds=1))
+    assert order.status is PaperOrderStatus.STOPPED
+    assert order.open_quantity == 0
+    assert order.average_exit_price == 98.5
+    assert order.events[-1].event_type == "stop_triggered"
+
+
+def test_long_target_trigger_closes_open_quantity():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    engine.fill(order.order_id, quantity=10, price=100, at=NOW)
+    engine.mark_price(order.order_id, price=106, at=NOW + timedelta(seconds=1))
+    assert order.status is PaperOrderStatus.TARGET_HIT
+    assert order.open_quantity == 0
+
+
+def test_short_stop_and_target_directions_are_reversed():
+    engine = PaperOrderLifecycle()
+    stop_order = make_order(engine, proposal_id="short-stop", side="sell",
+                             stop_price=101, target_price=95)
+    engine.fill(stop_order.order_id, quantity=10, price=100, at=NOW)
+    engine.mark_price(stop_order.order_id, price=102, at=NOW + timedelta(seconds=1))
+    assert stop_order.status is PaperOrderStatus.STOPPED
+
+    target_order = make_order(engine, proposal_id="short-target", side="sell",
+                              stop_price=101, target_price=95)
+    engine.fill(target_order.order_id, quantity=10, price=100, at=NOW)
+    engine.mark_price(target_order.order_id, price=94, at=NOW + timedelta(seconds=1))
+    assert target_order.status is PaperOrderStatus.TARGET_HIT
+
+
+def test_stop_takes_priority_if_stop_and_target_both_crossed_by_gap():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    engine.fill(order.order_id, quantity=10, price=100, at=NOW)
+    engine.mark_price(order.order_id, price=98, at=NOW + timedelta(seconds=1))
+    assert order.status is PaperOrderStatus.STOPPED
+
+
+def test_open_order_ignores_marks_and_closed_order_is_immutable():
+    engine = PaperOrderLifecycle()
+    order = make_order(engine)
+    engine.mark_price(order.order_id, price=98, at=NOW)
+    assert order.status is PaperOrderStatus.PENDING
+    engine.fill(order.order_id, quantity=10, price=100, at=NOW)
+    engine.mark_price(order.order_id, price=98, at=NOW)
+    event_count = len(order.events)
+    engine.mark_price(order.order_id, price=110, at=NOW + timedelta(seconds=1))
+    assert len(order.events) == event_count
+
+
+def test_invalid_timestamp_and_unknown_order_rejected():
+    engine = PaperOrderLifecycle()
+    with pytest.raises(OrderLifecycleError, match="timezone"):
+        make_order(engine, at=datetime(2026, 12, 20, 12, 0))
+    with pytest.raises(OrderLifecycleError, match="unknown"):
+        engine.cancel("missing", at=NOW)
+
+
+def test_invalid_side_stop_target_and_quantity_rejected():
+    engine = PaperOrderLifecycle()
+    with pytest.raises(OrderLifecycleError, match="side"):
+        make_order(engine, side="hold")
+    with pytest.raises(OrderLifecycleError, match="target"):
+        make_order(engine, target_price=98)
+    with pytest.raises(OrderLifecycleError, match="positive"):
+        make_order(engine, quantity=0)
