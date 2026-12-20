@@ -85,7 +85,8 @@ class SQLiteTaskQueue:
             if "department_id" not in columns:
                 db.execute("ALTER TABLE department_tasks ADD COLUMN department_id TEXT")
                 rows = db.execute(
-                    "SELECT task_id, envelope_json FROM department_tasks WHERE department_id IS NULL"
+                    "SELECT task_id, envelope_json "
+                    "FROM department_tasks WHERE department_id IS NULL"
                 ).fetchall()
                 for row in rows:
                     envelope = DepartmentTaskEnvelope.model_validate_json(row["envelope_json"])
