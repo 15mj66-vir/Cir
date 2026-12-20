@@ -8,6 +8,7 @@ from akhand_arth.feed_health import (
     assess_feed_health,
     allows_new_proposals,
 )
+
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 
