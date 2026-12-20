@@ -8,7 +8,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 ## Repository checkpoint
 
-- Default-branch checkpoint inspected: `75adbd8cec4098423029500316a959680554f713` (revert of an accidental artifact-file commit).
+- Default-branch base at PR creation: `3fdfd2c739490e696a9446a132b6258faed51aa5` (durable SQLite execution-state documentation commit). The earlier inspected commit `75adbd8` is its parent checkpoint, not the latest base.
 - This ledger is a documentation-only reconciliation branch; it does not change runtime behavior.
 - PRs remain open/draft unless GitHub explicitly reports otherwise. No merge is authorized by this ledger.
 
