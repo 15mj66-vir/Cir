@@ -124,6 +124,14 @@ class ResearchRunIn(Contract):
     risk_request: RiskRequest | None = None
     expires_at: datetime | None = None
 
+    @model_validator(mode="after")
+    def validate_expiry_timezone(self):
+        if self.expires_at is not None and (
+            self.expires_at.tzinfo is None or self.expires_at.utcoffset() is None
+        ):
+            raise ValueError("expires_at must include a timezone offset")
+        return self
+
 
 class ResearchProcessIn(Contract):
     max_tasks_per_department: int = Field(default=1, ge=1, le=5)
