@@ -513,3 +513,37 @@ def test_invalid_future_snapshot_does_not_poison_version_baseline(tmp_path):
     )
     assert fill.simulated
     assert len(ledger.list_fills()) == 1
+
+
+@pytest.mark.parametrize(
+    ("risk_decision", "expected"),
+    [
+        (RiskDecision(
+            allowed=False, max_planned_loss=9000, estimated_loss=2500,
+            quantity=1, units=25, reasons=["independent risk veto"],
+        ), "independent risk veto"),
+        (RiskDecision(
+            allowed=True, max_planned_loss=9000, estimated_loss=2500,
+            quantity=2, units=50, reasons=[],
+        ), "quantity does not match"),
+        (RiskDecision(
+            allowed=True, max_planned_loss=2000, estimated_loss=2500,
+            quantity=1, units=25, reasons=[],
+        ), "maximum"),
+    ],
+)
+def test_coordinator_fail_closed_risk_variants_leave_ledger_empty(
+    tmp_path, risk_decision, expected
+):
+    ledger = SQLitePaperLedger(tmp_path / f"risk-{expected.replace(' ', '-')}.db")
+    service = coordinator(PaperExecutionEngine(ledger=ledger))
+    item = proposal(f"risk-denial-{expected.replace(' ', '-')}")
+    with pytest.raises(ExecutionCoordinatorDenied, match=expected):
+        service.submit(
+            proposal=item,
+            approval=approval(item),
+            risk=risk_decision,
+            checked_at=NOW + timedelta(seconds=1),
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert ledger.list_fills() == []
