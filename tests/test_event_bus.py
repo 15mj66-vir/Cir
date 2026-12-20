@@ -168,3 +168,31 @@ def test_event_bus_does_not_evict_an_inflight_delivery():
     result = bus.publish(make_event("second"))
     assert result.delivered_to == ("worker",)
     assert bus.retained_event_ids() == ("second",)
+
+
+def test_event_bus_retains_failed_delivery_until_retry_succeeds():
+    bus = InMemoryEventBus(max_events=1)
+    attempts = {"worker": 0}
+
+    def flaky(_):
+        attempts["worker"] += 1
+        if attempts["worker"] == 1:
+            raise RuntimeError("temporary failure")
+
+    bus.subscribe("market.feature.ready", "worker", flaky)
+    event = make_event("retryable")
+
+    first = bus.publish(event)
+    assert first.failures[0].subscriber == "worker"
+
+    with pytest.raises(RuntimeError, match="capacity exhausted by in-flight"):
+        bus.publish(make_event("next"))
+
+    retry = bus.publish(event)
+    assert retry.duplicate is True
+    assert retry.delivered_to == ("worker",)
+    assert retry.failures == ()
+
+    next_result = bus.publish(make_event("next"))
+    assert next_result.delivered_to == ("worker",)
+    assert attempts["worker"] == 3
