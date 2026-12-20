@@ -44,6 +44,33 @@ def test_worker_processes_only_its_department(tmp_path):
     assert worker.run_once() is None
 
 
+def test_worker_heartbeats_long_running_handler_and_prevents_duplicate_claim(tmp_path):
+    import time
+
+    queue = SQLiteTaskQueue(tmp_path / "heartbeat.sqlite")
+    add_task(queue, "long-task", "market-intelligence")
+
+    def slow_handler(_task_id, _payload):
+        time.sleep(0.16)
+        assert queue.claim(
+            "second-worker", lease_seconds=0.1, department_id="market-intelligence"
+        ) is None
+        return {"completed": True}
+
+    worker = DepartmentWorker(
+        queue,
+        worker_id="primary-worker",
+        department_id="market-intelligence",
+        handler=slow_handler,
+        lease_seconds=0.06,
+    )
+
+    result = worker.run_once()
+
+    assert result is not None and result.state == "succeeded"
+    assert queue.get("long-task", department_id="market-intelligence").status is TaskStatus.SUCCEEDED
+
+
 def test_worker_failure_rejects_task_without_leaking_exception_message(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "worker.sqlite")
     add_task(queue, "fail-1", "market-intelligence")
