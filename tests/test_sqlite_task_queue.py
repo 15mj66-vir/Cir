@@ -274,3 +274,35 @@ def test_crashed_worker_exhaustion_moves_task_to_dead_letter_after_restart(tmp_p
         "lease_expired",
         "task_dead_lettered",
     ]
+
+
+
+def test_concurrent_duplicate_enqueue_and_claim_are_idempotent(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    path = tmp_path / "concurrent-idempotency.sqlite"
+    queues = [SQLiteTaskQueue(path) for _ in range(8)]
+    task = envelope("concurrent-task")
+    start = Barrier(len(queues))
+
+    def enqueue(queue):
+        start.wait()
+        return queue.enqueue(task)
+
+    with ThreadPoolExecutor(max_workers=len(queues)) as pool:
+        results = list(pool.map(enqueue, queues))
+    assert sum(results) == 1
+
+    claim_start = Barrier(len(queues))
+
+    def claim(index):
+        claim_start.wait()
+        return queues[index].claim(f"worker-{index}")
+
+    with ThreadPoolExecutor(max_workers=len(queues)) as pool:
+        leases = list(pool.map(claim, range(len(queues))))
+    winners = [lease for lease in leases if lease is not None]
+    assert len(winners) == 1
+    assert winners[0].task_id == "concurrent-task"
+    assert queues[0].counts()["leased"] == 1
