@@ -6,6 +6,11 @@ from threading import RLock
 from typing import Callable
 
 from akhand_arth.contracts import ApprovalRecord, RiskDecision, TradeProposal
+from akhand_arth.execution_state_snapshot import (
+    ExecutionStateSnapshot,
+    SafetySnapshotPolicy,
+    validate_execution_state_snapshot,
+)
 from akhand_arth.execution_guard import (
     ExecutionGuardDecision,
     evaluate_execution_guard,
@@ -36,11 +41,19 @@ class PaperExecutionCoordinator:
         *,
         engine: PaperExecutionEngine,
         breaker_state_provider: Callable[[], BreakerState],
-        recovery_ready_provider: Callable[[], bool],
+        recovery_ready_provider: Callable[[], bool] | None = None,
+        state_snapshot_provider: Callable[[], ExecutionStateSnapshot] | None = None,
+        snapshot_policy: SafetySnapshotPolicy = SafetySnapshotPolicy(),
     ) -> None:
         self.engine = engine
         self._breaker_state_provider = breaker_state_provider
+        if state_snapshot_provider is None and recovery_ready_provider is None:
+            raise ValueError("a versioned snapshot or legacy recovery provider is required")
         self._recovery_ready_provider = recovery_ready_provider
+        self._state_snapshot_provider = state_snapshot_provider
+        self._snapshot_policy = snapshot_policy
+        self._last_breaker_version: int | None = None
+        self._last_recovery_version: int | None = None
         self._lock = RLock()
         self.last_decision: ExecutionGuardDecision | None = None
 
@@ -59,15 +72,46 @@ class PaperExecutionCoordinator:
                 if self.engine.ledger is not None
                 else self.engine.kill_switch
             )
+            snapshot_issues: tuple[str, ...] = ()
+            if self._state_snapshot_provider is not None:
+                snapshot = self._state_snapshot_provider()
+                snapshot_issues = validate_execution_state_snapshot(
+                    snapshot,
+                    checked_at=checked_at,
+                    previous_breaker_version=self._last_breaker_version,
+                    previous_recovery_version=self._last_recovery_version,
+                    policy=self._snapshot_policy,
+                )
+                self._last_breaker_version = max(
+                    snapshot.breaker_version,
+                    self._last_breaker_version or 0,
+                )
+                self._last_recovery_version = max(
+                    snapshot.recovery_version,
+                    self._last_recovery_version or 0,
+                )
+                breaker_state = snapshot.breaker_state
+                recovery_ready = snapshot.recovery_ready
+            else:
+                breaker_state = self._breaker_state_provider()
+                recovery_ready = self._recovery_ready_provider()
             decision = evaluate_execution_guard(
                 proposal=proposal,
                 approval=approval,
                 risk=risk,
-                breaker_state=self._breaker_state_provider(),
+                breaker_state=breaker_state,
                 kill_switch_state=kill_state,
-                recovery_ready=self._recovery_ready_provider(),
+                recovery_ready=recovery_ready,
                 checked_at=checked_at,
             )
+            if snapshot_issues:
+                decision = ExecutionGuardDecision(
+                    allowed=False,
+                    reasons=tuple((*decision.reasons, *snapshot_issues)),
+                    checked_at=decision.checked_at,
+                    proposal_id=decision.proposal_id,
+                    proposal_hash=decision.proposal_hash,
+                )
             self.last_decision = decision
             if not decision.allowed:
                 raise ExecutionCoordinatorDenied(
