@@ -190,3 +190,56 @@ def test_research_pipeline_artifacts_are_readable_through_scoped_host_api(
     assert worker_read.status_code == 200, worker_read.text
     assert worker_read.json()["artifact_id"] == market_artifact["artifact_id"]
     assert client.get(path, headers=AUTH).status_code == 403
+
+
+
+def test_agent_review_is_advisory_and_risk_veto_fails_closed(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+    payload = {
+        "task_id": "advisory-review-1",
+        "objective": "Review NIFTY market evidence",
+        "instrument": "NIFTY",
+        "source_ref": "feed:test:nifty:sequence-002",
+        "source_refs": ["feed:test:nifty:sequence-002"],
+        "risk_request": {
+            "capital": 2_000_000,
+            "risk_fraction": 0.005,
+            "entry_price": 125,
+            "stop_price": 123,
+            "side": "buy",
+            "estimated_round_trip_cost": 100,
+        },
+        "data_problems": ["market feed is stale"],
+    }
+
+    response = client.post("/v1/agents/review", headers=AUTH, json=payload)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["paper_only"] is True
+    assert body["execution_authorized"] is False
+    assert body["human_approval_required"] is True
+    assert body["review"]["consensus"]["stance"] == "abstain"
+    assert body["review"]["consensus"]["vetoed"] is True
+    assert client.get("/v1/paper/state", headers=AUTH).json()["orders"] == []
+
+
+def test_agent_review_rejects_undeclared_source_reference(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+    payload = {
+        "task_id": "advisory-review-2",
+        "objective": "Review market evidence",
+        "instrument": "NIFTY",
+        "source_ref": "feed:primary",
+        "source_refs": ["feed:other"],
+        "risk_request": {
+            "capital": 2_000_000,
+            "entry_price": 125,
+            "stop_price": 123,
+        },
+    }
+
+    response = client.post("/v1/agents/review", headers=AUTH, json=payload)
+
+    assert response.status_code == 422
+    assert "primary source_ref must be declared" in response.text
