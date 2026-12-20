@@ -6,7 +6,7 @@ It never starts workers or invokes trading execution.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -50,7 +50,7 @@ def create_department_router(
     def principal(
         department_id: str,
         permission: DepartmentPermission,
-        sent: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+        sent: HTTPAuthorizationCredentials | None = Depends(bearer),
     ):
         if sent is None:
             raise HTTPException(401, "missing or invalid worker credentials")
