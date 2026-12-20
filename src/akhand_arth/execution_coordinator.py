@@ -56,6 +56,13 @@ class PaperExecutionCoordinator:
         self._coordinator_id = coordinator_id
         self._lease_ttl = lease_ttl
         self._audit_store = audit_store
+        if audit_store is not None:
+            if engine.ledger is None:
+                raise ValueError("durable paper ledger is required when audit is enabled")
+            if engine.ledger.database_path == ":memory:":
+                raise ValueError("audit and paper ledger require a file-backed database")
+            if getattr(audit_store, "database_path", None) != engine.ledger.database_path:
+                raise ValueError("audit store and paper ledger must share one database")
         if execution_lease is not None:
             if engine.ledger is None:
                 raise ValueError("durable paper ledger is required when execution lease is enabled")
