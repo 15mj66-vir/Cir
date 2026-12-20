@@ -1,8 +1,8 @@
 """Read-only reconciliation of persisted broker orders against an authoritative snapshot."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime
 
 from akhand_arth.broker_event_processor import SQLiteBrokerEventProcessor
