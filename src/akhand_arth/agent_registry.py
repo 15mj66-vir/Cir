@@ -82,3 +82,25 @@ def load_catalogue(path: str | Path, agents: int = 500, per_department: int = 25
     if set(sizes.values()) != {per_department}:
         raise ValueError("departments are not the expected size")
     return registry
+
+
+# Only these departments currently have deterministic, tested worker handlers.
+# The remaining catalogue departments are deliberately marked as not deployed.
+RUNTIME_DEPARTMENT_ROUTES = {
+    "Market Intelligence": "market-intelligence",
+    "Quantitative Research": "quant-research",
+    "Risk Management": "risk-guardian",
+}
+
+
+def department_runtime_route(department: str) -> dict[str, str | bool | None]:
+    """Describe the implemented route without activating a catalogue role."""
+    handler_id = RUNTIME_DEPARTMENT_ROUTES.get(department)
+    return {
+        "department": department,
+        "handler_id": handler_id,
+        "implemented": handler_id is not None,
+        "status": "implemented_advisory_worker" if handler_id else "catalogue_only",
+        "execution_authorized": False,
+        "paper_only": True,
+    }

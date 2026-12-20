@@ -150,6 +150,88 @@ def test_kill_blocks_and_resume_allows(client, clock):
     assert decide(client, propose(client, "p2").json()).status_code == 200
 
 
+
+def test_kill_cancels_working_entries_but_preserves_existing_positions(client, clock):
+    # Establish a filled X position.
+    assert quote(client, clock).status_code == 200
+    first = propose(client, "filled-x").json()
+    assert decide(client, first).status_code == 200
+    clock.now += timedelta(seconds=1)
+    assert quote(client, clock, bid=99.9, ask=100, sequence_id=2).status_code == 200
+    before = client.get("/v1/paper/state").json()
+    assert [item["id"] for item in before["positions"]] == ["filled-x"]
+
+    # Establish a separate, approved but still-working Y entry.
+    clock.now += timedelta(seconds=1)
+    assert quote(
+        client, clock, instrument_id="Y", sequence_id=1
+    ).status_code == 200
+    second = propose(
+        client, "working-y", instrument="Y"
+    ).json()
+    assert decide(client, second).status_code == 200
+    pending = client.get("/v1/paper/state").json()
+    assert {item["id"]: item["state"] for item in pending["orders"]} == {
+        "filled-x": "filled", "working-y": "open"
+    }
+
+    stopped = client.post("/v1/paper/kill", json={"reason": "operator test"})
+    assert stopped.status_code == 200
+    after = client.get("/v1/paper/state").json()
+    assert after["killed"] is True
+    assert {item["id"]: item["state"] for item in after["orders"]} == {
+        "filled-x": "filled", "working-y": "cancelled"
+    }
+    assert [item["id"] for item in after["positions"]] == ["filled-x"]
+
+
+def test_paper_reconciliation_match_and_mismatch_fail_closed(client, clock):
+    matched = client.post("/v1/paper/reconcile", json={"external_units": {}})
+    assert matched.status_code == 200, matched.text
+    assert matched.json() == {
+        "matched": True,
+        "mismatches": [],
+        "killed": False,
+        "paper_only": True,
+        "snapshot_source": "caller_supplied",
+        "broker_connection_verified": False,
+    }
+
+    # Create a filled paper position, then submit a conflicting external snapshot.
+    assert quote(client, clock).status_code == 200
+    made = propose(client, "reconcile-position").json()
+    assert decide(client, made).status_code == 200
+    clock.now += timedelta(seconds=1)
+    assert quote(client, clock, sequence_id=2).status_code == 200
+    before = client.get("/v1/paper/state").json()
+    assert len(before["positions"]) == 1
+    assert before["positions"][0]["units"] > 0
+
+    mismatch = client.post(
+        "/v1/paper/reconcile", json={"external_units": {"X": 0}}
+    )
+    assert mismatch.status_code == 200, mismatch.text
+    body = mismatch.json()
+    assert body["matched"] is False
+    assert body["mismatches"] == ["X"]
+    assert body["killed"] is True
+    assert body["broker_connection_verified"] is False
+
+    after = client.get("/v1/paper/state").json()
+    assert after["killed"] is True
+    # Reconciliation does not silently flatten or erase an open position.
+    assert len(after["positions"]) == 1
+    assert after["positions"][0]["id"] == "reconcile-position"
+
+
+def test_paper_reconciliation_rejects_non_finite_units():
+    from pydantic import ValidationError
+
+    from akhand_arth.api import ReconcileIn
+
+    with pytest.raises(ValidationError):
+        ReconcileIn.model_validate({"external_units": {"X": float("nan")}})
+
 def test_calculators(client):
     body = {"kind": "call", "spot": 42, "strike": 40, "years": 0.5, "rate": 0.1, "vol": 0.2}
     assert client.post("/v1/options/greeks", json=body).json()["price"] == pytest.approx(

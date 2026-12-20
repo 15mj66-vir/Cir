@@ -3,7 +3,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from akhand_arth.contracts import DepartmentTaskEnvelope
-from akhand_arth.department_workers import DepartmentDispatcher, DepartmentWorker
+from akhand_arth.department_workers import (
+    DepartmentDispatcher,
+    DepartmentWorker,
+    DepartmentWorkerSupervisor,
+)
 from akhand_arth.sqlite_task_queue import SQLiteTaskQueue
 from akhand_arth.task_queue import TaskStatus
 
@@ -42,6 +46,34 @@ def test_worker_processes_only_its_department(tmp_path):
     assert queue.get("market-1", department_id="market-intelligence").status is TaskStatus.SUCCEEDED
     assert queue.get("quant-1", department_id="quant-research").status is TaskStatus.QUEUED
     assert worker.run_once() is None
+
+
+def test_worker_heartbeats_long_running_handler_and_prevents_duplicate_claim(tmp_path):
+    import time
+
+    queue = SQLiteTaskQueue(tmp_path / "heartbeat.sqlite")
+    add_task(queue, "long-task", "market-intelligence")
+
+    def slow_handler(_task_id, _payload):
+        time.sleep(0.16)
+        assert queue.claim(
+            "second-worker", lease_seconds=0.1, department_id="market-intelligence"
+        ) is None
+        return {"completed": True}
+
+    worker = DepartmentWorker(
+        queue,
+        worker_id="primary-worker",
+        department_id="market-intelligence",
+        handler=slow_handler,
+        lease_seconds=0.06,
+    )
+
+    result = worker.run_once()
+
+    assert result is not None and result.state == "succeeded"
+    snapshot = queue.get("long-task", department_id="market-intelligence")
+    assert snapshot.status is TaskStatus.SUCCEEDED
 
 
 def test_worker_failure_rejects_task_without_leaking_exception_message(tmp_path):
@@ -125,6 +157,57 @@ def test_dispatcher_routes_handlers_by_department(tmp_path):
         dispatcher.run_department("execution", max_tasks=1)
 
 
+def test_supervisor_starts_workers_and_stops_gracefully(tmp_path):
+    from threading import Event
+
+    queue = SQLiteTaskQueue(tmp_path / "supervisor.sqlite")
+    add_task(queue, "supervised-task", "market-intelligence")
+    handled = Event()
+
+    def handler(_task_id, _payload):
+        handled.set()
+        return {"ok": True}
+
+    supervisor = DepartmentWorkerSupervisor(
+        queue,
+        {"market-intelligence": handler},
+        idle_poll_seconds=0.01,
+        max_tasks_per_department=2,
+    )
+    assert supervisor.snapshot()["market-intelligence"]["state"] == "configured"
+    supervisor.start()
+    assert handled.wait(2)
+    assert supervisor.stop(timeout_seconds=2) is True
+    snapshot = supervisor.snapshot()["market-intelligence"]
+    assert snapshot["state"] == "stopped"
+    assert snapshot["processed"] == 1
+    assert snapshot["error_type"] is None
+    with pytest.raises(RuntimeError, match="already been started"):
+        supervisor.start()
+
+
+def test_supervisor_is_opt_in_and_enforces_bounded_configuration(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "supervisor-config.sqlite")
+    supervisor = DepartmentWorkerSupervisor(
+        queue,
+        {"market-intelligence": lambda _task_id, _payload: None},
+    )
+    assert supervisor.snapshot()["market-intelligence"]["state"] == "configured"
+    assert supervisor.stop() is True
+    with pytest.raises(ValueError, match="idle_poll_seconds"):
+        DepartmentWorkerSupervisor(
+            queue,
+            {"market-intelligence": lambda _task_id, _payload: None},
+            idle_poll_seconds=0,
+        )
+    with pytest.raises(ValueError, match="max_tasks_per_department"):
+        DepartmentWorkerSupervisor(
+            queue,
+            {"market-intelligence": lambda _task_id, _payload: None},
+            max_tasks_per_department=0,
+        )
+
+
 def test_dispatcher_requires_at_least_one_registered_department(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "dispatcher.sqlite")
     with pytest.raises(ValueError, match="at least one"):
@@ -197,3 +280,36 @@ def test_dispatcher_rejects_invalid_department_registration(tmp_path):
         DepartmentDispatcher(
             queue, {"market-intelligence": lambda _task_id, _payload: None}, lease_seconds=0
         )
+
+
+
+def test_supervisor_stop_waits_for_inflight_handler_and_can_finish_gracefully(tmp_path):
+    from threading import Event
+
+    queue = SQLiteTaskQueue(tmp_path / "supervisor-inflight.sqlite")
+    add_task(queue, "inflight-task", "market-intelligence")
+    started = Event()
+    release = Event()
+
+    def handler(_task_id, _payload):
+        started.set()
+        assert release.wait(2)
+        return {"completed": True}
+
+    supervisor = DepartmentWorkerSupervisor(
+        queue,
+        {"market-intelligence": handler},
+        idle_poll_seconds=0.01,
+        max_tasks_per_department=1,
+    )
+    supervisor.start()
+    assert started.wait(2)
+    assert supervisor.stop(timeout_seconds=0.01) is False
+    assert supervisor.snapshot()["market-intelligence"]["state"] == "stopping"
+
+    release.set()
+    assert supervisor.stop(timeout_seconds=2) is True
+    snapshot = supervisor.snapshot()["market-intelligence"]
+    assert snapshot["state"] == "stopped"
+    assert snapshot["processed"] == 1
+    assert queue.get("inflight-task").status is TaskStatus.SUCCEEDED

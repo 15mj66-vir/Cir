@@ -11,7 +11,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from .contracts import DepartmentTaskEnvelope
-from .department_workers import DepartmentDispatcher, TaskHandler
+from .department_workers import (
+    DepartmentDispatcher,
+    DepartmentWorkerSupervisor,
+    TaskHandler,
+)
 from .research_artifacts import ResearchArtifact, ResearchArtifactStore
 from .research_departments import (
     market_intelligence_handler,
@@ -267,9 +271,64 @@ class ResearchDepartmentPipeline:
             "risk-guardian": self.risk_handler,
         }
 
+    def dead_letters(
+        self,
+        *,
+        department_id: str | None = None,
+        limit: int = 100,
+    ):
+        """List terminal failed tasks without exposing raw failure diagnostics."""
+        return self._queue.dead_letters(
+            department_id=department_id,
+            limit=limit,
+        )
+
+    def audit_events(
+        self,
+        *,
+        task_id: str | None = None,
+        department_id: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, str | int | None]]:
+        """Return bounded, metadata-only lifecycle audit events for this pipeline."""
+        return self._queue.audit_events(
+            task_id=task_id,
+            department_id=department_id,
+            limit=limit,
+        )
+
+    def worker_health_snapshot(self) -> dict[str, dict[str, int]]:
+        """Return queue counts only for departments with real registered handlers."""
+        counts = self._queue.counts_by_department()
+        return {
+            department_id: counts.get(
+                department_id,
+                {"queued": 0, "leased": 0, "succeeded": 0, "failed": 0, "expired": 0},
+            )
+            for department_id in self.handlers()
+        }
+
     def dispatcher(self, *, worker_prefix: str = "research-pipeline") -> DepartmentDispatcher:
         return DepartmentDispatcher(
             self._queue,
             self.handlers(),
             worker_prefix=worker_prefix,
+        )
+
+    def supervisor(
+        self,
+        *,
+        worker_prefix: str = "research-supervisor",
+        lease_seconds: float = 30.0,
+        idle_poll_seconds: float = 0.25,
+        max_tasks_per_department: int = 1000,
+    ) -> DepartmentWorkerSupervisor:
+        """Build an opt-in bounded supervisor; callers must explicitly start it."""
+        return DepartmentWorkerSupervisor(
+            self._queue,
+            self.handlers(),
+            worker_prefix=worker_prefix,
+            lease_seconds=lease_seconds,
+            idle_poll_seconds=idle_poll_seconds,
+            max_tasks_per_department=max_tasks_per_department,
         )
