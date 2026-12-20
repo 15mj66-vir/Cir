@@ -396,3 +396,45 @@ def test_acknowledgement_rolls_back_when_audit_persistence_fails(tmp_path):
     assert [
         event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
     ] == ["task_enqueued", "lease_claimed", "task_acknowledged"]
+
+def test_crashed_worker_cannot_acknowledge_after_lease_recovery_and_reclaim(tmp_path):
+    now = datetime.now(UTC)
+    clock_value = [now]
+    queue = SQLiteTaskQueue(
+        tmp_path / "stale-worker-fence.sqlite",
+        max_attempts=3,
+        clock=lambda: clock_value[0],
+    )
+    queue.enqueue(
+        envelope(
+            "stale-worker-task",
+            created_at=now,
+            expires_at=now + timedelta(minutes=5),
+        )
+    )
+    stale_lease = queue.claim("worker-before-crash", lease_seconds=1)
+    assert stale_lease is not None
+
+    clock_value[0] = now + timedelta(seconds=2)
+    recovered = queue.claim("worker-after-restart", lease_seconds=30)
+    assert recovered is not None
+    assert recovered.attempt == 2
+
+    with pytest.raises(LeaseError, match="invalid, expired"):
+        queue.acknowledge(stale_lease)
+    assert queue.get("stale-worker-task").status is TaskStatus.LEASED
+    assert queue.get("stale-worker-task").worker_id == "worker-after-restart"
+
+    queue.acknowledge(recovered)
+    assert queue.get("stale-worker-task").status is TaskStatus.SUCCEEDED
+    events = [
+        event["event_type"]
+        for event in reversed(queue.audit_events(task_id="stale-worker-task"))
+    ]
+    assert events == [
+        "task_enqueued",
+        "lease_claimed",
+        "lease_expired",
+        "lease_claimed",
+        "task_acknowledged",
+    ]
