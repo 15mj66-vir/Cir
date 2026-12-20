@@ -6,7 +6,7 @@ It never starts workers or invokes trading execution.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -50,7 +50,7 @@ def create_department_router(
     def principal(
         department_id: str,
         permission: DepartmentPermission,
-        sent: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+        sent: HTTPAuthorizationCredentials | None = Depends(bearer),
     ):
         if sent is None:
             raise HTTPException(401, "missing or invalid worker credentials")
@@ -63,7 +63,7 @@ def create_department_router(
     def enqueue(
         department_id: str,
         body: DepartmentTaskEnvelope,
-        sent: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+        sent: HTTPAuthorizationCredentials | None = Depends(bearer),
     ) -> dict[str, object]:
         worker = principal(department_id, DepartmentPermission.ENQUEUE, sent)
         if body.department_id != worker.department_id:
@@ -80,7 +80,7 @@ def create_department_router(
     def claim(
         department_id: str,
         body: ClaimIn,
-        sent: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+        sent: HTTPAuthorizationCredentials | None = Depends(bearer),
     ) -> dict[str, object] | None:
         worker = principal(department_id, DepartmentPermission.CLAIM, sent)
         lease = queue.claim(
@@ -101,7 +101,7 @@ def create_department_router(
     def read(
         department_id: str,
         task_id: str,
-        sent: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+        sent: HTTPAuthorizationCredentials | None = Depends(bearer),
     ) -> dict[str, object]:
         worker = principal(department_id, DepartmentPermission.READ, sent)
         snapshot = queue.get(task_id, department_id=worker.department_id)
@@ -133,7 +133,7 @@ def create_department_router(
     def acknowledge(
         department_id: str,
         body: LeaseActionIn,
-        sent: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+        sent: HTTPAuthorizationCredentials | None = Depends(bearer),
     ) -> dict[str, Literal[True]]:
         worker = principal(department_id, DepartmentPermission.ACKNOWLEDGE, sent)
         if queue.get(body.task_id, department_id=worker.department_id) is None:
@@ -148,7 +148,7 @@ def create_department_router(
     def reject(
         department_id: str,
         body: RejectIn,
-        sent: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+        sent: HTTPAuthorizationCredentials | None = Depends(bearer),
     ) -> dict[str, Literal[True]]:
         worker = principal(department_id, DepartmentPermission.REJECT, sent)
         if queue.get(body.task_id, department_id=worker.department_id) is None:
