@@ -202,7 +202,7 @@ class SQLiteBrokerOrderStore:
                 ):
                     raise OrderTransportStoreError(
                         "event ID was reused with different event content"
-                    )
+                    ) from None
                 return InboxResult(accepted=False, duplicate=True, event_id=event_id)
         return InboxResult(accepted=True, duplicate=False, event_id=event_id)
 
