@@ -72,7 +72,8 @@ def test_worker_heartbeats_long_running_handler_and_prevents_duplicate_claim(tmp
     result = worker.run_once()
 
     assert result is not None and result.state == "succeeded"
-    assert queue.get("long-task", department_id="market-intelligence").status is TaskStatus.SUCCEEDED
+    snapshot = queue.get("long-task", department_id="market-intelligence")
+    assert snapshot.status is TaskStatus.SUCCEEDED
 
 
 def test_worker_failure_rejects_task_without_leaking_exception_message(tmp_path):
