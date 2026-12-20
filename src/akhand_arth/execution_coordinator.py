@@ -6,14 +6,12 @@ from threading import RLock
 from typing import Callable
 
 from akhand_arth.contracts import ApprovalRecord, RiskDecision, TradeProposal
-from akhand_arth.execution_lease import SQLiteExecutionLease\nfrom akhand_arth.execution_state_snapshot import (
+from akhand_arth.execution_guard import ExecutionGuardDecision, evaluate_execution_guard
+from akhand_arth.execution_lease import SQLiteExecutionLease
+from akhand_arth.execution_state_snapshot import (
     ExecutionStateSnapshot,
     SafetySnapshotPolicy,
     validate_execution_state_snapshot,
-)
-from akhand_arth.execution_guard import (
-    ExecutionGuardDecision,
-    evaluate_execution_guard,
 )
 from akhand_arth.market_data_circuit_breaker import BreakerState
 from akhand_arth.options_risk import RiskBudget
@@ -29,12 +27,7 @@ class ExecutionCoordinatorDenied(PermissionError):
 
 
 class PaperExecutionCoordinator:
-    """Serializes this process's preflight and submit sequence.
-
-    The callbacks are sampled while holding the coordinator lock. SQLite remains
-    responsible for durable duplicate-proposal and kill-switch checks. This is
-    not a distributed lock or a cross-database transaction.
-    """
+    """Serialize local paper submissions and optionally fence ledger writes."""
 
     def __init__(
         self,
@@ -44,6 +37,9 @@ class PaperExecutionCoordinator:
         recovery_ready_provider: Callable[[], bool] | None = None,
         state_snapshot_provider: Callable[[], ExecutionStateSnapshot] | None = None,
         snapshot_policy: SafetySnapshotPolicy = SafetySnapshotPolicy(),
+        execution_lease: SQLiteExecutionLease | None = None,
+        coordinator_id: str | None = None,
+        lease_ttl: timedelta = timedelta(seconds=5),
     ) -> None:
         self.engine = engine
         self._breaker_state_provider = breaker_state_provider
@@ -54,6 +50,18 @@ class PaperExecutionCoordinator:
         self._recovery_ready_provider = recovery_ready_provider
         self._state_snapshot_provider = state_snapshot_provider
         self._snapshot_policy = snapshot_policy
+        self._execution_lease = execution_lease
+        self._coordinator_id = coordinator_id
+        self._lease_ttl = lease_ttl
+        if execution_lease is not None:
+            if engine.ledger is None:
+                raise ValueError("durable paper ledger is required when execution lease is enabled")
+            if execution_lease.database_path != engine.ledger.database_path:
+                raise ValueError("execution lease and paper ledger must share one database")
+            if coordinator_id is None or not coordinator_id.strip():
+                raise ValueError("coordinator_id is required when execution lease is enabled")
+            if lease_ttl.total_seconds() <= 0:
+                raise ValueError("lease_ttl must be positive")
         self._last_breaker_version: int | None = None
         self._last_recovery_version: int | None = None
         self._lock = RLock()
@@ -93,12 +101,10 @@ class PaperExecutionCoordinator:
                         policy=self._snapshot_policy,
                     )
                     self._last_breaker_version = max(
-                        snapshot.breaker_version,
-                        self._last_breaker_version or 0,
+                        snapshot.breaker_version, self._last_breaker_version or 0
                     )
                     self._last_recovery_version = max(
-                        snapshot.recovery_version,
-                        self._last_recovery_version or 0,
+                        snapshot.recovery_version, self._last_recovery_version or 0
                     )
                     breaker_state = snapshot.breaker_state
                     recovery_ready = snapshot.recovery_ready
@@ -130,7 +136,10 @@ class PaperExecutionCoordinator:
                 if kill_state is not KillSwitchState.ARMED:
                     raise ExecutionCoordinatorDenied("kill switch is not armed")
                 return self.engine.submit(
-                    proposal, approval, checked_at, risk_budget,
+                    proposal,
+                    approval,
+                    checked_at,
+                    risk_budget,
                     lease_owner_id=lease.owner_id if lease else None,
                     fencing_token=lease.fencing_token if lease else None,
                 )
