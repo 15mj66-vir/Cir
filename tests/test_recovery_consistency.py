@@ -41,7 +41,10 @@ def test_recovery_consistency_fails_closed_when_checkpoint_requires_recovery(tmp
 def test_recovery_consistency_detects_snapshot_event_version_mismatch(tmp_path):
     ledger, checkpoint, audit, _ = build(tmp_path)
     with ledger._connect() as db:
-        db.execute("DELETE FROM paper_order_events WHERE rowid=(SELECT MAX(rowid) FROM paper_order_events)")
+        db.execute(
+            "DELETE FROM paper_order_events "
+            "WHERE rowid=(SELECT MAX(rowid) FROM paper_order_events)"
+        )
     report = validate_recovery_consistency(ledger=ledger, checkpoint=checkpoint, audit=audit)
     assert not report.ready
     assert any("event/version mismatch" in issue for issue in report.issues)
@@ -75,9 +78,11 @@ def test_recovery_consistency_detects_audit_newer_than_checkpoint(tmp_path):
 
 
 def test_recovery_consistency_rejects_open_durable_breaker(tmp_path):
-    from akhand_arth.feed_health import FeedStatus, assess_feed_health
+    from akhand_arth.feed_health import assess_feed_health
     from akhand_arth.market_data_circuit_breaker import (
-        BreakerState, MarketDataCircuitBreaker, SQLiteCircuitBreakerStore,
+        BreakerState,
+        MarketDataCircuitBreaker,
+        SQLiteCircuitBreakerStore,
     )
     ledger, checkpoint, audit, _ = build(tmp_path)
     store = SQLiteCircuitBreakerStore(tmp_path / "breaker.sqlite3")
