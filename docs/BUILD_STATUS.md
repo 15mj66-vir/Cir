@@ -64,3 +64,19 @@ This ledger reflects direct GitHub inspection on 2026-12-20. Historical PR descr
 - Independent Risk Guardian veto and kill switch remain mandatory.
 - No live broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
 - No PR was merged as part of this engineering run.
+
+
+### Follow-up inspection — 2026-12-21 00:46 IST
+
+- Open PR inventory was refreshed: PR #83 remains draft/open at head `544dc951be7daf46cfc4b66c2daedf3469037458`; PR #82 remains draft/open at `1ee1aacbd162a9d5b2277375d92e2654399b8cf5`; PR #81 remains draft/open at `844d44b16f40a351902cf7e7be5734ab29792863`. No PR was merged.
+- PR #83 exact-head run #1733 (ID `50661916325`) failed in Ruff on both Python 3.11 and 3.13; pytest was skipped; CrewAI passed. The push run #1732 for the same SHA also failed. Therefore this ledger branch itself is not CI-validated.
+- A fresh recursive tree inspection of `main` confirms `tests/test_sqlite_execution_state_provider.py` exists, but the source tree contains none of `execution_state_snapshot.py`, `market_data_circuit_breaker.py`, or `protective_checkpoint.py`. The test imports all three. This is a broader orphaned test/dependency-slice problem, not just one missing provider module.
+- GitHub code search for `execution_state_snapshot` in this repository returned zero indexed matches (search index marked incomplete); this is not proof that no branch owns it. Do not create an implementation until branch/commit history and the intended store contracts are inspected.
+- PR #83 run #1733 jobs: CrewAI passed; Python 3.11 and 3.13 failed at `ruff check src tests`; pytest did not run. The current default-branch workflow still lacks `chatgpt/**` in the pull_request base filter, as confirmed from the raw main workflow.
+
+## Revised next actions
+
+1. Trace the orphaned SQLite test's introduction commit and inspect all candidate branches/PRs for the three imported store contracts before implementing anything.
+2. Fix the Ruff findings on the exact PR #83 branch, then rerun CI; do not infer pytest status from skipped jobs.
+3. Reconcile PR #81/#82 only after the dependency slice is found or a coherent replacement contract is designed with full store tests.
+4. Preserve PR #78's two outstanding Risk Guardian regressions and obtain a fresh exact-head run before changing its status.
