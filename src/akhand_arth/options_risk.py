@@ -6,6 +6,7 @@ assignment or liquidity failure.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -15,9 +16,9 @@ class RiskBudget:
     risk_fraction: float = 0.005
 
     def __post_init__(self) -> None:
-        if self.capital <= 0:
-            raise ValueError("capital must be positive")
-        if not 0 < self.risk_fraction <= 0.005:
+        if not math.isfinite(self.capital) or self.capital <= 0:
+            raise ValueError("capital must be positive and finite")
+        if not math.isfinite(self.risk_fraction) or not 0 < self.risk_fraction <= 0.005:
             raise ValueError("risk_fraction must be greater than zero and at most 0.5%")
 
     @property
@@ -44,11 +45,11 @@ def size_defined_risk_position(
     A safety buffer is withheld from the budget. This is a planning estimate,
     not a guarantee against gap, assignment or execution losses.
     """
-    if max_loss_per_contract <= 0:
-        raise ValueError("max_loss_per_contract must be positive")
-    if estimated_cost_per_contract < 0:
-        raise ValueError("estimated costs cannot be negative")
-    if not 0 <= safety_buffer_fraction < 1:
+    if not math.isfinite(max_loss_per_contract) or max_loss_per_contract <= 0:
+        raise ValueError("max_loss_per_contract must be positive and finite")
+    if not math.isfinite(estimated_cost_per_contract) or estimated_cost_per_contract < 0:
+        raise ValueError("estimated costs must be non-negative and finite")
+    if not math.isfinite(safety_buffer_fraction) or not 0 <= safety_buffer_fraction < 1:
         raise ValueError("safety_buffer_fraction must be in [0, 1)")
 
     risk_per_contract = max_loss_per_contract + estimated_cost_per_contract
@@ -71,6 +72,12 @@ def stress_pnl(
     additional_costs: float = 0.0,
 ) -> float:
     """Combine supplied scenario components into a conservative net P&L."""
+    values = (
+        base_pnl, underlying_shock_pnl, volatility_shock_pnl,
+        liquidity_slippage_cost, additional_costs,
+    )
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError("stress inputs must be finite")
     if liquidity_slippage_cost < 0 or additional_costs < 0:
         raise ValueError("costs cannot be negative")
     return (
