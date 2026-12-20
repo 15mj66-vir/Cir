@@ -176,3 +176,40 @@ def test_audit_trail_survives_queue_reopen_and_tracks_retry(tmp_path):
         "task_requeued",
     ]
     assert all("private diagnostic text" not in str(event) for event in events)
+
+
+
+def test_expired_lease_is_audited_and_requeued_after_queue_reopen(tmp_path):
+    now = datetime.now(UTC)
+    clock_value = [now]
+    path = tmp_path / "lease-recovery.sqlite"
+    queue = SQLiteTaskQueue(path, max_attempts=3, clock=lambda: clock_value[0])
+    queue.enqueue(envelope(created_at=now, expires_at=now + timedelta(minutes=5)))
+    lease = queue.claim("crashed-worker", lease_seconds=1)
+    assert lease is not None
+
+    clock_value[0] = now + timedelta(seconds=2)
+    reopened = SQLiteTaskQueue(path, max_attempts=3, clock=lambda: clock_value[0])
+    snapshot = reopened.get("task-1")
+    assert snapshot.status is TaskStatus.QUEUED
+    events = list(reversed(reopened.audit_events(task_id="task-1")))
+    assert [event["event_type"] for event in events] == [
+        "task_enqueued",
+        "lease_claimed",
+        "lease_expired",
+    ]
+
+
+def test_task_deadline_expiry_is_audited(tmp_path):
+    now = datetime.now(UTC)
+    clock_value = [now]
+    queue = SQLiteTaskQueue(
+        tmp_path / "task-expiry-audit.sqlite",
+        clock=lambda: clock_value[0],
+    )
+    queue.enqueue(envelope(created_at=now, expires_at=now + timedelta(seconds=1)))
+    clock_value[0] = now + timedelta(seconds=2)
+
+    assert queue.get("task-1").status is TaskStatus.EXPIRED
+    events = queue.audit_events(task_id="task-1")
+    assert events[0]["event_type"] == "task_expired"
