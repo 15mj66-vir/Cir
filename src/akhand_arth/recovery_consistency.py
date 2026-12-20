@@ -4,10 +4,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from akhand_arth.market_data_circuit_breaker import (
+    BreakerState,
+    MarketDataCircuitBreaker,
+)
 from akhand_arth.paper_orders import SQLitePaperOrderLedger
 from akhand_arth.protective_checkpoint import SQLiteProtectiveCheckpoint
 from akhand_arth.protective_monitor import SQLiteProtectiveAudit
-from akhand_arth.market_data_circuit_breaker import BreakerState, MarketDataCircuitBreaker
 
 
 @dataclass(frozen=True)
@@ -26,7 +29,7 @@ def validate_recovery_consistency(
     audit: SQLiteProtectiveAudit,
     breaker: MarketDataCircuitBreaker | None = None,
 ) -> RecoveryConsistencyReport:
-    """Return readiness only when all durable stores agree sufficiently to resume paper monitoring."""
+    """Return readiness only when durable stores agree enough to resume paper monitoring."""
     issues: list[str] = []
     integrity = ledger.integrity_check()
     if not integrity["ok"]:
@@ -53,7 +56,10 @@ def validate_recovery_consistency(
         try:
             checked_at = datetime.fromisoformat(event["checked_at"])
             if checkpoint_state.last_cycle_at and checked_at > checkpoint_state.last_cycle_at:
-                issues.append("protective audit is newer than service checkpoint: " + event["order_id"])
+                issues.append(
+                    "protective audit is newer than service checkpoint: "
+                    + event["order_id"]
+                )
         except (TypeError, ValueError):
             issues.append("protective audit has invalid checked_at: " + event["order_id"])
 
