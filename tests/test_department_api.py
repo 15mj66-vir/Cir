@@ -59,7 +59,7 @@ def test_department_api_requires_valid_worker_token(client):
         f"/v1/departments/{DEPARTMENT}/tasks",
         json=envelope().model_dump(mode="json"),
     )
-    assert response.status_code == 401
+    assert response.status_code == 401, response.text
     denied = http.post(
         f"/v1/departments/{DEPARTMENT}/tasks",
         headers=auth("x" * 40),
@@ -76,7 +76,7 @@ def test_department_api_enqueues_and_claims_only_scoped_tasks(client):
         headers=auth(),
         json=envelope().model_dump(mode="json"),
     )
-    assert response.status_code == 202
+    assert response.status_code == 202, response.text
     assert response.json()["created"] is True
     claimed = http.post(
         f"/v1/departments/{DEPARTMENT}/claim",
