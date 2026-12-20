@@ -683,3 +683,108 @@ def test_dead_letter_monitoring_endpoint_filters_department_and_redacts_payload(
     )
     assert other_department.status_code == 200
     assert other_department.json()["count"] == 0
+
+
+
+def test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatch(
+    tmp_path, costs, clock
+):
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from akhand_arth.api import Settings, create_app
+    from akhand_arth.department_workers import DepartmentWorkerSupervisor
+    from akhand_arth.research_artifacts import ResearchArtifactStore
+    from akhand_arth.research_pipeline import ResearchDepartmentPipeline
+    from akhand_arth.sqlite_task_queue import SQLiteTaskQueue
+
+    queue = SQLiteTaskQueue(tmp_path / "supervised-research.sqlite", clock=clock)
+    artifacts = ResearchArtifactStore(tmp_path / "supervised-artifacts.sqlite")
+    pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=clock)
+    supervisor = DepartmentWorkerSupervisor(
+        queue,
+        pipeline.handlers(),
+        idle_poll_seconds=0.01,
+        max_tasks_per_department=5,
+    )
+    settings = Settings(
+        capital=2_000_000,
+        costs=costs,
+        limits={
+            "max_open_risk": 20_000,
+            "max_open_trades": 2,
+            "max_daily_loss": 10_000,
+        },
+        owner="owner",
+    )
+    client = TestClient(
+        create_app(
+            settings,
+            OWNER_TOKEN,
+            tmp_path,
+            clock=clock,
+            research_queue=queue,
+            research_supervisor=supervisor,
+        )
+    )
+
+    configured = client.get("/v1/research/workers/health", headers=AUTH)
+    assert configured.status_code == 200, configured.text
+    assert all(
+        item["process_supervisor_configured"] is True
+        and item["runtime_state"] == "configured"
+        and item["supervisor_processed"] == 0
+        and item["supervisor_error_type"] is None
+        for item in configured.json()["departments"]
+    )
+
+    accepted = client.post(
+        "/v1/research/runs",
+        headers=AUTH,
+        json=research_payload(clock),
+    )
+    assert accepted.status_code == 202, accepted.text
+    supervisor.start()
+
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        state = client.get("/v1/research/workers/health", headers=AUTH).json()
+        if all(
+            item["task_counts"]["succeeded"] == 1
+            for item in state["departments"]
+        ):
+            break
+        time.sleep(0.01)
+    else:
+        supervisor.stop(timeout_seconds=2)
+        pytest.fail("supervisor did not complete the three-department pipeline")
+
+    assert client.get(
+        "/v1/research/runs/api-correlation-1", headers=AUTH
+    ).json()["complete"] is True
+    assert supervisor.stop(timeout_seconds=2) is True
+
+    stopped = client.get("/v1/research/workers/health", headers=AUTH)
+    assert stopped.status_code == 200, stopped.text
+    for item in stopped.json()["departments"]:
+        assert item["runtime_state"] == "stopped"
+        assert item["process_supervisor_configured"] is True
+        assert item["supervisor_processed"] == 1
+        assert item["supervisor_error_type"] is None
+        assert item["task_counts"]["succeeded"] == 1
+    assert stopped.json()["paper_only"] is True
+    assert stopped.json()["execution_authorized"] is False
+
+    mismatched = DepartmentWorkerSupervisor(
+        queue,
+        {"catalogue-only": lambda _task_id, _payload: None},
+    )
+    with pytest.raises(ValueError, match="departments must match"):
+        create_app(
+            settings,
+            OWNER_TOKEN,
+            tmp_path / "mismatch",
+            clock=clock,
+            research_supervisor=mismatched,
+        )
