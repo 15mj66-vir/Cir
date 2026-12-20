@@ -108,8 +108,18 @@ def test_risk_guardian_requires_human_review_even_when_checks_pass():
         "market-task", make_payload(now), clock=lambda: now
     )
     quant = quant_research_handler("quant-task", {"market_finding": market})
+    risk_request = {
+        "capital": 2_000_000,
+        "risk_fraction": 0.005,
+        "entry_price": 100,
+        "stop_price": 98,
+        "side": "buy",
+        "quantity_multiplier": 1,
+        "estimated_round_trip_cost": 100,
+    }
     result = risk_guardian_handler(
-        "risk-task", {"market_finding": market, "quant_finding": quant}
+        "risk-task",
+        {"market_finding": market, "quant_finding": quant, "risk_request": risk_request},
     )
     assert result["decision"] == "review_required"
     assert result["requires_human_yes_no"] is True
@@ -240,3 +250,28 @@ def test_risk_guardian_vetoes_mismatched_instruments():
     )
     assert result["decision"] == "veto"
     assert any("instrument identifiers differ" in reason for reason in result["reasons"])
+
+
+def test_market_intelligence_rejects_far_future_bars():
+    now = datetime.now(UTC)
+    payload = make_payload(now)
+    payload["bars"][-1]["timestamp"] = (now + timedelta(hours=1)).isoformat()
+    result = market_intelligence_handler(
+        "market-task", payload, clock=lambda: now
+    )
+    assert result["quality_ok"] is False
+    assert result["stance"] == "abstain"
+    assert any("future" in reason for reason in result["limitations"])
+
+
+def test_risk_guardian_vetoes_missing_risk_request():
+    now = datetime.now(UTC)
+    market = market_intelligence_handler(
+        "market-task", make_payload(now), clock=lambda: now
+    )
+    quant = quant_research_handler("quant-task", {"market_finding": market})
+    result = risk_guardian_handler(
+        "risk-task", {"market_finding": market, "quant_finding": quant}
+    )
+    assert result["decision"] == "veto"
+    assert "planned risk request is missing" in result["reasons"]
