@@ -64,6 +64,11 @@ class AdvisoryOrchestrator:
         self._timeout = timeout
         self.memory = memory or SharedMemory()
 
+    @property
+    def agent_ids(self) -> frozenset[str]:
+        """Agent runner IDs configured in this orchestrator."""
+        return frozenset(self._runners)
+
     def run(self, task: AgentTask) -> list[AgentRun]:
         """Run all agents in parallel. A failed or slow agent is reported, not fatal."""
         done: dict[str, AgentRun] = {}
