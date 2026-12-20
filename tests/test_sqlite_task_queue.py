@@ -662,3 +662,98 @@ def test_lease_expiry_sweep_rolls_back_when_audit_write_fails(tmp_path):
         "lease_expired",
         "lease_claimed",
     ]
+
+
+
+def test_retry_exhaustion_is_listed_as_department_scoped_dead_letter(tmp_path):
+    now = datetime.now(UTC)
+    queue = SQLiteTaskQueue(
+        tmp_path / "dead-letter-retries.sqlite",
+        max_attempts=2,
+        clock=lambda: now,
+    )
+    queue.enqueue(
+        envelope(
+            "market-dead-letter",
+            created_at=now,
+            expires_at=now + timedelta(minutes=5),
+            department_id="market-intelligence",
+        )
+    )
+    queue.enqueue(
+        envelope(
+            "quant-dead-letter",
+            created_at=now,
+            expires_at=now + timedelta(minutes=5),
+            department_id="quant-research",
+        )
+    )
+
+    first = queue.claim("market-worker-1", department_id="market-intelligence")
+    assert first is not None
+    queue.reject(first, "first transient failure", retryable=True)
+    retry = queue.claim("market-worker-2", department_id="market-intelligence")
+    assert retry is not None and retry.attempt == 2
+    queue.reject(retry, "second transient failure", retryable=True)
+
+    dead_letters = queue.dead_letters(department_id="market-intelligence")
+    assert len(dead_letters) == 1
+    assert dead_letters[0].task_id == "market-dead-letter"
+    assert dead_letters[0].status is TaskStatus.FAILED
+    assert dead_letters[0].attempts == 2
+    assert queue.dead_letters(department_id="quant-research") == []
+    assert queue.get("quant-dead-letter").status is TaskStatus.QUEUED
+    assert queue.claim("market-worker-3", department_id="market-intelligence") is None
+
+    event_types = [
+        event["event_type"]
+        for event in reversed(queue.audit_events(task_id="market-dead-letter"))
+    ]
+    assert event_types == [
+        "task_enqueued",
+        "lease_claimed",
+        "task_requeued",
+        "lease_claimed",
+        "task_dead_lettered",
+    ]
+
+
+def test_expired_tasks_are_not_retried_or_exposed_as_dead_letters(tmp_path):
+    now = datetime.now(UTC)
+    clock_value = [now]
+    queue = SQLiteTaskQueue(
+        tmp_path / "expired-task-recovery.sqlite",
+        max_attempts=3,
+        clock=lambda: clock_value[0],
+    )
+    task = envelope(
+        "expires-before-retry",
+        created_at=now,
+        expires_at=now + timedelta(seconds=2),
+    )
+    queue.enqueue(task)
+    lease = queue.claim("worker-before-deadline", lease_seconds=1)
+    assert lease is not None
+
+    # A lease that expires before the task deadline is retryable.
+    clock_value[0] = now + timedelta(seconds=1, milliseconds=500)
+    reclaimed = queue.claim("worker-after-lease-expiry")
+    assert reclaimed is not None and reclaimed.attempt == 2
+
+    # The task deadline is absolute: no further retry may revive it.
+    clock_value[0] = now + timedelta(seconds=3)
+    assert queue.claim("worker-after-task-deadline") is None
+    snapshot = queue.get(task.task_id)
+    assert snapshot.status is TaskStatus.EXPIRED
+    assert snapshot.attempts == 2
+    assert queue.dead_letters() == []
+    event_types = [
+        event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
+    ]
+    assert event_types == [
+        "task_enqueued",
+        "lease_claimed",
+        "lease_expired",
+        "lease_claimed",
+        "task_expired",
+    ]
