@@ -1,5 +1,4 @@
 import pytest
-
 from datetime import UTC, datetime, timedelta
 
 from akhand_arth.options_portfolio import (
