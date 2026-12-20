@@ -45,3 +45,29 @@ def test_recovery_consistency_detects_snapshot_event_version_mismatch(tmp_path):
     report = validate_recovery_consistency(ledger=ledger, checkpoint=checkpoint, audit=audit)
     assert not report.ready
     assert any("event/version mismatch" in issue for issue in report.issues)
+
+
+
+def test_recovery_consistency_detects_orphan_audit_reference(tmp_path):
+    ledger, checkpoint, audit, _ = build(tmp_path)
+    from akhand_arth.protective_monitor import ProtectiveAction
+    audit.record(ProtectiveAction(
+        order_id="missing-order", action="ALERT", reason="unknown order",
+        mark_price=None, observed_at=NOW, checked_at=NOW,
+    ))
+    report = validate_recovery_consistency(ledger=ledger, checkpoint=checkpoint, audit=audit)
+    assert not report.ready
+    assert any("unknown order" in issue for issue in report.issues)
+
+
+def test_recovery_consistency_detects_audit_newer_than_checkpoint(tmp_path):
+    ledger, checkpoint, audit, order = build(tmp_path)
+    from akhand_arth.protective_monitor import ProtectiveAction
+    audit.record(ProtectiveAction(
+        order_id=order.order_id, action="MONITORED", reason="fresh mark",
+        mark_price=100, observed_at=NOW + timedelta(seconds=5),
+        checked_at=NOW + timedelta(seconds=5),
+    ))
+    report = validate_recovery_consistency(ledger=ledger, checkpoint=checkpoint, audit=audit)
+    assert not report.ready
+    assert any("newer than service checkpoint" in issue for issue in report.issues)
