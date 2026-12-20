@@ -473,3 +473,70 @@ def test_pipeline_resumes_remaining_departments_after_process_restart(tmp_path):
     assert len({item.artifact_id for item in stored}) == 3
     assert restarted_queue.counts()["succeeded"] == 3
     assert restarted_queue.counts()["queued"] == 0
+
+
+
+def test_pipeline_recovers_when_risk_handoff_fails_after_quant_artifact_commit(tmp_path):
+    now = datetime.now(UTC)
+    durable_queue = SQLiteTaskQueue(tmp_path / "quant-handoff-recovery.sqlite")
+    artifacts = ResearchArtifactStore(tmp_path / "quant-handoff-artifacts.sqlite")
+
+    class FailOnceOnRiskEnqueue:
+        def __init__(self, delegate):
+            self.delegate = delegate
+            self.failed = False
+
+        def __getattr__(self, name):
+            return getattr(self.delegate, name)
+
+        def enqueue(self, envelope):
+            if envelope.department_id == "risk-guardian" and not self.failed:
+                self.failed = True
+                raise RuntimeError("simulated Risk Guardian handoff outage")
+            return self.delegate.enqueue(envelope)
+
+    fault_queue = FailOnceOnRiskEnqueue(durable_queue)
+    pipeline = ResearchDepartmentPipeline(
+        fault_queue,
+        artifacts,
+        clock=lambda: now,
+    )
+    pipeline.enqueue_market_task(
+        task_id="market-task-quant-handoff-recovery",
+        correlation_id="corr-quant-handoff-recovery",
+        market_input=market_input(now),
+        source_refs=["feed:test:nifty:sequence-001"],
+        risk_request=risk_request(),
+    )
+
+    market = pipeline.dispatcher().run_department("market-intelligence", max_tasks=1)
+    assert [result.state for result in market] == ["succeeded"]
+
+    first_quant = pipeline.dispatcher().run_department("quant-research", max_tasks=1)
+    assert [result.state for result in first_quant] == ["rejected"]
+    quant_artifacts = artifacts.list_correlation("corr-quant-handoff-recovery")
+    assert [item.department_id for item in quant_artifacts] == [
+        "market-intelligence",
+        "quant-research",
+    ]
+    assert durable_queue.counts()["queued"] == 1
+
+    second_quant = pipeline.dispatcher().run_department("quant-research", max_tasks=1)
+    assert [result.state for result in second_quant] == ["succeeded"]
+    assert [
+        item.department_id
+        for item in artifacts.list_correlation("corr-quant-handoff-recovery")
+    ] == ["market-intelligence", "quant-research"]
+    assert durable_queue.counts()["queued"] == 1
+
+    risk = pipeline.dispatcher().run_department("risk-guardian", max_tasks=1)
+    assert [result.state for result in risk] == ["succeeded"]
+    stored = artifacts.list_correlation("corr-quant-handoff-recovery")
+    assert [item.department_id for item in stored] == [
+        "market-intelligence",
+        "quant-research",
+        "risk-guardian",
+    ]
+    assert len({item.artifact_id for item in stored}) == 3
+    assert durable_queue.counts()["succeeded"] == 3
+    assert durable_queue.counts()["queued"] == 0
