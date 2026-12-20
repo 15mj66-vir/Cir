@@ -57,7 +57,9 @@ class MarketIntelligenceFinding(Contract):
 class QuantResearchFinding(Contract):
     instrument: str
     stance: Literal["bullish", "bearish", "neutral", "abstain"]
-    scenario: Literal["trend_continuation_watch", "downtrend_watch", "range_or_conflict", "insufficient_data"]
+    scenario: Literal[
+        "trend_continuation_watch", "downtrend_watch", "range_or_conflict", "insufficient_data"
+    ]
     evidence_count: int
     research_score: float
     assumptions: list[str]
