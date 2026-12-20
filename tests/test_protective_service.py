@@ -7,6 +7,7 @@ from akhand_arth.paper_orders import PaperOrderLifecycle
 from akhand_arth.protective_monitor import (
     PaperProtectiveMonitor, ProtectiveMark, SQLiteProtectiveAudit,
 )
+from akhand_arth.protective_checkpoint import SQLiteProtectiveCheckpoint
 from akhand_arth.protective_service import PaperProtectiveService
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
@@ -114,4 +115,34 @@ def test_provider_exception_trips_breaker_and_reports_error(tmp_path):
     assert result.outcome == "ERROR"
     assert "feed adapter unavailable" in result.reason
     assert breaker.snapshot.state is BreakerState.OPEN
+    assert order.open_quantity == 2
+
+
+def test_restart_recovery_validates_feed_before_processing_positions(tmp_path):
+    lifecycle = PaperOrderLifecycle()
+    order = lifecycle.place(proposal_id='recovery', instrument='NIFTY-FUT', side='buy',
+        quantity=2, stop_price=99, target_price=105, at=NOW)
+    lifecycle.fill(order.order_id, quantity=2, price=100, at=NOW)
+    monitor = PaperProtectiveMonitor(lifecycle=lifecycle,
+        audit=SQLiteProtectiveAudit(tmp_path / 'audit.sqlite3'))
+    checkpoint_path = tmp_path / 'checkpoint.sqlite3'
+    checkpoint = SQLiteProtectiveCheckpoint(checkpoint_path)
+    breaker = MarketDataCircuitBreaker(started_at=NOW)
+    marks_called = []
+    service = PaperProtectiveService(monitor=monitor, breaker=breaker,
+        mark_provider=lambda: marks_called.append(True) or [
+            ProtectiveMark(order.order_id, 100, NOW, NOW, 'feed')],
+        health_provider=healthy, clock=lambda: NOW, checkpoint=checkpoint)
+    first = service.run_cycle()
+    assert first.outcome == 'RECOVERING'
+    assert marks_called == []
+    assert order.open_quantity == 2
+    second_service = PaperProtectiveService(monitor=monitor, breaker=breaker,
+        mark_provider=lambda: marks_called.append(True) or [
+            ProtectiveMark(order.order_id, 100, NOW, NOW, 'feed')],
+        health_provider=healthy, clock=lambda: NOW + timedelta(seconds=1),
+        checkpoint=SQLiteProtectiveCheckpoint(checkpoint_path))
+    second = second_service.run_cycle()
+    assert second.outcome == 'OK'
+    assert marks_called == [True]
     assert order.open_quantity == 2
