@@ -206,9 +206,9 @@ def test_market_intelligence_returns_neutral_when_trend_and_return_conflict():
     now = datetime.now(UTC)
     payload = make_payload(now)
     for bar in payload["bars"]:
-        bar.update({"open": 100, "high": 101, "low": 99, "close": 100})
-    payload["bars"][-1]["close"] = 101
-    payload["bars"][-1]["high"] = 102
+        bar.update({"open": 100, "high": 101, "low": 49, "close": 100})
+    payload["bars"][5].update({"open": 50, "high": 51, "low": 49, "close": 50})
+    payload["bars"][-1].update({"open": 99.5, "high": 101, "low": 98, "close": 99})
     result = market_intelligence_handler(
         "market-task", payload, clock=lambda: now
     )
