@@ -64,3 +64,26 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Independent Risk Guardian veto, margin/liquidity checks, kill switch and audit trail remain mandatory.
 - No live order placement, credentials/account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
 - Public/delayed data must not be represented as licensed live/tick/order-book data; no SEBI or broker compliance approval is implied.
+
+
+## Follow-up checkpoint — 2026-12-20 16:44 IST
+
+This section supersedes older pending statements above where newer exact-head evidence is listed.
+
+| PR / capability | Latest observed evidence | Current interpretation |
+|---|---|---|
+| PR #75 build ledger reconciliation | Commit `9450a3315a8dc332d01135d540d48d2b6c03b763`; Actions run #1575 / ID `50612710686` completed `success` | Documentation branch exact-head push CI passed; no runtime validation implied |
+| PR #74 options portfolio lint correction | Latest commit `e1b4e45207d423d185d3b3646496145d0b8c476a`; Actions run #1569 / ID `50612685624` completed `failure` | CrewAI job passed; Python 3.11 and 3.13 Ruff steps failed, so pytest was skipped. The import-order correction is not yet validated |
+| PR #76 fail-closed cost-aware position sizing | Open Draft; branch `chatgpt/cost-aware-sizing-2026-12-20`; exact-head workflow evidence not observed | Source/test work is present but not CI-validated. Scope includes per-side spread/slippage, dated cost schedule, instrument-master freshness, lot/tick checks and fail-closed sizing |
+| PR #57 stacked pull-request trigger | Still open; default-branch workflow still has pull_request base filters `main` and `claude/**` | ChatGPT-base stacked PRs still need separate push-event evidence or the trigger correction on the default branch |
+
+### Cost-aware sizing safety note
+
+The PR #76 description states that ₹20,00,000 is simulated capital and the 0.5% planned-risk budget is ₹10,000 per trade. Example fee rates are illustrative and are not verified broker tariff data. No broker route or paper execution behavior is changed by that PR. Do not treat this sizing increment as validated until its exact head passes CI and independent scenario tests cover fee, spread, slippage, lot, tick, stale-schedule and stale-master boundaries.
+
+### Evidence discipline
+
+- PR #75's successful run belongs to its exact commit only.
+- PR #74's latest observed run is a failure, not pending.
+- PR #76 has no observed exact-head run in this checkpoint.
+- No additional PR was merged, no live broker order was placed, and no live-feed entitlement or external provider connectivity was verified.
