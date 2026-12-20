@@ -89,10 +89,14 @@ class PaperProtectiveService:
                         status=FeedStatus.DOWN, last_message_at=None, last_sequence=None,
                         checked_at=now,
                         reason="durable recovery stores failed consistency validation",
-                    )
+                    ))
                     self._record(now, "BLOCKED")
-                    return ProtectiveCycle(now, "BLOCKED",
-                        "recovery consistency gate failed: " + "; ".join(consistency.issues), None)
+                    return ProtectiveCycle(
+                        now,
+                        "BLOCKED",
+                        "recovery consistency gate failed: " + "; ".join(consistency.issues),
+                        None,
+                    )
             marks = list(self.mark_provider())
             report = self.monitor.check(marks, checked_at=now)
             if not report.complete:
