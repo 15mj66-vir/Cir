@@ -39,6 +39,8 @@ from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .paper import GateError, PaperBroker, PortfolioLimits
+from .research_artifact_api import create_research_artifact_router
+from .research_artifacts import ResearchArtifactStore
 from .risk import evaluate_risk
 from .sqlite_task_queue import SQLiteTaskQueue
 from .store import SqliteStore
@@ -152,6 +154,10 @@ def create_app(
                 department_queue or SQLiteTaskQueue(folder / "department_tasks.sqlite"),
                 department_authorizer,
             )
+        )
+        artifact_store = ResearchArtifactStore(folder / "research_artifacts.sqlite")
+        app.include_router(
+            create_research_artifact_router(artifact_store, department_authorizer)
         )
     elif department_queue is not None:
         raise ValueError("department_queue requires department_authorizer")
