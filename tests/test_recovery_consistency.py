@@ -101,3 +101,21 @@ def test_recovery_consistency_rejects_open_durable_breaker(tmp_path):
     )
     assert not report.ready
     assert any("breaker remains OPEN" in issue for issue in report.issues)
+
+
+def test_recovery_consistency_rejects_impossible_position_quantities(tmp_path):
+    ledger, checkpoint, audit, order = build(tmp_path)
+    with ledger._connect() as db:
+        row = db.execute(
+            "SELECT snapshot_json FROM paper_orders WHERE order_id=?", (order.order_id,)
+        ).fetchone()
+        import json
+        snapshot = json.loads(row[0])
+        snapshot["exited_quantity"] = snapshot["filled_quantity"] + 1
+        db.execute(
+            "UPDATE paper_orders SET snapshot_json=? WHERE order_id=?",
+            (json.dumps(snapshot), order.order_id),
+        )
+    report = validate_recovery_consistency(ledger=ledger, checkpoint=checkpoint, audit=audit)
+    assert not report.ready
+    assert any("invalid quantity invariant" in issue for issue in report.issues)
