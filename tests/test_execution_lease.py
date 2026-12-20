@@ -82,3 +82,37 @@ def test_lease_rejects_naive_clock_and_invalid_ttl(tmp_path):
         )
     with pytest.raises(ValueError, match="ttl must be positive"):
         store.acquire(owner_id="owner", now=NOW, ttl=timedelta(0))
+
+
+def test_renew_extends_expiry_without_changing_fencing_token(tmp_path):
+    store = SQLiteExecutionLease(tmp_path / "shared.db")
+    lease = store.acquire(owner_id="worker", now=NOW, ttl=timedelta(seconds=5))
+    renewed = store.renew(
+        lease=lease,
+        now=NOW + timedelta(seconds=2),
+        ttl=timedelta(seconds=10),
+    )
+    assert renewed.fencing_token == lease.fencing_token
+    assert renewed.expires_at == NOW + timedelta(seconds=12)
+    assert store.current() == renewed
+
+
+def test_expired_lease_cannot_be_resurrected_by_renewal(tmp_path):
+    store = SQLiteExecutionLease(tmp_path / "shared.db")
+    lease = store.acquire(owner_id="old", now=NOW, ttl=timedelta(seconds=1))
+    with pytest.raises(ExecutionLeaseDenied, match="expired or superseded"):
+        store.renew(
+            lease=lease,
+            now=NOW + timedelta(seconds=1),
+            ttl=timedelta(seconds=10),
+        )
+
+
+def test_stale_owner_cannot_release_new_owner_lease(tmp_path):
+    store = SQLiteExecutionLease(tmp_path / "shared.db")
+    old = store.acquire(owner_id="old", now=NOW, ttl=timedelta(seconds=1))
+    new = store.acquire(
+        owner_id="new", now=NOW + timedelta(seconds=2), ttl=timedelta(seconds=5)
+    )
+    store.release(lease=old, now=NOW + timedelta(seconds=2))
+    assert store.current() == new
