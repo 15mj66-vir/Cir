@@ -8,6 +8,7 @@ The token belongs on the Floot server, never in browser code.
 from __future__ import annotations
 
 import hmac
+import json
 import os
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -265,6 +266,44 @@ def create_app(
                 "live_execution": False,
                 "risk_override": False,
             },
+            "paper_only": True,
+        }
+
+    @app.get("/v1/agents/registry/{department_id}", dependencies=secure)
+    def agent_department_registry(department_id: str) -> dict[str, Any]:
+        roles = [
+            item
+            for item in role_catalogue.list_all()
+            if item.department == department_id
+        ]
+        if not roles:
+            raise HTTPException(404, "department not found")
+        definitions = {
+            item["id"]: item
+            for item in json.loads(
+                (Path(__file__).resolve().parents[2] / "config" / "agent_registry.json")
+                .read_text(encoding="utf-8")
+            )
+        }
+        return {
+            "department_id": department_id,
+            "role_count": len(roles),
+            "roles": [
+                {
+                    "agent_id": role.agent_id,
+                    "name": role.role,
+                    "specialty": role.specialty,
+                    "enabled": role.enabled,
+                    "status": definitions[role.agent_id]["status"],
+                    "activation": definitions[role.agent_id]["activation"],
+                    "requires_evidence": definitions[role.agent_id]["requires_evidence"],
+                    "requires_independent_review": definitions[role.agent_id][
+                        "requires_independent_review"
+                    ],
+                    "permissions": definitions[role.agent_id]["permissions"],
+                }
+                for role in roles
+            ],
             "paper_only": True,
         }
 
