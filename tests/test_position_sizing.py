@@ -7,8 +7,8 @@ from akhand_arth.contracts import Side
 from akhand_arth.costs import CostSchedule
 from akhand_arth.instruments import InstrumentMaster, InstrumentSpec, Segment
 from akhand_arth.market_data import Venue
-from akhand_arth.risk import evaluate_risk
 from akhand_arth.position_sizing import SizingInputError, build_cost_aware_risk_request
+from akhand_arth.risk import evaluate_risk
 
 
 def make_inputs(today: date):
