@@ -23,7 +23,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 | Typed agent/task/risk contracts | Implemented; audited | Main source and Phase 1–3 audit |
 | Deterministic planned-risk ceiling | Implemented; tested | 0.5% maximum planned risk including estimated costs; not a realized-loss guarantee |
 | Market event contracts and deterministic replay | Implemented; tested | Main source and historical audit |
-| In-process department event bus | Existing baseline tested; new in-flight/pending-retry guard CI pending | Bounded/idempotent, but not durable or cross-process |
+| In-process department event bus | Implemented; CI-tested at PR #40 head | In-flight and failed/pending subscriber retention guards; bounded and in-process only, not durable or cross-process |
 | Paper proposal and human YES/NO lifecycle | Implemented; tested | Approval does not place a live order |
 | Paper state persistence and kill switch | Implemented; tested | SQLite state validation; paper only |
 | Audit hash chain | Implemented; tested | Tamper-evident detection, not immutable/WORM storage |
@@ -40,19 +40,20 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 - Main baseline has a successful Python CI run recorded in GitHub Actions; check the latest exact commit before relying on it.
 - PR #39 head `cc9f9258403bb0a66775b7eb6b91eef5e9f2073e` has a successful exact-head Python CI run #844 (run ID `50569823802`, event `pull_request`, completed 2026-12-20 02:21 UTC).
-- PR #40 initial capacity-guard commit `0df7eb3c90c4891f7aa4c7748905fcf74b28760e` passed Python CI run #848 (run ID `50574983217`): Python 3.11/3.13 Ruff + pytest/90% coverage and CrewAI adapter job succeeded. Further source/test hardening for failed-subscriber retry retention was committed afterward; no workflow run was returned for the latest source/test head, so that increment remains unvalidated.
+- PR #40 initial capacity-guard commit `0df7eb3c90c4891f7aa4c7748905fcf74b28760e` passed Python CI run #848 (run ID `50574983217`).
+- PR #40 latest head `bed821f2b4757e450c5611fcc3aae5c493b17d43` passed Python CI run #863 (run ID `50575195863`, event `pull_request`): Python 3.11 and 3.13 Ruff + pytest with 90% coverage threshold, and CrewAI adapter tests all succeeded.
+- The PR #40 head test run included the in-flight delivery retention and failed-subscriber retry-retention regression tests.
 - A successful CI run applies only to its recorded commit and jobs; it does not validate other open or historical branches.
 
 ## Next sequence
 
-1. Validate event-bus bounded-capacity behavior under concurrent in-flight deliveries.
-2. Review the department queue/worker chain in dependency order; add lease-expiry, duplicate-dispatch and restart recovery tests.
-3. Complete one vertical slice: authenticated task intake → specialist advisory finding → independent Risk Guardian veto → human YES/NO → audit record.
-4. Add provenance, freshness and conflict classification to specialist findings.
-5. Build completed-bar-only strategy runtime with warm-up/null rules and no look-ahead.
-6. Validate stops, targets, time exits, lot/tick sizing and realistic costs.
-7. Run deterministic replay, walk-forward/OOS and robustness/Monte Carlo evaluation before paper promotion.
-8. Prepare exact Floot/Replit handoff only for verified runtime-specific blockers.
+1. Review the department queue/worker chain in dependency order; add lease-expiry, duplicate-dispatch and restart recovery tests.
+2. Complete one vertical slice: authenticated task intake → specialist advisory finding → independent Risk Guardian veto → human YES/NO → audit record.
+3. Add provenance, freshness and conflict classification to specialist findings.
+4. Build completed-bar-only strategy runtime with warm-up/null rules and no look-ahead.
+5. Validate stops, targets, time exits, lot/tick sizing and realistic costs.
+6. Run deterministic replay, walk-forward/OOS and robustness/Monte Carlo evaluation before paper promotion.
+7. Prepare exact Floot/Replit handoff only for verified runtime-specific blockers.
 
 ## Safety invariants
 
