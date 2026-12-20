@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-import pytest
+from pytest import fixture
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -19,7 +19,7 @@ DEPARTMENT = "market-intelligence"
 PERMISSIONS = frozenset(DepartmentPermission)
 
 
-@pytest.fixture
+@fixture
 def client(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "department.sqlite")
     authorizer = DepartmentAuthorizer(
