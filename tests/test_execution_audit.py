@@ -1,6 +1,6 @@
+import sqlite3
 from datetime import UTC, datetime
 
-import sqlite3
 import pytest
 
 from akhand_arth.execution_audit import ExecutionAuditError, SQLiteExecutionAudit
