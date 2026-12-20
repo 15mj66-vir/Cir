@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
-from threading import Event
+from threading import Event, Thread
+from types import SimpleNamespace
 
 import pytest
 
@@ -86,6 +87,40 @@ def test_worker_respects_stop_event_before_polling(tmp_path):
     assert worker.idle_polls == 0
     assert worker.completed == 0
     store.close()
+
+
+def test_worker_stops_after_inflight_dispatch_without_claiming_another_task():
+    started = Event()
+    release = Event()
+
+    class BlockingRouter:
+        calls = 0
+
+        def dispatch_next(self, store, *, lease_seconds, max_attempts):
+            self.calls += 1
+            started.set()
+            assert release.wait(timeout=3)
+            return SimpleNamespace(
+                department_id="core-research",
+                task_id="inflight-task",
+                correlation_id="inflight-correlation",
+            )
+
+    router = BlockingRouter()
+    worker = DepartmentTaskWorker(object(), router, poll_seconds=0.05)
+    stop = Event()
+    thread = Thread(target=worker.run_forever, args=(stop,))
+    thread.start()
+
+    assert started.wait(timeout=3)
+    stop.set()
+    release.set()
+    thread.join(timeout=3)
+
+    assert not thread.is_alive()
+    assert router.calls == 1
+    assert worker.completed == 1
+    assert worker.failed == 0
 
 
 @pytest.mark.parametrize(
