@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "status": "evaluation_registry_only",
+  "captured_at": "2026-12-20",
+  "source_reference": {
+    "type": "user_supplied_gemini_shared_conversation",
+    "url": "https://share.gemini.google/86lj5krQzAVY",
+    "resolved_url": "https://gemini.google.com/share/c8e22fd4045de71ed1afc6dc16a1a892?skid=4b3d1b18-c28f-4ce0-8451-98b96081080e",
+    "evidence_status": "research_input_not_independent_latency_benchmark"
+  },
+  "benchmark_policy": {
+    "paper_or_uat_only": true,
+    "live_order_probes_allowed": false,
+    "required_percentiles": ["p50", "p90", "p95", "p99", "max"],
+    "required_measurement_classes": [
+      "rest_read_only_rtt",
+      "market_data_delivery_lag",
+      "order_submit_to_broker_ack",
+      "ack_to_first_status",
+      "ack_to_exchange_fill",
+      "cancel_modify_ack"
+    ],
+    "must_record_errors_throttles_and_sample_count": true,
+    "must_compare_equivalent_operations_and_environments": true,
+    "credentials_may_be_logged_or_committed": false
+  },
+  "providers": [
+    {
+      "provider_id": "dhanhq",
+      "display_name": "DhanHQ",
+      "role": "existing_baseline",
+      "connection_status": "not_verified_in_this_change",
+      "published_claims_are_benchmarks": false,
+      "official_docs": "https://docs.dhanhq.co/docs/api/dhanhq-api"
+    },
+    {
+      "provider_id": "angel_one_smartapi",
+      "display_name": "Angel One SmartAPI",
+      "role": "existing_baseline",
+      "connection_status": "not_verified_in_this_change",
+      "published_claims_are_benchmarks": false,
+      "official_docs": "https://smartapi.angelone.in/docs"
+    },
+    {
+      "provider_id": "nubra",
+      "display_name": "Nubra API",
+      "role": "candidate_for_uat_evaluation",
+      "connection_status": "not_connected",
+      "published_claims_are_benchmarks": false,
+      "official_docs": "https://nubra.io/products/api/docs/index.html",
+      "uat_docs": "https://nubra.io/products/api/docs/rest-api-v3/"
+    },
+    {
+      "provider_id": "kotak_neo",
+      "display_name": "Kotak Neo Trade API",
+      "role": "candidate_for_uat_evaluation",
+      "connection_status": "not_connected",
+      "published_claims_are_benchmarks": false,
+      "official_docs": "https://www.kotakneo.com/platform/kotak-neo-trade-api/",
+      "static_ip_requirements": "https://www.kotakneo.com/platform/kotak-neo-trade-api/static-ip-details/"
+    },
+    {
+      "provider_id": "fyers",
+      "display_name": "FYERS API",
+      "role": "candidate_for_uat_evaluation",
+      "connection_status": "not_connected",
+      "published_claims_are_benchmarks": false,
+      "official_docs": "https://fyers.in/api-docs/introduction/",
+      "rate_limit_docs": "https://support.fyers.in/portal/en/kb/articles/what-are-the-fyers-api-rate-limits-for-standard-and-prime-plans"
+    }
+  ],
+  "activation_gates": [
+    "official_api_contract_reviewed",
+    "uat_or_sandbox_account_verified",
+    "authentication_and_static_ip_requirements_verified",
+    "exchange_segment_and_account_entitlements_verified",
+    "broker_rate_limits_and_error_semantics_verified",
+    "latency_benchmark_reviewed",
+    "security_and_secret_management_reviewed",
+    "sebi_exchange_and_broker_compliance_reviewed",
+    "operator_approval"
+  ]
+}
