@@ -64,32 +64,44 @@ def validate_execution_state_snapshot(
 
 
 class SQLiteExecutionStateProvider:
-    """Build snapshots from the durable breaker and checkpoint stores.
+    """Read both durable safety stores in one SQLite read transaction.
 
-    Reads each store's persisted version on every call. Use a shared database
-    file for both stores to keep SQLite's locking domain local; this provider
-    still does not claim a cross-table atomic snapshot.
+    The breaker and checkpoint adapters must point to the same file-backed
+    SQLite database. A single read transaction provides one consistent
+    database snapshot for both state/version pairs.
     """
 
     def __init__(self, *, breaker_store, checkpoint_store, clock):
+        if breaker_store.database_path != checkpoint_store.database_path:
+            raise ValueError("breaker and checkpoint stores must share one SQLite database")
         self.breaker_store = breaker_store
         self.checkpoint_store = checkpoint_store
         self.clock = clock
 
     def __call__(self) -> ExecutionStateSnapshot:
-        breaker_snapshot, breaker_version = self.breaker_store.load_versioned()
-        checkpoint = self.checkpoint_store.load()
-        if breaker_snapshot is None:
-            raise RuntimeError("durable breaker state is missing")
-        recovery_ready = (
-            checkpoint.last_cycle_at is not None
-            and checkpoint.last_outcome == "OK"
-            and not checkpoint.recovery_required
-        )
-        return ExecutionStateSnapshot(
-            breaker_state=breaker_snapshot.state,
-            breaker_version=breaker_version,
-            recovery_ready=recovery_ready,
-            recovery_version=checkpoint.state_version,
-            observed_at=self.clock(),
-        )
+        import sqlite3
+
+        with sqlite3.connect(self.breaker_store.database_path, timeout=15) as db:
+            db.execute("BEGIN")
+            breaker_row = db.execute(
+                "SELECT state,reason,changed_at,version FROM breaker_state WHERE singleton_id=1"
+            ).fetchone()
+            checkpoint_row = db.execute(
+                "SELECT last_cycle_at,last_outcome,recovery_required,state_version "
+                "FROM protective_checkpoint WHERE singleton_id=1"
+            ).fetchone()
+            if breaker_row is None or checkpoint_row is None:
+                raise RuntimeError("durable safety state is incomplete")
+            recovery_ready = (
+                checkpoint_row[0] is not None
+                and checkpoint_row[1] == "OK"
+                and not bool(checkpoint_row[2])
+            )
+            observed_at = self.clock()
+            return ExecutionStateSnapshot(
+                breaker_state=BreakerState(breaker_row[0]),
+                breaker_version=breaker_row[3],
+                recovery_ready=recovery_ready,
+                recovery_version=checkpoint_row[3],
+                observed_at=observed_at,
+            )
