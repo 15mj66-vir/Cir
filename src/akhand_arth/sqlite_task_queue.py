@@ -10,6 +10,7 @@ import json
 import secrets
 import sqlite3
 from contextlib import closing
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -37,6 +38,7 @@ class SQLiteTaskQueue:
         max_tasks: int = 10_000,
         max_attempts: int = 3,
         busy_timeout_ms: int = 5_000,
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
         if max_tasks < 1 or max_attempts < 1:
             raise ValueError("max_tasks and max_attempts must be positive")
@@ -46,6 +48,7 @@ class SQLiteTaskQueue:
         self._max_tasks = max_tasks
         self._max_attempts = max_attempts
         self._busy_timeout_ms = busy_timeout_ms
+        self._clock = clock or (lambda: datetime.now(UTC))
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
@@ -109,9 +112,8 @@ class SQLiteTaskQueue:
     def _parse(value: str | None) -> datetime | None:
         return datetime.fromisoformat(value) if value is not None else None
 
-    @staticmethod
-    def _now() -> datetime:
-        return datetime.now(UTC)
+    def _now(self) -> datetime:
+        return self._clock().astimezone(UTC)
 
     @staticmethod
     def _fingerprint(envelope: DepartmentTaskEnvelope) -> tuple[str, str, str]:
