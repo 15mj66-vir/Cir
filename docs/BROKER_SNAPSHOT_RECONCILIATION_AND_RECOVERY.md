@@ -37,3 +37,12 @@ authenticated identity, authorization, and tamper-resistant audit controls.
 
 
 A reconciliation result is an in-memory assessment, not a signed proof of broker state. Callers must retain the raw broker snapshot, endpoint response metadata, and adapter provenance in the production evidence store before treating the checkpoint as operationally verified. The current SQLite recovery audit is an operator-action log, not a substitute for that evidence.
+
+
+## Durable snapshot evidence
+
+`SQLiteBrokerSnapshotEvidenceStore` stores a canonical, sorted representation of each broker order snapshot together with source label, timezone-aware observation time, optional stream checkpoint, order count, and SHA-256 digest. Evidence IDs are unique and records are append-only through the public API. `get_verified` recomputes the digest and checks the stored order count before returning provenance metadata.
+
+Cursor recovery now requires a reconciliation report that references a persisted evidence ID and digest. The evidence record must verify and its stream ID and sequence must match the report. An in-memory-only report cannot authorize cursor reinitialization.
+
+The digest detects accidental or unauthorized content changes only when the digest itself is trusted; it is not a digital signature or WORM guarantee. Production still needs authenticated broker-source identity, immutable/externally anchored evidence, access controls, retention policy, and a verified snapshot-to-stream consistency contract. The source string is caller-supplied and is not independently authenticated.
