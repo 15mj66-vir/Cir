@@ -135,3 +135,44 @@ def test_invalid_department_scope_is_rejected_on_claim(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "tasks.sqlite")
     with pytest.raises(ValueError, match="department_id"):
         queue.claim("worker-1", department_id="")
+
+
+
+def test_audit_trail_records_lifecycle_without_payloads_or_secrets(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "audit.sqlite")
+    queue.enqueue(envelope())
+    lease = queue.claim("audit-worker")
+    assert lease is not None
+    queue.heartbeat(lease)
+    queue.acknowledge(lease)
+
+    events = queue.audit_events(task_id="task-1")
+    assert [event["event_type"] for event in reversed(events)] == [
+        "task_enqueued",
+        "lease_claimed",
+        "lease_heartbeat",
+        "task_acknowledged",
+    ]
+    assert all("payload" not in event and "lease_token" not in event for event in events)
+    assert all("instrument" not in str(event) for event in events)
+    assert queue.audit_events(department_id="quant-research") == []
+    with pytest.raises(ValueError, match="limit"):
+        queue.audit_events(limit=0)
+
+
+def test_audit_trail_survives_queue_reopen_and_tracks_retry(tmp_path):
+    path = tmp_path / "audit-retry.sqlite"
+    queue = SQLiteTaskQueue(path, max_attempts=2)
+    queue.enqueue(envelope())
+    lease = queue.claim("worker-a")
+    assert lease is not None
+    queue.reject(lease, "private diagnostic text", retryable=True)
+
+    reopened = SQLiteTaskQueue(path, max_attempts=2)
+    events = list(reversed(reopened.audit_events(task_id="task-1")))
+    assert [event["event_type"] for event in events] == [
+        "task_enqueued",
+        "lease_claimed",
+        "task_requeued",
+    ]
+    assert all("private diagnostic text" not in str(event) for event in events)
