@@ -24,7 +24,7 @@ def test_stream_cursor_advances_contiguously_and_survives_restart(tmp_path):
     assert restarted.get("orders").last_sequence == 41
 
 
-@pytest.mark.parametrize("sequence", [39, 41, 45])
+@pytest.mark.parametrize("sequence", [39, 40, 45])
 def test_stream_cursor_rejects_duplicate_stale_and_gap_without_advancing(
     tmp_path, sequence
 ):

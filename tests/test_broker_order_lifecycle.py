@@ -127,6 +127,9 @@ def test_rejects_stale_event_and_fill_regression():
 )
 def test_rejects_inconsistent_broker_fill_quantities(status, filled, expected):
     current = apply_broker_order_event(order(), event(OrderStatus.SUBMITTING))
+    if status is not OrderStatus.ACKNOWLEDGED:
+        # Fills are only valid after the broker acknowledges the order.
+        current = apply_broker_order_event(current, event(OrderStatus.ACKNOWLEDGED, seconds=1))
     with pytest.raises(BrokerOrderError, match=expected):
         apply_broker_order_event(
             current,

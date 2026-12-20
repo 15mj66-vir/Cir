@@ -40,7 +40,7 @@ def test_execution_quality_accepts_fresh_tight_deep_quote():
 
 def test_execution_quality_rejects_stale_quote():
     decision = evaluate_execution_quality(
-        quote(observed_at=NOW - timedelta(seconds=3)),
+        quote=quote(observed_at=NOW - timedelta(seconds=3)),
         side=ExecutionSide.BUY,
         requested_quantity=1,
         reference_price=100,
@@ -53,7 +53,7 @@ def test_execution_quality_rejects_stale_quote():
 
 def test_execution_quality_rejects_insufficient_depth():
     decision = evaluate_execution_quality(
-        quote(asks=(QuoteLevel(100, 2),)),
+        quote=quote(asks=(QuoteLevel(100, 2),)),
         side=ExecutionSide.BUY,
         requested_quantity=3,
         reference_price=100,
@@ -66,7 +66,7 @@ def test_execution_quality_rejects_insufficient_depth():
 
 def test_execution_quality_rejects_wide_spread_and_excessive_slippage():
     decision = evaluate_execution_quality(
-        quote(
+        quote=quote(
             bids=(QuoteLevel(98, 20),),
             asks=(QuoteLevel(102, 20),),
         ),
@@ -83,7 +83,7 @@ def test_execution_quality_rejects_wide_spread_and_excessive_slippage():
 
 def test_execution_quality_sell_side_uses_bid_book():
     decision = evaluate_execution_quality(
-        quote(),
+        quote=quote(),
         side=ExecutionSide.SELL,
         requested_quantity=10,
         reference_price=100,
