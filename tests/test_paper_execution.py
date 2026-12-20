@@ -8,6 +8,7 @@ from akhand_arth.contracts import (
     Side,
     TradeProposal,
 )
+from akhand_arth.options_risk import RiskBudget
 from akhand_arth.paper_execution import (
     KillSwitchState,
     PaperExecutionEngine,
@@ -52,7 +53,7 @@ def approval_for(item, decision=ApprovalDecision.YES, **overrides):
 def test_yes_approval_creates_only_a_simulated_paper_fill():
     engine = PaperExecutionEngine()
     item = proposal()
-    fill = engine.submit(item, approval_for(item), NOW + timedelta(seconds=1))
+    fill = engine.submit(item, approval_for(item), NOW + timedelta(seconds=1), RiskBudget(2_000_000))
     assert fill.execution_mode == "paper"
     assert fill.simulated is True
     assert fill.assumed_price == item.entry_price
@@ -79,7 +80,7 @@ def test_expired_proposal_rejected():
     item = proposal()
     with pytest.raises(PaperExecutionError, match="expired"):
         PaperExecutionEngine().submit(
-            item, approval_for(item), item.expires_at
+            item, approval_for(item), item.expires_at, RiskBudget(2_000_000)
         )
 
 
@@ -99,9 +100,9 @@ def test_duplicate_proposal_cannot_execute_twice():
     engine = PaperExecutionEngine()
     item = proposal()
     approval = approval_for(item)
-    engine.submit(item, approval, NOW + timedelta(seconds=1))
+    engine.submit(item, approval, NOW + timedelta(seconds=1), RiskBudget(2_000_000))
     with pytest.raises(PaperExecutionError, match="already been consumed"):
-        engine.submit(item, approval, NOW + timedelta(seconds=2))
+        engine.submit(item, approval, NOW + timedelta(seconds=2), RiskBudget(2_000_000))
 
 
 def test_approval_for_another_proposal_rejected():
@@ -122,5 +123,14 @@ def test_naive_now_timestamp_rejected():
     item = proposal()
     with pytest.raises(PaperExecutionError, match="timezone-aware"):
         PaperExecutionEngine().submit(
-            item, approval_for(item), datetime(2026, 12, 20, 12, 0)
+            item, approval_for(item), datetime(2026, 12, 20, 12, 0), RiskBudget(2_000_000)
+        )
+
+
+
+def test_proposal_loss_above_half_percent_budget_is_rejected():
+    item = proposal(estimated_loss=10_001)
+    with pytest.raises(PaperExecutionError, match="risk budget"):
+        PaperExecutionEngine().submit(
+            item, approval_for(item), NOW, RiskBudget(2_000_000)
         )
