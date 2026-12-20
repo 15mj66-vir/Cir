@@ -48,6 +48,52 @@ class SQLiteExecutionAudit:
         encoded = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
+
+    @classmethod
+    def append_in_transaction(
+        cls,
+        db: sqlite3.Connection,
+        *,
+        occurred_at: datetime,
+        event_type: str,
+        proposal_id: str,
+        payload: dict,
+    ) -> str:
+        """Append an event using the caller's already-open SQLite transaction."""
+        if occurred_at.tzinfo is None:
+            raise ExecutionAuditError("timezone-aware audit timestamps are required")
+        if not event_type.strip() or not proposal_id.strip():
+            raise ExecutionAuditError("event_type and proposal_id are required")
+        try:
+            payload_json = json.dumps(
+                payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            )
+        except (TypeError, ValueError) as exc:
+            raise ExecutionAuditError("audit payload must be JSON serializable") from exc
+        previous = db.execute(
+            "SELECT event_hash FROM execution_audit_events ORDER BY sequence DESC LIMIT 1"
+        ).fetchone()
+        previous_hash = previous["event_hash"] if previous else cls.GENESIS
+        event_id = str(uuid4())
+        body = {
+            "event_id": event_id,
+            "occurred_at": occurred_at.isoformat(),
+            "event_type": event_type,
+            "proposal_id": proposal_id,
+            "payload_json": payload_json,
+            "previous_hash": previous_hash,
+        }
+        event_hash = cls._digest(body)
+        db.execute(
+            """INSERT INTO execution_audit_events
+            (event_id, occurred_at, event_type, proposal_id, payload_json,
+             previous_hash, event_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (event_id, body["occurred_at"], event_type, proposal_id,
+             payload_json, previous_hash, event_hash),
+        )
+        return event_hash
+
     def append(
         self,
         *,
