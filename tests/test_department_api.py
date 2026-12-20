@@ -177,4 +177,4 @@ def test_department_api_rejects_expired_task_enqueue(client):
     response = http.post(
         f"/v1/departments/{DEPARTMENT}/tasks", headers=auth(), json=data
     )
-    assert response.status_code == 422
+    assert response.status_code == 409
