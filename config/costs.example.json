@@ -6,5 +6,6 @@
   "sell_tax_rate": 0.0005,
   "exchange_rate": 0.00005,
   "gst_rate": 0.18,
-  "slippage_rate": 0.0005
+  "slippage_rate": 0.0005,
+  "spread_rate": 0.0002
 }
