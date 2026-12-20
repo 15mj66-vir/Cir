@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import Field
 
 from .contracts import Contract, RiskRequest
+from .department_workers import TaskHandler
 from .risk import evaluate_risk
 
 
@@ -226,3 +227,12 @@ def risk_guardian_handler(
         planned_risk=planned_risk,
         risk_ceiling=risk_ceiling,
     ).model_dump(mode="json")
+
+
+def research_handler_registry() -> dict[str, TaskHandler]:
+    """Return the three deterministic handlers for DepartmentDispatcher."""
+    return {
+        "market-intelligence": market_intelligence_handler,
+        "quant-research": quant_research_handler,
+        "risk-guardian": risk_guardian_handler,
+    }
