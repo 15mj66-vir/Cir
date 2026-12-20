@@ -9,7 +9,6 @@ from akhand_arth.contracts import (
     TradeProposal,
 )
 from akhand_arth.options_risk import RiskBudget
-from akhand_arth.options_risk import RiskBudget
 from akhand_arth.paper_execution import (
     KillSwitchState,
     PaperExecutionEngine,
@@ -123,7 +122,7 @@ def test_paper_engine_rejects_non_paper_mode():
     item = proposal()
     object.__setattr__(item, "execution_mode", "live")
     with pytest.raises(PaperExecutionError, match="only paper"):
-        PaperExecutionEngine().submit(item, approval_for(item), NOW)
+        PaperExecutionEngine().submit(item, approval_for(item), NOW, RiskBudget(2_000_000))
 
 
 def test_naive_now_timestamp_rejected():
