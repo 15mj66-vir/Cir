@@ -13,7 +13,6 @@ from akhand_arth.department_auth import (
 )
 from akhand_arth.sqlite_task_queue import SQLiteTaskQueue
 
-
 TOKEN = "m" * 40
 DEPARTMENT = "market-intelligence"
 PERMISSIONS = frozenset(DepartmentPermission)
