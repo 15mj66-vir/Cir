@@ -5,7 +5,6 @@ It never starts workers or invokes trading execution.
 """
 from __future__ import annotations
 
-from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -87,7 +86,16 @@ def create_department_router(
         lease = queue.claim(
             worker.worker_id, body.lease_seconds, department_id=worker.department_id
         )
-        return asdict(lease) if lease is not None else None
+        if lease is None:
+            return None
+        return {
+            "task_id": lease.task_id,
+            "lease_token": lease.lease_token,
+            "payload": lease.payload,
+            "attempt": lease.attempt,
+            "lease_until": lease.lease_until,
+            "expires_at": lease.expires_at,
+        }
 
     @router.get("/{department_id}/tasks/{task_id}")
     def read(
@@ -128,6 +136,8 @@ def create_department_router(
         sent: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ) -> dict[str, Literal[True]]:
         worker = principal(department_id, DepartmentPermission.ACKNOWLEDGE, sent)
+        if queue.get(body.task_id, department_id=worker.department_id) is None:
+            raise HTTPException(404, "task not found")
         try:
             queue.acknowledge(make_lease(worker.worker_id, body))
         except LeaseError as exc:
@@ -141,6 +151,8 @@ def create_department_router(
         sent: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ) -> dict[str, Literal[True]]:
         worker = principal(department_id, DepartmentPermission.REJECT, sent)
+        if queue.get(body.task_id, department_id=worker.department_id) is None:
+            raise HTTPException(404, "task not found")
         try:
             queue.reject(
                 make_lease(worker.worker_id, body), body.reason, retryable=body.retryable
