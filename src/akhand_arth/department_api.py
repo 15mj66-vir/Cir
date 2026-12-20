@@ -21,7 +21,6 @@ from .department_auth import (
 from .sqlite_task_queue import SQLiteTaskQueue
 from .task_queue import LeaseError, QueueCapacityError, TaskLease
 
-
 WorkerCredentials = Annotated[
     HTTPAuthorizationCredentials | None,
     Depends(HTTPBearer(auto_error=False)),
