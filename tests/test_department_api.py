@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+# ruff: noqa: I001 - mixed FastAPI/pytest imports retained for this test module.
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
