@@ -8,6 +8,7 @@ from akhand_arth.options_strategy import (
     ScenarioShock,
     analyze_option_strategy,
 )
+
 AS_OF = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 
