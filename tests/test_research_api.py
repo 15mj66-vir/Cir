@@ -41,7 +41,7 @@ def research_payload(clock):
     }
 
 
-def make_client(tmp_path, costs, clock):
+def make_client(tmp_path, costs, clock, department_authorizer=None):
     from fastapi.testclient import TestClient
 
     from akhand_arth.api import Settings, create_app
@@ -56,7 +56,15 @@ def make_client(tmp_path, costs, clock):
         },
         owner="owner",
     )
-    return TestClient(create_app(settings, OWNER_TOKEN, tmp_path, clock=clock))
+    return TestClient(
+        create_app(
+            settings,
+            OWNER_TOKEN,
+            tmp_path,
+            clock=clock,
+            department_authorizer=department_authorizer,
+        )
+    )
 
 
 def test_research_api_requires_owner_token(tmp_path, costs, clock):
@@ -130,3 +138,55 @@ def test_research_api_bounds_worker_cycle(tmp_path, costs, clock):
         json={"max_tasks_per_department": 6},
     )
     assert response.status_code == 422
+
+    
+def test_research_pipeline_artifacts_are_readable_through_scoped_host_api(
+    tmp_path, costs, clock
+):
+    from akhand_arth.department_auth import (
+        DepartmentAuthorizer,
+        DepartmentPermission,
+        DepartmentWorkerCredential,
+    )
+
+    worker_token = "w" * 40
+    authorizer = DepartmentAuthorizer(
+        [
+            DepartmentWorkerCredential(
+                worker_id="market-reader",
+                token=worker_token,
+                departments=frozenset({"market-intelligence"}),
+                permissions=frozenset({DepartmentPermission.READ}),
+            )
+        ]
+    )
+    client = make_client(tmp_path, costs, clock, department_authorizer=authorizer)
+
+    accepted = client.post(
+        "/v1/research/runs", headers=AUTH, json=research_payload(clock)
+    )
+    assert accepted.status_code == 202, accepted.text
+    processed = client.post(
+        "/v1/research/worker/cycle",
+        headers=AUTH,
+        json={"max_tasks_per_department": 1},
+    )
+    assert processed.status_code == 200, processed.text
+    result = client.get("/v1/research/runs/api-correlation-1", headers=AUTH)
+    assert result.status_code == 200, result.text
+    market_artifact = next(
+        item
+        for item in result.json()["artifacts"]
+        if item["department_id"] == "market-intelligence"
+    )
+
+    path = (
+        "/v1/departments/market-intelligence/artifacts/"
+        + market_artifact["artifact_id"]
+    )
+    worker_read = client.get(
+        path, headers={"Authorization": "Bearer " + worker_token}
+    )
+    assert worker_read.status_code == 200, worker_read.text
+    assert worker_read.json()["artifact_id"] == market_artifact["artifact_id"]
+    assert client.get(path, headers=AUTH).status_code == 403
