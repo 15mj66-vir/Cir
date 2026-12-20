@@ -304,3 +304,46 @@ def test_versioned_snapshot_provider_blocks_future_state(tmp_path):
             risk_budget=RiskBudget(2_000_000),
         )
     assert engine.ledger.list_fills() == []
+
+
+def test_durable_lease_is_released_after_guard_denial(tmp_path):
+    from datetime import timedelta
+
+    from akhand_arth.execution_lease import ExecutionLeaseDenied, SQLiteExecutionLease
+
+    database = tmp_path / "guard-denial-release.db"
+    ledger = SQLitePaperLedger(database)
+    lease_store = SQLiteExecutionLease(database)
+    blocked_engine = PaperExecutionEngine(ledger=ledger)
+    blocked = PaperExecutionCoordinator(
+        engine=blocked_engine,
+        breaker_state_provider=lambda: BreakerState.OPEN,
+        recovery_ready_provider=lambda: True,
+        execution_lease=lease_store,
+        coordinator_id="coordinator-blocked",
+        lease_ttl=timedelta(seconds=5),
+    )
+    item = proposal("denied-then-retry")
+    with pytest.raises(ExecutionCoordinatorDenied, match="breaker is OPEN"):
+        blocked.submit(
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW + timedelta(seconds=1),
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert lease_store.current() is None
+
+    allowed = PaperExecutionCoordinator(
+        engine=PaperExecutionEngine(ledger=ledger),
+        breaker_state_provider=lambda: BreakerState.CLOSED,
+        recovery_ready_provider=lambda: True,
+        execution_lease=lease_store,
+        coordinator_id="coordinator-allowed",
+        lease_ttl=timedelta(seconds=5),
+    )
+    fill = allowed.submit(
+        proposal=item, approval=approval(item), risk=risk(),
+        checked_at=NOW + timedelta(seconds=1),
+        risk_budget=RiskBudget(2_000_000),
+    )
+    assert fill.simulated
+    assert len(ledger.list_fills()) == 1
