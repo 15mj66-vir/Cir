@@ -634,10 +634,14 @@ def test_lease_expiry_sweep_rolls_back_when_audit_write_fails(tmp_path):
 
     with pytest.raises(sqlite3.IntegrityError, match="simulated lease expiry audit failure"):
         queue.claim("worker-after-restart")
-    snapshot = queue.get(task.task_id)
-    assert snapshot.status is TaskStatus.LEASED
-    assert snapshot.worker_id == "worker-before-expiry"
-    assert snapshot.attempts == 1
+    with queue._connect() as db:
+        snapshot = db.execute(
+            "SELECT status, worker_id, attempts FROM department_tasks WHERE task_id = ?",
+            (task.task_id,),
+        ).fetchone()
+    assert snapshot["status"] == TaskStatus.LEASED.value
+    assert snapshot["worker_id"] == "worker-before-expiry"
+    assert snapshot["attempts"] == 1
     event_types = [
         event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
     ]
