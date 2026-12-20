@@ -87,6 +87,7 @@ class SQLitePaperLedger:
         lease_owner_id: str | None = None,
         fencing_token: int | None = None,
         checked_at: datetime | None = None,
+        audit_event: dict | None = None,
     ) -> None:
         payload = asdict(fill)
         payload["assumed_at"] = fill.assumed_at.isoformat()
@@ -120,6 +121,16 @@ class SQLitePaperLedger:
                         fill.assumed_at.isoformat(),
                     ),
                 )
+                if audit_event is not None:
+                    from .execution_audit import SQLiteExecutionAudit
+
+                    SQLiteExecutionAudit.append_in_transaction(
+                        connection,
+                        occurred_at=audit_event["occurred_at"],
+                        event_type="paper_fill_recorded",
+                        proposal_id=fill.proposal_id,
+                        payload=audit_event["payload"],
+                    )
         except sqlite3.IntegrityError as exc:
             if "UNIQUE constraint failed" in str(exc) or "PRIMARY KEY" in str(exc):
                 raise PaperExecutionError("proposal has already been consumed") from exc
@@ -166,6 +177,7 @@ class PaperExecutionEngine:
         *,
         lease_owner_id: str | None = None,
         fencing_token: int | None = None,
+        audit_context: dict | None = None,
     ) -> PaperFill:
         if now.tzinfo is None or proposal.expires_at.tzinfo is None:
             raise PaperExecutionError("timezone-aware timestamps are required")
@@ -205,6 +217,10 @@ class PaperExecutionEngine:
                 lease_owner_id=lease_owner_id,
                 fencing_token=fencing_token,
                 checked_at=now,
+                audit_event=(
+                    {"occurred_at": now, "payload": audit_context}
+                    if audit_context is not None else None
+                ),
             )
         self.fills.append(fill)
         self.consumed_proposals.add(proposal.proposal_id)
