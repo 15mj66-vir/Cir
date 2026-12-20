@@ -40,14 +40,14 @@ class PaperExecutionCoordinator:
         self,
         *,
         engine: PaperExecutionEngine,
-        breaker_state_provider: Callable[[], BreakerState],
+        breaker_state_provider: Callable[[], BreakerState] | None = None,
         recovery_ready_provider: Callable[[], bool] | None = None,
         state_snapshot_provider: Callable[[], ExecutionStateSnapshot] | None = None,
         snapshot_policy: SafetySnapshotPolicy = SafetySnapshotPolicy(),
     ) -> None:
         self.engine = engine
         self._breaker_state_provider = breaker_state_provider
-        if state_snapshot_provider is None and recovery_ready_provider is None:
+        if state_snapshot_provider is None and (\n            breaker_state_provider is None or recovery_ready_provider is None\n        ):
             raise ValueError("a versioned snapshot or legacy recovery provider is required")
         self._recovery_ready_provider = recovery_ready_provider
         self._state_snapshot_provider = state_snapshot_provider
