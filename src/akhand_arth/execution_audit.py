@@ -61,7 +61,9 @@ class SQLiteExecutionAudit:
         if not event_type.strip() or not proposal_id.strip():
             raise ExecutionAuditError("event_type and proposal_id are required")
         try:
-            payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            payload_json = json.dumps(
+                payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            )
         except (TypeError, ValueError) as exc:
             raise ExecutionAuditError("audit payload must be JSON serializable") from exc
         event_id = str(uuid4())
@@ -82,7 +84,8 @@ class SQLiteExecutionAudit:
             event_hash = self._digest(body)
             db.execute(
                 """INSERT INTO execution_audit_events
-                (event_id, occurred_at, event_type, proposal_id, payload_json, previous_hash, event_hash)
+                (event_id, occurred_at, event_type, proposal_id, payload_json,
+                 previous_hash, event_hash)
                 VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (event_id, body["occurred_at"], event_type, proposal_id,
                  payload_json, previous_hash, event_hash),
