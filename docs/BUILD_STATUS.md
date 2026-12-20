@@ -1,6 +1,6 @@
 # Akhand Arth Param AI — Engineering Build Status
 
-Last updated: 2026-12-21 01:49 IST
+Last updated: 2026-12-21 02:47 IST
 
 ## Operating rule
 
@@ -11,7 +11,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Default branch: `main`, inspected at base SHA `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc` from the current open-PR metadata.
 - Main workflow `.github/workflows/python-ci.yml` still has `pull_request.branches: [main, "claude/**"]`; push includes `chatgpt/**`. The filter matches the PR base/target branch, not the head.
 - Open Draft PRs #74, #76, #78, #79, #81, #82 and #83 remain unmerged. Other open dependency-stack PRs also remain; do not infer their code is in main.
-- PR #83 head: `8531c891bbdfb59416fe8323a49e842877cd4311`.
+- PR #83 current head at this inspection: `b7c03cd207f3f7f81b75204cb4bc1b171f4a06b2`.
 
 ## Latest exact-head CI evidence
 
@@ -87,3 +87,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 ## Current run correction
 
 The raw main workflow was fetched directly and confirms that `main` remains in the PR base filter, so PRs targeting main should trigger independently of whether their head starts with `chatgpt/`. The #81 change is specifically for stacked PRs whose **base** is a ChatGPT branch. The exact #1735 Ruff failure was also read from both Python job logs; it is an import-order finding, not a missing-module error. The missing-module failure belongs to PR #82's pytest stage after Ruff passed.
+
+
+## Automation checkpoint — 2026-12-21 02:47 IST
+
+- Re-fetched PR #83 metadata. It remains open, draft, unmerged; current head is `b7c03cd207f3f7f81b75204cb4bc1b171f4a06b2`. The earlier `8531c891...` value is not the current head and must not be used for exact-head claims.
+- Fetched workflow runs for the current PR #83 head. Run #1737, ID `50675162890`, completed FAILED. Both Python 3.11 and 3.13 jobs failed at Ruff; pytest was skipped; CrewAI passed.
+- Downloaded both Python job logs for Run #1737. Exact finding: Ruff I001 at `tests/test_sqlite_execution_state_provider.py:1`; inside `market_data_circuit_breaker`, `BreakerSnapshot` must precede `BreakerState`. This is an import-order failure, not the missing-module pytest failure.
+- Independently fetched that test file from the PR #81 and PR #82 branch refs. Both branch files now contain the correctly ordered imports. However, PR #81 Run #1729 logs still show the old order. This is an unresolved CI checkout/merge-ref versus branch-content discrepancy; do not claim the branch CI is fixed until a fresh exact-head run confirms it.
+- Main workflow was fetched directly again: `pull_request.branches` is still `[main, "claude/**"]`; the #81 change remains unmerged and therefore inactive on main. GitHub docs confirm this filter applies to the PR base/target branch.
+- Main-branch test file is present and imports three modules absent from the inspected main source tree: `execution_state_snapshot`, `market_data_circuit_breaker`, and `protective_checkpoint`. The three durability tests assert monotonic breaker/checkpoint versions, cross-instance visibility of a breaker trip, and recovery becoming unready after a DEGRADED checkpoint. Do not invent source APIs or weaken these tests.
+- Related open PR search did not identify an existing open PR specifically implementing these three missing modules. PR #70's description covers research artifact/queue persistence and worker recovery, not these safety-store APIs. The precise blocker remains: source contracts and ownership for the three SQLite safety modules are not present in the inspected main/test/dependency evidence.
+- No runtime code was changed in this run. No tests were run locally; GitHub Actions evidence above is the available test evidence. No PR was merged, no live orders or credentials were used.
