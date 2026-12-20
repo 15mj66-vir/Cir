@@ -1,6 +1,6 @@
+import sqlite3
 from dataclasses import replace
 from datetime import UTC, datetime
-import sqlite3
 
 import pytest
 
@@ -12,7 +12,6 @@ from akhand_arth.broker_snapshot_reconciliation import (
     reconcile_broker_snapshot,
     reinitialize_stream_from_verified_snapshot,
 )
-
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
