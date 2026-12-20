@@ -11,7 +11,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Default branch: `main`.
 - Audited baseline commit: `125092d616d89099cc13c6a9c88b035b65da6d7c`.
 - Phase 1–3 foundation is consolidated in the merged baseline (PR #8).
-- PR #39 is the only open pull request observed in the 2026-12-20 repository audit; it is a draft evidence-reconciliation document branch.
+- PR #39 is the draft evidence-reconciliation branch. PR #40 is the new draft event-bus in-flight capacity guard; both are open as of this checkpoint.
 - Do not infer current PR state from stale feature-branch names. Re-check GitHub before each build.
 
 ## Status by evidence level
@@ -38,7 +38,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 - Main baseline has a successful Python CI run recorded in GitHub Actions; check the latest exact commit before relying on it.
 - PR #39 head `cc9f9258403bb0a66775b7eb6b91eef5e9f2073e` has a successful exact-head Python CI run #844 (run ID `50569823802`, event `pull_request`, completed 2026-12-20 02:21 UTC).
-- A new event-bus in-flight capacity guard is being developed separately. Its tests and CI are pending until the new PR head is validated.
+- PR #40 head `0df7eb3c90c4891f7aa4c7748905fcf74b28760e` has a Python CI push run queued (run #848); exact-head completion and test results are pending.
 - A successful CI run applies only to its recorded commit and jobs; it does not validate other open or historical branches.
 
 ## Next sequence
