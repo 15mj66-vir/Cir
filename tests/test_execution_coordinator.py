@@ -240,3 +240,67 @@ def test_coordinator_requires_durable_ledger_for_lease(tmp_path):
             execution_lease=SQLiteExecutionLease(tmp_path / "shared.db"),
             coordinator_id="paper-coordinator-A",
         )
+
+
+def test_versioned_snapshot_provider_blocks_regressing_versions(tmp_path):
+    from akhand_arth.execution_state_snapshot import ExecutionStateSnapshot
+
+    snapshots = iter([
+        ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=5,
+            recovery_ready=True,
+            recovery_version=8,
+            observed_at=NOW,
+        ),
+        ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=4,
+            recovery_ready=True,
+            recovery_version=8,
+            observed_at=NOW + timedelta(seconds=1),
+        ),
+    ])
+    engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
+    service = PaperExecutionCoordinator(
+        engine=engine,
+        state_snapshot_provider=lambda: next(snapshots),
+    )
+    first = proposal("versioned-first")
+    service.submit(
+        proposal=first, approval=approval(first), risk=risk(),
+        checked_at=NOW + timedelta(milliseconds=500),
+        risk_budget=RiskBudget(2_000_000),
+    )
+    second = proposal("versioned-regression")
+    with pytest.raises(ExecutionCoordinatorDenied, match="version regressed"):
+        service.submit(
+            proposal=second, approval=approval(second), risk=risk(),
+            checked_at=NOW + timedelta(seconds=1, milliseconds=500),
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert len(engine.ledger.list_fills()) == 1
+
+
+def test_versioned_snapshot_provider_blocks_future_state(tmp_path):
+    from akhand_arth.execution_state_snapshot import ExecutionStateSnapshot
+
+    item = proposal("versioned-future")
+    engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
+    service = PaperExecutionCoordinator(
+        engine=engine,
+        state_snapshot_provider=lambda: ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=1,
+            recovery_ready=True,
+            recovery_version=1,
+            observed_at=NOW + timedelta(seconds=1),
+        ),
+    )
+    with pytest.raises(ExecutionCoordinatorDenied, match="snapshot is from the future"):
+        service.submit(
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW,
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert engine.ledger.list_fills() == []
