@@ -216,3 +216,52 @@ def test_open_positions_include_partial_filled_and_exclude_flat_orders():
     assert engine.open_positions() == [partial]
     engine.mark_price(partial.order_id, price=98, at=NOW + timedelta(seconds=1))
     assert engine.open_positions() == []
+
+
+
+def test_failed_durable_fill_rolls_back_database_and_memory(tmp_path):
+    database = tmp_path / "atomic-orders.sqlite3"
+    ledger = SQLitePaperOrderLedger(database)
+    engine = PaperOrderLifecycle(ledger)
+    order = make_order(engine)
+    before_events = list(order.events)
+    with ledger._connect() as connection:
+        connection.execute("""
+            CREATE TRIGGER fail_fill_event BEFORE INSERT ON paper_order_events
+            WHEN json_extract(NEW.event_json, '$.event_type') = 'fill'
+            BEGIN SELECT RAISE(ABORT, 'injected event write failure'); END
+        """)
+    with pytest.raises(OrderLifecycleError, match="duplicate proposal or event"):
+        engine.fill(order.order_id, quantity=4, price=100, at=NOW + timedelta(seconds=1))
+    assert order.status is PaperOrderStatus.PENDING
+    assert order.filled_quantity == 0
+    assert order.average_entry_price is None
+    assert order.events == before_events
+    restored = PaperOrderLifecycle(SQLitePaperOrderLedger(database)).orders[order.order_id]
+    assert restored.status is PaperOrderStatus.PENDING
+    assert restored.filled_quantity == 0
+    assert [event.event_type for event in restored.events] == ["placed"]
+
+
+def test_failed_durable_stop_does_not_mutate_open_position(tmp_path):
+    database = tmp_path / "atomic-stop.sqlite3"
+    ledger = SQLitePaperOrderLedger(database)
+    engine = PaperOrderLifecycle(ledger)
+    order = make_order(engine)
+    engine.fill(order.order_id, quantity=10, price=100, at=NOW)
+    before_events = list(order.events)
+    with ledger._connect() as connection:
+        connection.execute("""
+            CREATE TRIGGER fail_stop_event BEFORE INSERT ON paper_order_events
+            WHEN json_extract(NEW.event_json, '$.event_type') = 'stop_triggered'
+            BEGIN SELECT RAISE(ABORT, 'injected stop write failure'); END
+        """)
+    with pytest.raises(OrderLifecycleError):
+        engine.mark_price(order.order_id, price=98, at=NOW + timedelta(seconds=1))
+    assert order.status is PaperOrderStatus.FILLED
+    assert order.exited_quantity == 0
+    assert order.open_quantity == 10
+    assert order.events == before_events
+    restored = PaperOrderLifecycle(SQLitePaperOrderLedger(database)).orders[order.order_id]
+    assert restored.status is PaperOrderStatus.FILLED
+    assert restored.open_quantity == 10
