@@ -10,9 +10,10 @@ import json
 import secrets
 import threading
 from dataclasses import dataclass
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Any, Callable
+from typing import Any
 
 
 class TaskStatus(StrEnum):
