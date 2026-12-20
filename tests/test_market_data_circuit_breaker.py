@@ -48,7 +48,8 @@ def test_circuit_breaker_latches_open_until_manual_healthy_reset():
     with pytest.raises(CircuitBreakerError, match="not HEALTHY"):
         breaker.manual_reset(health=degraded, operator="operator-1")
     recovered = healthy(NOW + timedelta(seconds=1), 102)
-    assert breaker.manual_reset(health=recovered, operator="operator-1").state is BreakerState.CLOSED
+    reset = breaker.manual_reset(health=recovered, operator="operator-1")
+    assert reset.state is BreakerState.CLOSED
     assert breaker.allows_new_proposals(recovered)
 
 
