@@ -19,3 +19,9 @@ The coordinator renews and revalidates its lease immediately before the paper-le
 The lease test suite includes a two-process acquisition race against the same SQLite file and expects exactly one winner. A ledger trigger injects an insert failure to verify that no partial fill is persisted and that a later valid insert can proceed. Non-duplicate SQLite integrity failures are surfaced as ledger-integrity errors rather than incorrectly reported as duplicate proposal consumption.
 
 These are deterministic local integration tests, not a substitute for filesystem crash-consistency tests, power-loss testing, or multi-host distributed-lock validation.
+
+## Restart, kill-switch, and process-race regression cases
+
+Additional regression cases now verify that a newly constructed lease adapter sees the persisted owner after process restart, denies a competing owner before expiry, and permits takeover at expiry with a larger fencing token. The durable paper ledger is also checked after the kill switch is tripped: even a valid lease cannot authorize a new simulated fill while the switch is tripped.
+
+The GitHub CI run on the preceding commit failed at the repository-wide Ruff lint step (81 findings); pytest was skipped by workflow dependency. The failure is not evidence that these tests failed. The next validation task is to address lint findings and rerun the full CI before treating the safety slice as verified.
