@@ -63,7 +63,10 @@ class SQLiteProtectiveAudit:
             columns = {row[1] for row in connection.execute("PRAGMA table_info(protective_events)")}
             if "idempotency_key" not in columns:
                 connection.execute("ALTER TABLE protective_events ADD COLUMN idempotency_key TEXT")
-                connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_protective_event_key ON protective_events(idempotency_key)")
+                connection.execute(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_protective_event_key "
+                    "ON protective_events(idempotency_key)"
+                )
 
     def _connect(self):
         connection = sqlite3.connect(self.database_path, timeout=15)
@@ -84,7 +87,8 @@ class SQLiteProtectiveAudit:
     def list_events(self) -> list[dict]:
         with self._connect() as connection:
             rows = connection.execute(
-                "SELECT order_id, action, reason, mark_price, observed_at, checked_at, idempotency_key "
+                "SELECT order_id, action, reason, mark_price, observed_at, "
+                "checked_at, idempotency_key FROM protective_events ORDER BY event_id"
                 "FROM protective_events ORDER BY event_id"
             ).fetchall()
         return [dict(row) for row in rows]
@@ -128,7 +132,10 @@ class PaperProtectiveMonitor:
                 action = ProtectiveAction(
                     order.order_id, "ALERT", "missing mark; position remains open",
                     None, checked_at, checked_at,
-                    event_id=str(uuid5(NAMESPACE_URL, f'{order.order_id}|ALERT_MISSING|{checked_at.isoformat()}')),
+                    event_id=str(uuid5(
+                        NAMESPACE_URL,
+                        f"{order.order_id}|ALERT_MISSING|{checked_at.isoformat()}",
+                    )),
                 )
                 actions.append(action)
                 self.audit.record(action)
@@ -145,13 +152,19 @@ class PaperProtectiveMonitor:
             age = checked_at - mark.observed_at
             receive_lag = mark.received_at - mark.observed_at
             if age < timedelta(0) or receive_lag < timedelta(0):
-                raise ProtectiveMonitorError("protective mark timestamp is future-dated or unordered")
+                raise ProtectiveMonitorError(
+                    "protective mark timestamp is future-dated or unordered"
+                )
             if age > self.max_mark_age or receive_lag > self.max_receive_lag:
                 stale.append(order.order_id)
                 action = ProtectiveAction(
                     order.order_id, "ALERT", "stale mark; no simulated exit applied",
                     mark.price, mark.observed_at, checked_at,
-                    event_id=str(uuid5(NAMESPACE_URL, f'{order.order_id}|ALERT_STALE|{mark.observed_at.isoformat()}|{checked_at.isoformat()}')),
+                    event_id=str(uuid5(
+                        NAMESPACE_URL,
+                        f"{order.order_id}|ALERT_STALE|"
+                        f"{mark.observed_at.isoformat()}|{checked_at.isoformat()}",
+                    )),
                 )
                 actions.append(action)
                 self.audit.record(action)
@@ -163,15 +176,26 @@ class PaperProtectiveMonitor:
             if order.status is not before:
                 action = ProtectiveAction(
                     order.order_id, "SIMULATED_EXIT",
-                    "stop priority" if order.status is PaperOrderStatus.STOPPED else "target reached",
+                    (
+                        "stop priority"
+                        if order.status is PaperOrderStatus.STOPPED
+                        else "target reached"
+                    ),
                     mark.price, mark.observed_at, checked_at,
-                    event_id=str(uuid5(NAMESPACE_URL, f"{order.order_id}|SIMULATED_EXIT|{checked_at.isoformat()}")),
+                    event_id=str(uuid5(
+                        NAMESPACE_URL,
+                        f"{order.order_id}|SIMULATED_EXIT|{checked_at.isoformat()}",
+                    )),
                 )
             else:
                 action = ProtectiveAction(
                     order.order_id, "MONITORED", "fresh mark; protective levels not crossed",
                     mark.price, mark.observed_at, checked_at,
-                    event_id=str(uuid5(NAMESPACE_URL, f'{order.order_id}|MONITORED|{mark.source}|{mark.observed_at.isoformat()}|{checked_at.isoformat()}')),
+                    event_id=str(uuid5(
+                        NAMESPACE_URL,
+                        f"{order.order_id}|MONITORED|{mark.source}|"
+                        f"{mark.observed_at.isoformat()}|{checked_at.isoformat()}",
+                    )),
                 )
             actions.append(action)
             self.audit.record(action)
