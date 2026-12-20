@@ -540,3 +540,71 @@ def test_pipeline_recovers_when_risk_handoff_fails_after_quant_artifact_commit(t
     assert len({item.artifact_id for item in stored}) == 3
     assert durable_queue.counts()["succeeded"] == 3
     assert durable_queue.counts()["queued"] == 0
+
+
+
+def test_pipeline_restarts_after_quant_commit_and_recovers_risk_handoff(tmp_path):
+    now = datetime.now(UTC)
+    queue_path = tmp_path / "quant-restart-queue.sqlite"
+    artifacts_path = tmp_path / "quant-restart-artifacts.sqlite"
+    correlation_id = "corr-quant-restart-handoff"
+    first_queue = SQLiteTaskQueue(queue_path)
+    first_artifacts = ResearchArtifactStore(artifacts_path)
+
+    class FailRiskHandoff:
+        def __getattr__(self, name):
+            return getattr(first_queue, name)
+
+        def enqueue(self, envelope):
+            if envelope.department_id == "risk-guardian":
+                raise RuntimeError("simulated outage before process restart")
+            return first_queue.enqueue(envelope)
+
+    first_pipeline = ResearchDepartmentPipeline(
+        FailRiskHandoff(),
+        first_artifacts,
+        clock=lambda: now,
+    )
+    first_pipeline.enqueue_market_task(
+        task_id="market-task-quant-restart-handoff",
+        correlation_id=correlation_id,
+        market_input=market_input(now),
+        source_refs=["feed:test:nifty:sequence-001"],
+        risk_request=risk_request(),
+    )
+    market = first_pipeline.dispatcher().run_department("market-intelligence", max_tasks=1)
+    assert [result.state for result in market] == ["succeeded"]
+    quant = first_pipeline.dispatcher().run_department("quant-research", max_tasks=1)
+    assert [result.state for result in quant] == ["rejected"]
+    before_restart = first_artifacts.list_correlation(correlation_id)
+    assert [item.department_id for item in before_restart] == [
+        "market-intelligence",
+        "quant-research",
+    ]
+    assert first_queue.counts()["queued"] == 1
+
+    # A fresh process has no fault wrapper; it resumes from the durable task and artifact stores.
+    restarted_queue = SQLiteTaskQueue(queue_path)
+    restarted_artifacts = ResearchArtifactStore(artifacts_path)
+    restarted_pipeline = ResearchDepartmentPipeline(
+        restarted_queue,
+        restarted_artifacts,
+        clock=lambda: now,
+    )
+    resumed_quant = restarted_pipeline.dispatcher().run_department(
+        "quant-research",
+        max_tasks=1,
+    )
+    assert [result.state for result in resumed_quant] == ["succeeded"]
+    risk = restarted_pipeline.dispatcher().run_department("risk-guardian", max_tasks=1)
+    assert [result.state for result in risk] == ["succeeded"]
+
+    stored = restarted_artifacts.list_correlation(correlation_id)
+    assert [item.department_id for item in stored] == [
+        "market-intelligence",
+        "quant-research",
+        "risk-guardian",
+    ]
+    assert len({item.artifact_id for item in stored}) == 3
+    assert restarted_queue.counts()["succeeded"] == 3
+    assert restarted_queue.counts()["queued"] == 0
