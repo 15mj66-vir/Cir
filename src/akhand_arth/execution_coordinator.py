@@ -47,7 +47,9 @@ class PaperExecutionCoordinator:
     ) -> None:
         self.engine = engine
         self._breaker_state_provider = breaker_state_provider
-        if state_snapshot_provider is None and (\n            breaker_state_provider is None or recovery_ready_provider is None\n        ):
+        if state_snapshot_provider is None and (
+            breaker_state_provider is None or recovery_ready_provider is None
+        ):
             raise ValueError("a versioned snapshot or legacy recovery provider is required")
         self._recovery_ready_provider = recovery_ready_provider
         self._state_snapshot_provider = state_snapshot_provider
