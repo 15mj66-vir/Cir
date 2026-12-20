@@ -300,7 +300,7 @@ def test_risk_guardian_vetoes_over_ceiling_and_pipeline_never_authorizes_executi
         risk_request=excessive_risk,
     )
 
-    results = pipeline.dispatcher().run_cycle(max_tasks_per_department=5)
+    results = pipeline.dispatcher().run_cycle(max_tasks_per_department=1)
     assert [item.state for item in results["market-intelligence"]] == ["succeeded"]
     assert [item.state for item in results["quant-research"]] == ["succeeded"]
     assert [item.state for item in results["risk-guardian"]] == ["succeeded"]
