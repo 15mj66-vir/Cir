@@ -78,7 +78,9 @@ class SQLitePaperOrderLedger:
             """)
             columns = {row[1] for row in connection.execute("PRAGMA table_info(paper_orders)")}
             if "version" not in columns:
-                connection.execute("ALTER TABLE paper_orders ADD COLUMN version INTEGER NOT NULL DEFAULT 1")
+                connection.execute(
+                    "ALTER TABLE paper_orders ADD COLUMN version INTEGER NOT NULL DEFAULT 1"
+                )
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS paper_order_events (
                     event_id TEXT PRIMARY KEY,
@@ -119,7 +121,10 @@ class SQLitePaperOrderLedger:
         try:
             with self._connect() as connection:
                 connection.execute("BEGIN IMMEDIATE")
-                row = connection.execute("SELECT version FROM paper_orders WHERE order_id=?", (order.order_id,)).fetchone()
+                row = connection.execute(
+                    "SELECT version FROM paper_orders WHERE order_id=?",
+                    (order.order_id,),
+                ).fetchone()
                 if row is None:
                     if order.version != 0:
                         raise OrderLifecycleError("stale order version; reload before retrying")
@@ -131,7 +136,10 @@ class SQLitePaperOrderLedger:
                 else:
                     stored_version = row["version"]
                     if stored_version != order.version:
-                        raise OrderLifecycleError(f"stale order version: expected {order.version}, found {stored_version}")
+                        raise OrderLifecycleError(
+                            f"stale order version: expected {order.version}, "
+                            f"found {stored_version}"
+                        )
                     next_version = stored_version + 1
                     snapshot_order = copy.deepcopy(order)
                     snapshot_order.version = next_version
@@ -158,7 +166,10 @@ class SQLitePaperOrderLedger:
             seen_ids.add(row["event_id"])
             try:
                 event = json.loads(row["event_json"])
-                if event.get("event_id") != row["event_id"] or event.get("order_id") != row["order_id"]:
+                if (
+                    event.get("event_id") != row["event_id"]
+                    or event.get("order_id") != row["order_id"]
+                ):
                     issues.append("event index mismatch: " + row["event_id"])
                 events_by_order.setdefault(row["order_id"], []).append(event)
             except (TypeError, ValueError, json.JSONDecodeError):
@@ -262,7 +273,11 @@ class PaperOrderLifecycle:
             if target_price is not None and target_price <= 0:
                 raise OrderLifecycleError("target_price must be positive")
             if target_price is not None:
-                invalid_target = target_price <= stop_price if side == "buy" else target_price >= stop_price
+                invalid_target = (
+                    target_price <= stop_price
+                    if side == "buy"
+                    else target_price >= stop_price
+                )
                 if invalid_target:
                     raise OrderLifecycleError("target must be beyond stop in profit direction")
             order = PaperOrder(
@@ -293,10 +308,16 @@ class PaperOrderLifecycle:
             else:
                 invalid_bracket = price >= candidate.stop_price or (candidate.target_price is not None and price <= candidate.target_price)
             if invalid_bracket:
-                raise OrderLifecycleError("fill price is outside the protective stop/target bracket")
+                raise OrderLifecycleError(
+                    "fill price is outside the protective stop/target bracket"
+                )
             candidate.filled_quantity = new_filled_quantity
             candidate.average_entry_price = new_average
-            candidate.status = PaperOrderStatus.FILLED if candidate.filled_quantity == candidate.quantity else PaperOrderStatus.PARTIALLY_FILLED
+            candidate.status = (
+                PaperOrderStatus.FILLED
+                if candidate.filled_quantity == candidate.quantity
+                else PaperOrderStatus.PARTIALLY_FILLED
+            )
             self._event(candidate, "fill", at, quantity, price)
             return self._commit_candidate(order, candidate)
 
@@ -305,7 +326,9 @@ class PaperOrderLifecycle:
             self._timestamp(at)
             order = self._get(order_id)
             if order.status not in {PaperOrderStatus.PENDING, PaperOrderStatus.PARTIALLY_FILLED}:
-                raise OrderLifecycleError("only pending or partially filled orders can be cancelled")
+                raise OrderLifecycleError(
+                    "only pending or partially filled orders can be cancelled"
+                )
             candidate = copy.deepcopy(order)
             candidate.status = PaperOrderStatus.CANCELLED
             self._event(candidate, "cancelled", at, candidate.quantity - candidate.filled_quantity, reason=reason)
@@ -334,7 +357,11 @@ class PaperOrderLifecycle:
                 PaperOrderStatus.FILLED, PaperOrderStatus.PARTIALLY_FILLED, PaperOrderStatus.CANCELLED
             }:
                 return order
-            stop_hit = price <= order.stop_price if order.side == "buy" else price >= order.stop_price
+            stop_hit = (
+                price <= order.stop_price
+                if order.side == "buy"
+                else price >= order.stop_price
+            )
             target_hit = order.target_price is not None and (
                 price >= order.target_price if order.side == "buy" else price <= order.target_price
             )
@@ -345,7 +372,13 @@ class PaperOrderLifecycle:
             candidate.exited_quantity += quantity
             candidate.average_exit_price = price
             candidate.status = PaperOrderStatus.STOPPED if stop_hit else PaperOrderStatus.TARGET_HIT
-            self._event(candidate, "stop_triggered" if stop_hit else "target_triggered", at, quantity, price)
+            self._event(
+                candidate,
+                "stop_triggered" if stop_hit else "target_triggered",
+                at,
+                quantity,
+                price,
+            )
             return self._commit_candidate(order, candidate)
 
     def open_positions(self) -> list[PaperOrder]:
