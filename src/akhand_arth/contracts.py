@@ -41,6 +41,40 @@ class Stance(StrEnum):
     ABSTAIN = "abstain"
 
 
+class DepartmentTaskStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    EXPIRED = "expired"
+
+
+class DepartmentTaskEnvelope(Contract):
+    """Versioned, traceable hand-off contract shared by department workers."""
+
+    task_id: str = Field(min_length=1, max_length=128)
+    department_id: str = Field(min_length=1, max_length=80)
+    correlation_id: str = Field(min_length=1, max_length=128)
+    schema_version: Literal[1] = 1
+    source_refs: list[str] = Field(default_factory=list, max_length=100)
+    created_at: AwareDatetime = Field(default_factory=utc_now)
+    expires_at: AwareDatetime
+    status: DepartmentTaskStatus = DepartmentTaskStatus.QUEUED
+    payload: dict[str, Any]
+
+    @model_validator(mode="after")
+    def validate_envelope(self) -> DepartmentTaskEnvelope:
+        if self.expires_at <= self.created_at:
+            raise ValueError("task expiry must be later than creation")
+        if any(not ref or len(ref) > 512 for ref in self.source_refs):
+            raise ValueError("source references must contain 1 to 512 characters")
+        try:
+            json.dumps(self.payload, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("task payload must contain finite JSON-compatible values") from exc
+        return self
+
+
 class AgentTask(Contract):
     task_id: str
     objective: str
