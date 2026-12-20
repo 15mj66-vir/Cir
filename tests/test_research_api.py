@@ -711,7 +711,8 @@ def test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatc
     from akhand_arth.sqlite_task_queue import SQLiteTaskQueue
 
     queue = SQLiteTaskQueue(tmp_path / "supervised-research.sqlite", clock=clock)
-    artifacts = ResearchArtifactStore(tmp_path / "supervised-artifacts.sqlite")
+    # Share the artifact database the app reads from, so the API sees the results.
+    artifacts = ResearchArtifactStore(tmp_path / "research_artifacts.sqlite")
     pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=clock)
     supervisor = DepartmentWorkerSupervisor(
         queue,
