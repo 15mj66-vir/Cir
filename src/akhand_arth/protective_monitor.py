@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from akhand_arth.paper_orders import PaperOrder, PaperOrderLifecycle, PaperOrderStatus
+from akhand_arth.paper_orders import PaperOrderLifecycle, PaperOrderStatus
 
 
 class ProtectiveMonitorError(ValueError):
@@ -154,7 +154,7 @@ class PaperProtectiveMonitor:
                 action = ProtectiveAction(
                     order.order_id, "SIMULATED_EXIT",
                     "stop priority" if order.status is PaperOrderStatus.STOPPED else "target reached",
-                    mark.price, mark.observed_at,
+                    mark.price, mark.observed_at, checked_at,
                 )
             else:
                 action = ProtectiveAction(
