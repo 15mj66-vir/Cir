@@ -1,8 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
-from pytest import fixture
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pytest import fixture
 
 from akhand_arth.contracts import DepartmentTaskEnvelope
 from akhand_arth.department_api import create_department_router
