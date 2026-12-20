@@ -55,3 +55,40 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Missing, stale or unauthorized data must fail closed.
 - Every paper-trade proposal requires explicit human YES/NO.
 - No live order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+
+## Evidence refresh — 2026-12-20 (GitHub source checkpoint)
+
+This section supersedes any earlier status statement above when the two conflict. Source baseline inspected from `main` at the time of this refresh; current default-branch CI workflow is `.github/workflows/python-ci.yml`.
+
+### Exact-head CI evidence
+
+| Work item | Head SHA | Workflow run | Result | Evidence |
+|---|---|---:|---|---|
+| PR #79 engineering guardrails | `d173eae5a8c719cd7a5776ccbd553eeaede4a4da` | #4 / 50629708516 | PASS | Python 3.11, Python 3.13, dependency audit and Bandit all passed |
+| PR #78 research guardian hardening | `f848369b04ef97e7a42d25fa356a1a31b877d93a` | #1707 / 50625069058 | FAIL | 425 passed, 2 failed, 1 skipped; coverage 93.92%; Ruff passed |
+| PR #74 options portfolio Ruff follow-up | `bd2b104aff73685530036030c9d07eb15da132b8` | #1699 / 50623998375 | FAIL | Python 3.11/3.13 lint/test jobs failed; CrewAI passed |
+| PR #76 cost-aware position sizing | `f08f85ebf895c25224d6c90597bc6791c6e8306c` | #1642 / 50614914198 | FAIL | Exact head is not green; inspect job logs before changing code |
+| PR #79 earlier usage-budget correction | `d173eae5a8c719cd7a5776ccbd553eeaede4a4da` | #3 / 50627269652 | FAIL | Regression fixture had insufficient total budget; later exact-head run #4 passed |
+
+### Failure detail and next action
+
+- PR #78 run #1707: `tests/test_research_api.py::test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatch` failed; `tests/test_research_pipeline.py::test_pipeline_rechecks_market_freshness_at_risk_stage` returned `review_required` instead of `veto`. Fix both causes; do not weaken assertions.
+- PR #74 run #1699: import/lint correction branch still failed. Read the exact job logs and fix the remaining Ruff finding before claiming validation.
+- PR #76 run #1642: failed exact-head validation. Review the job output and reconcile the cost-sizing tests with the current main/parent contracts.
+- PR #79 run #4 passed on the exact head SHA listed above. This validates its current guardrail workflow and test/security matrix only; it does not validate unrelated PRs or integrations.
+
+### Current integration/evidence boundaries
+
+- Research pipeline PR #70 is still a Draft PR. Its description specifies authenticated Market → Quant → Risk Guardian orchestration, durable SQLite queue/artifacts, bounded worker supervisor and paper-only approval controls; this is not proof of a multi-host deployment.
+- PR #78 is Draft and not CI-passing. Risk freshness recheck, directional conflict veto and retry idempotency must not be treated as validated until corrected and green on its exact head.
+- PR #73 options/department registry is a Draft taxonomy and analytics foundation. The 619 tool IDs are not proof of 619 implemented tools; 500 specialist roles are staged logical roles, not 500 active agents.
+- No external live NSE/BSE/MCX feed entitlement, broker order route, or Floot deployment is verified by these GitHub checks.
+- No paper-forward validation is recorded by this refresh. Synthetic fixtures and unit tests are not paper trading.
+
+### Safety invariants reaffirmed
+
+- Simulated capital only: ₹20,00,000.
+- Planned per-trade risk ceiling: 0.5% including estimated costs (₹10,000 planned ceiling at the stated simulated capital); not a guarantee on realised loss.
+- Every paper proposal requires explicit human YES/NO and remains subject to independent Risk Guardian veto and kill switch.
+- Missing, stale, malformed, contradictory or unauthorized data must fail closed.
+- No live orders, credentials, account/billing changes, paid services, publishing or PR merges are authorized by this engineering run.
