@@ -95,9 +95,10 @@ def test_bounded_queue_evicts_only_terminal_records(tmp_path):
 
 def test_task_expiry_is_applied_when_reading_status(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "tasks.sqlite")
-    task = envelope(expires_at=datetime.now(UTC) + timedelta(milliseconds=1))
+    now = datetime.now(UTC)
+    task = envelope(created_at=now, expires_at=now + timedelta(milliseconds=150))
     queue.enqueue(task)
-    time.sleep(0.02)
+    time.sleep(0.2)
     assert queue.get(task.task_id).status is TaskStatus.EXPIRED
 
 
@@ -108,3 +109,29 @@ def test_counts_cover_empty_and_populated_states(tmp_path):
     }
     queue.enqueue(envelope())
     assert queue.counts()["queued"] == 1
+
+
+def test_worker_claim_is_limited_to_its_department(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "tasks.sqlite")
+    queue.enqueue(envelope("market-task", department_id="market-intelligence"))
+    queue.enqueue(envelope("quant-task", department_id="quant-research"))
+    lease = queue.claim("market-worker", department_id="market-intelligence")
+    assert lease is not None
+    assert lease.task_id == "market-task"
+    assert queue.claim("market-worker", department_id="market-intelligence") is None
+    quant_lease = queue.claim("quant-worker", department_id="quant-research")
+    assert quant_lease is not None
+    assert quant_lease.task_id == "quant-task"
+
+
+def test_worker_status_read_is_limited_to_its_department(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "tasks.sqlite")
+    queue.enqueue(envelope("market-task", department_id="market-intelligence"))
+    assert queue.get("market-task", department_id="quant-research") is None
+    assert queue.get("market-task", department_id="market-intelligence") is not None
+
+
+def test_invalid_department_scope_is_rejected_on_claim(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "tasks.sqlite")
+    with pytest.raises(ValueError, match="department_id"):
+        queue.claim("worker-1", department_id="")
