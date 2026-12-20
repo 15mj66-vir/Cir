@@ -3,7 +3,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from akhand_arth.contracts import (\n    ApprovalDecision,\n    ApprovalRecord,\n    RiskDecision,\n    Side,\n    TradeProposal,\n)
+from akhand_arth.contracts import (
+    ApprovalDecision,
+    ApprovalRecord,
+    RiskDecision,
+    Side,
+    TradeProposal,
+)
 from akhand_arth.execution_coordinator import (
     ExecutionCoordinatorDenied,
     PaperExecutionCoordinator,
