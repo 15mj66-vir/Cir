@@ -1,6 +1,5 @@
-from datetime import UTC, datetime, timedelta
-
 import pytest
+from datetime import UTC, datetime, timedelta
 
 from akhand_arth.broker_stream_cursor import (
     BrokerStreamSequenceError,
