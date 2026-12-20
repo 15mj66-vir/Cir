@@ -1,30 +1,20 @@
-"""Human-approved, fail-closed paper execution simulator.
-
-No broker connectivity, live order routing, or claim of executable fills exists
-in this module. State is process-local and suitable only for tests/paper demos.
-"""
+"Human-approved paper-only execution with durable local ledger."
 from __future__ import annotations
-
-from dataclasses import dataclass, field
+import json
+import sqlite3
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from enum import StrEnum
-
+from pathlib import Path
+from .contracts import ApprovalDecision, ApprovalRecord, TradeProposal
 from .options_risk import RiskBudget
-from .contracts import (
-    ApprovalDecision,
-    ApprovalRecord,
-    TradeProposal,
-)
-
 
 class KillSwitchState(StrEnum):
     ARMED = "armed"
     TRIPPED = "tripped"
 
-
 class PaperExecutionError(RuntimeError):
-    """Raised when a proposal fails a paper execution safety gate."""
-
+    "Paper execution safety gate rejected the operation."
 
 @dataclass(frozen=True)
 class PaperFill:
@@ -39,34 +29,90 @@ class PaperFill:
     execution_mode: str = "paper"
     simulated: bool = True
 
+class SQLitePaperLedger:
+    "SQLite-backed durable paper ledger with atomic duplicate and kill-switch gates."
+    def __init__(self, database_path: str | Path) -> None:
+        self.database_path = str(database_path)
+        if self.database_path != ":memory:":
+            Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as connection:
+            connection.execute("CREATE TABLE IF NOT EXISTS paper_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            connection.execute("INSERT OR IGNORE INTO paper_state(key, value) VALUES ('kill_switch', 'armed')")
+            connection.execute("CREATE TABLE IF NOT EXISTS paper_fills (proposal_id TEXT PRIMARY KEY, proposal_hash TEXT NOT NULL, fill_json TEXT NOT NULL, created_at TEXT NOT NULL)")
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database_path, timeout=10)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    @property
+    def kill_switch(self) -> KillSwitchState:
+        with self._connect() as connection:
+            row = connection.execute("SELECT value FROM paper_state WHERE key='kill_switch'").fetchone()
+        return KillSwitchState(row["value"])
+
+    def trip_kill_switch(self) -> None:
+        with self._connect() as connection:
+            connection.execute("UPDATE paper_state SET value='tripped' WHERE key='kill_switch'")
+
+    def reset_kill_switch(self, *, operator_confirmed: bool) -> None:
+        if not operator_confirmed:
+            raise PaperExecutionError("explicit operator confirmation required")
+        with self._connect() as connection:
+            connection.execute("UPDATE paper_state SET value='armed' WHERE key='kill_switch'")
+
+    def record_fill(self, fill: PaperFill) -> None:
+        payload = asdict(fill)
+        payload["assumed_at"] = fill.assumed_at.isoformat()
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                state = connection.execute("SELECT value FROM paper_state WHERE key='kill_switch'").fetchone()["value"]
+                if state != KillSwitchState.ARMED.value:
+                    raise PaperExecutionError("kill switch is tripped")
+                connection.execute(
+                    "INSERT INTO paper_fills(proposal_id, proposal_hash, fill_json, created_at) VALUES (?, ?, ?, ?)",
+                    (fill.proposal_id, fill.proposal_hash, json.dumps(payload, sort_keys=True), fill.assumed_at.isoformat()),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise PaperExecutionError("proposal has already been consumed") from exc
+
+    def list_fills(self) -> list[PaperFill]:
+        with self._connect() as connection:
+            rows = connection.execute("SELECT fill_json FROM paper_fills ORDER BY created_at, proposal_id").fetchall()
+        result = []
+        for row in rows:
+            payload = json.loads(row["fill_json"])
+            payload["assumed_at"] = datetime.fromisoformat(payload["assumed_at"])
+            result.append(PaperFill(**payload))
+        return result
 
 @dataclass
 class PaperExecutionEngine:
-    """In-memory approval ledger and kill-switch-gated paper simulator."""
-
+    "Approval and risk gates followed by paper-only simulated fills."
     kill_switch: KillSwitchState = KillSwitchState.ARMED
     fills: list[PaperFill] = field(default_factory=list)
     consumed_proposals: set[str] = field(default_factory=set)
+    ledger: SQLitePaperLedger | None = None
 
     def trip_kill_switch(self) -> None:
         self.kill_switch = KillSwitchState.TRIPPED
+        if self.ledger is not None:
+            self.ledger.trip_kill_switch()
 
     def reset_kill_switch(self, *, operator_confirmed: bool) -> None:
         if not operator_confirmed:
             raise PaperExecutionError("explicit operator confirmation required")
         self.kill_switch = KillSwitchState.ARMED
+        if self.ledger is not None:
+            self.ledger.reset_kill_switch(operator_confirmed=True)
 
-    def submit(
-        self,
-        proposal: TradeProposal,
-        approval: ApprovalRecord,
-        now: datetime,
-        risk_budget: RiskBudget,
-    ) -> PaperFill:
-        """Accept a matching, unexpired YES approval once, in paper mode only."""
+    def submit(self, proposal: TradeProposal, approval: ApprovalRecord, now: datetime, risk_budget: RiskBudget) -> PaperFill:
         if now.tzinfo is None or proposal.expires_at.tzinfo is None:
             raise PaperExecutionError("timezone-aware timestamps are required")
         if self.kill_switch is KillSwitchState.TRIPPED:
+            raise PaperExecutionError("kill switch is tripped")
+        if self.ledger is not None and self.ledger.kill_switch is KillSwitchState.TRIPPED:
             raise PaperExecutionError("kill switch is tripped")
         if proposal.execution_mode != "paper":
             raise PaperExecutionError("only paper execution is permitted")
@@ -75,9 +121,7 @@ class PaperExecutionEngine:
         if proposal.estimated_loss <= 0:
             raise PaperExecutionError("estimated_loss must be positive")
         if proposal.estimated_loss > risk_budget.amount:
-            raise PaperExecutionError(
-                "proposal estimated_loss exceeds the per-trade risk budget"
-            )
+            raise PaperExecutionError("proposal estimated_loss exceeds the per-trade risk budget")
         if approval.decision is not ApprovalDecision.YES:
             raise PaperExecutionError("explicit YES approval is required")
         if approval.proposal_id != proposal.proposal_id:
@@ -90,17 +134,14 @@ class PaperExecutionEngine:
             raise PaperExecutionError("approval was recorded after proposal expiry")
         if proposal.proposal_id in self.consumed_proposals:
             raise PaperExecutionError("proposal has already been consumed")
-
         fill = PaperFill(
-            proposal_id=proposal.proposal_id,
-            proposal_hash=proposal.digest,
-            instrument=proposal.instrument,
-            side=proposal.side.value,
-            lots=proposal.lots,
-            lot_size=proposal.lot_size,
-            assumed_price=proposal.entry_price,
-            assumed_at=now,
+            proposal_id=proposal.proposal_id, proposal_hash=proposal.digest,
+            instrument=proposal.instrument, side=proposal.side.value,
+            lots=proposal.lots, lot_size=proposal.lot_size,
+            assumed_price=proposal.entry_price, assumed_at=now,
         )
+        if self.ledger is not None:
+            self.ledger.record_fill(fill)
         self.fills.append(fill)
         self.consumed_proposals.add(proposal.proposal_id)
         return fill
