@@ -465,3 +465,24 @@ def test_research_worker_audit_endpoint_filters_and_bounds_results(
         "/v1/research/workers/audit?department_id=unknown",
         headers=AUTH,
     ).json()["count"] == 0
+
+
+
+def test_research_worker_dead_letters_endpoint_is_authenticated_and_redacted(
+    tmp_path, costs, clock
+):
+    client = make_client(tmp_path, costs, clock)
+    assert client.get("/v1/research/workers/dead-letters").status_code == 401
+    response = client.get(
+        "/v1/research/workers/dead-letters?limit=1001",
+        headers=AUTH,
+    )
+    assert response.status_code == 422
+
+    empty = client.get("/v1/research/workers/dead-letters", headers=AUTH)
+    assert empty.status_code == 200, empty.text
+    body = empty.json()
+    assert body["count"] == 0
+    assert body["raw_errors_exposed"] is False
+    assert body["payloads_exposed"] is False
+    assert body["paper_only"] is True
