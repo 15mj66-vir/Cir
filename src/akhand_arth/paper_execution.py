@@ -8,7 +8,11 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
-from akhand_arth.contracts import (\n    ApprovalDecision,\n    ApprovalRecord,\n    TradeProposal,\n)
+from akhand_arth.contracts import (
+    ApprovalDecision,
+    ApprovalRecord,
+    TradeProposal,
+)
 from akhand_arth.options_risk import RiskBudget
 
 
