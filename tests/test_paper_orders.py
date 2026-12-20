@@ -265,3 +265,39 @@ def test_failed_durable_stop_does_not_mutate_open_position(tmp_path):
     restored = PaperOrderLifecycle(SQLitePaperOrderLedger(database)).orders[order.order_id]
     assert restored.status is PaperOrderStatus.FILLED
     assert restored.open_quantity == 10
+
+
+
+def test_stale_second_engine_cannot_overwrite_newer_order_version(tmp_path):
+    database = tmp_path / "versioned-orders.sqlite3"
+    first = PaperOrderLifecycle(SQLitePaperOrderLedger(database))
+    order = make_order(first)
+    second = PaperOrderLifecycle(SQLitePaperOrderLedger(database))
+    stale_order = second.orders[order.order_id]
+    assert order.version == 1
+    assert stale_order.version == 1
+
+    first.fill(order.order_id, quantity=2, price=100, at=NOW + timedelta(seconds=1))
+    assert order.version == 2
+    with pytest.raises(OrderLifecycleError, match="stale order version"):
+        second.fill(stale_order.order_id, quantity=3, price=101, at=NOW + timedelta(seconds=2))
+
+    assert stale_order.filled_quantity == 0
+    assert stale_order.version == 1
+    restored = PaperOrderLifecycle(SQLitePaperOrderLedger(database)).orders[order.order_id]
+    assert restored.filled_quantity == 2
+    assert restored.version == 2
+    assert [event.event_type for event in restored.events] == ["placed", "fill"]
+
+
+def test_durable_order_version_increments_once_per_committed_transition(tmp_path):
+    database = tmp_path / "version-increments.sqlite3"
+    engine = PaperOrderLifecycle(SQLitePaperOrderLedger(database))
+    order = make_order(engine)
+    assert order.version == 1
+    engine.fill(order.order_id, quantity=4, price=100, at=NOW + timedelta(seconds=1))
+    assert order.version == 2
+    engine.cancel(order.order_id, at=NOW + timedelta(seconds=2))
+    assert order.version == 3
+    restored = PaperOrderLifecycle(SQLitePaperOrderLedger(database)).orders[order.order_id]
+    assert restored.version == 3
