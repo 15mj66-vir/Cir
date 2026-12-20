@@ -184,6 +184,57 @@ class SQLiteBrokerEventProcessor:
             raise BrokerEventProcessingError("stream cursor is not initialized")
         return int(row[0])
 
+    def list_orders(self) -> tuple[NormalizedOrder, ...]:
+        with sqlite3.connect(self.store.database_path, timeout=10) as db:
+            rows = db.execute(
+                "SELECT state_json FROM broker_order_state ORDER BY client_order_id"
+            ).fetchall()
+        return tuple(self._decode_order(row[0]) for row in rows)
+
+    def reinitialize_stream_cursor(
+        self,
+        stream_id: str,
+        *,
+        sequence: int,
+        observed_at: datetime,
+        confirmed_by: str,
+    ) -> None:
+        """Explicit operator-confirmed cursor reset, recorded atomically with the update."""
+        self._aware(observed_at)
+        if not stream_id.strip() or not confirmed_by.strip():
+            raise BrokerEventProcessingError("stream ID and operator identity are required")
+        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
+            raise BrokerEventProcessingError("sequence must be a non-negative integer")
+        with sqlite3.connect(self.store.database_path, timeout=10) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT last_sequence FROM broker_stream_cursor WHERE stream_id=?",
+                (stream_id,),
+            ).fetchone()
+            if row is None:
+                raise BrokerEventProcessingError("stream cursor is not initialized")
+            db.execute(
+                "UPDATE broker_stream_cursor SET last_sequence=?, updated_at=? "
+                "WHERE stream_id=?",
+                (sequence, observed_at.isoformat(), stream_id),
+            )
+            db.execute(
+                """CREATE TABLE IF NOT EXISTS broker_stream_recovery_audit (
+                    recovery_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    stream_id TEXT NOT NULL,
+                    previous_sequence INTEGER NOT NULL,
+                    new_sequence INTEGER NOT NULL,
+                    confirmed_by TEXT NOT NULL,
+                    confirmed_at TEXT NOT NULL
+                )"""
+            )
+            db.execute(
+                """INSERT INTO broker_stream_recovery_audit
+                (stream_id, previous_sequence, new_sequence, confirmed_by, confirmed_at)
+                VALUES (?, ?, ?, ?, ?)""",
+                (stream_id, row[0], sequence, confirmed_by, observed_at.isoformat()),
+            )
+
     def get_order(self, client_order_id: str) -> NormalizedOrder:
         with sqlite3.connect(self.store.database_path, timeout=10) as db:
             row = db.execute(
