@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
-from akhand_arth.broker_order_lifecycle import NormalizedOrder
+from akhand_arth.broker_order_lifecycle import NormalizedOrder, OrderStatus
 
 
 @dataclass(frozen=True)
@@ -113,6 +113,30 @@ class SQLiteBrokerSnapshotEvidenceStore:
         return BrokerSnapshotEvidence(
             evidence_id, source, observed_at, stream_id, sequence, digest, count
         )
+
+
+    def get_verified_orders(self, evidence_id: str) -> tuple[NormalizedOrder, ...]:
+        """Return the persisted snapshot only after rechecking its digest and count."""
+        with sqlite3.connect(self.database_path, timeout=10) as db:
+            row = db.execute(
+                "SELECT snapshot_json FROM broker_snapshot_evidence WHERE evidence_id=?",
+                (evidence_id,),
+            ).fetchone()
+        if row is None:
+            raise ValueError("snapshot evidence not found")
+        payload = row[0]
+        # Reuse the full evidence verification before decoding any order fields.
+        self.get_verified(evidence_id)
+        values = json.loads(payload)
+        orders = []
+        for value in values:
+            value["status"] = OrderStatus(value["status"])
+            value["last_event_at"] = (
+                datetime.fromisoformat(value["last_event_at"])
+                if value["last_event_at"] else None
+            )
+            orders.append(NormalizedOrder(**value))
+        return tuple(orders)
 
     def get_verified(self, evidence_id: str) -> BrokerSnapshotEvidence:
         with sqlite3.connect(self.database_path, timeout=10) as db:
