@@ -260,3 +260,31 @@ def test_same_owner_cannot_reacquire_live_lease_and_invalidate_holder(tmp_path):
             ttl=timedelta(seconds=10),
         )
     assert store_a.current() == lease
+
+
+def test_release_after_expiry_does_not_clear_reclaimed_lease(tmp_path):
+    store = SQLiteExecutionLease(tmp_path / "expired-release.db")
+    old = store.acquire(owner_id="old", now=NOW, ttl=timedelta(seconds=1))
+    current = store.acquire(
+        owner_id="new",
+        now=NOW + timedelta(seconds=2),
+        ttl=timedelta(seconds=10),
+    )
+    store.release(lease=old, now=NOW + timedelta(seconds=2))
+    assert store.current() == current
+
+
+def test_renewal_cannot_extend_another_owners_lease(tmp_path):
+    store_a = SQLiteExecutionLease(tmp_path / "renew-fence.db")
+    store_b = SQLiteExecutionLease(tmp_path / "renew-fence.db")
+    old = store_a.acquire(owner_id="old", now=NOW, ttl=timedelta(seconds=1))
+    current = store_b.acquire(
+        owner_id="new", now=NOW + timedelta(seconds=2), ttl=timedelta(seconds=10)
+    )
+    with pytest.raises(ExecutionLeaseDenied, match="expired or superseded"):
+        store_a.renew(
+            lease=old,
+            now=NOW + timedelta(seconds=2),
+            ttl=timedelta(seconds=30),
+        )
+    assert store_b.current() == current
