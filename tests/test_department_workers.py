@@ -3,7 +3,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from akhand_arth.contracts import DepartmentTaskEnvelope
-from akhand_arth.department_workers import DepartmentDispatcher, DepartmentWorker
+from akhand_arth.department_workers import (
+    DepartmentDispatcher,
+    DepartmentWorker,
+    DepartmentWorkerSupervisor,
+)
 from akhand_arth.sqlite_task_queue import SQLiteTaskQueue
 from akhand_arth.task_queue import TaskStatus
 
