@@ -6,6 +6,7 @@ from akhand_arth.paper_orders import (
     OrderLifecycleError,
     PaperOrderLifecycle,
     PaperOrderStatus,
+    SQLitePaperOrderLedger,
 )
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
@@ -101,7 +102,6 @@ def test_short_stop_and_target_directions_are_reversed():
     engine.fill(stop_order.order_id, quantity=10, price=100, at=NOW)
     engine.mark_price(stop_order.order_id, price=102, at=NOW + timedelta(seconds=1))
     assert stop_order.status is PaperOrderStatus.STOPPED
-
     target_order = make_order(engine, proposal_id="short-target", side="sell",
                               stop_price=101, target_price=95)
     engine.fill(target_order.order_id, quantity=10, price=100, at=NOW)
@@ -145,3 +145,42 @@ def test_invalid_side_stop_target_and_quantity_rejected():
         make_order(engine, target_price=98)
     with pytest.raises(OrderLifecycleError, match="positive"):
         make_order(engine, quantity=0)
+
+
+def test_durable_order_and_events_survive_restart(tmp_path):
+    database = tmp_path / "orders.sqlite3"
+    first = PaperOrderLifecycle(SQLitePaperOrderLedger(database))
+    order = make_order(first)
+    first.fill(order.order_id, quantity=4, price=100, at=NOW + timedelta(seconds=1))
+    restarted = PaperOrderLifecycle(SQLitePaperOrderLedger(database))
+    restored = restarted.orders[order.order_id]
+    assert restored.status is PaperOrderStatus.PARTIALLY_FILLED
+    assert restored.filled_quantity == 4
+    assert [event.event_type for event in restored.events] == ["placed", "fill"]
+
+
+def test_durable_stop_trigger_and_event_survive_restart(tmp_path):
+    database = tmp_path / "orders.sqlite3"
+    first = PaperOrderLifecycle(SQLitePaperOrderLedger(database))
+    order = make_order(first)
+    first.fill(order.order_id, quantity=10, price=100, at=NOW)
+    first.mark_price(order.order_id, price=98, at=NOW + timedelta(seconds=1))
+    restarted = PaperOrderLifecycle(SQLitePaperOrderLedger(database))
+    restored = restarted.orders[order.order_id]
+    assert restored.status is PaperOrderStatus.STOPPED
+    assert restored.open_quantity == 0
+    assert restored.events[-1].event_type == "stop_triggered"
+
+
+def test_duplicate_proposal_is_rejected_after_restart(tmp_path):
+    database = tmp_path / "orders.sqlite3"
+    first = PaperOrderLifecycle(SQLitePaperOrderLedger(database))
+    make_order(first)
+    restarted = PaperOrderLifecycle(SQLitePaperOrderLedger(database))
+    with pytest.raises(OrderLifecycleError, match="already been used"):
+        make_order(restarted)
+
+
+def test_memory_database_is_rejected_as_not_durable():
+    with pytest.raises(OrderLifecycleError, match="file-backed"):
+        SQLitePaperOrderLedger(":memory:")
