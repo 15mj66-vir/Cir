@@ -1,7 +1,7 @@
+import sqlite3
 from datetime import UTC, datetime, timedelta
 
 import pytest
-import sqlite3
 
 from akhand_arth.broker_event_processor import (
     BrokerEventProcessingError,
