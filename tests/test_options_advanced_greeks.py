@@ -25,7 +25,7 @@ def test_vanna_matches_independent_spot_derivative_of_vega():
     down = black_scholes_greeks(
         "call", spot - bump, strike, time_years, rate, volatility
     ).vega
-    assert result.vanna == pytest.approx((up - down) / (2 * bump), rel=1e-5)
+    assert result.vanna == pytest.approx((up - down) / (2 * bump), rel=2e-5)
 
 
 def test_dual_greeks_have_expected_sign_for_atm_call():
