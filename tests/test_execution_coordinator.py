@@ -420,3 +420,57 @@ def test_second_coordinator_cannot_submit_while_shared_lease_is_held(tmp_path):
         )
     assert ledger.list_fills() == []
     assert lease_store_b.current() == held
+
+
+def test_lease_is_released_when_snapshot_provider_raises(tmp_path):
+    from datetime import timedelta
+
+    from akhand_arth.execution_lease import SQLiteExecutionLease
+    from akhand_arth.execution_state_snapshot import ExecutionStateSnapshot
+
+    database = tmp_path / "provider-crash.db"
+    ledger = SQLitePaperLedger(database)
+    lease_store = SQLiteExecutionLease(database)
+    engine = PaperExecutionEngine(ledger=ledger)
+    calls = 0
+
+    def unstable_provider():
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("simulated snapshot service failure")
+        return ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=1,
+            recovery_ready=True,
+            recovery_version=1,
+            observed_at=NOW,
+        )
+
+    service = PaperExecutionCoordinator(
+        engine=engine,
+        state_snapshot_provider=unstable_provider,
+        execution_lease=lease_store,
+        coordinator_id="recovery-coordinator",
+        lease_ttl=timedelta(seconds=5),
+    )
+    item = proposal("provider-crash-retry")
+    with pytest.raises(RuntimeError, match="simulated snapshot service failure"):
+        service.submit(
+            proposal=item,
+            approval=approval(item),
+            risk=risk(),
+            checked_at=NOW + timedelta(seconds=1),
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert lease_store.current() is None
+
+    fill = service.submit(
+        proposal=item,
+        approval=approval(item),
+        risk=risk(),
+        checked_at=NOW + timedelta(seconds=1),
+        risk_budget=RiskBudget(2_000_000),
+    )
+    assert fill.simulated
+    assert len(ledger.list_fills()) == 1
