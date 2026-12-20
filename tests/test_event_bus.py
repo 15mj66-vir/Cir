@@ -196,3 +196,24 @@ def test_event_bus_retains_failed_delivery_until_retry_succeeds():
     next_result = bus.publish(make_event("next"))
     assert next_result.delivered_to == ("worker",)
     assert attempts["worker"] == 3
+
+
+def test_late_subscriber_does_not_block_retention_or_receive_old_event():
+    bus = InMemoryEventBus(max_events=1)
+    first = make_event("before-subscription")
+
+    initial = bus.publish(first)
+    assert initial.delivered_to == ()
+
+    received = []
+    bus.subscribe("market.feature.ready", "late-worker", received.append)
+
+    retry = bus.publish(first)
+    assert retry.duplicate is True
+    assert retry.delivered_to == ()
+    assert received == []
+
+    next_result = bus.publish(make_event("after-subscription"))
+    assert next_result.delivered_to == ("late-worker",)
+    assert [event.event_id for event in received] == ["after-subscription"]
+    assert bus.retained_event_ids() == ("after-subscription",)
