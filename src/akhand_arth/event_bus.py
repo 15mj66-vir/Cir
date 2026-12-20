@@ -79,6 +79,7 @@ class InMemoryEventBus:
         self._seen: dict[str, str] = {}
         self._delivered: dict[str, set[str]] = {}
         self._inflight: dict[str, set[str]] = {}
+        self._event_types: dict[str, str] = {}
         self._order: deque[str] = deque()
 
     def subscribe(self, event_type: str, subscriber_id: str, callback: Subscriber) -> None:
@@ -93,16 +94,24 @@ class InMemoryEventBus:
     def _make_room_for_event(self) -> None:
         """Evict the oldest completed event, never an active delivery."""
         while len(self._order) >= self._max_events:
-            evictable = next(
-                (event_id for event_id in self._order if not self._inflight.get(event_id)),
-                None,
-            )
+            evictable = None
+            for event_id in self._order:
+                if self._inflight.get(event_id):
+                    continue
+                event_type = self._event_types[event_id]
+                required = {
+                    subscriber_id for subscriber_id, _ in self._subscribers.get(event_type, ())
+                }
+                if required.issubset(self._delivered[event_id]):
+                    evictable = event_id
+                    break
             if evictable is None:
                 raise RuntimeError("event retention capacity exhausted by in-flight deliveries")
             self._order.remove(evictable)
             self._seen.pop(evictable, None)
             self._delivered.pop(evictable, None)
             self._inflight.pop(evictable, None)
+            self._event_types.pop(evictable, None)
 
     def publish(self, event: EventEnvelope) -> DispatchResult:
         now = self._clock()
@@ -118,6 +127,7 @@ class InMemoryEventBus:
                 self._seen[event.event_id] = event.fingerprint
                 self._delivered[event.event_id] = set()
                 self._inflight[event.event_id] = set()
+                self._event_types[event.event_id] = event.event_type
                 self._order.append(event.event_id)
 
             completed = self._delivered[event.event_id]
