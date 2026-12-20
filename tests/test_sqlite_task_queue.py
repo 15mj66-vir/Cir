@@ -499,3 +499,67 @@ def test_many_concurrent_workers_claim_distinct_tasks_exactly_once(tmp_path):
     assert set(claimed_ids) == {f"parallel-task-{index:02d}" for index in range(worker_count)}
     assert queues[0].counts()["leased"] == worker_count
     assert queues[0].counts()["queued"] == 0
+
+def test_capacity_pressure_evicts_oldest_terminal_and_preserves_active_tasks(tmp_path):
+    now = datetime.now(UTC)
+    queue = SQLiteTaskQueue(tmp_path / "capacity-pressure.sqlite", max_tasks=2)
+    terminal = envelope(
+        "terminal-oldest",
+        created_at=now,
+        expires_at=now + timedelta(minutes=5),
+    )
+    active = envelope(
+        "active-task",
+        created_at=now + timedelta(seconds=1),
+        expires_at=now + timedelta(minutes=5),
+    )
+    replacement = envelope(
+        "replacement-task",
+        created_at=now + timedelta(seconds=2),
+        expires_at=now + timedelta(minutes=5),
+    )
+    queue.enqueue(terminal)
+    terminal_lease = queue.claim("terminal-worker")
+    assert terminal_lease is not None
+    queue.acknowledge(terminal_lease)
+    queue.enqueue(active)
+
+    assert queue.enqueue(replacement) is True
+    assert queue.get("terminal-oldest") is None
+    assert queue.get("active-task").status is TaskStatus.QUEUED
+    assert queue.get("replacement-task").status is TaskStatus.QUEUED
+    historical_events = [
+        event["event_type"]
+        for event in reversed(queue.audit_events(task_id="terminal-oldest"))
+    ]
+    assert historical_events == ["task_enqueued", "lease_claimed", "task_acknowledged"]
+
+
+def test_full_active_queue_rejects_enqueue_without_mutating_existing_tasks(tmp_path):
+    now = datetime.now(UTC)
+    queue = SQLiteTaskQueue(tmp_path / "active-capacity.sqlite", max_tasks=2)
+    for index in range(2):
+        queue.enqueue(
+            envelope(
+                f"active-{index}",
+                created_at=now + timedelta(seconds=index),
+                expires_at=now + timedelta(minutes=5),
+            )
+        )
+    leases = [queue.claim(f"active-worker-{index}") for index in range(2)]
+    assert all(lease is not None for lease in leases)
+
+    with pytest.raises(QueueCapacityError):
+        queue.enqueue(
+            envelope(
+                "must-not-enter",
+                created_at=now + timedelta(seconds=3),
+                expires_at=now + timedelta(minutes=5),
+            )
+        )
+
+    assert queue.get("active-0").status is TaskStatus.LEASED
+    assert queue.get("active-1").status is TaskStatus.LEASED
+    assert queue.get("must-not-enter") is None
+    assert queue.counts()["leased"] == 2
+    assert queue.audit_events(task_id="must-not-enter") == []
