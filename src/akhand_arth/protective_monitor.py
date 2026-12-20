@@ -89,7 +89,6 @@ class SQLiteProtectiveAudit:
             rows = connection.execute(
                 "SELECT order_id, action, reason, mark_price, observed_at, "
                 "checked_at, idempotency_key FROM protective_events ORDER BY event_id"
-                "FROM protective_events ORDER BY event_id"
             ).fetchall()
         return [dict(row) for row in rows]
 
