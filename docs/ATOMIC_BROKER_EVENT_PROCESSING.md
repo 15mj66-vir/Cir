@@ -47,3 +47,10 @@ The adapter must use the outbox idempotency and ambiguous-timeout hold
 semantics. It must never blindly retry a submit after an uncertain network
 outcome. Reconcile by broker order book/client tag first, and require operator
 review when the broker cannot prove whether the order was accepted.
+
+
+## Stream sequence integration
+
+SQLiteBrokerEventProcessor can now initialize a stream cursor from a trusted snapshot/reconciliation checkpoint and apply an event with its stream ID and sequence number. Within one BEGIN IMMEDIATE transaction it validates the next sequence, reduces normalized order state, inserts the inbox event, and advances the cursor. Any invalid transition or sequence gap rolls back all three changes. Duplicate delivery of the same event ID and payload is idempotent and does not advance the cursor twice.
+
+The adapter must only enable this path when the broker documents a contiguous sequence domain. A gap still requires pausing the stream and reconciling against an authoritative broker snapshot; this processor does not fetch broker data or perform automatic cursor resets. The cursor and event processor must use the same SQLite database file.
