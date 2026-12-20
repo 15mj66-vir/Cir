@@ -660,3 +660,40 @@ def test_audit_store_failure_fails_closed_before_paper_fill(tmp_path):
             risk_budget=RiskBudget(2_000_000),
         )
     assert ledger.list_fills() == []
+
+
+def test_fill_and_fill_audit_event_roll_back_together(tmp_path):
+    import sqlite3
+
+    from akhand_arth.execution_audit import SQLiteExecutionAudit
+    from akhand_arth.paper_execution import PaperExecutionError
+
+    database = tmp_path / "atomic-fill-audit.db"
+    audit = SQLiteExecutionAudit(database)
+    ledger = SQLitePaperLedger(database)
+    with sqlite3.connect(database) as db:
+        db.execute("""
+            CREATE TRIGGER reject_fill_audit
+            BEFORE INSERT ON execution_audit_events
+            WHEN NEW.event_type = 'paper_fill_recorded'
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated audit storage failure');
+            END
+        """)
+    item = proposal("atomic-fill-audit")
+    service = PaperExecutionCoordinator(
+        engine=PaperExecutionEngine(ledger=ledger),
+        breaker_state_provider=lambda: BreakerState.CLOSED,
+        recovery_ready_provider=lambda: True,
+        audit_store=audit,
+    )
+    with pytest.raises(PaperExecutionError, match="ledger integrity failure"):
+        service.submit(
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW + timedelta(seconds=1),
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert ledger.list_fills() == []
+    events = audit.list_events()
+    assert [event["event_type"] for event in events] == ["execution_authorized"]
+    assert audit.verify()
