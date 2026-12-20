@@ -7,6 +7,7 @@ import pytest
 from akhand_arth.broker_event_processor import SQLiteBrokerEventProcessor
 from akhand_arth.broker_order_lifecycle import NormalizedOrder
 from akhand_arth.broker_order_store import SQLiteBrokerOrderStore
+from akhand_arth.broker_snapshot_evidence import SQLiteBrokerSnapshotEvidenceStore
 from akhand_arth.broker_snapshot_reconciliation import (
     reconcile_broker_snapshot,
     reinitialize_stream_from_verified_snapshot,
@@ -34,17 +35,22 @@ def make_processor(tmp_path):
     return processor
 
 
-def test_matching_snapshot_produces_verified_checkpoint_without_mutation(tmp_path):
+def test_matching_snapshot_persists_verified_evidence_without_mutation(tmp_path):
     processor = make_processor(tmp_path)
-    local = processor.list_orders()
+    evidence_store = SQLiteBrokerSnapshotEvidenceStore(tmp_path / "evidence.sqlite3")
     report = reconcile_broker_snapshot(
         processor=processor,
-        broker_orders=local,
+        broker_orders=processor.list_orders(),
         stream_id="orders",
         broker_sequence=52,
+        evidence_store=evidence_store,
+        evidence_id="snapshot-001",
+        evidence_source="broker-rest-snapshot",
+        observed_at=NOW,
     )
     assert report.consistent
-    assert report.verified_sequence == 52
+    assert report.evidence_id == "snapshot-001"
+    assert evidence_store.get_verified("snapshot-001").order_count == 1
     assert processor.get_stream_sequence("orders") == 40
 
 
@@ -65,23 +71,30 @@ def test_snapshot_mismatch_fails_closed_and_does_not_reset_cursor(tmp_path):
             report=report,
             confirmed_by="operator",
             confirmed_at=NOW,
+            evidence_store=SQLiteBrokerSnapshotEvidenceStore(tmp_path / "evidence.sqlite3"),
         )
     assert processor.get_stream_sequence("orders") == 40
 
 
 def test_verified_snapshot_requires_operator_and_audits_cursor_reset(tmp_path):
     processor = make_processor(tmp_path)
+    evidence_store = SQLiteBrokerSnapshotEvidenceStore(tmp_path / "evidence.sqlite3")
     report = reconcile_broker_snapshot(
         processor=processor,
         broker_orders=processor.list_orders(),
         stream_id="orders",
         broker_sequence=52,
+        evidence_store=evidence_store,
+        evidence_id="snapshot-002",
+        evidence_source="broker-rest-snapshot",
+        observed_at=NOW,
     )
     reinitialize_stream_from_verified_snapshot(
         processor=processor,
         report=report,
         confirmed_by="authorized-operator",
         confirmed_at=NOW,
+        evidence_store=evidence_store,
     )
     assert processor.get_stream_sequence("orders") == 52
     with sqlite3.connect(processor.store.database_path) as db:
@@ -95,12 +108,29 @@ def test_verified_snapshot_requires_operator_and_audits_cursor_reset(tmp_path):
 def test_snapshot_rejects_duplicate_or_missing_orders(tmp_path):
     processor = make_processor(tmp_path)
     order = processor.list_orders()[0]
-    duplicate = reconcile_broker_snapshot(
-        processor=processor,
-        broker_orders=[order, order],
-    )
+    duplicate = reconcile_broker_snapshot(processor=processor, broker_orders=[order, order])
     assert not duplicate.consistent
     assert any("duplicate broker snapshot" in issue for issue in duplicate.issues)
     missing = reconcile_broker_snapshot(processor=processor, broker_orders=[])
     assert not missing.consistent
     assert any("missing from broker snapshot" in issue for issue in missing.issues)
+
+
+def test_snapshot_evidence_detects_tampering(tmp_path):
+    processor = make_processor(tmp_path)
+    evidence_store = SQLiteBrokerSnapshotEvidenceStore(tmp_path / "evidence.sqlite3")
+    evidence = evidence_store.persist(
+        evidence_id="tamper-test",
+        source="broker-rest-snapshot",
+        observed_at=NOW,
+        orders=processor.list_orders(),
+        stream_id="orders",
+        sequence=52,
+    )
+    with sqlite3.connect(evidence_store.database_path) as db:
+        db.execute(
+            "UPDATE broker_snapshot_evidence SET snapshot_json='[]' WHERE evidence_id=?",
+            (evidence.evidence_id,),
+        )
+    with pytest.raises(ValueError, match="digest verification failed"):
+        evidence_store.get_verified("tamper-test")
