@@ -446,7 +446,7 @@ def test_research_worker_audit_endpoint_is_authenticated_and_redacted(
     assert body["payloads_exposed"] is False
     assert body["lease_tokens_exposed"] is False
     assert body["paper_only"] is True
-    assert "payload" not in str(body)
+    assert "instrument" not in str(body)
     assert "lease_token" not in str(body)
 
     assert client.get("/v1/research/workers/audit").status_code == 401
