@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 
 from akhand_arth.api import Settings, create_app
@@ -123,11 +124,12 @@ def test_research_api_rejects_undeclared_market_source(tmp_path, costs, clock):
     assert "must be declared" in response.json()["detail"]
 
 
-def test_research_api_bounds_worker_cycle(tmp_path, costs, clock):
+@pytest.mark.parametrize("limit", [0, 6])
+def test_research_api_bounds_worker_cycle(tmp_path, costs, clock, limit):
     client = make_client(tmp_path, costs, clock)
     response = client.post(
         "/v1/research/worker/cycle",
         headers=AUTH,
-        json={"max_tasks_per_department": 6},
+        json={"max_tasks_per_department": limit},
     )
     assert response.status_code == 422
