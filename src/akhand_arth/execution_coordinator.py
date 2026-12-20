@@ -1,12 +1,12 @@
 """Serialized in-process coordinator for guarded paper submissions."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from threading import RLock
 from typing import Callable
 
 from akhand_arth.contracts import ApprovalRecord, RiskDecision, TradeProposal
-from akhand_arth.execution_state_snapshot import (
+from akhand_arth.execution_lease import SQLiteExecutionLease\nfrom akhand_arth.execution_state_snapshot import (
     ExecutionStateSnapshot,
     SafetySnapshotPolicy,
     validate_execution_state_snapshot,
@@ -69,58 +69,71 @@ class PaperExecutionCoordinator:
         risk_budget: RiskBudget,
     ) -> PaperFill:
         with self._lock:
-            kill_state = (
-                self.engine.ledger.kill_switch
-                if self.engine.ledger is not None
-                else self.engine.kill_switch
-            )
-            snapshot_issues: tuple[str, ...] = ()
-            if self._state_snapshot_provider is not None:
-                snapshot = self._state_snapshot_provider()
-                snapshot_issues = validate_execution_state_snapshot(
-                    snapshot,
+            lease = None
+            if self._execution_lease is not None:
+                lease = self._execution_lease.acquire(
+                    owner_id=self._coordinator_id,
+                    now=checked_at,
+                    ttl=self._lease_ttl,
+                )
+            try:
+                kill_state = (
+                    self.engine.ledger.kill_switch
+                    if self.engine.ledger is not None
+                    else self.engine.kill_switch
+                )
+                snapshot_issues: tuple[str, ...] = ()
+                if self._state_snapshot_provider is not None:
+                    snapshot = self._state_snapshot_provider()
+                    snapshot_issues = validate_execution_state_snapshot(
+                        snapshot,
+                        checked_at=checked_at,
+                        previous_breaker_version=self._last_breaker_version,
+                        previous_recovery_version=self._last_recovery_version,
+                        policy=self._snapshot_policy,
+                    )
+                    self._last_breaker_version = max(
+                        snapshot.breaker_version,
+                        self._last_breaker_version or 0,
+                    )
+                    self._last_recovery_version = max(
+                        snapshot.recovery_version,
+                        self._last_recovery_version or 0,
+                    )
+                    breaker_state = snapshot.breaker_state
+                    recovery_ready = snapshot.recovery_ready
+                else:
+                    breaker_state = self._breaker_state_provider()
+                    recovery_ready = self._recovery_ready_provider()
+                decision = evaluate_execution_guard(
+                    proposal=proposal,
+                    approval=approval,
+                    risk=risk,
+                    breaker_state=breaker_state,
+                    kill_switch_state=kill_state,
+                    recovery_ready=recovery_ready,
                     checked_at=checked_at,
-                    previous_breaker_version=self._last_breaker_version,
-                    previous_recovery_version=self._last_recovery_version,
-                    policy=self._snapshot_policy,
                 )
-                self._last_breaker_version = max(
-                    snapshot.breaker_version,
-                    self._last_breaker_version or 0,
+                if snapshot_issues:
+                    decision = ExecutionGuardDecision(
+                        allowed=False,
+                        reasons=tuple((*decision.reasons, *snapshot_issues)),
+                        checked_at=decision.checked_at,
+                        proposal_id=decision.proposal_id,
+                        proposal_hash=decision.proposal_hash,
+                    )
+                self.last_decision = decision
+                if not decision.allowed:
+                    raise ExecutionCoordinatorDenied(
+                        "coordinator denied: " + "; ".join(decision.reasons)
+                    )
+                if kill_state is not KillSwitchState.ARMED:
+                    raise ExecutionCoordinatorDenied("kill switch is not armed")
+                return self.engine.submit(
+                    proposal, approval, checked_at, risk_budget,
+                    lease_owner_id=lease.owner_id if lease else None,
+                    fencing_token=lease.fencing_token if lease else None,
                 )
-                self._last_recovery_version = max(
-                    snapshot.recovery_version,
-                    self._last_recovery_version or 0,
-                )
-                breaker_state = snapshot.breaker_state
-                recovery_ready = snapshot.recovery_ready
-            else:
-                breaker_state = self._breaker_state_provider()
-                recovery_ready = self._recovery_ready_provider()
-            decision = evaluate_execution_guard(
-                proposal=proposal,
-                approval=approval,
-                risk=risk,
-                breaker_state=breaker_state,
-                kill_switch_state=kill_state,
-                recovery_ready=recovery_ready,
-                checked_at=checked_at,
-            )
-            if snapshot_issues:
-                decision = ExecutionGuardDecision(
-                    allowed=False,
-                    reasons=tuple((*decision.reasons, *snapshot_issues)),
-                    checked_at=decision.checked_at,
-                    proposal_id=decision.proposal_id,
-                    proposal_hash=decision.proposal_hash,
-                )
-            self.last_decision = decision
-            if not decision.allowed:
-                raise ExecutionCoordinatorDenied(
-                    "coordinator denied: " + "; ".join(decision.reasons)
-                )
-            if kill_state is not KillSwitchState.ARMED:
-                raise ExecutionCoordinatorDenied("kill switch is not armed")
-            return self.engine.submit(
-                proposal, approval, checked_at, risk_budget
-            )
+            finally:
+                if lease is not None:
+                    self._execution_lease.release(lease=lease, now=checked_at)
