@@ -1,9 +1,9 @@
 """Serialized in-process coordinator for guarded paper submissions."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from threading import RLock
-from typing import Callable
 
 from akhand_arth.contracts import ApprovalRecord, RiskDecision, TradeProposal
 from akhand_arth.execution_guard import ExecutionGuardDecision, evaluate_execution_guard
