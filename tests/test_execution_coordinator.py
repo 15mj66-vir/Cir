@@ -309,7 +309,7 @@ def test_versioned_snapshot_provider_blocks_future_state(tmp_path):
 def test_durable_lease_is_released_after_guard_denial(tmp_path):
     from datetime import timedelta
 
-    from akhand_arth.execution_lease import ExecutionLeaseDenied, SQLiteExecutionLease
+    from akhand_arth.execution_lease import SQLiteExecutionLease
 
     database = tmp_path / "guard-denial-release.db"
     ledger = SQLitePaperLedger(database)
