@@ -235,3 +235,42 @@ def test_dead_letters_are_terminal_bounded_and_department_scoped(tmp_path):
     assert queue.audit_events(task_id="failed-market")[0]["event_type"] == "task_dead_lettered"
     with pytest.raises(ValueError, match="limit"):
         queue.dead_letters(limit=0)
+
+
+
+def test_crashed_worker_exhaustion_moves_task_to_dead_letter_after_restart(tmp_path):
+    now = datetime.now(UTC)
+    clock_value = [now]
+    path = tmp_path / "crash-dead-letter.sqlite"
+    first_process = SQLiteTaskQueue(
+        path,
+        max_attempts=1,
+        clock=lambda: clock_value[0],
+    )
+    first_process.enqueue(
+        envelope(created_at=now, expires_at=now + timedelta(minutes=5))
+    )
+    lease = first_process.claim("worker-that-crashed", lease_seconds=1)
+    assert lease is not None
+
+    clock_value[0] = now + timedelta(seconds=2)
+    restarted_process = SQLiteTaskQueue(
+        path,
+        max_attempts=1,
+        clock=lambda: clock_value[0],
+    )
+    dead_letters = restarted_process.dead_letters()
+    assert len(dead_letters) == 1
+    assert dead_letters[0].task_id == "task-1"
+    assert dead_letters[0].status is TaskStatus.FAILED
+    assert dead_letters[0].attempts == 1
+    event_types = [
+        event["event_type"]
+        for event in reversed(restarted_process.audit_events(task_id="task-1"))
+    ]
+    assert event_types == [
+        "task_enqueued",
+        "lease_claimed",
+        "lease_expired",
+        "task_dead_lettered",
+    ]
