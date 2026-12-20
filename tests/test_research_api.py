@@ -606,3 +606,81 @@ def test_research_worker_health_tracks_completed_queue_state_without_claiming_ru
     assert body["payloads_exposed"] is False
     assert body["paper_only"] is True
     assert body["execution_authorized"] is False
+
+
+
+def test_dead_letter_monitoring_endpoint_filters_department_and_redacts_payload(
+    tmp_path, costs, clock
+):
+    from datetime import timedelta
+
+    from akhand_arth.contracts import DepartmentTaskEnvelope
+    from akhand_arth.sqlite_task_queue import SQLiteTaskQueue
+
+    research_queue = SQLiteTaskQueue(
+        tmp_path / "injected-research-queue.sqlite",
+        max_attempts=1,
+        clock=clock,
+    )
+    task = DepartmentTaskEnvelope(
+        task_id="market-dead-letter-api",
+        department_id="market-intelligence",
+        correlation_id="dead-letter-api-correlation",
+        created_at=clock.now,
+        expires_at=clock.now + timedelta(minutes=5),
+        source_refs=["feed:test:nifty:sequence-003"],
+        payload={"instrument": "NIFTY", "sensitive_detail": "must-not-leak"},
+    )
+    research_queue.enqueue(task)
+    lease = research_queue.claim("market-worker")
+    assert lease is not None
+    research_queue.reject(lease, "private internal diagnostic", retryable=False)
+
+    client = make_client(tmp_path, costs, clock)
+    # create_app must be given the same durable queue instance used to seed the
+    # terminal task; use a separately-created app client for this injection.
+    from fastapi.testclient import TestClient
+
+    from akhand_arth.api import Settings, create_app
+
+    settings = Settings(
+        capital=2_000_000,
+        costs=costs,
+        limits={
+            "max_open_risk": 20_000,
+            "max_open_trades": 2,
+            "max_daily_loss": 10_000,
+        },
+        owner="owner",
+    )
+    client = TestClient(
+        create_app(
+            settings,
+            OWNER_TOKEN,
+            tmp_path,
+            clock=clock,
+            research_queue=research_queue,
+        )
+    )
+
+    response = client.get(
+        "/v1/research/workers/dead-letters?department_id=market-intelligence",
+        headers=AUTH,
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["count"] == 1
+    assert body["dead_letters"][0]["task_id"] == "market-dead-letter-api"
+    assert body["dead_letters"][0]["status"] == "failed"
+    assert body["dead_letters"][0]["attempts"] == 1
+    assert body["raw_errors_exposed"] is False
+    assert body["payloads_exposed"] is False
+    assert "private internal diagnostic" not in response.text
+    assert "must-not-leak" not in response.text
+
+    other_department = client.get(
+        "/v1/research/workers/dead-letters?department_id=quant-research",
+        headers=AUTH,
+    )
+    assert other_department.status_code == 200
+    assert other_department.json()["count"] == 0
