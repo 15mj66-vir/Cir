@@ -436,7 +436,10 @@ class SQLiteTaskQueue:
             )
             self._audit(
                 db, task_id=lease.task_id, department_id=row["department_id"],
-                event_type="task_requeued" if status is TaskStatus.QUEUED else "task_failed",
+                event_type=(
+                    "task_requeued" if status is TaskStatus.QUEUED
+                    else "task_dead_lettered"
+                ),
                 worker_id=lease.worker_id, attempt=row["attempts"], occurred_at=now,
             )
             db.commit()
@@ -486,6 +489,50 @@ class SQLiteTaskQueue:
             expires_at=self._parse(row["expires_at"]), worker_id=row["worker_id"],
             lease_until=self._parse(row["lease_until"]), last_error=row["last_error"],
         )
+
+    def dead_letters(
+        self,
+        *,
+        department_id: str | None = None,
+        limit: int = 100,
+    ) -> list[TaskSnapshot]:
+        """List terminal failed tasks with bounded, department-scoped metadata."""
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        if department_id is not None and (
+            not department_id or len(department_id) > 80
+        ):
+            raise ValueError("department_id must contain 1 to 80 characters")
+        now = self._now()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._sweep(db, now)
+            if department_id is None:
+                rows = db.execute(
+                    "SELECT * FROM department_tasks WHERE status = ? "
+                    "ORDER BY created_at, task_id LIMIT ?",
+                    (TaskStatus.FAILED.value, limit),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT * FROM department_tasks WHERE status = ? "
+                    "AND department_id = ? ORDER BY created_at, task_id LIMIT ?",
+                    (TaskStatus.FAILED.value, department_id, limit),
+                ).fetchall()
+            db.commit()
+        return [
+            TaskSnapshot(
+                task_id=row["task_id"],
+                status=TaskStatus(row["status"]),
+                attempts=row["attempts"],
+                created_at=self._parse(row["created_at"]),
+                expires_at=self._parse(row["expires_at"]),
+                worker_id=row["worker_id"],
+                lease_until=self._parse(row["lease_until"]),
+                last_error=row["last_error"],
+            )
+            for row in rows
+        ]
 
     def counts_by_department(self) -> dict[str, dict[str, int]]:
         """Return swept task counts grouped by department without exposing payloads."""
