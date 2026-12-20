@@ -486,3 +486,37 @@ def test_research_worker_dead_letters_endpoint_is_authenticated_and_redacted(
     assert body["raw_errors_exposed"] is False
     assert body["payloads_exposed"] is False
     assert body["paper_only"] is True
+
+
+
+def test_risk_veto_through_api_never_creates_paper_orders(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+    payload = research_payload(clock)
+    payload["task_id"] = "market-task-api-risk-veto"
+    payload["correlation_id"] = "api-correlation-risk-veto"
+    payload["risk_request"]["risk_fraction"] = 0.006
+
+    accepted = client.post("/v1/research/runs", headers=AUTH, json=payload)
+    assert accepted.status_code == 202, accepted.text
+    processed = client.post(
+        "/v1/research/worker/cycle",
+        headers=AUTH,
+        json={"max_tasks_per_department": 1},
+    )
+    assert processed.status_code == 200, processed.text
+
+    result = client.get(
+        "/v1/research/runs/api-correlation-risk-veto",
+        headers=AUTH,
+    )
+    assert result.status_code == 200
+    risk = next(
+        item for item in result.json()["artifacts"]
+        if item["department_id"] == "risk-guardian"
+    )
+    assert risk["payload"]["decision"] == "veto"
+    assert risk["payload"]["paper_only"] is True
+    assert risk["payload"]["requires_human_yes_no"] is True
+    paper_state = client.get("/v1/paper/state", headers=AUTH).json()
+    assert paper_state["orders"] == []
+    assert paper_state["positions"] == []
