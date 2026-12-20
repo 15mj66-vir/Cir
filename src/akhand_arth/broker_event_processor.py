@@ -87,7 +87,8 @@ class SQLiteBrokerEventProcessor:
                 db.row_factory = sqlite3.Row
                 db.execute("BEGIN IMMEDIATE")
                 duplicate = db.execute(
-                    "SELECT client_order_id, payload_json, stream_id, stream_sequence FROM broker_order_inbox "
+                    "SELECT client_order_id, payload_json, stream_id, stream_sequence "
+                    "FROM broker_order_inbox "
                     "WHERE event_id=?",
                     (event_id,),
                 ).fetchone()
@@ -120,7 +121,11 @@ class SQLiteBrokerEventProcessor:
                         raise BrokerEventProcessingError("stream cursor is not initialized")
                     expected = cursor_row["last_sequence"] + 1
                     if sequence != expected:
-                        kind = "duplicate or stale" if sequence <= cursor_row["last_sequence"] else "sequence gap"
+                        kind = (
+                            "duplicate or stale"
+                            if sequence <= cursor_row["last_sequence"]
+                            else "sequence gap"
+                        )
                         raise BrokerEventProcessingError(
                             f"{kind}: expected sequence {expected}, received {sequence}"
                         )
@@ -134,10 +139,17 @@ class SQLiteBrokerEventProcessor:
                 updated = apply_broker_order_event(current, event)
                 db.execute(
                     "INSERT INTO broker_order_inbox "
-                    "(event_id, client_order_id, payload_json, received_at, stream_id, stream_sequence) "
+                    "(event_id, client_order_id, payload_json, received_at, "
+                    "stream_id, stream_sequence) "
                     "VALUES (?, ?, ?, ?, ?, ?)",
-                    (event_id, event.client_order_id, payload, received_at.isoformat(),
-                     stream_id, sequence),
+                    (
+                        event_id,
+                        event.client_order_id,
+                        payload,
+                        received_at.isoformat(),
+                        stream_id,
+                        sequence,
+                    ),
                 )
                 db.execute(
                     "UPDATE broker_order_state SET state_json=?, updated_at=? "
