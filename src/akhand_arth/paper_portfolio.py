@@ -91,7 +91,9 @@ def value_paper_portfolio(
                 missing.append(order.order_id)
             continue
         if mark.observed_at.tzinfo is None or mark.observed_at.utcoffset() is None:
-            raise PortfolioValuationError(f"mark timestamp must be timezone-aware: {order.order_id}")
+            raise PortfolioValuationError(
+                f"mark timestamp must be timezone-aware: {order.order_id}"
+            )
         age = as_of - mark.observed_at
         if age < timedelta(0):
             raise PortfolioValuationError(f"future mark timestamp: {order.order_id}")
@@ -106,13 +108,17 @@ def value_paper_portfolio(
         if not all(math.isfinite(value) for value in numeric):
             raise PortfolioValuationError(f"non-finite valuation input: {order.order_id}")
         if mark.mark_price <= 0 or mark.contract_multiplier <= 0:
-            raise PortfolioValuationError(f"mark and contract multiplier must be positive: {order.order_id}")
+            raise PortfolioValuationError(
+                f"mark and contract multiplier must be positive: {order.order_id}"
+            )
         if min(mark.estimated_entry_cost_per_unit, mark.estimated_exit_cost_per_unit) < 0:
             raise PortfolioValuationError(f"estimated costs cannot be negative: {order.order_id}")
         if not mark.source.strip() or not mark.currency.strip():
             raise PortfolioValuationError(f"mark source and currency are required: {order.order_id}")
         if order.average_entry_price is None and (order.open_quantity or order.exited_quantity):
-            raise PortfolioValuationError(f"entry price missing: {order.order_id}")
+            raise PortfolioValuationError(
+                f"entry price missing: {order.order_id}"
+            )
 
         direction = 1.0 if order.side == "buy" else -1.0
         open_qty = order.open_quantity
