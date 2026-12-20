@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from .contracts import Contract, RiskRequest
+from .contracts import Contract, RiskRequest, Side
 from .department_workers import TaskHandler
 from .risk import evaluate_risk
 
@@ -180,7 +180,11 @@ def quant_research_handler(
 
 
 def risk_guardian_handler(
-    task_id: str, payload: Mapping[str, Any]
+    task_id: str,
+    payload: Mapping[str, Any],
+    *,
+    clock: Any = lambda: datetime.now(UTC),
+    max_data_age: timedelta = timedelta(minutes=15),
 ) -> dict[str, Any]:
     """Apply hard evidence/risk gates; never grant execution permission."""
     del task_id
@@ -189,6 +193,32 @@ def risk_guardian_handler(
     reasons: list[str] = []
     if not market.quality_ok:
         reasons.append("market data failed freshness validation")
+    now = clock()
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("clock must return a timezone-aware datetime")
+    effective_data_age = market.data_age_seconds
+    artifact_created_at = payload.get("market_artifact_created_at")
+    if artifact_created_at is not None:
+        if isinstance(artifact_created_at, str):
+            artifact_created_at = datetime.fromisoformat(
+                artifact_created_at.replace("Z", "+00:00")
+            )
+        if (
+            not isinstance(artifact_created_at, datetime)
+            or artifact_created_at.tzinfo is None
+            or artifact_created_at.utcoffset() is None
+        ):
+            reasons.append("market artifact creation timestamp is invalid")
+        else:
+            elapsed = (now - artifact_created_at).total_seconds()
+            if elapsed < 0:
+                reasons.append("market artifact creation timestamp is in the future")
+            else:
+                effective_data_age += elapsed
+    if effective_data_age > max_data_age.total_seconds():
+        reasons.append(
+            f"market evidence is stale at Risk Guardian ({effective_data_age:.1f}s old)"
+        )
     if market.stance == "abstain" or quant.stance == "abstain":
         reasons.append("research evidence is insufficient")
     if market.instrument != quant.instrument:
@@ -207,6 +237,16 @@ def risk_guardian_handler(
         reasons.append("planned risk request is missing")
     else:
         request = RiskRequest.model_validate(risk_input)
+        if request.side is None:
+            reasons.append("planned trade direction is missing")
+        elif market.stance == "bullish" and request.side is not Side.BUY:
+            reasons.append("direction conflict: bullish market evidence cannot authorize SELL")
+        elif market.stance == "bearish" and request.side is not Side.SELL:
+            reasons.append("direction conflict: bearish market evidence cannot authorize BUY")
+        elif market.stance not in {"bullish", "bearish"}:
+            reasons.append("market evidence has no directional stance for a directional trade")
+        if quant.stance != market.stance:
+            reasons.append("market and quant directional stances conflict")
         if request.risk_fraction > 0.005:
             reasons.append("planned risk exceeds the 0.5% per-trade ceiling")
         risk = evaluate_risk(request)

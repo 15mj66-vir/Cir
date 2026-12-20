@@ -98,10 +98,13 @@ class DepartmentWorker:
                     error_type=type(heartbeat_errors[0]).__name__,
                 )
             try:
+                # Deterministic contract/programming failures will not heal on retry.
+                # Only unexpected operational exceptions receive another attempt.
+                retryable = not isinstance(exc, (ValueError, TypeError, KeyError))
                 self._queue.reject(
                     lease,
                     f"handler failed: {type(exc).__name__}",
-                    retryable=True,
+                    retryable=retryable,
                 )
             except LeaseError:
                 # A stale worker must never overwrite the new owner's task state.
