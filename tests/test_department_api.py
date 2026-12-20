@@ -174,6 +174,7 @@ def test_department_api_rejects_expired_task_enqueue(client):
     http, _ = client
     expired = envelope()
     data = expired.model_dump(mode="json")
+    data["created_at"] = (datetime.now(UTC) - timedelta(minutes=2)).isoformat()
     data["expires_at"] = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
     response = http.post(
         f"/v1/departments/{DEPARTMENT}/tasks", headers=auth(), json=data
