@@ -373,7 +373,7 @@ def test_agent_department_registry_returns_only_scoped_disabled_roles(
     assert body["role_count"] == 25
     assert len(body["roles"]) == 25
     assert all(role["enabled"] is False for role in body["roles"])
-    assert all(role["status"] == "defined_not_deployed" for role in body["roles"])
+    assert all(role["status"] == "enabled_pending_runtime" for role in body["roles"])
     assert all(role["requires_evidence"] for role in body["roles"])
     assert all(role["requires_independent_review"] for role in body["roles"])
     assert all(role["permissions"]["broker_order"] is False for role in body["roles"])
