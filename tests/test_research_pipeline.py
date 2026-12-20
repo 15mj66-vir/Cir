@@ -419,3 +419,57 @@ def test_artifact_store_rolls_back_failed_insert(tmp_path):
         db.execute("DROP TRIGGER reject_artifact_insert")
     assert store.put(artifact) is True
     assert store.get("rollback-artifact") == artifact
+
+
+def test_pipeline_resumes_remaining_departments_after_process_restart(tmp_path):
+    now = datetime.now(UTC)
+    queue_path = tmp_path / "restart-queue.sqlite"
+    artifacts_path = tmp_path / "restart-artifacts.sqlite"
+    correlation_id = "corr-process-restart"
+
+    first_queue = SQLiteTaskQueue(queue_path)
+    first_artifacts = ResearchArtifactStore(artifacts_path)
+    first_pipeline = ResearchDepartmentPipeline(
+        first_queue,
+        first_artifacts,
+        clock=lambda: now,
+    )
+    first_pipeline.enqueue_market_task(
+        task_id="market-task-process-restart",
+        correlation_id=correlation_id,
+        market_input=market_input(now),
+        source_refs=["feed:test:nifty:sequence-001"],
+        risk_request=risk_request(),
+    )
+
+    market_result = first_pipeline.dispatcher().run_department(
+        "market-intelligence",
+        max_tasks=1,
+    )
+    assert [item.state for item in market_result] == ["succeeded"]
+    assert [item.department_id for item in first_artifacts.list_correlation(correlation_id)] == [
+        "market-intelligence",
+    ]
+    assert first_queue.counts()["queued"] == 1
+
+    # Reconstruct all runtime objects against the same durable SQLite files.
+    restarted_queue = SQLiteTaskQueue(queue_path)
+    restarted_artifacts = ResearchArtifactStore(artifacts_path)
+    restarted_pipeline = ResearchDepartmentPipeline(
+        restarted_queue,
+        restarted_artifacts,
+        clock=lambda: now,
+    )
+    resumed = restarted_pipeline.dispatcher().run_cycle(max_tasks_per_department=5)
+
+    assert [item.state for item in resumed["quant-research"]] == ["succeeded"]
+    assert [item.state for item in resumed["risk-guardian"]] == ["succeeded"]
+    stored = restarted_artifacts.list_correlation(correlation_id)
+    assert [item.department_id for item in stored] == [
+        "market-intelligence",
+        "quant-research",
+        "risk-guardian",
+    ]
+    assert len({item.artifact_id for item in stored}) == 3
+    assert restarted_queue.counts()["succeeded"] == 3
+    assert restarted_queue.counts()["queued"] == 0
