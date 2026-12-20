@@ -429,24 +429,9 @@ def test_research_worker_audit_endpoint_is_authenticated_and_redacted(
     tmp_path, costs, clock
 ):
     client = make_client(tmp_path, costs, clock)
-    payload = {
-        "task_id": "audit-api-task",
-        "correlation_id": "audit-api-correlation",
-        "market_input": {
-            "instrument": "NIFTY",
-            "bars": [
-                {
-                    "timestamp": clock().isoformat(),
-                    "open": 100,
-                    "high": 102,
-                    "low": 99,
-                    "close": 101,
-                    "volume": 1000,
-                }
-            ],
-        },
-        "source_refs": ["feed:nse:sample"],
-    }
+    payload = research_payload(clock)
+    payload["task_id"] = "audit-api-task"
+    payload["correlation_id"] = "audit-api-correlation"
     response = client.post("/v1/research/runs", headers=AUTH, json=payload)
     assert response.status_code == 202, response.text
 
@@ -465,6 +450,7 @@ def test_research_worker_audit_endpoint_is_authenticated_and_redacted(
     assert "lease_token" not in str(body)
 
     assert client.get("/v1/research/workers/audit").status_code == 401
+
 
 
 def test_research_worker_audit_endpoint_filters_and_bounds_results(
