@@ -7,6 +7,7 @@ from akhand_arth.execution_lease import (
     SQLiteExecutionLease,
 )
 from akhand_arth.paper_execution import (
+    PaperExecutionError,
     PaperFill,
     SQLitePaperLedger,
 )
@@ -234,8 +235,6 @@ def test_ledger_kill_switch_blocks_fill_after_switch_is_tripped(tmp_path):
         assumed_price=25000,
         assumed_at=NOW,
     )
-    from akhand_arth.paper_execution import PaperExecutionError
-
     with pytest.raises(PaperExecutionError, match="kill switch is tripped"):
         ledger.record_fill(
             fill,
