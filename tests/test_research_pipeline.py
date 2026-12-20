@@ -371,7 +371,7 @@ def test_concurrent_conflicting_artifact_writes_reject_loser(tmp_path):
             return str(exc)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        outcomes = list(pool.map(write, zip(stores, artifacts)))
+        outcomes = list(pool.map(write, zip(stores, artifacts, strict=True)))
 
     assert outcomes.count(True) == 1
     assert outcomes.count("artifact ID reused with different content") == 1
