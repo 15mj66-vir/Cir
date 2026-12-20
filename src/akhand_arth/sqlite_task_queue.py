@@ -318,6 +318,26 @@ class SQLiteTaskQueue:
             )
             db.commit()
 
+    def get_envelope(
+        self, task_id: str, *, department_id: str | None = None
+    ) -> DepartmentTaskEnvelope | None:
+        """Return the immutable original task envelope for provenance hand-offs."""
+        with self._connect() as db:
+            if department_id is None:
+                row = db.execute(
+                    "SELECT envelope_json FROM department_tasks WHERE task_id = ?",
+                    (task_id,),
+                ).fetchone()
+            else:
+                row = db.execute(
+                    "SELECT envelope_json FROM department_tasks "
+                    "WHERE task_id = ? AND department_id = ?",
+                    (task_id, department_id),
+                ).fetchone()
+        if row is None:
+            return None
+        return DepartmentTaskEnvelope.model_validate_json(row["envelope_json"])
+
     def get(
         self, task_id: str, *, department_id: str | None = None
     ) -> TaskSnapshot | None:
