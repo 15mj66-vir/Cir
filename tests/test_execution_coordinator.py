@@ -384,3 +384,39 @@ def test_kill_switch_trip_during_snapshot_collection_blocks_final_ledger_commit(
         )
     assert ledger.kill_switch.value == "tripped"
     assert ledger.list_fills() == []
+
+
+def test_second_coordinator_cannot_submit_while_shared_lease_is_held(tmp_path):
+    from datetime import timedelta
+
+    from akhand_arth.execution_lease import ExecutionLeaseDenied, SQLiteExecutionLease
+
+    database = tmp_path / "two-coordinator-lease.db"
+    ledger = SQLitePaperLedger(database)
+    engine = PaperExecutionEngine(ledger=ledger)
+    lease_store_a = SQLiteExecutionLease(database)
+    lease_store_b = SQLiteExecutionLease(database)
+    held = lease_store_a.acquire(
+        owner_id="coordinator-A",
+        now=NOW,
+        ttl=timedelta(seconds=30),
+    )
+    service_b = PaperExecutionCoordinator(
+        engine=engine,
+        breaker_state_provider=lambda: BreakerState.CLOSED,
+        recovery_ready_provider=lambda: True,
+        execution_lease=lease_store_b,
+        coordinator_id="coordinator-B",
+        lease_ttl=timedelta(seconds=5),
+    )
+    item = proposal("blocked-by-other-coordinator")
+    with pytest.raises(ExecutionLeaseDenied, match="another coordinator"):
+        service_b.submit(
+            proposal=item,
+            approval=approval(item),
+            risk=risk(),
+            checked_at=NOW + timedelta(seconds=1),
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert ledger.list_fills() == []
+    assert lease_store_b.current() == held
