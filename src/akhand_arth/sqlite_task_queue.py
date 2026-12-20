@@ -168,6 +168,12 @@ class SQLiteTaskQueue:
                 event_type="lease_expired", worker_id=row["worker_id"],
                 attempt=row["attempts"], occurred_at=now,
             )
+            if row["attempts"] >= self._max_attempts:
+                self._audit(
+                    db, task_id=row["task_id"], department_id=row["department_id"],
+                    event_type="task_dead_lettered", worker_id=row["worker_id"],
+                    attempt=row["attempts"], occurred_at=now,
+                )
         db.execute(
             """
             UPDATE department_tasks
