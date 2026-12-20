@@ -5,6 +5,7 @@ import pytest
 from akhand_arth.research_departments import (
     market_intelligence_handler,
     quant_research_handler,
+    research_handler_registry,
     risk_guardian_handler,
 )
 
@@ -275,3 +276,15 @@ def test_risk_guardian_vetoes_missing_risk_request():
     )
     assert result["decision"] == "veto"
     assert "planned risk request is missing" in result["reasons"]
+
+
+def test_research_handlers_are_registered_for_department_dispatcher():
+    handlers = research_handler_registry()
+    assert set(handlers) == {
+        "market-intelligence",
+        "quant-research",
+        "risk-guardian",
+    }
+    assert handlers["market-intelligence"] is market_intelligence_handler
+    assert handlers["quant-research"] is quant_research_handler
+    assert handlers["risk-guardian"] is risk_guardian_handler
