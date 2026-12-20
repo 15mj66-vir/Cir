@@ -1,0 +1,442 @@
+[
+  {
+    "id": "D01",
+    "name": "Data & Market Feeds",
+    "mandate": "Exchange, broker, historical and live market data",
+    "subdepartments": [
+      {
+        "id": "D01.01",
+        "name": "Exchange Feed Adapters",
+        "mandate": "Exchange Feed Adapters within Data & Market Feeds"
+      },
+      {
+        "id": "D01.02",
+        "name": "Broker Data Adapters",
+        "mandate": "Broker Data Adapters within Data & Market Feeds"
+      },
+      {
+        "id": "D01.03",
+        "name": "Instrument & Historical Data",
+        "mandate": "Instrument & Historical Data within Data & Market Feeds"
+      }
+    ]
+  },
+  {
+    "id": "D02",
+    "name": "Data Quality, Time & Feature Engineering",
+    "mandate": "Data integrity, synchronization and reusable features",
+    "subdepartments": [
+      {
+        "id": "D02.01",
+        "name": "Data Quality & Validation",
+        "mandate": "Data Quality & Validation within Data Quality, Time & Feature Engineering"
+      },
+      {
+        "id": "D02.02",
+        "name": "Time Synchronization",
+        "mandate": "Time Synchronization within Data Quality, Time & Feature Engineering"
+      },
+      {
+        "id": "D02.03",
+        "name": "Feature & Lineage Store",
+        "mandate": "Feature & Lineage Store within Data Quality, Time & Feature Engineering"
+      }
+    ]
+  },
+  {
+    "id": "D03",
+    "name": "Market Intelligence & Regime",
+    "mandate": "Market state, breadth, trend and multi-timeframe context",
+    "subdepartments": [
+      {
+        "id": "D03.01",
+        "name": "Market Regime & Breadth",
+        "mandate": "Market Regime & Breadth within Market Intelligence & Regime"
+      },
+      {
+        "id": "D03.02",
+        "name": "Trend & Cycle Intelligence",
+        "mandate": "Trend & Cycle Intelligence within Market Intelligence & Regime"
+      },
+      {
+        "id": "D03.03",
+        "name": "Multi-Timeframe Context",
+        "mandate": "Multi-Timeframe Context within Market Intelligence & Regime"
+      }
+    ]
+  },
+  {
+    "id": "D04",
+    "name": "Scanners, Signals & Technical Patterns",
+    "mandate": "Pattern detection and actionable signal research",
+    "subdepartments": [
+      {
+        "id": "D04.01",
+        "name": "Breakout & Reversal Scanners",
+        "mandate": "Breakout & Reversal Scanners within Scanners, Signals & Technical Patterns"
+      },
+      {
+        "id": "D04.02",
+        "name": "Technical Pattern Library",
+        "mandate": "Technical Pattern Library within Scanners, Signals & Technical Patterns"
+      },
+      {
+        "id": "D04.03",
+        "name": "Signal Ranking & Alerts",
+        "mandate": "Signal Ranking & Alerts within Scanners, Signals & Technical Patterns"
+      }
+    ]
+  },
+  {
+    "id": "D05",
+    "name": "Institutional Footprint & Microstructure",
+    "mandate": "Order flow, depth, liquidity and institutional activity",
+    "subdepartments": [
+      {
+        "id": "D05.01",
+        "name": "Order Book & Depth",
+        "mandate": "Order Book & Depth within Institutional Footprint & Microstructure"
+      },
+      {
+        "id": "D05.02",
+        "name": "Liquidity & Absorption",
+        "mandate": "Liquidity & Absorption within Institutional Footprint & Microstructure"
+      },
+      {
+        "id": "D05.03",
+        "name": "Institutional Footprint",
+        "mandate": "Institutional Footprint within Institutional Footprint & Microstructure"
+      }
+    ]
+  },
+  {
+    "id": "D06",
+    "name": "Fundamental, Corporate & Forensic Research",
+    "mandate": "Issuer, financial and event research",
+    "subdepartments": [
+      {
+        "id": "D06.01",
+        "name": "Financial Statement Analysis",
+        "mandate": "Financial Statement Analysis within Fundamental, Corporate & Forensic Research"
+      },
+      {
+        "id": "D06.02",
+        "name": "Corporate Actions & Events",
+        "mandate": "Corporate Actions & Events within Fundamental, Corporate & Forensic Research"
+      },
+      {
+        "id": "D06.03",
+        "name": "Forensic & Governance Research",
+        "mandate": "Forensic & Governance Research within Fundamental, Corporate & Forensic Research"
+      }
+    ]
+  },
+  {
+    "id": "D07",
+    "name": "Macro, Global & Sector Intelligence",
+    "mandate": "Cross-asset, macroeconomic and sector analysis",
+    "subdepartments": [
+      {
+        "id": "D07.01",
+        "name": "Macro & Rates",
+        "mandate": "Macro & Rates within Macro, Global & Sector Intelligence"
+      },
+      {
+        "id": "D07.02",
+        "name": "Global & Currency Markets",
+        "mandate": "Global & Currency Markets within Macro, Global & Sector Intelligence"
+      },
+      {
+        "id": "D07.03",
+        "name": "Sector & Cross-Asset Intelligence",
+        "mandate": "Sector & Cross-Asset Intelligence within Macro, Global & Sector Intelligence"
+      }
+    ]
+  },
+  {
+    "id": "D08",
+    "name": "Options, Greeks & Volatility",
+    "mandate": "Options analytics, volatility and pricing",
+    "subdepartments": [
+      {
+        "id": "D08.01",
+        "name": "Option Chain & Positioning",
+        "mandate": "Option Chain & Positioning within Options, Greeks & Volatility"
+      },
+      {
+        "id": "D08.02",
+        "name": "Greeks & Pricing Models",
+        "mandate": "Greeks & Pricing Models within Options, Greeks & Volatility"
+      },
+      {
+        "id": "D08.03",
+        "name": "Volatility & Gamma Intelligence",
+        "mandate": "Volatility & Gamma Intelligence within Options, Greeks & Volatility"
+      }
+    ]
+  },
+  {
+    "id": "D09",
+    "name": "Futures & Commodities",
+    "mandate": "Futures term structure and commodity analysis",
+    "subdepartments": [
+      {
+        "id": "D09.01",
+        "name": "Futures Curves & Basis",
+        "mandate": "Futures Curves & Basis within Futures & Commodities"
+      },
+      {
+        "id": "D09.02",
+        "name": "Commodity Market Analytics",
+        "mandate": "Commodity Market Analytics within Futures & Commodities"
+      },
+      {
+        "id": "D09.03",
+        "name": "Carry, Roll & Spread Analysis",
+        "mandate": "Carry, Roll & Spread Analysis within Futures & Commodities"
+      }
+    ]
+  },
+  {
+    "id": "D10",
+    "name": "Quantitative & Mathematical Engines",
+    "mandate": "Quant methods, statistics and formula services",
+    "subdepartments": [
+      {
+        "id": "D10.01",
+        "name": "Statistical & Mathematical Models",
+        "mandate": "Statistical & Mathematical Models within Quantitative & Mathematical Engines"
+      },
+      {
+        "id": "D10.02",
+        "name": "Quant Formula Library",
+        "mandate": "Quant Formula Library within Quantitative & Mathematical Engines"
+      },
+      {
+        "id": "D10.03",
+        "name": "Optimization & Numerical Methods",
+        "mandate": "Optimization & Numerical Methods within Quantitative & Mathematical Engines"
+      }
+    ]
+  },
+  {
+    "id": "D11",
+    "name": "Probability, Forecasting & Prediction",
+    "mandate": "Calibrated probability and scenario forecasting",
+    "subdepartments": [
+      {
+        "id": "D11.01",
+        "name": "Probability & Calibration",
+        "mandate": "Probability & Calibration within Probability, Forecasting & Prediction"
+      },
+      {
+        "id": "D11.02",
+        "name": "Forecasting Models",
+        "mandate": "Forecasting Models within Probability, Forecasting & Prediction"
+      },
+      {
+        "id": "D11.03",
+        "name": "Scenario & Event Prediction",
+        "mandate": "Scenario & Event Prediction within Probability, Forecasting & Prediction"
+      }
+    ]
+  },
+  {
+    "id": "D12",
+    "name": "Strategy Factory & Portfolio Construction",
+    "mandate": "Strategy creation, payoff and portfolio design",
+    "subdepartments": [
+      {
+        "id": "D12.01",
+        "name": "Strategy Generation & Taxonomy",
+        "mandate": "Strategy Generation & Taxonomy within Strategy Factory & Portfolio Construction"
+      },
+      {
+        "id": "D12.02",
+        "name": "Payoff & Portfolio Construction",
+        "mandate": "Payoff & Portfolio Construction within Strategy Factory & Portfolio Construction"
+      },
+      {
+        "id": "D12.03",
+        "name": "Capital Allocation Research",
+        "mandate": "Capital Allocation Research within Strategy Factory & Portfolio Construction"
+      }
+    ]
+  },
+  {
+    "id": "D13",
+    "name": "Backtesting, Simulation & Research Validation",
+    "mandate": "Historical simulation and robustness evaluation",
+    "subdepartments": [
+      {
+        "id": "D13.01",
+        "name": "Backtest Engine",
+        "mandate": "Backtest Engine within Backtesting, Simulation & Research Validation"
+      },
+      {
+        "id": "D13.02",
+        "name": "Walk-Forward & Out-of-Sample",
+        "mandate": "Walk-Forward & Out-of-Sample within Backtesting, Simulation & Research Validation"
+      },
+      {
+        "id": "D13.03",
+        "name": "Simulation & Robustness Tests",
+        "mandate": "Simulation & Robustness Tests within Backtesting, Simulation & Research Validation"
+      }
+    ]
+  },
+  {
+    "id": "D14",
+    "name": "Risk, Capital & Trade Governance",
+    "mandate": "Independent risk decisions and capital controls",
+    "subdepartments": [
+      {
+        "id": "D14.01",
+        "name": "Position Sizing & Loss Budget",
+        "mandate": "Position Sizing & Loss Budget within Risk, Capital & Trade Governance"
+      },
+      {
+        "id": "D14.02",
+        "name": "Portfolio & Exposure Risk",
+        "mandate": "Portfolio & Exposure Risk within Risk, Capital & Trade Governance"
+      },
+      {
+        "id": "D14.03",
+        "name": "Risk Guardian & Trade Governance",
+        "mandate": "Risk Guardian & Trade Governance within Risk, Capital & Trade Governance"
+      }
+    ]
+  },
+  {
+    "id": "D15",
+    "name": "Execution, Order Management & Reconciliation",
+    "mandate": "Paper execution, order state and reconciliation",
+    "subdepartments": [
+      {
+        "id": "D15.01",
+        "name": "Order Lifecycle & OMS",
+        "mandate": "Order Lifecycle & OMS within Execution, Order Management & Reconciliation"
+      },
+      {
+        "id": "D15.02",
+        "name": "Paper Execution & Fill Models",
+        "mandate": "Paper Execution & Fill Models within Execution, Order Management & Reconciliation"
+      },
+      {
+        "id": "D15.03",
+        "name": "Position & Broker Reconciliation",
+        "mandate": "Position & Broker Reconciliation within Execution, Order Management & Reconciliation"
+      }
+    ]
+  },
+  {
+    "id": "D16",
+    "name": "Broker, Exchange & External Integrations",
+    "mandate": "External APIs, providers and adapters",
+    "subdepartments": [
+      {
+        "id": "D16.01",
+        "name": "Broker Integrations",
+        "mandate": "Broker Integrations within Broker, Exchange & External Integrations"
+      },
+      {
+        "id": "D16.02",
+        "name": "Exchange & Market Data APIs",
+        "mandate": "Exchange & Market Data APIs within Broker, Exchange & External Integrations"
+      },
+      {
+        "id": "D16.03",
+        "name": "External Services & Webhooks",
+        "mandate": "External Services & Webhooks within Broker, Exchange & External Integrations"
+      }
+    ]
+  },
+  {
+    "id": "D17",
+    "name": "Agentic Super Brain & Orchestration",
+    "mandate": "Specialist role registry and coordinated research",
+    "subdepartments": [
+      {
+        "id": "D17.01",
+        "name": "Agent Registry & Roles",
+        "mandate": "Agent Registry & Roles within Agentic Super Brain & Orchestration"
+      },
+      {
+        "id": "D17.02",
+        "name": "Workflow Orchestration",
+        "mandate": "Workflow Orchestration within Agentic Super Brain & Orchestration"
+      },
+      {
+        "id": "D17.03",
+        "name": "Debate, Consensus & Review",
+        "mandate": "Debate, Consensus & Review within Agentic Super Brain & Orchestration"
+      }
+    ]
+  },
+  {
+    "id": "D18",
+    "name": "Application, Dashboard & Infrastructure",
+    "mandate": "User-facing applications and runtime infrastructure",
+    "subdepartments": [
+      {
+        "id": "D18.01",
+        "name": "API & Application Services",
+        "mandate": "API & Application Services within Application, Dashboard & Infrastructure"
+      },
+      {
+        "id": "D18.02",
+        "name": "Dashboard & Control Room",
+        "mandate": "Dashboard & Control Room within Application, Dashboard & Infrastructure"
+      },
+      {
+        "id": "D18.03",
+        "name": "Cloud, Storage & Infrastructure",
+        "mandate": "Cloud, Storage & Infrastructure within Application, Dashboard & Infrastructure"
+      }
+    ]
+  },
+  {
+    "id": "D19",
+    "name": "Security, Compliance & Independent Audit",
+    "mandate": "Access control, regulatory safeguards and evidence",
+    "subdepartments": [
+      {
+        "id": "D19.01",
+        "name": "Identity & Access Security",
+        "mandate": "Identity & Access Security within Security, Compliance & Independent Audit"
+      },
+      {
+        "id": "D19.02",
+        "name": "Compliance & Policy Controls",
+        "mandate": "Compliance & Policy Controls within Security, Compliance & Independent Audit"
+      },
+      {
+        "id": "D19.03",
+        "name": "Audit, Provenance & Independent Review",
+        "mandate": "Audit, Provenance & Independent Review within Security, Compliance & Independent Audit"
+      }
+    ]
+  },
+  {
+    "id": "D20",
+    "name": "Monitoring, Learning & Self-Correction",
+    "mandate": "Operational reliability and controlled improvement",
+    "subdepartments": [
+      {
+        "id": "D20.01",
+        "name": "Observability & Alerts",
+        "mandate": "Observability & Alerts within Monitoring, Learning & Self-Correction"
+      },
+      {
+        "id": "D20.02",
+        "name": "Error Detection & Recovery",
+        "mandate": "Error Detection & Recovery within Monitoring, Learning & Self-Correction"
+      },
+      {
+        "id": "D20.03",
+        "name": "Learning & Model Governance",
+        "mandate": "Learning & Model Governance within Monitoring, Learning & Self-Correction"
+      }
+    ]
+  }
+]

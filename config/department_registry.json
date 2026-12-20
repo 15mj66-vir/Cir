@@ -1,0 +1,22 @@
+[
+  {"id":"D01","name":"Data & Market Feeds","mandate":"Exchange and broker feeds, instrument master, ingestion and source adapters.","expected_tools":13},
+  {"id":"D02","name":"Data Quality, Time & Feature Engineering","mandate":"Normalization, timestamp alignment, data quality, features and lineage.","expected_tools":4},
+  {"id":"D03","name":"Market Intelligence & Regime","mandate":"Market regime, breadth, trend, multi-timeframe and market-state intelligence.","expected_tools":90},
+  {"id":"D04","name":"Scanners, Signals & Technical Patterns","mandate":"Scanners, technical patterns, breakout/breakdown and signal detection.","expected_tools":48},
+  {"id":"D05","name":"Institutional Footprint & Microstructure","mandate":"Institutional footprint, order book, liquidity, absorption and microstructure.","expected_tools":25},
+  {"id":"D06","name":"Fundamental, Corporate & Forensic Research","mandate":"Fundamental, corporate-action, financial-statement and forensic research.","expected_tools":20},
+  {"id":"D07","name":"Macro, Global & Sector Intelligence","mandate":"Macro, global markets, currency, rates, sector and cross-asset intelligence.","expected_tools":20},
+  {"id":"D08","name":"Options, Greeks & Volatility","mandate":"Options chain, Greeks, volatility, option pricing and gamma intelligence.","expected_tools":60},
+  {"id":"D09","name":"Futures & Commodities","mandate":"Futures curves, commodities, basis, carry and commodity-specific analysis.","expected_tools":7},
+  {"id":"D10","name":"Quantitative & Mathematical Engines","mandate":"Quantitative methods, mathematical models, statistics and formula engines.","expected_tools":34},
+  {"id":"D11","name":"Probability, Forecasting & Prediction","mandate":"Probability, forecasting, scenario analysis and predictive validation.","expected_tools":14},
+  {"id":"D12","name":"Strategy Factory & Portfolio Construction","mandate":"Strategy generation, payoff construction, portfolio and allocation research.","expected_tools":30},
+  {"id":"D13","name":"Backtesting, Simulation & Research Validation","mandate":"Backtesting, simulation, walk-forward, robustness and research validation.","expected_tools":8},
+  {"id":"D14","name":"Risk, Capital & Trade Governance","mandate":"Risk, capital limits, sizing, independent veto and trade governance.","expected_tools":43},
+  {"id":"D15","name":"Execution, Order Management & Reconciliation","mandate":"Order management, paper execution, fills, reconciliation and lifecycle handling.","expected_tools":28},
+  {"id":"D16","name":"Broker, Exchange & External Integrations","mandate":"Broker, exchange, external API and service integrations.","expected_tools":17},
+  {"id":"D17","name":"Agentic Super Brain & Orchestration","mandate":"Agent registry, orchestration, specialist coordination and multi-agent review.","expected_tools":54},
+  {"id":"D18","name":"Application, Dashboard & Infrastructure","mandate":"Application, dashboards, API presentation, cloud and infrastructure.","expected_tools":24},
+  {"id":"D19","name":"Security, Compliance & Independent Audit","mandate":"Security, permissions, compliance, provenance and independent audit.","expected_tools":24},
+  {"id":"D20","name":"Monitoring, Learning & Self-Correction","mandate":"Monitoring, observability, error detection, learning and self-correction.","expected_tools":56}
+]
