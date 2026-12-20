@@ -26,13 +26,14 @@ def test_summary_reports_tail_latency_and_errors():
         [
             LatencySample(10.0, 200, None),
             LatencySample(20.0, 200, None),
+            LatencySample(25.0, 429, "rate limited"),
             LatencySample(30.0, 503, "server error"),
             LatencySample(40.0, None, "TimeoutError"),
         ]
     )
-    assert result.sample_count == 4
+    assert result.sample_count == 5
     assert result.success_count == 2
-    assert result.error_count == 2
+    assert result.error_count == 3
     assert result.p50_ms == 15.0
     assert result.max_ms == 20.0
 
