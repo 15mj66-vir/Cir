@@ -150,6 +150,40 @@ def test_kill_blocks_and_resume_allows(client, clock):
     assert decide(client, propose(client, "p2").json()).status_code == 200
 
 
+
+def test_kill_cancels_working_entries_but_preserves_existing_positions(client, clock):
+    # Establish a filled X position.
+    assert quote(client, clock).status_code == 200
+    first = propose(client, "filled-x").json()
+    assert decide(client, first).status_code == 200
+    clock.now += timedelta(seconds=1)
+    assert quote(client, clock, bid=99.9, ask=100, sequence_id=2).status_code == 200
+    before = client.get("/v1/paper/state").json()
+    assert [item["id"] for item in before["positions"]] == ["filled-x"]
+
+    # Establish a separate, approved but still-working Y entry.
+    clock.now += timedelta(seconds=1)
+    assert quote(
+        client, clock, instrument_id="Y", sequence_id=1
+    ).status_code == 200
+    second = propose(
+        client, "working-y", instrument="Y"
+    ).json()
+    assert decide(client, second).status_code == 200
+    pending = client.get("/v1/paper/state").json()
+    assert {item["id"]: item["state"] for item in pending["orders"]} == {
+        "filled-x": "filled", "working-y": "open"
+    }
+
+    stopped = client.post("/v1/paper/kill", json={"reason": "operator test"})
+    assert stopped.status_code == 200
+    after = client.get("/v1/paper/state").json()
+    assert after["killed"] is True
+    assert {item["id"]: item["state"] for item in after["orders"]} == {
+        "filled-x": "filled", "working-y": "cancelled"
+    }
+    assert [item["id"] for item in after["positions"]] == ["filled-x"]
+
 def test_calculators(client):
     body = {"kind": "call", "spot": 42, "strike": 40, "years": 0.5, "rate": 0.1, "vol": 0.2}
     assert client.post("/v1/options/greeks", json=body).json()["price"] == pytest.approx(
