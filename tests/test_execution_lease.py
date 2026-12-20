@@ -116,3 +116,76 @@ def test_stale_owner_cannot_release_new_owner_lease(tmp_path):
     )
     store.release(lease=old, now=NOW + timedelta(seconds=2))
     assert store.current() == new
+
+
+def _try_acquire_from_process(database_path, owner_id, output):
+    store = SQLiteExecutionLease(database_path)
+    try:
+        lease = store.acquire(
+            owner_id=owner_id,
+            now=NOW,
+            ttl=timedelta(seconds=30),
+        )
+        output.put(("acquired", owner_id, lease.fencing_token))
+    except ExecutionLeaseDenied:
+        output.put(("denied", owner_id, None))
+
+
+def test_two_processes_cannot_acquire_same_live_lease(tmp_path):
+    import multiprocessing
+
+    database = str(tmp_path / "process-race.db")
+    # Initialize schema before the child processes contend.
+    SQLiteExecutionLease(database)
+    context = multiprocessing.get_context("spawn")
+    output = context.Queue()
+    processes = [
+        context.Process(
+            target=_try_acquire_from_process,
+            args=(database, f"worker-{index}", output),
+        )
+        for index in range(2)
+    ]
+    for process in processes:
+        process.start()
+    results = [output.get(timeout=10) for _ in processes]
+    for process in processes:
+        process.join(timeout=10)
+        assert process.exitcode == 0
+    assert sorted(item[0] for item in results) == ["acquired", "denied"]
+
+
+def test_ledger_insert_failure_rolls_back_without_consuming_proposal(tmp_path):
+    database = tmp_path / "failure-injection.db"
+    lease_store = SQLiteExecutionLease(database)
+    ledger = SQLitePaperLedger(database)
+    lease = lease_store.acquire(
+        owner_id="worker", now=NOW, ttl=timedelta(seconds=30)
+    )
+    fill = PaperFill(
+        proposal_id="rollback-check", proposal_hash="hash",
+        instrument="NIFTY-FUT", side="BUY", lots=1, lot_size=25,
+        assumed_price=25000, assumed_at=NOW,
+    )
+    with ledger._connect() as db:
+        db.execute(
+            """CREATE TRIGGER reject_paper_fill BEFORE INSERT ON paper_fills
+            BEGIN SELECT RAISE(ABORT, 'injected write failure'); END"""
+        )
+    with pytest.raises(Exception, match="injected write failure"):
+        ledger.record_fill(
+            fill,
+            lease_owner_id=lease.owner_id,
+            fencing_token=lease.fencing_token,
+            checked_at=NOW,
+        )
+    assert ledger.list_fills() == []
+    with ledger._connect() as db:
+        db.execute("DROP TRIGGER reject_paper_fill")
+    ledger.record_fill(
+        fill,
+        lease_owner_id=lease.owner_id,
+        fencing_token=lease.fencing_token,
+        checked_at=NOW,
+    )
+    assert len(ledger.list_fills()) == 1
