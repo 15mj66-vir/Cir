@@ -38,9 +38,19 @@ class SQLitePaperLedger:
         if self.database_path != ":memory:":
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as connection:
-            connection.execute("CREATE TABLE IF NOT EXISTS paper_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-            connection.execute("INSERT OR IGNORE INTO paper_state(key, value) VALUES ('kill_switch', 'armed')")
-            connection.execute("CREATE TABLE IF NOT EXISTS paper_fills (proposal_id TEXT PRIMARY KEY, proposal_hash TEXT NOT NULL, fill_json TEXT NOT NULL, created_at TEXT NOT NULL)")
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS paper_state "
+                "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+            )
+            connection.execute(
+                "INSERT OR IGNORE INTO paper_state(key, value) "
+                "VALUES ('kill_switch', 'armed')"
+            )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS paper_fills ("
+                "proposal_id TEXT PRIMARY KEY, proposal_hash TEXT NOT NULL, "
+                "fill_json TEXT NOT NULL, created_at TEXT NOT NULL)"
+            )
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path, timeout=10)
@@ -50,7 +60,9 @@ class SQLitePaperLedger:
     @property
     def kill_switch(self) -> KillSwitchState:
         with self._connect() as connection:
-            row = connection.execute("SELECT value FROM paper_state WHERE key='kill_switch'").fetchone()
+            row = connection.execute(
+                "SELECT value FROM paper_state WHERE key='kill_switch'"
+            ).fetchone()
         return KillSwitchState(row["value"])
 
     def trip_kill_switch(self) -> None:
@@ -87,12 +99,21 @@ class SQLitePaperLedger:
                         fencing_token=fencing_token,
                         now=checked_at,
                     )
-                state = connection.execute("SELECT value FROM paper_state WHERE key='kill_switch'").fetchone()["value"]
+                state = connection.execute(
+                    "SELECT value FROM paper_state WHERE key='kill_switch'"
+                ).fetchone()["value"]
                 if state != KillSwitchState.ARMED.value:
                     raise PaperExecutionError("kill switch is tripped")
                 connection.execute(
-                    "INSERT INTO paper_fills(proposal_id, proposal_hash, fill_json, created_at) VALUES (?, ?, ?, ?)",
-                    (fill.proposal_id, fill.proposal_hash, json.dumps(payload, sort_keys=True), fill.assumed_at.isoformat()),
+                    "INSERT INTO paper_fills("
+                    "proposal_id, proposal_hash, fill_json, created_at"
+                    ") VALUES (?, ?, ?, ?)",
+                    (
+                        fill.proposal_id,
+                        fill.proposal_hash,
+                        json.dumps(payload, sort_keys=True),
+                        fill.assumed_at.isoformat(),
+                    ),
                 )
         except sqlite3.IntegrityError as exc:
             if "UNIQUE constraint failed" in str(exc) or "PRIMARY KEY" in str(exc):
@@ -101,7 +122,9 @@ class SQLitePaperLedger:
 
     def list_fills(self) -> list[PaperFill]:
         with self._connect() as connection:
-            rows = connection.execute("SELECT fill_json FROM paper_fills ORDER BY created_at, proposal_id").fetchall()
+            rows = connection.execute(
+                "SELECT fill_json FROM paper_fills ORDER BY created_at, proposal_id"
+            ).fetchall()
         result = []
         for row in rows:
             payload = json.loads(row["fill_json"])
