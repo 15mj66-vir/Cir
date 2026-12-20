@@ -1,0 +1,49 @@
+# Atomic Broker Event Processing
+
+## Implemented behavior
+
+`SQLiteBrokerEventProcessor` stores the normalized order state and broker
+event inbox in the same file-backed SQLite database. Each event application
+runs under `BEGIN IMMEDIATE`:
+
+1. Check whether the event ID already exists.
+2. If it is an exact duplicate, return the current state without applying it.
+3. Reject event-ID reuse with different payload.
+4. Load the current persisted order state.
+5. Apply the validated lifecycle transition.
+6. Insert the event into the inbox.
+7. Update the normalized order state.
+8. Commit both changes together.
+
+A rejected lifecycle transition leaves both the inbox and order state
+unchanged. Restarted processors read the persisted state and continue from it.
+
+## Important boundaries
+
+- The processor is a local SQLite implementation; it is not a distributed
+  multi-host event processor.
+- Event IDs must be stable and unique according to the broker's documented
+  event identity contract. If the broker has no event ID, the adapter must
+  derive a stable deduplication identity from documented fields and preserve
+  raw payload evidence.
+- Event timestamp ordering alone is not a substitute for broker sequence
+  numbers. A production adapter must preserve broker sequence/cursor data,
+  detect gaps, and reconcile by REST order/trade book when streaming events
+  are lost or arrive out of order.
+- This processor does not submit, cancel, or modify broker orders.
+
+## Dhan adapter boundary (not yet connected)
+
+The Dhan adapter must be implemented against the current official API
+specification and account entitlements. Before enabling routing, it must
+validate authentication/session expiry, API permissions, exchange/segment
+support, instrument identifiers, quantity and price rules, order varieties,
+rate limits, WebSocket reconnect behavior, and broker-specific order/event
+identifiers. Credentials must be held by a secret manager or runtime secret
+injection; never commit OTPs, access tokens, client secrets, or session
+cookies.
+
+The adapter must use the outbox idempotency and ambiguous-timeout hold
+semantics. It must never blindly retry a submit after an uncertain network
+outcome. Reconcile by broker order book/client tag first, and require operator
+review when the broker cannot prove whether the order was accepted.
