@@ -25,6 +25,7 @@ This section supersedes the historical PR #2/#5/#6 status below where later merg
 | Research pipeline CI | PR #65 | PR description reports run #1047 passed: Python 3.11/3.13, Ruff, coverage, CrewAI; 349 passed/1 skipped on Python 3.11; 93.62% coverage |
 | Department-scoped artifact read API | PR #66, retest #67 | Draft; read-only API, SHA-256 integrity and department filtering; exact-head CI must be checked |
 | Host-mounted artifact read integration | PR #69 | Draft; read-only host integration and cross-department isolation test; exact-head CI must be checked |
+| Bounded host research pipeline API | PR #70 | Draft; authenticated Market → Quant → Risk cycle, separate SQLite research queue, source/risk validation and explicit `paper_only=true`; exact-head CI must be checked |
 
 ## Evidence-level rules
 
