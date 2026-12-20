@@ -38,7 +38,8 @@ def test_future_and_option_contracts_resolve_to_underlying():
     option = DerivativeContract(
         "IDX-OPT", "IDX-CASH", date(2026, 12, 31), "OPTION", "CE", 25000,
     )
-    assert validate_derivative_contract(future, master(), as_of=NOW.date())[0].symbol == "NIFTY-DEC-FUT"
+    validated = validate_derivative_contract(future, master(), as_of=NOW.date())
+    assert validated[0].symbol == "NIFTY-DEC-FUT"
     assert validate_derivative_contract(option, master(), as_of=NOW.date())[1].symbol == "NIFTY"
 
 
