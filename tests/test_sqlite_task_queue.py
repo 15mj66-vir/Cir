@@ -472,3 +472,30 @@ def test_claim_rolls_back_lease_when_audit_persistence_fails(tmp_path):
     assert lease is not None
     assert lease.attempt == 1
     assert queue.get(task.task_id).status is TaskStatus.LEASED
+
+def test_many_concurrent_workers_claim_distinct_tasks_exactly_once(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    path = tmp_path / "many-worker-claims.sqlite"
+    worker_count = 24
+    queues = [SQLiteTaskQueue(path) for _ in range(worker_count)]
+    for index in range(worker_count):
+        assert queues[index].enqueue(envelope(f"parallel-task-{index:02d}")) is True
+
+    start = Barrier(worker_count)
+
+    def claim(index):
+        start.wait()
+        return queues[index].claim(f"parallel-worker-{index:02d}")
+
+    with ThreadPoolExecutor(max_workers=worker_count) as pool:
+        leases = list(pool.map(claim, range(worker_count)))
+
+    claimed = [lease for lease in leases if lease is not None]
+    claimed_ids = [lease.task_id for lease in claimed]
+    assert len(claimed) == worker_count
+    assert len(set(claimed_ids)) == worker_count
+    assert set(claimed_ids) == {f"parallel-task-{index:02d}" for index in range(worker_count)}
+    assert queues[0].counts()["leased"] == worker_count
+    assert queues[0].counts()["queued"] == 0
