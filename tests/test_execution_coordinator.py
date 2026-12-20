@@ -347,3 +347,40 @@ def test_durable_lease_is_released_after_guard_denial(tmp_path):
     )
     assert fill.simulated
     assert len(ledger.list_fills()) == 1
+
+
+def test_kill_switch_trip_during_snapshot_collection_blocks_final_ledger_commit(tmp_path):
+    from akhand_arth.execution_state_snapshot import ExecutionStateSnapshot
+    from akhand_arth.paper_execution import PaperExecutionError
+
+    database = tmp_path / "kill-switch-race.db"
+    ledger = SQLitePaperLedger(database)
+    engine = PaperExecutionEngine(ledger=ledger)
+    item = proposal("kill-switch-race")
+
+    def snapshot_after_trip():
+        # Simulate an independent operator/process tripping the persisted switch
+        # after the coordinator's initial read but before its final ledger write.
+        ledger.trip_kill_switch()
+        return ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=1,
+            recovery_ready=True,
+            recovery_version=1,
+            observed_at=NOW,
+        )
+
+    service = PaperExecutionCoordinator(
+        engine=engine,
+        state_snapshot_provider=snapshot_after_trip,
+    )
+    with pytest.raises(PaperExecutionError, match="kill switch is tripped"):
+        service.submit(
+            proposal=item,
+            approval=approval(item),
+            risk=risk(),
+            checked_at=NOW + timedelta(seconds=1),
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert ledger.kill_switch.value == "tripped"
+    assert ledger.list_fills() == []
