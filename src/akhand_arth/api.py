@@ -21,6 +21,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field, model_validator
 
 from .agents import initial_cohort
+from .agent_registry import build_initial_registry, load_catalogue
 from .audit import AuditLog
 from .bars import Bar
 from .contracts import (
@@ -169,6 +170,10 @@ def create_app(
     folder.mkdir(parents=True, exist_ok=True)
     research_artifacts = ResearchArtifactStore(folder / "research_artifacts.sqlite")
     agent_orchestrator = AdvisoryOrchestrator(initial_cohort(), timeout=5.0)
+    active_agent_registry = build_initial_registry()
+    role_catalogue = load_catalogue(
+        Path(__file__).resolve().parents[2] / "config" / "agent_registry.json"
+    )
     research_pipeline = ResearchDepartmentPipeline(
         SQLiteTaskQueue(folder / "research_tasks.sqlite", clock=clock),
         research_artifacts,
@@ -236,6 +241,32 @@ def create_app(
             return analyse_payoff(body.legs, body.costs)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/v1/agents/registry", dependencies=secure)
+    def agent_registry_summary() -> dict[str, Any]:
+        roles = role_catalogue.list_all()
+        departments: dict[str, int] = {}
+        for role in roles:
+            departments[role.department] = departments.get(role.department, 0) + 1
+        return {
+            "logical_roles": len(roles),
+            "departments": departments,
+            "catalogue_enabled_roles": len(role_catalogue.list_enabled()),
+            "working_specialists": [
+                {
+                    "agent_id": agent.agent_id,
+                    "role": agent.role,
+                    "specialty": agent.specialty,
+                }
+                for agent in active_agent_registry.list_enabled()
+            ],
+            "execution_permissions": {
+                "broker_order": False,
+                "live_execution": False,
+                "risk_override": False,
+            },
+            "paper_only": True,
+        }
 
     @app.post("/v1/agents/review", dependencies=secure)
     def review_agents(body: AgentReviewIn) -> dict[str, Any]:
