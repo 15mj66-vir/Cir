@@ -37,8 +37,12 @@ class SQLiteCircuitBreakerStore:
         with self._connect() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS breaker_state (
                 singleton_id INTEGER PRIMARY KEY CHECK(singleton_id=1),
-                state TEXT NOT NULL, reason TEXT NOT NULL, changed_at TEXT NOT NULL
+                state TEXT NOT NULL, reason TEXT NOT NULL, changed_at TEXT NOT NULL,
+                version INTEGER NOT NULL DEFAULT 0
             )""")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(breaker_state)")}
+            if "version" not in columns:
+                db.execute("ALTER TABLE breaker_state ADD COLUMN version INTEGER NOT NULL DEFAULT 0")
 
     def _connect(self):
         return sqlite3.connect(self.database_path, timeout=15)
@@ -52,13 +56,26 @@ class SQLiteCircuitBreakerStore:
             return None
         return BreakerSnapshot(BreakerState(row[0]), row[1], datetime.fromisoformat(row[2]))
 
-    def save(self, snapshot: BreakerSnapshot) -> None:
+    def load_versioned(self) -> tuple[BreakerSnapshot | None, int]:
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT state,reason,changed_at,version FROM breaker_state WHERE singleton_id=1"
+            ).fetchone()
+        if row is None:
+            return None, 0
+        return BreakerSnapshot(BreakerState(row[0]), row[1], datetime.fromisoformat(row[2])), row[3]
+
+    def save(self, snapshot: BreakerSnapshot) -> int:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            db.execute("""INSERT INTO breaker_state(singleton_id,state,reason,changed_at)
-                VALUES(1,?,?,?) ON CONFLICT(singleton_id) DO UPDATE SET
-                state=excluded.state,reason=excluded.reason,changed_at=excluded.changed_at""",
-                (snapshot.state.value, snapshot.reason, snapshot.changed_at.isoformat()))
+            row = db.execute("SELECT version FROM breaker_state WHERE singleton_id=1").fetchone()
+            version = (row[0] if row else 0) + 1
+            db.execute("""INSERT INTO breaker_state(singleton_id,state,reason,changed_at,version)
+                VALUES(1,?,?,?,?) ON CONFLICT(singleton_id) DO UPDATE SET
+                state=excluded.state,reason=excluded.reason,changed_at=excluded.changed_at,
+                version=excluded.version""",
+                (snapshot.state.value, snapshot.reason, snapshot.changed_at.isoformat(), version))
+        return version
 
 
 class MarketDataCircuitBreaker:
