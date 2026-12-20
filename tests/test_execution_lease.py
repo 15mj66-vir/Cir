@@ -189,3 +189,58 @@ def test_ledger_insert_failure_rolls_back_without_consuming_proposal(tmp_path):
         checked_at=NOW,
     )
     assert len(ledger.list_fills()) == 1
+
+
+def test_restart_observes_live_owner_and_allows_takeover_after_expiry(tmp_path):
+    database = tmp_path / "restart-recovery.db"
+    original = SQLiteExecutionLease(database)
+    first = original.acquire(
+        owner_id="process-before-restart",
+        now=NOW,
+        ttl=timedelta(seconds=3),
+    )
+    restarted = SQLiteExecutionLease(database)
+    assert restarted.current() == first
+    with pytest.raises(ExecutionLeaseDenied, match="another coordinator"):
+        restarted.acquire(
+            owner_id="process-after-restart",
+            now=NOW + timedelta(seconds=2),
+            ttl=timedelta(seconds=5),
+        )
+    recovered = restarted.acquire(
+        owner_id="process-after-restart",
+        now=NOW + timedelta(seconds=3),
+        ttl=timedelta(seconds=5),
+    )
+    assert recovered.fencing_token > first.fencing_token
+
+
+def test_ledger_kill_switch_blocks_fill_after_switch_is_tripped(tmp_path):
+    database = tmp_path / "kill-switch-fence.db"
+    lease = SQLiteExecutionLease(database).acquire(
+        owner_id="paper-worker",
+        now=NOW,
+        ttl=timedelta(seconds=30),
+    )
+    ledger = SQLitePaperLedger(database)
+    ledger.trip_kill_switch()
+    fill = PaperFill(
+        proposal_id="blocked-after-kill",
+        proposal_hash="hash",
+        instrument="NIFTY-FUT",
+        side="BUY",
+        lots=1,
+        lot_size=25,
+        assumed_price=25000,
+        assumed_at=NOW,
+    )
+    from akhand_arth.paper_execution import PaperExecutionError
+
+    with pytest.raises(PaperExecutionError, match="kill switch is tripped"):
+        ledger.record_fill(
+            fill,
+            lease_owner_id=lease.owner_id,
+            fencing_token=lease.fencing_token,
+            checked_at=NOW,
+        )
+    assert ledger.list_fills() == []
