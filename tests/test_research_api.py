@@ -636,7 +636,6 @@ def test_dead_letter_monitoring_endpoint_filters_department_and_redacts_payload(
     assert lease is not None
     research_queue.reject(lease, "private internal diagnostic", retryable=False)
 
-    client = make_client(tmp_path, costs, clock)
     # create_app must be given the same durable queue instance used to seed the
     # terminal task; use a separately-created app client for this injection.
     from fastapi.testclient import TestClient
