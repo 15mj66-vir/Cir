@@ -1,5 +1,6 @@
-import pytest
 from datetime import UTC, datetime, timedelta
+
+import pytest
 
 from akhand_arth.research_departments import (
     market_intelligence_handler,
