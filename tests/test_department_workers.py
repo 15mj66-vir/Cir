@@ -152,6 +152,57 @@ def test_dispatcher_routes_handlers_by_department(tmp_path):
         dispatcher.run_department("execution", max_tasks=1)
 
 
+def test_supervisor_starts_workers_and_stops_gracefully(tmp_path):
+    from threading import Event
+
+    queue = SQLiteTaskQueue(tmp_path / "supervisor.sqlite")
+    add_task(queue, "supervised-task", "market-intelligence")
+    handled = Event()
+
+    def handler(_task_id, _payload):
+        handled.set()
+        return {"ok": True}
+
+    supervisor = DepartmentWorkerSupervisor(
+        queue,
+        {"market-intelligence": handler},
+        idle_poll_seconds=0.01,
+        max_tasks_per_department=2,
+    )
+    assert supervisor.snapshot()["market-intelligence"]["state"] == "configured"
+    supervisor.start()
+    assert handled.wait(2)
+    assert supervisor.stop(timeout_seconds=2) is True
+    snapshot = supervisor.snapshot()["market-intelligence"]
+    assert snapshot["state"] == "stopped"
+    assert snapshot["processed"] == 1
+    assert snapshot["error_type"] is None
+    with pytest.raises(RuntimeError, match="already been started"):
+        supervisor.start()
+
+
+def test_supervisor_is_opt_in_and_enforces_bounded_configuration(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "supervisor-config.sqlite")
+    supervisor = DepartmentWorkerSupervisor(
+        queue,
+        {"market-intelligence": lambda _task_id, _payload: None},
+    )
+    assert supervisor.snapshot()["market-intelligence"]["state"] == "configured"
+    assert supervisor.stop() is True
+    with pytest.raises(ValueError, match="idle_poll_seconds"):
+        DepartmentWorkerSupervisor(
+            queue,
+            {"market-intelligence": lambda _task_id, _payload: None},
+            idle_poll_seconds=0,
+        )
+    with pytest.raises(ValueError, match="max_tasks_per_department"):
+        DepartmentWorkerSupervisor(
+            queue,
+            {"market-intelligence": lambda _task_id, _payload: None},
+            max_tasks_per_department=0,
+        )
+
+
 def test_dispatcher_requires_at_least_one_registered_department(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "dispatcher.sqlite")
     with pytest.raises(ValueError, match="at least one"):
