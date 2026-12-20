@@ -11,8 +11,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Default branch: `main`.
 - Audited baseline commit: `125092d616d89099cc13c6a9c88b035b65da6d7c`.
 - Phase 1–3 foundation is consolidated in the merged baseline (PR #8).
-- PR #39 is the draft evidence-reconciliation branch. PR #40 is the new draft event-bus in-flight capacity guard; both are open as of this checkpoint.
-- Do not infer current PR state from stale feature-branch names. Re-check GitHub before each build.
+- Open PR inventory at this audit: #1, #2, #5, #6, #19–#30, and #32–#40. This includes historical Phase 1–3 branches, Dhan/outbox/stream work, market-data and paper-gate work, department orchestration, and documentation/event-bus increments.
+- PR #8 is merged into main. Several older open PRs are stacked or overlap the merged baseline; do not merge them without comparing exact diffs and dependencies.
+- PR #39 is the draft evidence-reconciliation branch. PR #40 is the draft event-bus in-flight/pending-retry capacity guard.
+- Re-check PR state and exact head SHA before each build; branch names alone are not evidence of open/merged state.
 
 ## Status by evidence level
 
