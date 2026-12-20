@@ -241,7 +241,10 @@ def test_research_pipeline_artifacts_are_readable_through_scoped_host_api(
         "/v1/departments/market-intelligence/artifacts/"
         + quant_artifact["artifact_id"]
     )
-    assert client.get(quant_path, headers={"Authorization": "Bearer " + worker_token}).status_code == 404
+    quant_read = client.get(
+        quant_path, headers={"Authorization": "Bearer " + worker_token}
+    )
+    assert quant_read.status_code == 404
 
     listed = client.get(
         "/v1/departments/market-intelligence/correlations/"
