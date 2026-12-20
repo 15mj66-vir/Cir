@@ -213,3 +213,25 @@ def test_task_deadline_expiry_is_audited(tmp_path):
     assert queue.get("task-1").status is TaskStatus.EXPIRED
     events = queue.audit_events(task_id="task-1")
     assert events[0]["event_type"] == "task_expired"
+
+
+
+def test_dead_letters_are_terminal_bounded_and_department_scoped(tmp_path):
+    queue = SQLiteTaskQueue(tmp_path / "dead-letters.sqlite", max_attempts=2)
+    queue.enqueue(envelope("failed-market", department_id="market-intelligence"))
+    first = queue.claim("worker-a", department_id="market-intelligence")
+    assert first is not None
+    queue.reject(first, "private diagnostic", retryable=True)
+    second = queue.claim("worker-b", department_id="market-intelligence")
+    assert second is not None and second.attempt == 2
+    queue.reject(second, "another private diagnostic", retryable=True)
+
+    records = queue.dead_letters(department_id="market-intelligence")
+    assert len(records) == 1
+    assert records[0].task_id == "failed-market"
+    assert records[0].status is TaskStatus.FAILED
+    assert records[0].attempts == 2
+    assert queue.dead_letters(department_id="quant-research") == []
+    assert queue.audit_events(task_id="failed-market")[0]["event_type"] == "task_dead_lettered"
+    with pytest.raises(ValueError, match="limit"):
+        queue.dead_letters(limit=0)
