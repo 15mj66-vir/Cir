@@ -306,3 +306,26 @@ def test_concurrent_duplicate_enqueue_and_claim_are_idempotent(tmp_path):
     assert len(winners) == 1
     assert winners[0].task_id == "concurrent-task"
     assert queues[0].counts()["leased"] == 1
+
+def test_heartbeat_cannot_extend_past_task_deadline_or_resurrect_lease(tmp_path):
+    now = datetime.now(UTC)
+    clock_value = [now]
+    queue = SQLiteTaskQueue(
+        tmp_path / "heartbeat-fencing.sqlite",
+        clock=lambda: clock_value[0],
+    )
+    task = envelope(
+        created_at=now,
+        expires_at=now + timedelta(seconds=10),
+    )
+    queue.enqueue(task)
+    lease = queue.claim("heartbeat-worker", lease_seconds=4)
+    assert lease is not None
+
+    extended_until = queue.heartbeat(lease, lease_seconds=30)
+    assert extended_until == task.expires_at
+
+    clock_value[0] = task.expires_at + timedelta(milliseconds=1)
+    with pytest.raises(LeaseError, match="invalid, expired"):
+        queue.heartbeat(lease, lease_seconds=30)
+    assert queue.get(task.task_id).status is TaskStatus.EXPIRED
