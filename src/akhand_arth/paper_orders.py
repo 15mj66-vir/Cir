@@ -1,9 +1,10 @@
 """Paper-only order lifecycle with optional durable SQLite event ledger."""
 from __future__ import annotations
 
+import copy
 import json
 import sqlite3
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -180,6 +181,15 @@ class PaperOrderLifecycle:
         order.events.append(event)
         return event
 
+    @staticmethod
+    def _commit_candidate(current: PaperOrder, candidate: PaperOrder) -> PaperOrder:
+        """Publish a persisted candidate while preserving caller-held object identity."""
+        for item in fields(PaperOrder):
+            if item.name != "events":
+                setattr(current, item.name, getattr(candidate, item.name))
+        current.events = candidate.events
+        return current
+
     def place(
         self, *, proposal_id: str, instrument: str, side: str,
         quantity: int, stop_price: float, target_price: float | None,
@@ -220,20 +230,21 @@ class PaperOrderLifecycle:
                 raise OrderLifecycleError("fill quantity exceeds remaining order quantity")
             if price <= 0:
                 raise OrderLifecycleError("fill price must be positive")
-            old_value = (order.average_entry_price or 0.0) * order.filled_quantity
-            new_filled_quantity = order.filled_quantity + quantity
+            candidate = copy.deepcopy(order)
+            old_value = (candidate.average_entry_price or 0.0) * candidate.filled_quantity
+            new_filled_quantity = candidate.filled_quantity + quantity
             new_average = (old_value + price * quantity) / new_filled_quantity
-            if order.side == "buy":
-                invalid_bracket = price <= order.stop_price or (order.target_price is not None and price >= order.target_price)
+            if candidate.side == "buy":
+                invalid_bracket = price <= candidate.stop_price or (candidate.target_price is not None and price >= candidate.target_price)
             else:
-                invalid_bracket = price >= order.stop_price or (order.target_price is not None and price <= order.target_price)
+                invalid_bracket = price >= candidate.stop_price or (candidate.target_price is not None and price <= candidate.target_price)
             if invalid_bracket:
                 raise OrderLifecycleError("fill price is outside the protective stop/target bracket")
-            order.filled_quantity = new_filled_quantity
-            order.average_entry_price = new_average
-            order.status = PaperOrderStatus.FILLED if order.filled_quantity == order.quantity else PaperOrderStatus.PARTIALLY_FILLED
-            self._event(order, "fill", at, quantity, price)
-            return order
+            candidate.filled_quantity = new_filled_quantity
+            candidate.average_entry_price = new_average
+            candidate.status = PaperOrderStatus.FILLED if candidate.filled_quantity == candidate.quantity else PaperOrderStatus.PARTIALLY_FILLED
+            self._event(candidate, "fill", at, quantity, price)
+            return self._commit_candidate(order, candidate)
 
     def cancel(self, order_id: str, *, at: datetime, reason: str = "operator_cancel") -> PaperOrder:
         with self._lock:
@@ -241,9 +252,10 @@ class PaperOrderLifecycle:
             order = self._get(order_id)
             if order.status not in {PaperOrderStatus.PENDING, PaperOrderStatus.PARTIALLY_FILLED}:
                 raise OrderLifecycleError("only pending or partially filled orders can be cancelled")
-            order.status = PaperOrderStatus.CANCELLED
-            self._event(order, "cancelled", at, order.quantity - order.filled_quantity, reason=reason)
-            return order
+            candidate = copy.deepcopy(order)
+            candidate.status = PaperOrderStatus.CANCELLED
+            self._event(candidate, "cancelled", at, candidate.quantity - candidate.filled_quantity, reason=reason)
+            return self._commit_candidate(order, candidate)
 
     def reject(self, order_id: str, *, at: datetime, reason: str) -> PaperOrder:
         with self._lock:
@@ -253,9 +265,10 @@ class PaperOrderLifecycle:
                 raise OrderLifecycleError("only pending orders can be rejected")
             if not reason:
                 raise OrderLifecycleError("rejection reason is required")
-            order.status = PaperOrderStatus.REJECTED
-            self._event(order, "rejected", at, order.quantity, reason=reason)
-            return order
+            candidate = copy.deepcopy(order)
+            candidate.status = PaperOrderStatus.REJECTED
+            self._event(candidate, "rejected", at, candidate.quantity, reason=reason)
+            return self._commit_candidate(order, candidate)
 
     def mark_price(self, order_id: str, *, price: float, at: datetime) -> PaperOrder:
         with self._lock:
@@ -273,12 +286,13 @@ class PaperOrderLifecycle:
             )
             if not stop_hit and not target_hit:
                 return order
-            quantity = order.open_quantity
-            order.exited_quantity += quantity
-            order.average_exit_price = price
-            order.status = PaperOrderStatus.STOPPED if stop_hit else PaperOrderStatus.TARGET_HIT
-            self._event(order, "stop_triggered" if stop_hit else "target_triggered", at, quantity, price)
-            return order
+            candidate = copy.deepcopy(order)
+            quantity = candidate.open_quantity
+            candidate.exited_quantity += quantity
+            candidate.average_exit_price = price
+            candidate.status = PaperOrderStatus.STOPPED if stop_hit else PaperOrderStatus.TARGET_HIT
+            self._event(candidate, "stop_triggered" if stop_hit else "target_triggered", at, quantity, price)
+            return self._commit_candidate(order, candidate)
 
     def open_positions(self) -> list[PaperOrder]:
         """Return all orders with filled quantity still open."""
