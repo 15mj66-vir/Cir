@@ -1,57 +1,62 @@
 # Akhand Arth Param AI — Engineering Build Status
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 ## Operating rule
 
-ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs its app runtime, UI, database, deployment or connected resources. Use Replit/Claude/Grok/Manus only for specific work that cannot be completed here or for independent review. Do not claim external review or execution without evidence.
+ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs its app runtime, UI, database, deployment or connected resources. Use other tools only for a specific capability unavailable here or for independent review, and report only evidence actually obtained.
 
-## Current GitHub work
+## Current repository baseline
 
-- Phase 1 foundation: draft PR #2; typed contracts, agent registry/orchestration boundary and deterministic planned-risk calculation.
-- Phase 2 market microstructure: draft PR #5; market event contracts, deterministic replay and descriptive microstructure metrics.
-- Phase 3 governed coordination: draft PR #6; independent-agent quorum, advisory-only findings, and explicit proposal approval state machine.
+- Default branch: `main`.
+- Audited baseline commit: `125092d616d89099cc13c6a9c88b035b65da6d7c`.
+- Phase 1–3 foundation is consolidated in the merged baseline (PR #8).
+- PR #39 is the only open pull request observed in the 2026-12-20 repository audit; it is a draft evidence-reconciliation document branch.
+- Do not infer current PR state from stale feature-branch names. Re-check GitHub before each build.
 
 ## Status by evidence level
 
 | Capability | Status | Evidence / limitation |
 |---|---|---|
-| Typed agent/task/risk contracts | Implemented | PR #2 |
-| Planned risk ceiling | Implemented | 0.5% max planned risk including estimated costs; not a realized-loss guarantee |
-| Market event contracts | Implemented | PR #5 |
-| Deterministic event replay | Implemented | PR #5 |
-| Spread/depth/trade-intensity metrics | Implemented | PR #5; descriptive proxies only |
-| Governed agent quorum | Implemented; CI pending | PR #6 |
-| Human YES/NO proposal lifecycle | Implemented; CI pending | PR #6; approval does not place an order |
-| External LLM provider integration | Not verified in this repository | Credentials and runtime connectivity not established |
-| Live NSE/BSE/MCX feed entitlement | Not connected/verified | No live feed claim |
-| Strategy runtime/backtest | Implemented | Walk-forward on real Nifty and Bank Nifty bars: no proven edge, see AUDIT_2026-12-19.md |
-| Paper order lifecycle | Implemented | Approval hash, kill switch, SQLite state; paper only |
-| 500 agents actively running | Not claimed | 500 is a staged logical-role target, not current runtime capacity |
+| Typed agent/task/risk contracts | Implemented; audited | Main source and Phase 1–3 audit |
+| Deterministic planned-risk ceiling | Implemented; tested | 0.5% maximum planned risk including estimated costs; not a realized-loss guarantee |
+| Market event contracts and deterministic replay | Implemented; tested | Main source and historical audit |
+| In-process department event bus | Implemented; tested | Bounded/idempotent, but not durable or cross-process |
+| Paper proposal and human YES/NO lifecycle | Implemented; tested | Approval does not place a live order |
+| Paper state persistence and kill switch | Implemented; tested | SQLite state validation; paper only |
+| Audit hash chain | Implemented; tested | Tamper-evident detection, not immutable/WORM storage |
+| Initial deterministic specialist cohort | 3 agents | Not 500 active agents |
+| 500 specialist-role catalogue | Defined | Logical role target; disabled catalogue entries are not running agents |
+| Department operations | Partial | Shared contracts and event foundation; full 20-department worker deployment not verified |
+| External LLM provider calls | Not verified | Credentials, entitlement, runtime connectivity and provider cost controls require separate verification |
+| NSE/BSE/MCX live feed entitlement | Not connected/verified | Public/delayed data must remain distinct from licensed live/tick/order-book feeds |
+| Strategy/backtest | Implemented; historical research tested | Existing audit found no proven positive edge; no strategy is approved as profitable |
+| Walk-forward/OOS robustness | Outstanding release gate | Independent validation still required |
+| Floot end-to-end integration | Outstanding | Requires actual Floot runtime, database/UI/deployment access |
 
 ## CI and validation
 
-- Phase 2 CI run 50521964554 failed Ruff on two import-order findings in tests. Those two files were corrected in follow-up commits.
-- The connector did not return a subsequent workflow run/status for the correction commits at the time of this update. Therefore Phase 2 is not marked CI-passing.
-- Phase 3 CI has not yet returned a workflow run/status for the current branch. Therefore Phase 3 is not marked CI-passing.
-- No PR has been merged. No broker orders have been sent. No live trading is enabled.
+- Main baseline has a successful Python CI run recorded in GitHub Actions; check the latest exact commit before relying on it.
+- PR #39 head `cc9f9258403bb0a66775b7eb6b91eef5e9f2073e` has a successful exact-head Python CI run #844 (run ID `50569823802`, event `pull_request`, completed 2026-12-20 02:21 UTC).
+- A new event-bus in-flight capacity guard is being developed separately. Its tests and CI are pending until the new PR head is validated.
+- A successful CI run applies only to its recorded commit and jobs; it does not validate other open or historical branches.
 
 ## Next sequence
 
-1. Restore reliable CI feedback and obtain green Ruff + pytest for Phases 1–3.
-2. Add provenance, freshness and conflict classification to agent findings.
-3. Extend risk checks to market-data quality, instrument lot/tick, liquidity and execution-cost inputs.
-4. Build setup/indicator contracts with completed-bar-only semantics and no look-ahead.
-5. Add stop/target/time-exit calculations and cost-aware sizing.
-6. Build deterministic historical replay/backtest, then walk-forward/OOS and robustness validation.
-7. Build paper order/position/kill-switch lifecycle with human approval and audit.
-8. Prepare an exact integration handoff list for Floot/Replit/other tools only after the ChatGPT/GitHub work is exhausted.
+1. Validate event-bus bounded-capacity behavior under concurrent in-flight deliveries.
+2. Review the department queue/worker chain in dependency order; add lease-expiry, duplicate-dispatch and restart recovery tests.
+3. Complete one vertical slice: authenticated task intake → specialist advisory finding → independent Risk Guardian veto → human YES/NO → audit record.
+4. Add provenance, freshness and conflict classification to specialist findings.
+5. Build completed-bar-only strategy runtime with warm-up/null rules and no look-ahead.
+6. Validate stops, targets, time exits, lot/tick sizing and realistic costs.
+7. Run deterministic replay, walk-forward/OOS and robustness/Monte Carlo evaluation before paper promotion.
+8. Prepare exact Floot/Replit handoff only for verified runtime-specific blockers.
 
 ## Safety invariants
 
-- ₹20,00,000 is simulated paper capital only.
-- Planned risk ceiling: 0.5% per trade including estimated costs.
-- Gaps, slippage, outages and rejected exits can exceed planned loss; no guaranteed maximum realized loss.
-- Missing, stale or unauthorized data must fail closed.
+- ₹20,00,000 simulated paper capital only.
+- Planned risk ceiling: 0.5% per trade including estimated costs. Gaps, slippage, outages and failed exits can exceed planned loss.
+- Missing, stale, conflicting or unauthorized data fails closed.
 - Every paper-trade proposal requires explicit human YES/NO.
-- No live order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+- Risk Guardian veto, kill switch, margin/liquidity checks and audit trail remain mandatory.
+- No live order placement, broker/account credential changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
