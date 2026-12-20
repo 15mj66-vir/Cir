@@ -438,3 +438,37 @@ def test_crashed_worker_cannot_acknowledge_after_lease_recovery_and_reclaim(tmp_
         "lease_claimed",
         "task_acknowledged",
     ]
+
+def test_claim_rolls_back_lease_when_audit_persistence_fails(tmp_path):
+    database = tmp_path / "claim-audit-rollback.sqlite"
+    queue = SQLiteTaskQueue(database)
+    task = envelope("claim-audit-rollback-task")
+    queue.enqueue(task)
+    with queue._connect() as db:
+        db.execute(
+            """
+            CREATE TRIGGER reject_lease_claim_audit
+            BEFORE INSERT ON department_task_audit
+            WHEN NEW.event_type = 'lease_claimed'
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated claim audit failure');
+            END
+            """
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="simulated claim audit failure"):
+        queue.claim("claim-worker")
+    snapshot = queue.get(task.task_id)
+    assert snapshot.status is TaskStatus.QUEUED
+    assert snapshot.worker_id is None
+    assert snapshot.attempts == 0
+    assert [
+        event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
+    ] == ["task_enqueued"]
+
+    with queue._connect() as db:
+        db.execute("DROP TRIGGER reject_lease_claim_audit")
+    lease = queue.claim("claim-worker")
+    assert lease is not None
+    assert lease.attempt == 1
+    assert queue.get(task.task_id).status is TaskStatus.LEASED
