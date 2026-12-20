@@ -64,8 +64,9 @@ class ResearchDepartmentPipeline:
             if (
                 existing.correlation_id != correlation_id
                 or existing.department_id != department_id
+                or existing.source_refs != source_refs
             ):
-                raise ValueError("stored artifact scope does not match current task")
+                raise ValueError("stored artifact scope or provenance does not match current task")
             return existing
         artifact = ResearchArtifact(
             artifact_id=artifact_id,
