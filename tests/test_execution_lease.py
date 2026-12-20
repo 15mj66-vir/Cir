@@ -288,3 +288,44 @@ def test_renewal_cannot_extend_another_owners_lease(tmp_path):
             ttl=timedelta(seconds=30),
         )
     assert store_b.current() == current
+
+
+def test_kill_switch_trip_survives_ledger_restart(tmp_path):
+    database = tmp_path / "kill-switch-restart.db"
+    first_process = SQLitePaperLedger(database)
+    first_process.trip_kill_switch()
+    restarted_process = SQLitePaperLedger(database)
+    assert restarted_process.kill_switch.value == "tripped"
+
+
+def test_kill_switch_reset_requires_explicit_confirmation_and_persists(tmp_path):
+    database = tmp_path / "kill-switch-reset.db"
+    ledger = SQLitePaperLedger(database)
+    ledger.trip_kill_switch()
+    with pytest.raises(PaperExecutionError, match="explicit operator confirmation"):
+        ledger.reset_kill_switch(operator_confirmed=False)
+    assert ledger.kill_switch.value == "tripped"
+    ledger.reset_kill_switch(operator_confirmed=True)
+    assert SQLitePaperLedger(database).kill_switch.value == "armed"
+
+
+def test_fill_is_rejected_when_fencing_details_are_partial(tmp_path):
+    database = tmp_path / "partial-fence.db"
+    ledger = SQLitePaperLedger(database)
+    fill = PaperFill(
+        proposal_id="partial-fence",
+        proposal_hash="hash",
+        instrument="NIFTY-FUT",
+        side="BUY",
+        lots=1,
+        lot_size=25,
+        assumed_price=25000,
+        assumed_at=NOW,
+    )
+    with pytest.raises(PaperExecutionError, match="complete execution fencing"):
+        ledger.record_fill(
+            fill,
+            lease_owner_id="worker",
+            checked_at=NOW,
+        )
+    assert ledger.list_fills() == []
