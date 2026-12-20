@@ -111,8 +111,8 @@ def test_dispatcher_routes_handlers_by_department(tmp_path):
     dispatcher = DepartmentDispatcher(
         queue,
         {
-            "market-intelligence": lambda task_id, _payload: calls.append(("market", task_id),
-            "quant-research": lambda task_id, _payload: calls.append(("quant", task_id),
+            "market-intelligence": lambda task_id, _payload: calls.append(("market", task_id)),
+            "quant-research": lambda task_id, _payload: calls.append(("quant", task_id)),
         },
     )
 
