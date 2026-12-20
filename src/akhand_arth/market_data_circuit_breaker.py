@@ -4,7 +4,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 
 from akhand_arth.feed_health import FeedHealth, FeedStatus
@@ -14,7 +14,7 @@ class CircuitBreakerError(ValueError):
     """Raised when an unsafe circuit-breaker transition is requested."""
 
 
-class BreakerState(str, Enum):
+class BreakerState(StrEnum):
     CLOSED = "CLOSED"
     OPEN = "OPEN"
 
