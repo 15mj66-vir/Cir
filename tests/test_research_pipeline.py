@@ -384,7 +384,7 @@ def test_artifact_store_does_not_reinitialize_corrupt_database(tmp_path):
     store._connect().close()
     database.write_bytes(b"not a valid sqlite database")
 
-    with pytest.raises(sqlite3.DatabaseError):
+    with pytest.raises(sqlite3.DatabaseError, match="not a database"):
         ResearchArtifactStore(database)
 
     assert database.read_bytes() == b"not a valid sqlite database"
