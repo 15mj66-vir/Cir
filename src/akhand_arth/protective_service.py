@@ -9,7 +9,11 @@ from typing import Callable, Iterable
 from akhand_arth.feed_health import FeedHealth, FeedStatus
 from akhand_arth.market_data_circuit_breaker import MarketDataCircuitBreaker
 from akhand_arth.protective_checkpoint import SQLiteProtectiveCheckpoint
-from akhand_arth.protective_monitor import PaperProtectiveMonitor, ProtectiveMark, ProtectiveMonitorReport
+from akhand_arth.protective_monitor import (
+    PaperProtectiveMonitor,
+    ProtectiveMark,
+    ProtectiveMonitorReport,
+)
 from akhand_arth.recovery_consistency import RecoveryConsistencyReport
 
 class ProtectiveServiceError(RuntimeError):
@@ -65,17 +69,27 @@ class PaperProtectiveService:
                     last_message_at=health.last_message_at, last_sequence=health.last_sequence,
                     checked_at=now, reason="feed health evidence is stale or future-dated"))
                 self._record(now, "BLOCKED")
-                return ProtectiveCycle(now, "BLOCKED", "feed health evidence is stale or future-dated", None)
+                return ProtectiveCycle(
+                    now,
+                    "BLOCKED",
+                    "feed health evidence is stale or future-dated",
+                    None,
+                )
             recovery = self._record(now, "OK")
             if recovery is not None and recovery.recovery_required:
                 return ProtectiveCycle(now, "RECOVERING",
-                    f"healthy recovery cycle {recovery.consecutive_healthy_cycles}/{self.recovery_cycles_required}; positions not processed", None)
+                    f"healthy recovery cycle {recovery.consecutive_healthy_cycles}/"
+                    f"{self.recovery_cycles_required}; positions not processed",
+                    None,
+                )
             if self.recovery_check is not None:
                 consistency = self.recovery_check()
                 if not consistency.ready:
                     self.breaker.observe(FeedHealth(feed_name="recovery-consistency",
                         status=FeedStatus.DOWN, last_message_at=None, last_sequence=None,
-                        checked_at=now, reason="durable recovery stores failed consistency validation"))
+                        checked_at=now,
+                        reason="durable recovery stores failed consistency validation",
+                    )
                     self._record(now, "BLOCKED")
                     return ProtectiveCycle(now, "BLOCKED",
                         "recovery consistency gate failed: " + "; ".join(consistency.issues), None)
@@ -83,7 +97,12 @@ class PaperProtectiveService:
             report = self.monitor.check(marks, checked_at=now)
             if not report.complete:
                 self._record(now, "DEGRADED")
-                return ProtectiveCycle(now, "DEGRADED", "one or more open positions lack fresh marks", report)
+                return ProtectiveCycle(
+                    now,
+                    "DEGRADED",
+                    "one or more open positions lack fresh marks",
+                    report,
+                )
             return ProtectiveCycle(now, "OK", "protective cycle completed", report)
         except Exception as exc:
             self.breaker.observe(FeedHealth(feed_name="protective-service", status=FeedStatus.DOWN,
