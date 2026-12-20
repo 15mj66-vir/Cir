@@ -1,0 +1,116 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from akhand_arth.contracts import ApprovalDecision, ApprovalRecord, RiskDecision, Side, TradeProposal
+from akhand_arth.execution_coordinator import (
+    ExecutionCoordinatorDenied,
+    PaperExecutionCoordinator,
+)
+from akhand_arth.market_data_circuit_breaker import BreakerState
+from akhand_arth.options_risk import RiskBudget
+from akhand_arth.paper_execution import PaperExecutionEngine, SQLitePaperLedger
+
+NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+
+
+def proposal(proposal_id="coord-001"):
+    return TradeProposal(
+        proposal_id=proposal_id, instrument="NIFTY-FUT", side=Side.BUY,
+        entry_price=25000, stop_price=24900, lots=1, lot_size=25,
+        estimated_loss=2500, strategy="test", strategy_version="1",
+        expires_at=NOW + timedelta(minutes=2), execution_mode="paper",
+    )
+
+
+def approval(item):
+    return ApprovalRecord(
+        proposal_id=item.proposal_id, proposal_hash=item.digest,
+        decision=ApprovalDecision.YES, approver="operator", approved_at=NOW,
+    )
+
+
+def risk():
+    return RiskDecision(
+        allowed=True, max_planned_loss=9000, estimated_loss=2500,
+        quantity=1, units=25, reasons=[],
+    )
+
+
+def coordinator(engine, breaker=BreakerState.CLOSED, recovery=True):
+    return PaperExecutionCoordinator(
+        engine=engine,
+        breaker_state_provider=lambda: breaker,
+        recovery_ready_provider=lambda: recovery,
+    )
+
+
+def test_coordinator_samples_controls_and_submits(tmp_path):
+    engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
+    service = coordinator(engine)
+    fill = service.submit(
+        proposal=proposal(), approval=approval(proposal()), risk=risk(),
+        checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
+    )
+    assert fill.simulated
+    assert len(engine.ledger.list_fills()) == 1
+    assert service.last_decision is not None and service.last_decision.allowed
+
+
+def test_coordinator_blocks_open_breaker_before_any_fill(tmp_path):
+    engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
+    service = coordinator(engine, breaker=BreakerState.OPEN)
+    item = proposal()
+    with pytest.raises(ExecutionCoordinatorDenied, match="breaker is OPEN"):
+        service.submit(
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
+        )
+    assert engine.ledger.list_fills() == []
+
+
+def test_coordinator_blocks_if_recovery_not_ready(tmp_path):
+    engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
+    service = coordinator(engine, recovery=False)
+    item = proposal()
+    with pytest.raises(ExecutionCoordinatorDenied, match="recovery consistency"):
+        service.submit(
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
+        )
+    assert engine.ledger.list_fills() == []
+
+
+def test_coordinator_serializes_duplicate_submissions(tmp_path):
+    engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
+    service = coordinator(engine)
+    item = proposal()
+    def submit():
+        try:
+            service.submit(
+                proposal=item, approval=approval(item), risk=risk(),
+                checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
+            )
+            return "filled"
+        except Exception:
+            return "denied"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda _: submit(), range(2)))
+    assert sorted(outcomes) == ["denied", "filled"]
+    assert len(engine.ledger.list_fills()) == 1
+
+
+def test_coordinator_rechecks_persisted_kill_switch(tmp_path):
+    ledger = SQLitePaperLedger(tmp_path / "ledger.db")
+    engine = PaperExecutionEngine(ledger=ledger)
+    ledger.trip_kill_switch()
+    service = coordinator(engine)
+    item = proposal()
+    with pytest.raises(ExecutionCoordinatorDenied, match="kill switch"):
+        service.submit(
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
+        )
+    assert ledger.list_fills() == []
