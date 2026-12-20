@@ -547,3 +547,34 @@ def test_coordinator_fail_closed_risk_variants_leave_ledger_empty(
             risk_budget=RiskBudget(2_000_000),
         )
     assert ledger.list_fills() == []
+
+
+def test_duplicate_proposal_is_rejected_after_coordinator_process_restart(tmp_path):
+    from akhand_arth.paper_execution import PaperExecutionError
+
+    database = tmp_path / "coordinator-restart-idempotency.db"
+    first_ledger = SQLitePaperLedger(database)
+    first_service = coordinator(PaperExecutionEngine(ledger=first_ledger))
+    item = proposal("restart-duplicate")
+    signed_off = approval(item)
+    first = first_service.submit(
+        proposal=item,
+        approval=signed_off,
+        risk=risk(),
+        checked_at=NOW + timedelta(seconds=1),
+        risk_budget=RiskBudget(2_000_000),
+    )
+    assert first.simulated
+
+    # Recreate both coordinator and ledger as if the process restarted.
+    restarted_ledger = SQLitePaperLedger(database)
+    restarted_service = coordinator(PaperExecutionEngine(ledger=restarted_ledger))
+    with pytest.raises(PaperExecutionError, match="already been consumed"):
+        restarted_service.submit(
+            proposal=item,
+            approval=signed_off,
+            risk=risk(),
+            checked_at=NOW + timedelta(seconds=2),
+            risk_budget=RiskBudget(2_000_000),
+        )
+    assert len(restarted_ledger.list_fills()) == 1
