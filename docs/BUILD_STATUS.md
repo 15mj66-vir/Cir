@@ -55,3 +55,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Missing, stale or unauthorized data must fail closed.
 - Every paper-trade proposal requires explicit human YES/NO.
 - No live order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+
+## 2026-12-21 Research Guardian CI follow-up
+
+- PR #87 adds the complementary bullish-evidence/SELL veto regression.
+- Push workflow run #1765 (run ID 50733912071) exercised the stacked branch: Ruff passed on Python 3.11 and 3.13; CrewAI passed; pytest reported 426 passed, 1 skipped, and 2 failures.
+- One failure exposed a real clock-injection defect: the pipeline did not pass its injected clock into the Risk Guardian handler, so delayed evidence could be evaluated against wall-clock time rather than the pipeline clock.
+- Fixed in commit 48df73aa6859345cab19de6598c2a7f14ec54a7b by passing `clock=self._clock` into the Risk Guardian handler.
+- The other failure is the injected supervisor health lifecycle assertion in `tests/test_research_api.py::test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatch`; it remains outstanding and must not be hidden or weakened.
+- PR #87 is stacked on PR #78's base branch. The current main workflow's pull_request base filter does not include that target branch; push validation is available because the head branch matches `chatgpt/**`. PR #81 proposes the broader target filter and manual dispatch but remains unmerged.
+- No live trading, broker execution, paper validation, or PR merge is implied by these checks.
