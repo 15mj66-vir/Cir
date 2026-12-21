@@ -84,3 +84,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Python 3.13 still reports 605 warnings; Python 3.11 reports 1 warning. The warning count is not considered resolved; classify and reduce remaining warnings in a separate bounded task.
 - This validates the PR branch CI only. It does not establish mainline integration, licensed live-data validation, paper-trading validation, or live execution authorization.
 - PR #87 remains Draft/open; no merge performed.
+
+
+## 2026-12-22 SQLite warning source backport on Research Guardian branch
+
+- Exact-head Run #1848 on commit 8dbda7133c1b4b4934081aebee3d6b621d0de28b passed Python 3.11 and 3.13 Ruff/pytest plus CrewAI. Python 3.13 emitted 605 ResourceWarnings.
+- The downloaded Python 3.13 job log attributes the warnings to SQLite connections at sqlite_task_queue.py:177 and usage_budget.py:235; this is source evidence, not a generic warning count.
+- Backported deterministic connection closure to this stacked Research Guardian branch: 11 queue connection contexts, 11 direct queue-test connection contexts, and the SQLiteUsageBudget schema-initialization connection.
+- Changes use contextlib.closing; transaction commit/rollback behavior remains explicit in the existing methods. No warning suppression or assertion weakening.
+- Exact-head CI is pending. Do not claim warning reduction or branch integration until the new workflow completes.
+- PR #87 remains Draft/open; no merge, broker execution, live data, or paper validation.
