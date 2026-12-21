@@ -726,6 +726,7 @@ def test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatc
             clock=clock,
             research_queue=queue,
             research_supervisor=supervisor,
+            research_artifact_store=artifacts,
         )
     )
 
