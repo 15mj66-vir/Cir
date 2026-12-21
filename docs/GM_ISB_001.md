@@ -30,7 +30,7 @@ python -m akhand_arth.gm_isb \
   --capital 2000000 --style intraday
 ```
 
-Run separate datasets/configurations for swing and positional styles. CSV columns must be `time,open,high,low,close,volume`; timestamps must be ISO-8601 with timezone offsets and strictly increasing. Cost JSON is explicitly an example: replace with dated, verified broker charges before interpreting results.
+Run separate datasets/configurations for swing and positional styles. CSV columns must be `time,open,high,low,close,volume`; timestamps must be ISO-8601 with timezone offsets and strictly increasing; timestamps must represent candle close times for no-lookahead timeframe alignment. Cost JSON is explicitly an example: replace with dated, verified broker charges before interpreting results.
 
 ## Known limitations / non-claims
 - The module does not fetch market data, connect to Dhan, submit orders, or enable live trading.
