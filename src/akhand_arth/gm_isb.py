@@ -35,7 +35,7 @@ class GMISBConfig:
     atr_period: int = 14
     atr_trail_multiple: float = 3.0
     stop_atr_buffer: float = 0.2
-    required_confirmations: tuple[str, ...] = ()
+    required_confirmations: tuple[str, ...] = ("daily", "weekly")
     style: str = "all"
 
     def __post_init__(self) -> None:
@@ -241,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--capital", type=float, default=2_000_000.0)
     parser.add_argument("--style", choices=["intraday", "swing", "positional"], default="swing")
     parser.add_argument("--score-threshold", type=int, default=80)
-    parser.add_argument("--required-confirmations", nargs="*", default=[])
+    parser.add_argument("--required-confirmations", nargs="*", default=None)
     parser.add_argument("--lot-size", type=float, default=1.0)
     args = parser.parse_args(argv)
 
@@ -256,9 +256,14 @@ def main(argv: list[str] | None = None) -> int:
     benchmark = load_bars_csv(args.benchmark_bars) if args.benchmark_bars else None
     data = load_bars_csv(args.bars)
     costs = CostSchedule.model_validate_json(Path(args.costs).read_text(encoding="utf-8"))
+    required = (
+        tuple(args.required_confirmations)
+        if args.required_confirmations is not None
+        else (("monthly", "weekly") if args.style == "positional" else ("daily", "weekly"))
+    )
     cfg = GMISBConfig(
         capital=args.capital, style=args.style, score_threshold=args.score_threshold,
-        required_confirmations=tuple(args.required_confirmations),
+        required_confirmations=required,
     )
     strategy = gm_isb_strategy(cfg, confirmation, benchmark)
     result = run_backtest(
