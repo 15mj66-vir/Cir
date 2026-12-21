@@ -29,6 +29,17 @@ def test_next_open_fill_and_planned_stop_loss(free):
     assert t.net_pnl == pytest.approx(-10_000) and t.r_multiple == pytest.approx(-1)
 
 
+def test_backtest_uses_configured_lower_risk_fraction(free):
+    bars = flat(22)
+    bars[21] = bars[21].model_copy(update={"open": 99, "low": 90, "close": 91})
+    result = run_backtest(
+        bars,
+        always(),
+        BacktestConfig(capital=2e6, costs=free, risk_fraction=0.002),
+    )
+    assert result.trades[0].planned_loss == pytest.approx(4_000)
+
+
 def test_gap_fills_at_open_so_loss_can_exceed_plan(free):
     bars = flat(22)
     bars[21] = Bar(time=bars[21].time, open=90, high=91, low=89, close=90, volume=1)
