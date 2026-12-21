@@ -85,9 +85,10 @@ class Engine:
     def limit_hit(self, mode): return self.day_pnl(mode) <= -DAY_LOSS * self.capital()
     def risk_of(self, t): return max(0, (self.avg(t) or t["init_stop"]) - t["stop"]) * (t["bought"] - t["sold"] or t["qty"])
 
-    def stop_for(self, c, rule, atr, t):
-        """First stop, from the market's own movement. The 0.5% rule limits the loss of total capital and sets the quantity, not this distance."""
-        return tick(c - st.RULES[rule]["stop"] * atr, t, False)
+    def stop_for(self, sym, c, atr, t):
+        """First stop: just under the recent demand zone. The 0.5% rule limits the loss of total capital and only sets the quantity."""
+        s = self.bars.get(sym); x = trailing.first_stop(s.low, c, atr) if s else None
+        return tick(x, t, False) if x else None
     def rr(self, inst, name, price, stop, q):
         """Reward per rupee of loss: average tested win and loss under the stop in use, with this order's real charges."""
         if inst["kind"] != "EQ": return st.OPTIONS[name]["test"]["rr"] or st.MIN_RR
@@ -125,7 +126,9 @@ class Engine:
                 for name, r in st.RULES.items():
                     if reg not in r["when"] or self.factor(name) == 0 or not learn.allowed(self.s, name, reg) or not r["fn"](s, len(s) - 1): continue
                     inst = dict(kind="EQ", key="NSE_EQ:" + mk.INST[sym]["id"], tick=mk.INST[sym]["tick"], lot=1, name=mk.INST[sym]["name"])
-                    stop = self.stop_for(c, name, a, inst["tick"]); q = self.size(inst, c, c - r["stop"] * a, RISK * self.capital() * (self.factor(name) or 1))
+                    stop = self.stop_for(sym, c, a, inst["tick"])
+                    if stop is None: continue
+                    q = self.size(inst, c, stop, RISK * self.capital() * (self.factor(name) or 1))
                     if q < 1 or time.time() > exp or not st.rr_ok(name) or self.rr(inst, name, c, stop, q) < st.MIN_RR: continue
                     if self.s.one("SELECT 1 FROM proposals WHERE symbol=? AND signal_date=? AND strategy<>?", sym, day.isoformat(), name): continue  # one card per stock; best-tested rule first
                     ok = True
@@ -307,7 +310,9 @@ class Engine:
         c = self.net(inst, px)
         if inst["kind"] == "EQ":
             if abs(c - p["ref"]) > p["atr"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव ₹{c:,.2f} हो गया, योजना से दूर। खरीद नहीं हुई।"); return
-            stop = self.stop_for(c, p["strategy"], p["atr"], inst["tick"]); qty = min(p["qty"], self.size(inst, c, c - st.RULES[p["strategy"]]["stop"] * p["atr"], RISK * self.capital() * self.factor(p["strategy"]))); take = None
+            stop = self.stop_for(p["symbol"], c, p["atr"], inst["tick"]) or p["stop"]
+            if c <= stop: self.s.update("proposals", p["id"], status="blocked", note="भाव stop से नीचे आ गया"); return
+            qty = min(p["qty"], self.size(inst, c, stop, RISK * self.capital() * self.factor(p["strategy"]))); take = None
         else:
             if abs(c - p["ref"]) > .15 * inst["ml"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव बदल गया। खरीद नहीं हुई।"); return
             d = c - p["ref"]; ml = inst["ml"] + d; sf = inst.get("sf", .5); stop = round(c - sf * ml, 2); take = None if p["take"] is None else round(p["take"] + d, 2)
@@ -386,7 +391,7 @@ class Engine:
                 try: seen[y] = mk.hourly(y)
                 except Exception: seen[y] = None
             if not seen[y] or not seen[y][0]: continue
-            bars, spot = seen[y]; k, up = (35, True) if eq else rule; since = dt.datetime.fromtimestamp(t["opened"], mk.IST) - dt.timedelta(hours=0 if eq else 7); lv = trailing.swing(bars, k, up, since) if eq else trailing.index_level(bars, k, up, since, spot)
+            bars, spot = seen[y]; k, up = (35, True) if eq else rule; since = dt.datetime.fromtimestamp(t["opened"], mk.IST); lv = trailing.swing(bars, k, up, since) if eq else trailing.index_level(bars, k, up, since, spot)
             out[t["id"]] = dict(level=lv, up=up, spot=spot, at=time.time())
         self.zone = out
 
@@ -395,7 +400,7 @@ class Engine:
         z = self.zone.get(t["id"]) or {}; old = t["stop"]
         if inst["kind"] == "EQ":
             s = self.bars.get(t["symbol"]); a = s.ind["atr"][-1] if s and s.ind["atr"][-1] == s.ind["atr"][-1] else t["atr"]
-            new = tick(trailing.stock_stop(old, t["peak"], a, z.get("level"), c), inst["tick"], False)
+            new = tick(trailing.zone_stop(old, z.get("level"), a, c), inst["tick"], False)
         else: new = round(trailing.premium_stop(old, self.avg(t), t["peak"], inst["ml"], *st.OPTIONS[t["strategy"]]["trail"]), 2)
         if new <= old: return
         t["stop"] = new; self.s.update("trades", t["id"], stop=new); told = self.s.get(f"told{t['id']}", t["init_stop"])
@@ -421,13 +426,13 @@ class Engine:
         else: self.s.update("trades", t["id"], status="exiting", attempts=0, next_try=0); self.work(self.s.one("SELECT * FROM trades WHERE id=?", t["id"]), "SELL")
 
     def trail(self):
-        """After each session: count the days held, and raise the stop from the close if the live trail has not already."""
+        """After each session: count the days held, and move the stop under a newly confirmed daily demand zone if the live trail has not already."""
         day = mk.last_done()
         for t in self.open_trades():
             inst = json.loads(t["inst"]); s = self.bars.get(t["symbol"])
             if inst["kind"] != "EQ" or t["status"] == "wait_buy" or not s or s.dates[-1] != day or t["trail_day"] >= day.isoformat(): continue
             first = dt.datetime.fromtimestamp(t["opened"], mk.IST).date()
-            new = tick(s.close[-1] - st.RULES[t["strategy"]]["trail"] * s.ind["atr"][-1], inst["tick"], False)
+            z = trailing.new_day_low(s.low, s.dates, first); new = tick(trailing.zone_stop(t["stop"], z, s.ind["atr"][-1], s.close[-1]), inst["tick"], False)
             if day >= first: self.s.update("trades", t["id"], stop=max(t["stop"], new), trail_day=day.isoformat(), bars=sum(d >= first for d in s.dates[-200:]))
 
     # ---------- real orders ----------

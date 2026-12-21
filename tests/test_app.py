@@ -120,16 +120,23 @@ def test_restart_midorder():
     from engine import Engine
     e2=Engine(S);e2.server_ip='1.2.3.4';S.x('UPDATE trades SET next_try=0');e2.tick();assert tr()['status']=='open' and len(F.placed)==1
 def test_manual_flow():
-    S.set('mode','manual');E.decide(prop(),True);tick();t=tr();assert t['status']=='wait_buy';E.manual(t['id'],'BUY',100,101);t=tr();assert t['status']=='open' and abs(t['stop']-(t['bought'] and 101-6))<.3
+    S.set('mode','manual');E.decide(prop(),True);tick();t=tr();assert t['status']=='wait_buy';E.manual(t['id'],'BUY',100,101);t=tr();assert t['status']=='open' and abs(t['stop']-95.9)<.1
     F.px=95;tick();assert tr()['status']=='wait_sell';E.manual(t['id'],'SELL',100,95);assert tr()['status']=='closed' and not F.placed
 def test_split_guard():
     E.decide(prop(),True);tick()
     class B:close=[100.0];dates=[mk.last_done(T0)]
     E.bars={'TITAN':B};F.px=50;tick();assert tr()['status']=='open'
-def test_trailing():
-    E.decide(prop(),True);tick();clock[0]=T0.replace(hour=16)
-    class B:close=[100.0,120.0];dates=[dt.date(2026,12,21),dt.date(2026,12,22)];ind={'atr':[2.0,2.0]}
-    E.bars={'TITAN':B};E.trail();assert tr()['stop']==111;B.close=[100.0,110.0];S.x("UPDATE trades SET trail_day='2026-12-21'");E.trail();assert tr()['stop']==111
+class Bars_:
+    def __init__(s,low,close,n0=dt.date(2026,12,22)):
+        s.low=low;s.close=close;s.dates=[n0-dt.timedelta(days=len(low)-1-i) for i in range(len(low))];s.ind={'atr':[2.0]*len(low)}
+    def __len__(s): return len(s.low)
+def test_daily_zone_trailing():
+    E.decide(prop(),True);tick();S.x("UPDATE trades SET opened=?",(T0-dt.timedelta(days=3)).timestamp());clock[0]=T0.replace(hour=16);a=tr()['stop']
+    low=[100+i for i in range(12)]+[105,104,106,107,108,109,110];E.bars={'TITAN':Bars_(low,[x+3 for x in low])};E.trail();assert tr()['stop']==103.5>a
+    S.x("UPDATE trades SET trail_day='2026-12-21',opened=?",T0.timestamp());low2=[100+i for i in range(12)]+[112,109,113,114,115,116,117,118];E.bars={'TITAN':Bars_(low2,[x+3 for x in low2])};E.trail();assert tr()['stop']==103.5   # confirmed before entry: not used
+def test_entry_stop_at_demand():
+    low=[96.0]*0+[95+abs(i-20)*.5 for i in range(32)];E.bars={'TITAN':Bars_(low,[100.0]*32,dt.date(2026,12,21))};E.decide(prop(),True);tick();t=tr();assert t['stop']==94.5;E.bars={}
+
 OPT=dict(vix_low_put=(dict(vix_rank=.2,side='up',squeeze=False),['vix_low_put','vix_low_spread']),b=(dict(vix_rank=.8,side='mid',squeeze=True),['put_butterfly','squeeze_put']),c=(dict(vix_rank=.5,side='up',squeeze=False,phase='up_slow',thrust=True),['iron_fly','thrust_call']),d=(dict(vix_rank=.8,side='down',squeeze=False,phase='down_slow'),['slide_straddle','put_calendar','month_put_spread']),e=(dict(vix_rank=.8,side='mid',squeeze=False,phase='choppy'),['fear_call','call_backspread']))
 @pytest.mark.parametrize('k',list(OPT))
 def test_options_propose(k,monkeypatch):
@@ -238,7 +245,7 @@ def test_swing_moves_only_with_trade():
     assert tl.swing(up,2,True,t0)==100 and tl.swing(up[:7],2,True,t0)==95 and tl.swing(up,2,True,t0+dt.timedelta(hours=9)) is None
     dn=bars_([100,102,104,102,99,96,99,97,94,91],t0);assert tl.swing(dn,2,False,t0)==100 and tl.broken(100,False,101) and not tl.broken(100,False,99) and tl.broken(100,True,99)
 def test_live_trailing_same_day():
-    E.decide(prop(),True);tick();s0=tr()['stop'];F.px=112;tick();t=tr();assert t['status']=='open' and s0<t['stop'] and abs(t['stop']-(t['peak']-9))<.1
+    E.decide(prop(),True);tick();s0=tr()['stop'];F.px=112;tick();t=tr();assert t['status']=='open' and s0==t['stop']
     E.zone={t['id']:dict(level=108.0,up=True,spot=112,at=time.time())};tick();assert abs(tr()['stop']-107.5)<.06
     F.px=110;tick();assert abs(tr()['stop']-107.5)<.06;F.px=107;tick();assert tr()['status']=='closed' and tr()['pnl']>0 and tr()['exit_reason']=='Trailing stop';E.zone={}
 def opt_(strat,ml=100,leg='x'):
@@ -259,12 +266,16 @@ def test_calendar_greeks():
 def test_every_option_has_map():
     assert set(st_.MAP)==set(st_.OPTIONS) and all(st_.rr_ok(k) for k,v in st_.MAP.items() if v['phases'])
 
-def test_index_atr_trail_both_ways():
-    import trailing as tl;t0=dt.datetime(2026,12,1,9,15,tzinfo=mk.IST);b=[]
-    for d in range(12): b+=[(t0+dt.timedelta(days=d,hours=i),p,p+10,p-10,p) for i,p in enumerate([1000+d*20+i*5 for i in range(6)])]
-    since=t0+dt.timedelta(days=5);a=tl.day_atr(b);assert 40<a<50
-    l1=tl.index_level(b[:48],7,True,since,b[47][4]);l2=tl.index_level(b,7,True,since,b[-1][4]);assert l1<l2<b[-1][4]
-    m=[(t,2000-o,2000-l,2000-h,2000-c) for t,o,h,l,c in b];h1=tl.index_level(m[:48],7,False,since,m[47][4]);h2=tl.index_level(m,7,False,since,m[-1][4]);assert h1>h2>m[-1][4]
+def test_index_zone_both_ways():
+    import trailing as tl;t0=dt.datetime(2026,12,1,9,15,tzinfo=mk.IST);b=[];w=[0,-30,-60,-30,0,30]
+    for d in range(14): b+=[(t0+dt.timedelta(days=d,hours=i),p,p+10,p-10,p) for i,p in enumerate([1000+d*40+w[i] for i in range(6)])]
+    op=b[35][0];a=tl.day_atr(b);l1=tl.index_level(b[:36],2,True,op,b[35][4]);l2=tl.index_level(b,2,True,op,b[-1][4]);assert l1<b[35][4]-.6*a+.1 and l1<l2<b[-1][4]
+    m=[(t,3000-o,3000-l,3000-h,3000-c) for t,o,h,l,c in b];h1=tl.index_level(m[:36],2,False,op,m[35][4]);h2=tl.index_level(m,2,False,op,m[-1][4]);assert h1>h2>m[-1][4]
+def test_first_stop_under_recent_demand():
+    import trailing as tl
+    low=[100+i for i in range(20)]+[110]+[112+i for i in range(12)]+[117]+[120,121,122,123]
+    assert tl.first_stop(low,124,2)==109.5 and tl.first_stop(low+[124],126,2)==116.5 and tl.first_stop(low,140,2) is None
+    assert next(tl.day_low(low))==110 and next(tl.day_low(low+[124]))==117
 def test_zones_reads_live_bars(monkeypatch):
     t0=T0-dt.timedelta(days=20);b=[(t0+dt.timedelta(hours=i*4),x,x+5,x-5,x) for i,x in enumerate([25000-i*8 for i in range(130)])]
     monkeypatch.setattr(mk,'hourly',lambda y:(b,23950.0));E.decide(opt_('vix_low_put'),True);tick();S.x("UPDATE trades SET opened=?",(T0-dt.timedelta(days=5)).timestamp());E.zones();z=E.zone[tr()['id']];assert z['up'] is False and z['level']>z['spot'];E.zone={}

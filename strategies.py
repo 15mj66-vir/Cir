@@ -96,9 +96,9 @@ MARKET = None   # Nifty series, set by the nightly scan (for relative strength)
 
 BULL, UP, DOWN, ANY = ("strong_bull",), ("strong_bull", "bull"), ("bear", "strong_bear"), ("strong_bull", "bull", "sideways", "bear")
 WHEN = {BULL: "तेज़ बढ़त", UP: "बढ़त", DOWN: "गिरावट", ANY: "तेज़ गिरावट छोड़कर हर समय"}
-# One exit for every stock rule: 3 ATR stop, 4.5 ATR trailing, up to 120 sessions. Winners get room, so the average win is at least twice the average loss.
-T = M = S = dict(stop=3.0, trail=4.5, hold=120)
-VERSION = 4   # raise when rules change: forces a fresh scan
+# One exit for every stock rule (see trailing.py): stop under the recent demand zone, moving up with each new zone, up to 120 sessions.
+T = M = S = dict(hold=120)
+VERSION = 5   # raise when rules change: forces a fresh scan
 MIN_RR = 2.0   # owner's rule: below 1:2 no trade is taken, in any mode
 # rule, base, market condition, exit profile: same numbers as in the tests
 RULES = {
@@ -178,7 +178,7 @@ for v in OPTIONS.values(): v.setdefault("und", ("NIFTY", "SENSEX")); v.setdefaul
 # Live trailing for options. gap: how far the stop follows the best premium, in units of the most that can be lost; start: profit needed first.
 # index=(k, up): also leave when NIFTY/SENSEX breaks its last hourly demand (CALL) or supply (PUT) zone; k = bars needed to confirm it.
 for k, v in dict(thrust_call=(7, True), fear_call=(7, True), call_backspread=(7, True), vix_low_put=(7, False), vix_low_spread=(7, False), squeeze_put=(14, False), month_put_spread=(21, False)).items(): OPTIONS[k]["index"] = v
-for k, v in OPTIONS.items(): v["trail"] = {"wide_strangle": (.5, .5), "strangle": (.5, .5), "slide_straddle": (1., .5)}.get(k, (0., v["stop"])); v.setdefault("index", None)
+for k, v in OPTIONS.items(): v["trail"] = {"wide_strangle": (.5, .5), "strangle": (.5, .5), "slide_straddle": (1., .5), "month_put_spread": (.3, .3)}.get(k, (0., v["stop"])); v.setdefault("index", None)
 FAR = "far"   # leg from the later expiry (calendar)
 PHASE = dict(up_fast="तेज़ चढ़ता", up_slow="धीरे चढ़ता", still="ठहरा हुआ (accumulation)", choppy="बिना दिशा, उछल-कूद", down_slow="धीरे गिरता", down_fast="तेज़ गिरता")
 # What each strategy earns from: phases it is meant for, directional or not, and the main Greeks.
