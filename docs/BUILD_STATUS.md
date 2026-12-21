@@ -44,7 +44,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 ## Next sequence
 
 1. Confirm the latest PR #89 head and its corresponding run #1775 commit identity; retain separate head and merge-result evidence.
-2. Add explicit regression coverage for the default artifact-store path and injected-store identity, plus restart/reopen persistence.
+2. Add explicit regression coverage for the default artifact-store path and injected-store identity; a reopen/recreated-API persistence regression has now been added and awaits CI.
 3. Resolve the non-blocking Starlette/httpx TestClient deprecation warning through a separately tested dependency compatibility decision; do not suppress it blindly.
 4. Add provenance, freshness and conflict classification to agent findings and validate the directional veto tests.
 5. Extend risk checks to market-data quality, instrument lot/tick, liquidity and execution-cost inputs.
@@ -90,3 +90,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Run #1775 (ID `50767709930`) passed all three jobs: Python 3.11 (428 passed, 1 skipped, 93.97% coverage), Python 3.13, and CrewAI adapter.
 - One Starlette/httpx TestClient deprecation warning remains non-blocking; dependency remediation is outstanding.
 - The change validates an in-process supervisor/API shared-store integration test. It does not validate multi-host storage, production process orchestration, restart recovery, live data, or paper trading.
+
+
+## 2026-12-21 exact-head verification and artifact reopen regression
+
+- Verified PR #89 head `f80134aaa290716b259da174d00ee5530fff6b1e` against push workflow run #1776 (`50789216134`).
+- Job logs explicitly show checkout of that exact SHA; Python 3.11 and Python 3.13 test jobs and CrewAI adapter job all succeeded.
+- Python 3.11: 428 passed, 1 skipped, 93.97% coverage; Ruff passed. One StarletteDeprecationWarning remains: httpx with starlette.testclient is deprecated; warning is not suppressed.
+- Added test commit `a7828f413cac93bb31974fac60e0c139fb697017` to `tests/test_research_api.py`: after supervisor shutdown, reopen the same SQLite artifact database, assert all three department artifacts persist, recreate the API app with the reopened store, and assert the correlation endpoint remains complete.
+- The new reopen regression has not yet been run; a fresh push CI result is required.
+- Evidence is in-process SQLite close/reopen persistence only. It does not establish multi-host WAL support, deployment lifecycle, external feed entitlement, paper execution, or live trading.
