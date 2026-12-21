@@ -3,7 +3,6 @@ from datetime import timedelta
 import pytest
 
 from akhand_arth import synthetic
-from akhand_arth.bars import Bar
 from akhand_arth.gm_isb import GMISBConfig, _aligned_history, gm_isb_strategy
 from akhand_arth.contracts import Side
 
@@ -64,3 +63,27 @@ def test_required_higher_timeframe_alignment_is_checked_at_signal_time():
     )
     signal = strategy.rule(main[-60:])
     assert signal is None or signal.side in {Side.BUY, Side.SELL}
+
+def test_bullish_breakout_retest_emits_buy_signal():
+    bars = []
+    for i in range(60):
+        close = 100 + i * 0.1
+        bars.append({
+            "time": synthetic.START + timedelta(days=i),
+            "open": close - 0.03, "high": close + 0.05,
+            "low": close - 0.05, "close": close, "volume": 1000,
+        })
+    bars[58].update({
+        "open": 106.45, "high": 106.60, "low": 106.40,
+        "close": 106.50, "volume": 2000,
+    })
+    bars[59].update({
+        "open": 105.85, "high": 106.30, "low": 105.70,
+        "close": 106.20, "volume": 1200,
+    })
+    from akhand_arth.bars import Bar
+
+    signal = gm_isb_strategy().rule([Bar(**bar) for bar in bars])
+    assert signal is not None
+    assert signal.side is Side.BUY
+    assert "score=" in signal.reason
