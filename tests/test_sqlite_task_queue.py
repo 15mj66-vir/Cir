@@ -335,7 +335,7 @@ def test_enqueue_rolls_back_task_when_audit_insert_fails(tmp_path):
     database = tmp_path / "enqueue-audit-rollback.sqlite"
     queue = SQLiteTaskQueue(database)
     task = envelope("audit-rollback-task")
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         db.execute(
             """
             CREATE TRIGGER reject_task_enqueue_audit
@@ -352,7 +352,7 @@ def test_enqueue_rolls_back_task_when_audit_insert_fails(tmp_path):
     assert queue.get(task.task_id) is None
     assert queue.audit_events(task_id=task.task_id) == []
 
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         db.execute("DROP TRIGGER reject_task_enqueue_audit")
     assert queue.enqueue(task) is True
     assert queue.get(task.task_id).status is TaskStatus.QUEUED
@@ -367,7 +367,7 @@ def test_acknowledgement_rolls_back_when_audit_persistence_fails(tmp_path):
     lease = queue.claim("ack-worker")
     assert lease is not None
 
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         db.execute(
             """
             CREATE TRIGGER reject_task_ack_audit
@@ -389,7 +389,7 @@ def test_acknowledgement_rolls_back_when_audit_persistence_fails(tmp_path):
         event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
     ] == ["task_enqueued", "lease_claimed"]
 
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         db.execute("DROP TRIGGER reject_task_ack_audit")
     queue.acknowledge(lease)
     assert queue.get(task.task_id).status is TaskStatus.SUCCEEDED
@@ -444,7 +444,7 @@ def test_claim_rolls_back_lease_when_audit_persistence_fails(tmp_path):
     queue = SQLiteTaskQueue(database)
     task = envelope("claim-audit-rollback-task")
     queue.enqueue(task)
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         db.execute(
             """
             CREATE TRIGGER reject_lease_claim_audit
@@ -466,7 +466,7 @@ def test_claim_rolls_back_lease_when_audit_persistence_fails(tmp_path):
         event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
     ] == ["task_enqueued"]
 
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         db.execute("DROP TRIGGER reject_lease_claim_audit")
     lease = queue.claim("claim-worker")
     assert lease is not None
@@ -572,7 +572,7 @@ def test_failed_enqueue_rolls_back_terminal_eviction_and_audit(tmp_path):
     assert lease is not None
     queue.acknowledge(lease)
 
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         db.execute(
             """
             CREATE TRIGGER reject_replacement_audit
@@ -595,7 +595,7 @@ def test_failed_enqueue_rolls_back_terminal_eviction_and_audit(tmp_path):
     ] == ["task_enqueued", "lease_claimed", "task_acknowledged"]
     assert queue.audit_events(task_id="replacement-fails") == []
 
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         db.execute("DROP TRIGGER reject_replacement_audit")
     assert queue.enqueue(envelope("replacement-fails")) is True
     assert queue.get("keep-terminal") is None
@@ -620,7 +620,7 @@ def test_lease_expiry_sweep_rolls_back_when_audit_write_fails(tmp_path):
     assert first_lease is not None
 
     clock_value[0] = now + timedelta(seconds=2)
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         db.execute(
             """
             CREATE TRIGGER reject_lease_expiry_audit
@@ -634,7 +634,7 @@ def test_lease_expiry_sweep_rolls_back_when_audit_write_fails(tmp_path):
 
     with pytest.raises(sqlite3.IntegrityError, match="simulated lease expiry audit failure"):
         queue.claim("worker-after-restart")
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         snapshot = db.execute(
             "SELECT status, worker_id, attempts FROM department_tasks WHERE task_id = ?",
             (task.task_id,),
@@ -647,7 +647,7 @@ def test_lease_expiry_sweep_rolls_back_when_audit_write_fails(tmp_path):
     ]
     assert event_types == ["task_enqueued", "lease_claimed"]
 
-    with queue._connect() as db:
+    with closing(queue._connect()) as db:
         db.execute("DROP TRIGGER reject_lease_expiry_audit")
     recovered = queue.claim("worker-after-restart")
     assert recovered is not None
