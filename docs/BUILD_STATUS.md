@@ -111,3 +111,15 @@ The raw main workflow was fetched directly and confirms that `main` remains in t
 - Issue #84 remains open. Its acceptance criteria correctly cover monotonic breaker/checkpoint versions, shared SQLite visibility, corruption handling, concurrency and full 90% coverage.
 - No source implementation for the three SQLite stores was added in this run. No local test environment was available through the GitHub connector; CI is queued. Do not call the import-only PR a complete SQLite fix.
 - No PR merged; no live broker execution, credentials, billing, paid services or market-data entitlements touched.
+
+
+## Automation checkpoint — 2026-12-21 05:43 IST
+
+- Re-fetched open PR metadata. PR #85 is still open/draft/unmerged, based on main at `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`, head `ac6fc3da3e1050a5ae393cfc84dac15a80cb78d8`.
+- Retrieved exact pull_request workflow run #1742 (ID `50693221619`) and its Python 3.11 job log. The job checked out GitHub's PR merge ref `7975a4b6813d68d4e4055997b70d392500cad9b6`, containing PR #85 merged virtually into main.
+- Run #1742 result: Ruff PASS on Python 3.11 and Python 3.13; pytest FAIL on both because collection cannot import `akhand_arth.execution_state_snapshot`; CrewAI PASS. The earlier description of this run as a Ruff failure was incorrect and is superseded by the exact job logs.
+- The PR #85 branch file and main test file were read. PR #85 fixes the I001 import ordering; it does not supply the three missing modules. Do not claim the SQLite test slice is complete.
+- The main workflow was fetched directly. `pull_request.branches` remains `[main, "claude/**"]`; PR #85 targets main and therefore matches. PR #81's `chatgpt/**` addition is for PRs whose base/target is a ChatGPT branch, not for head-branch matching. GitHub's current documentation confirms this semantics: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow
+- Main's existing test contract was re-read: breaker state versions advance from 1 to 2; checkpoint versions advance with each record; a DEGRADED checkpoint makes recovery unready; a second store instance must observe a durable breaker trip. The test alone does not define sufficient corruption/concurrency semantics, so these need explicit implementation tests under Issue #84.
+- No source implementation was added in this run because the existing provider/store contracts and intended schema were not discoverable in the inspected main or PR #70 evidence. Creating guessed interfaces would risk incompatible or unsafe persistence behavior. Continue contract discovery and implement the stores as one coherent slice once their dependencies are established.
+- No local tests were run. GitHub Actions is the authoritative test evidence for this run: Ruff passed; pytest failed at collection; CrewAI passed. No PR was merged, no live order or credential action occurred.
