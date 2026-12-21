@@ -16,8 +16,8 @@ from .backtest import BacktestConfig, run_backtest
 from .bars import Bar, load_bars_csv
 from .costs import CostSchedule
 from .indicators import atr, sma
-from .strategies import Signal, Strategy
 from .contracts import Side
+from .strategies import Signal, Strategy
 
 
 @dataclass(frozen=True)
@@ -157,7 +157,10 @@ def gm_isb_strategy(
                     return Signal(
                         side=Side.BUY,
                         stop_distance=stop_distance,
-                        reason=f"GM-ISB-001 bullish breakout/retest; score={score}; vol={volume_ratio:.2f}x",
+                        reason=(
+                            f"GM-ISB-001 bullish breakout/retest; score={score}; "
+                            f"vol={volume_ratio:.2f}x"
+                        ),
                     )
 
             if main_down and htf_down and breakout.close < support:
@@ -167,7 +170,8 @@ def gm_isb_strategy(
                     continue
                 stop_distance = max(
                     volatility + cfg.stop_atr_buffer * volatility,
-                    max(last.high, max(prior_highs)) - last.close + cfg.stop_atr_buffer * volatility,
+                    max(last.high, max(prior_highs)) - last.close
+                    + cfg.stop_atr_buffer * volatility,
                 )
                 structure_score = 15 if lower_highs >= 2 else 10
                 breakout_score = 15 if breakout.close <= support - 0.1 * volatility else 10
@@ -182,7 +186,10 @@ def gm_isb_strategy(
                     return Signal(
                         side=Side.SELL,
                         stop_distance=stop_distance,
-                        reason=f"GM-ISB-001 bearish breakdown/retest; score={score}; vol={volume_ratio:.2f}x",
+                        reason=(
+                            f"GM-ISB-001 bearish breakdown/retest; score={score}; "
+                            f"vol={volume_ratio:.2f}x"
+                        ),
                     )
         return None
 
@@ -202,7 +209,11 @@ def _relative_strength_score(
         return 0
     instrument_return = bars[-1].close / bars[-21].close - 1
     benchmark_return = aligned[-1].close / aligned[-21].close - 1
-    stronger = instrument_return < benchmark_return if bearish else instrument_return > benchmark_return
+    stronger = (
+        instrument_return < benchmark_return
+        if bearish
+        else instrument_return > benchmark_return
+    )
     return 10 if stronger else 0
 
 
