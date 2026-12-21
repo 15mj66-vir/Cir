@@ -35,7 +35,7 @@ class GMISBConfig:
     atr_period: int = 14
     atr_trail_multiple: float = 3.0
     stop_atr_buffer: float = 0.2
-    required_confirmations: tuple[str, ...] = ("daily", "weekly")
+    required_confirmations: tuple[str, ...] | None = None
     style: str = "all"
 
     def __post_init__(self) -> None:
@@ -47,6 +47,13 @@ class GMISBConfig:
             raise ValueError("volume and trailing ATR multipliers must be positive")
         if self.style not in {"all", "intraday", "swing", "positional"}:
             raise ValueError("style must be all, intraday, swing or positional")
+        if self.breakout_window < 1 or self.volume_window < 1:
+            raise ValueError("breakout_window and volume_window must be positive")
+        if self.retest_bars_min < 1 or self.retest_bars_max < self.retest_bars_min:
+            raise ValueError("retest bar bounds must be positive and ordered")
+        if self.required_confirmations is None:
+            defaults = ("monthly", "weekly") if self.style == "positional" else ("daily", "weekly")
+            object.__setattr__(self, "required_confirmations", defaults)
 
 
 def _aligned_history(
@@ -136,10 +143,11 @@ def gm_isb_strategy(
         for age in range(cfg.retest_bars_min, cfg.retest_bars_max + 1):
             breakout_index = len(bars) - age
             prior = bars[breakout_index - cfg.breakout_window : breakout_index]
-            if len(prior) != cfg.breakout_window:
+            volume_history = bars[breakout_index - cfg.volume_window : breakout_index]
+            if len(prior) != cfg.breakout_window or len(volume_history) != cfg.volume_window:
                 continue
             breakout = bars[breakout_index]
-            base_volume = fmean(bar.volume for bar in prior)
+            base_volume = fmean(bar.volume for bar in volume_history)
             if base_volume <= 0:
                 continue
             resistance = max(bar.high for bar in prior)
