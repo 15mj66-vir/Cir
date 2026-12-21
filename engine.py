@@ -2,6 +2,7 @@
 No AI model is in this path; every exit is a fixed rule. All state lives in the database, so a restart resumes."""
 import datetime as dt, json, math, os, threading, time, uuid
 import learn, market as mk, quant, radar, strategies as st
+import trailing
 from dhan import Dhan, DhanError, Unknown, FINAL
 
 RISK, DAY_LOSS, MAX_POS, MAX_OPEN_RISK, MAX_NOTIONAL = 0.005, 0.015, 10, 0.05, 0.20
@@ -24,7 +25,7 @@ class Engine:
     def __init__(self, store, notify=lambda *a: None):
         self.s, self.notify = store, notify
         self.lock = threading.RLock(); self.dhan = None; self.bars = {}; self.scanning = False
-        self.quotes = {}; self.err = {}; self.beat = 0; self.stop_flag = False; self.radar = None; self.server_ip = None; self.ips = None
+        self.zone = {}; self.quotes = {}; self.err = {}; self.beat = 0; self.stop_flag = False; self.radar = None; self.server_ip = None; self.ips = None
         self.load_dhan()
 
     # ---------- settings ----------
@@ -84,14 +85,13 @@ class Engine:
     def limit_hit(self, mode): return self.day_pnl(mode) <= -DAY_LOSS * self.capital()
     def risk_of(self, t): return max(0, (self.avg(t) or t["init_stop"]) - t["stop"]) * (t["bought"] - t["sold"] or t["qty"])
 
-    def half(self): return self.s.get("stop_mode", "half") == "half"
     def stop_for(self, c, rule, atr, t):
-        """Owner's rule: lose at most 0.5% of the money put in the trade. Other choice: the ATR stop used in the tests."""
-        return tick(c * .995, t, True) if self.half() else tick(c - st.RULES[rule]["stop"] * atr, t, False)
+        """First stop, from the market's own movement. The 0.5% rule limits the loss of total capital and sets the quantity, not this distance."""
+        return tick(c - st.RULES[rule]["stop"] * atr, t, False)
     def rr(self, inst, name, price, stop, q):
         """Reward per rupee of loss: average tested win and loss under the stop in use, with this order's real charges."""
         if inst["kind"] != "EQ": return st.OPTIONS[name]["test"]["rr"] or st.MIN_RR
-        b = st.RULES[name]["test"]["half" if self.half() else "atr"]; c = 100 * (cost(inst, "BUY", price, q) + cost(inst, "SELL", stop, q)) / (price * q)
+        b = st.RULES[name]["test"]["atr"]; c = 100 * (cost(inst, "BUY", price, q) + cost(inst, "SELL", stop, q)) / (price * q)
         return round((b["w"] + .33 - c) / (b["l"] - .33 + c), 2)
     def factor(self, k): return min(1, (self.s.get("factors", {}).get(k) or {}).get("f", 1))   # learning can only lower risk
     @staticmethod
@@ -137,7 +137,7 @@ class Engine:
             self.s.set("market", dict(day=day.isoformat(), nifty=round(nifty.close[-1], 2), regime=reg, vix=round(vix.close[-1], 2) if vix else None,
                 vix_rank=round(st.vix_rank(vix), 2) if vix and vix.dates[-1] == day else None, rsi=round(nifty.ind["rsi14"][-1], 1),
                 **st.condition(nifty), analog=learn.analog(nifty), support=round(min(nifty.low[-20:]), 0), resistance=round(max(nifty.high[-20:]), 0), missing=bad, watch=sorted(watch, key=lambda w: w["gap"])[:6]))
-            self.s.set("scan_day", day.isoformat()); self.err.pop("scan", None)
+            self.s.set("scan_day", day.isoformat()); self.s.set("rules_v", st.VERSION); self.err.pop("scan", None)
             self.s.log(f"{day:%d-%m-%Y} की जाँच पूरी: {len(B)-1} शेयर/सूचकांक, {new} नए मौके")
             if new: self.alert(f"{new} नए मौके मिले। " + ("Paper में ऐप खुद खरीदेगा।" if self.mode() == "paper" and self.s.get("auto_paper", True) else "ऐप खोलकर हाँ या नहीं बताएँ।"), "proposal")
         finally: self.scanning = False
@@ -156,24 +156,28 @@ class Engine:
 
     def propose_option(self, name, u, m, side=1):
         I = st.INDEX[u]; today = mk.now().date(); lo, hi = st.OPTIONS[name]["days"]
-        ex = next(e for e in sorted(self.dhan.expiries(I["und"])) if lo <= (dt.date.fromisoformat(e[:10]) - today).days <= hi)[:10]
+        O = st.OPTIONS[name]; D = lambda e: (dt.date.fromisoformat(e) - today).days; all_ex = sorted(e[:10] for e in self.dhan.expiries(I["und"])); ex = next(e for e in all_ex if lo <= D(e) <= hi)
         time.sleep(3.1); spot, oc = self.dhan.chain(I["und"], ex); days = (dt.date.fromisoformat(ex) - today).days
         want, W = st.build(name, u, spot, side * spot * m["vix"] / 100 * math.sqrt(days / 365))
-        legs, px = [], []
-        for g, k, t in want:
-            o = oc[k][t]; p = float(o["top_ask_price"] if g > 0 else o["top_bid_price"])
+        legs, px, Ts = [], [], []; far = next(e for e in all_ex if 5 <= D(e) - D(ex) <= 35) if any(len(l) > 3 for l in want) else None
+        if far: time.sleep(3.1); oc2 = self.dhan.chain(I["und"], far)[1]
+        yrs = lambda e: (dt.datetime.combine(dt.date.fromisoformat(e), dt.time(15, 30), mk.IST) - mk.now()).total_seconds() / (365 * 86400)
+        for g, k, t, *f in want:
+            o = (oc2 if f else oc)[k][t]; e = far if f else ex; Ts.append(yrs(e)); p = float(o["top_ask_price"] if g > 0 else o["top_bid_price"])
             if p <= 0 or float(o["top_ask_price"]) > 1.15 * float(o["top_bid_price"]) + 1: raise ValueError("bid/ask का फ़र्क़ बहुत ज़्यादा")
-            legs.append(dict(g=g, key=f"{I['seg']}:{o['security_id']}", label=f"{'खरीदें' if g > 0 else 'बेचें'} {u} {k} {t.upper()}")); px.append(p)
+            legs.append(dict(g=g, key=f"{I['seg']}:{o['security_id']}", label=f"{'खरीदें' if g > 0 else 'बेचें'} {u} {k} {t.upper()}" + (f" ({e[8:10]}-{e[5:7]})" if far else ""))); px.append(p)
         net = sum(l["g"] * p for l, p in zip(legs, px)); condor = name == "vix_high_condor"
         ml = 200 + net if condor else net; mp = -net if condor else W - net if W else net if len(legs) == 2 else 3 * net
+        if name == "iron_fly": ml, mp = W + net, -net
+        if name == "call_backspread": ml = W + net; mp = 3 * ml
+        if name in ("iron_fly", "squeeze_put", "month_put_spread") and ml < .06 * W: raise ValueError("भाव भरोसे लायक नहीं")
         if ml <= 0 or mp < 12: raise ValueError("सौदा फ़ायदे लायक नहीं")
-        T = ((dt.datetime.combine(dt.date.fromisoformat(ex), dt.time(15, 30), mk.IST) - mk.now()).total_seconds()) / (365 * 86400)
-        G = quant.spread([(g, k, t, p) for (g, k, t), p in zip(want, px)], spot, T, net, I["lot"])
+        G = quant.spread([(l[0], l[1], l[2], p) for l, p in zip(want, px)], spot, Ts, net, I["lot"])
         if G is None or any(not math.isfinite(v) for v in G.values() if isinstance(v, float)) or not 3 < G["iv"] < 150: raise ValueError("Greeks/IV सही नहीं बने, भाव भरोसे लायक नहीं")
-        inst = dict(kind="OPT", key=legs[0]["key"], legs=legs, tick=0.05, lot=I["lot"], expiry=ex, name=f"{u} {ex[8:10]}-{ex[5:7]} " + (f"{want[0][1]} PE" if len(legs) == 1 else st.OPTIONS[name]["name"].split(":")[-1].split(" (")[0].strip()), ml=ml, mp=mp, und=u, greeks=G)
-        stop = round(net - .5 * ml, 2); take = None if name in ("vix_low_put", "vix_low_spread", "breakdown_put") else round(net + (1 if name in ("straddle", "strangle") else .5) * mp, 2)
+        inst = dict(kind="OPT", key=legs[0]["key"], legs=legs, tick=0.05, lot=I["lot"], expiry=ex, name=f"{u} {ex[8:10]}-{ex[5:7]} " + (f"{want[0][1]} {want[0][2].upper()}" if len(legs) == 1 else st.OPTIONS[name]["name"].split(":")[-1].split(" (")[0].strip()), ml=ml, mp=mp, sf=O["stop"], und=u, greeks=G)
+        sf = O["stop"]; stop = round(net - sf * ml, 2); take = round(net + O["take"] * ml, 2) if O["take"] else None if name not in ("straddle", "strangle", "vix_high_condor", "put_butterfly", "call_butterfly", "gamma_blast") or name in ("vix_low_put", "vix_low_spread", "breakdown_put") else round(net + (1 if name in ("straddle", "strangle") else .5) * mp, 2)
         if name == "gamma_blast": f = cost(inst, "BUY", px, I["lot"]) + 2 * cost(inst, "SELL", px, I["lot"]); take = round(net + (2 * (.5 * ml * I["lot"] + f) + f) / I["lot"], 2)
-        per = .5 * ml * I["lot"] + cost(inst, "BUY", px, I["lot"]) + cost(inst, "SELL", px, I["lot"]); lots = int(RISK * self.factor(name) * self.capital() // per)
+        per = sf * ml * I["lot"] + cost(inst, "BUY", px, I["lot"]) + cost(inst, "SELL", px, I["lot"]); lots = int(RISK * self.factor(name) * self.capital() // per)
         if lots < 1: self.s.log(f"{inst['name']}: एक lot का जोखिम ₹{per:,.0f} है, सीमा से ज़्यादा; छोड़ा", "info"); return
         q = lots * I["lot"]; exp = min(time.time() + 1800, dt.datetime.combine(today, dt.time(15, 10), mk.IST).timestamp())
         c = self.s.x("""INSERT OR IGNORE INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst,take)
@@ -286,7 +290,7 @@ class Engine:
                 except Unknown as e: self.s.update("trades", t["id"], note=str(e))
                 except DhanError as e: self.s.update("trades", t["id"], note=str(e))
             if mk.entry_ok(n):
-                if self.s.get("auto_paper", True) and self.mode() == "paper":
+                if self.mode() == "paper" and self.s.get("auto_paper", True) or self.mode() == "live" and self.s.get("auto_live"):
                     for p in P:
                         if p["status"] == "new":
                             try: self.decide(p["id"], True)
@@ -306,8 +310,8 @@ class Engine:
             stop = self.stop_for(c, p["strategy"], p["atr"], inst["tick"]); qty = min(p["qty"], self.size(inst, c, c - st.RULES[p["strategy"]]["stop"] * p["atr"], RISK * self.capital() * self.factor(p["strategy"]))); take = None
         else:
             if abs(c - p["ref"]) > .15 * inst["ml"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव बदल गया। खरीद नहीं हुई।"); return
-            d = c - p["ref"]; ml = inst["ml"] + d; stop = round(c - .5 * ml, 2); take = None if p["take"] is None else round(p["take"] + d, 2)
-            per = .5 * ml * inst["lot"] + 2 * cost(inst, "BUY", px, inst["lot"]); qty = min(p["qty"], int(RISK * self.factor(p["strategy"]) * self.capital() // per) * inst["lot"])
+            d = c - p["ref"]; ml = inst["ml"] + d; sf = inst.get("sf", .5); stop = round(c - sf * ml, 2); take = None if p["take"] is None else round(p["take"] + d, 2)
+            per = sf * ml * inst["lot"] + 2 * cost(inst, "BUY", px, inst["lot"]); qty = min(p["qty"], int(RISK * self.factor(p["strategy"]) * self.capital() // per) * inst["lot"])
         if qty >= 1 and self.rr(inst, p["strategy"], c, stop, qty) < st.MIN_RR: self.s.update("proposals", p["id"], status="blocked", note="Risk-reward 1:2 से कम है, इसलिए सौदा नहीं"); return
         if qty < 1: self.s.update("proposals", p["id"], status="blocked", note="जोखिम सीमा में एक भी शेयर/lot नहीं आता"); return
         if m == "live" and c * qty * 1.003 > (self.dhan.funds() if self.dhan else 0):
@@ -335,8 +339,7 @@ class Engine:
         if side == "SELL" and t["sold"] >= t["bought"]: self.closed(t)
         return t
     def opened(self, t):
-        a = self.avg(t); i = json.loads(t["inst"])
-        if i["kind"] == "EQ" and self.half(): t["stop"] = tick(a * .995, i["tick"], True); self.s.update("trades", t["id"], stop=t["stop"], init_stop=t["stop"])
+        a = self.avg(t)
         self.s.update("trades", t["id"], status="open", last=a, peak=a, last_at=time.time(), attempts=0, next_try=0, note=None)
         self.alert(f"खरीद हुई: {json.loads(t['inst'])['name']}, {t['bought']} नग, ₹{a:,.2f}। Stop ₹{t['stop']:,.2f}", "trade")
     def closed(self, t):
@@ -368,13 +371,42 @@ class Engine:
                 return
         up = dict(last=c, last_at=time.time(), peak=max(t["peak"] or c, c), note=None if t["status"] == "open" else t["note"]); self.s.update("trades", t["id"], **up); t.update(up)
         if t["status"] == "wait_sell": return
+        self.follow(t, inst, c)
         why = self.exit_reason(t, inst, c, n)
         if why: self.begin_exit(t, inst, px, why)
+
+    def zones(self):
+        """Every minute in market hours: newest hourly demand/supply zone for each open position."""
+        out, seen = {}, {}
+        for t in self.open_trades():
+            inst = json.loads(t["inst"]); eq = inst["kind"] == "EQ"; rule = None if eq else st.OPTIONS[t["strategy"]]["index"]
+            if t["status"] not in ("open", "wait_sell") or not (eq or rule): continue
+            y = t["symbol"] + ".NS" if eq else st.INDEX[inst["und"]]["y"]
+            if y not in seen:
+                try: seen[y] = mk.hourly(y)
+                except Exception: seen[y] = None
+            if not seen[y] or not seen[y][0]: continue
+            bars, spot = seen[y]; k, up = (35, True) if eq else rule; since = dt.datetime.fromtimestamp(t["opened"], mk.IST) - dt.timedelta(hours=0 if eq else 7); lv = trailing.swing(bars, k, up, since) if eq else trailing.index_level(bars, k, up, since, spot)
+            out[t["id"]] = dict(level=lv, up=up, spot=spot, at=time.time())
+        self.zone = out
+
+    def follow(self, t, inst, c):
+        """Stop follows the live price. It only ever tightens."""
+        z = self.zone.get(t["id"]) or {}; old = t["stop"]
+        if inst["kind"] == "EQ":
+            s = self.bars.get(t["symbol"]); a = s.ind["atr"][-1] if s and s.ind["atr"][-1] == s.ind["atr"][-1] else t["atr"]
+            new = tick(trailing.stock_stop(old, t["peak"], a, z.get("level"), c), inst["tick"], False)
+        else: new = round(trailing.premium_stop(old, self.avg(t), t["peak"], inst["ml"], *st.OPTIONS[t["strategy"]]["trail"]), 2)
+        if new <= old: return
+        t["stop"] = new; self.s.update("trades", t["id"], stop=new); told = self.s.get(f"told{t['id']}", t["init_stop"])
+        if t["mode"] == "manual" and inst["kind"] == "EQ" and new >= told * 1.005: self.s.set(f"told{t['id']}", new); self.alert(f"{inst['name']}: stop ऊपर गया, नया stop ₹{new:,.2f}। Dhan में भी बदल दें।")
 
     def exit_reason(self, t, inst, c, n):
         if c <= t["stop"]: return "Trailing stop" if t["stop"] > t["init_stop"] else "Stop-loss"
         if inst["kind"] == "EQ":
             return "समय पूरा" if t["bars"] >= st.RULES[t["strategy"]]["hold"] and n.time() >= dt.time(15, 10) else None
+        z = self.zone.get(t["id"])
+        if z and time.time() - z["at"] < 300 and trailing.broken(z["level"], z["up"], z["spot"]): return "Demand zone टूटा" if z["up"] else "Supply zone टूटा"
         a = self.avg(t); g, pk = c - a, t["peak"] - a; big = .5 * inst["mp"]
         if t["take"] is not None and c >= t["take"]: return "मुनाफ़े का लक्ष्य मिला"
         if pk > big and g < .5 * pk: return "मुनाफ़ा घटने लगा"
@@ -389,7 +421,7 @@ class Engine:
         else: self.s.update("trades", t["id"], status="exiting", attempts=0, next_try=0); self.work(self.s.one("SELECT * FROM trades WHERE id=?", t["id"]), "SELL")
 
     def trail(self):
-        """After each session: raise stops from the day's close, exactly as in the back-test."""
+        """After each session: count the days held, and raise the stop from the close if the live trail has not already."""
         day = mk.last_done()
         for t in self.open_trades():
             inst = json.loads(t["inst"]); s = self.bars.get(t["symbol"])
@@ -523,10 +555,11 @@ class Engine:
                 if time.time() - slow > 300:
                     slow = time.time(); self.keep_token()
                     if not self.server_ip or n.minute < 5: self.find_ip()
-                    if self.s.get("scan_day") != mk.last_done(n).isoformat() or not self.bars: self.scan()
+                    if self.s.get("scan_day") != mk.last_done(n).isoformat() or not self.bars or self.s.get("rules_v") != st.VERSION: self.scan()
                     with self.lock: self.trail(); learn.detect(self)
                     if self.s.get("review_day") != self.s.get("scan_day"): learn.review(self); self.s.set("review_day", self.s.get("scan_day"))
                 if mk.entry_ok(n) and n.time() >= dt.time(9, 30) and time.time() - getattr(self, "_o", 0) > 300: self._o = time.time(); self.scan_options()
+                if mk.is_open(n) and time.time() - getattr(self, "_z", 0) > 60: self._z = time.time(); self.zones()
                 self.tick()
                 if time.time() - getattr(self, "_lk", 0) > (45 if mk.is_open(n) else 900):
                     self._lk = time.time()

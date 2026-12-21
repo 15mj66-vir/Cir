@@ -92,6 +92,15 @@ def five_min(dhan=None):
         if None not in v and dt.time(9, 15) <= d.time() < dt.time(15, 30) and t + 300 <= n.timestamp(): out.append((d, *v))
     return out[-400:]
 
+def hourly(y):
+    """(closed hourly bars, latest price) for one Yahoo symbol, about three months."""
+    j = _chart(y, "3mo", "1h"); q = j["indicators"]["quote"][0]; n = now(); out = []
+    for i, t in enumerate(j["timestamp"]):
+        d = dt.datetime.fromtimestamp(t, IST); v = [q[k][i] for k in ("open", "high", "low", "close")]
+        if None not in v and dt.time(9, 15) <= d.time() < dt.time(15, 30) and min(t + 3600, dt.datetime.combine(d.date(), dt.time(15, 30), IST).timestamp()) <= n.timestamp(): out.append((d, *v))
+    m = j["meta"]; fresh = n.timestamp() - float(m.get("regularMarketTime") or 0) < 1200
+    return out, float(m["regularMarketPrice"]) if fresh else (out[-1][4] if out else None)
+
 def yahoo_quotes(symbols):
     def one(s):
         try:

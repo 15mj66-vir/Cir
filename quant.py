@@ -23,14 +23,15 @@ def iv(p, S, K, T, kind, r=R):
         else: b = m
     return (a + b) / 2
 def spread(legs, S, T, net, lot):
-    """legs [(sign, strike, kind, price)]. Position Greeks in rupees, probability of profit and break-evens at expiry."""
-    V = [iv(p, S, K, T, k) for _, K, k, p in legs]
+    """legs [(sign, strike, kind, price)]; T in years, one value or one per leg. Rupee Greeks, and profit odds and break-evens at the nearest expiry."""
+    Ts = T if isinstance(T, list) else [T] * len(legs); T = min(Ts); V = [iv(p, S, K, t, k) for (_, K, k, p), t in zip(legs, Ts)]
     if None in V: return None
     G = {}
-    for (g, K, k, _), v in zip(legs, V):
-        for a, b in greeks(S, K, T, v, k).items(): G[a] = G.get(a, 0) + g * b * lot
+    for (g, K, k, _), v, t in zip(legs, V, Ts):
+        for a, b in greeks(S, K, t, v, k).items(): G[a] = G.get(a, 0) + g * b * lot
     v = min(zip(V, legs), key=lambda x: abs(x[1][1] - S))[0]; sd = v * math.sqrt(T); m = math.log(S) + (R - v * v / 2) * T
-    pay = lambda x: sum(g * max(0, (x - K) if k == "ce" else (K - x)) for g, K, k, _ in legs) - net
+    val = lambda x, K, k, u, t: price(x, K, t - T, u, k) if t - T > 1e-6 else max(0, (x - K) if k == "ce" else (K - x))
+    pay = lambda x: sum(g * val(x, K, k, u, t) for (g, K, k, _), u, t in zip(legs, V, Ts)) - net
     pop, be, last, M = 0, [], None, 1200; cdf = lambda x: N((math.log(x) - m) / sd); x0 = S * math.exp(-5 * sd)
     for i in range(1, M + 1):
         x1 = S * math.exp(-5 * sd + 10 * sd * i / M); y = pay((x0 + x1) / 2)

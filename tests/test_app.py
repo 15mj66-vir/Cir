@@ -30,7 +30,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p=='/marketfeed/quote':
             t=(dt.datetime.now(dt.timezone(dt.timedelta(hours=5.5)))-dt.timedelta(seconds=F.age)).strftime('%d/%m/%Y %H:%M:%S')
             return s.out(dict(data={g:{str(i):dict(last_price=F.px if g=='NSE_EQ' else F.opt,last_trade_time=t,depth=dict(buy=[dict(price=(F.px if g=='NSE_EQ' else F.opt)-.1,quantity=9)],sell=[dict(price=(F.px if g=='NSE_EQ' else F.opt)+.1,quantity=9)])) for i in ids} for g,ids in b.items()}))
-        if p=='/optionchain/expirylist':return s.out(dict(data=[(dt.date.today()+dt.timedelta(d)).isoformat() for d in(0,3,10,17)]))
+        if p=='/optionchain/expirylist':return s.out(dict(data=[(dt.date.today()+dt.timedelta(d)).isoformat() for d in(0,3,10,17,31)]))
         if p=='/optionchain':
             pr=lambda k,t:max(2,(k-25000 if t=='pe' else 25000-k)*.5+120)
             return s.out(dict(data=dict(last_price=25010,oc={f'{k}.000000':{t:dict(security_id=k*10+(t=='ce'),top_ask_price=pr(k,t)+.5,top_bid_price=pr(k,t)-.5) for t in('ce','pe')} for k in range(22000,28050,50)})))
@@ -57,7 +57,7 @@ def clean():
         else:S.x(f'DELETE FROM {t}')
     E.quotes={};E.bars={};E.err={};E.server_ip='1.2.3.4';E.dhan=None;E._y=0;A.tries.clear()
     S.set('dhan_client','1000000001');S.secret_set('dhan_token',TOK);E.load_dhan();E.check_dhan()
-    E.dhan._q=0;S.set('auto_paper',False);S.set('stop_mode','atr')
+    E.dhan._q=0;S.set('auto_paper',False)
 import strategies as st_
 RR_STOCK=list(st_.RULES)
 def prop(sym='TITAN',ref=100.0,atr=2.0,qty=None,strat='pullback_ema20'):
@@ -130,7 +130,7 @@ def test_trailing():
     E.decide(prop(),True);tick();clock[0]=T0.replace(hour=16)
     class B:close=[100.0,120.0];dates=[dt.date(2026,12,21),dt.date(2026,12,22)];ind={'atr':[2.0,2.0]}
     E.bars={'TITAN':B};E.trail();assert tr()['stop']==111;B.close=[100.0,110.0];S.x("UPDATE trades SET trail_day='2026-12-21'");E.trail();assert tr()['stop']==111
-OPT=dict(vix_low_put=(dict(vix_rank=.2,side='up',squeeze=False),['vix_low_put','vix_low_spread']),b=(dict(vix_rank=.8,side='mid',squeeze=True),['put_butterfly']))
+OPT=dict(vix_low_put=(dict(vix_rank=.2,side='up',squeeze=False),['vix_low_put','vix_low_spread']),b=(dict(vix_rank=.8,side='mid',squeeze=True),['put_butterfly','squeeze_put']),c=(dict(vix_rank=.5,side='up',squeeze=False,phase='up_slow',thrust=True),['iron_fly','thrust_call']),d=(dict(vix_rank=.8,side='down',squeeze=False,phase='down_slow'),['slide_straddle','put_calendar','month_put_spread']),e=(dict(vix_rank=.8,side='mid',squeeze=False,phase='choppy'),['fear_call','call_backspread']))
 @pytest.mark.parametrize('k',list(OPT))
 def test_options_propose(k,monkeypatch):
     import engine;monkeypatch.setattr(engine.time,'sleep',lambda *_:None)
@@ -144,7 +144,7 @@ def test_options_propose(k,monkeypatch):
 def test_option_paper_cycle():
     inst=dict(kind='OPT',key='NSE_FNO:5',legs=[dict(g=1,key='NSE_FNO:5',label='x')],tick=.05,lot=65,expiry='2026-12-31',name='P',ml=100,mp=300,und='NIFTY')
     i=S.x("INSERT INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst) VALUES('NIFTY','vix_low_put','x',100,0,50,130,7000,'','new',?,?,?)",time.time(),time.time()+999,json.dumps(inst)).lastrowid
-    E.decide(i,True);tick();assert tr()['status']=='open';F.opt=300;tick();assert tr()['status']=='open';F.opt=180;tick();t=tr();assert t['status']=='closed' and t['pnl']>0 and 'घटने' in t['exit_reason']
+    E.decide(i,True);tick();assert tr()['status']=='open';F.opt=300;tick();assert tr()['status']=='open';F.opt=180;tick();t=tr();assert t['status']=='closed' and t['pnl']>0 and t['exit_reason']=='Trailing stop'
 def test_web_security():
     S.x("DELETE FROM kv WHERE k='pw'");c=TestClient(A.app)
     assert c.get('/api/state').status_code==401 and c.post('/api/setup',json=dict(key='bad',password='x'*12)).status_code==403
@@ -160,7 +160,7 @@ def test_web_security():
 def test_trial_strategy_paper_only():
     S.set('mode','manual');pytest.raises(Refuse,E.decide,prop(strat='thrust'),True);S.set('mode','paper');assert E.decide(prop('LT',strat='thrust'),True)
 def test_min_risk_reward():
-    for k in RR_STOCK: assert st_.RULES[k]['test']['atr']['rr']>=2 and st_.RULES[k]['test']['half']['rr']>=2
+    for k in RR_STOCK: assert st_.RULES[k]['test']['atr']['rr']>=2
     assert [k for k in st_.OPTIONS if not st_.rr_ok(k)]==['vix_high_condor','call_butterfly','straddle','breakdown_put']
     with pytest.raises(Exception,match='1:2'): E.guard(S.one('SELECT * FROM proposals WHERE id=?',prop(strat='straddle')),'paper')
     i=json.dumps(dict(kind='EQ',key='NSE_EQ:1',tick=.05,lot=1,name='x'));assert E.rr(json.loads(i),'keltner',100,95,1000)>=2>E.rr(json.loads(i),'keltner',100,95,10)
@@ -232,10 +232,39 @@ def test_gamma_blast_only_near_expiry():
 def test_oi_walls():
     oc={k:dict(ce=dict(oi=900 if k==25300 else 100,previous_oi=50),pe=dict(oi=800 if k==24800 else 100,previous_oi=900)) for k in range(24500,25600,50)};w=radar.oi_walls(oc,25010);assert w['seller']==25300 and w['buyer']==24800 and w['seller_add'] and not w['buyer_add']
 
-def test_half_percent_of_trade_value():
-    S.set('stop_mode','half');E.decide(prop(),True);tick();t=tr();v=t['buy_value'];assert abs((t['buy_value']/t['bought']-t['stop'])*t['bought']-v*.005)<=.06*t['bought'] and v>100000
-    F.px=t['stop']-.2;tick();t=tr();assert t['status']=='closed' and .005*v<-t['pnl']<.0115*v
-def test_switch_updates_open_ideas():
-    i=prop();c=TestClient(A.app);tok='z'*40;S.x('INSERT INTO sessions VALUES(?,?)',A.sha(tok),time.time()+99);c.cookies.set('mm',tok);h={'X-MM':'1'}
-    assert c.post('/api/set',json=dict(k='stop_mode',v='half'),headers=h).status_code==200 and S.one('SELECT stop FROM proposals WHERE id=?',i)['stop']==99.5
-    c.post('/api/set',json=dict(k='stop_mode',v='atr'),headers=h);assert S.one('SELECT stop FROM proposals WHERE id=?',i)['stop']==94
+def bars_(v,t0): return [(t0+dt.timedelta(hours=i),x,x+1,x-1,x) for i,x in enumerate(v)]
+def test_swing_moves_only_with_trade():
+    import trailing as tl;t0=T0-dt.timedelta(days=30);up=bars_([100,98,96,98,101,104,101,103,106,109],t0)
+    assert tl.swing(up,2,True,t0)==100 and tl.swing(up[:7],2,True,t0)==95 and tl.swing(up,2,True,t0+dt.timedelta(hours=9)) is None
+    dn=bars_([100,102,104,102,99,96,99,97,94,91],t0);assert tl.swing(dn,2,False,t0)==100 and tl.broken(100,False,101) and not tl.broken(100,False,99) and tl.broken(100,True,99)
+def test_live_trailing_same_day():
+    E.decide(prop(),True);tick();s0=tr()['stop'];F.px=112;tick();t=tr();assert t['status']=='open' and s0<t['stop'] and abs(t['stop']-(t['peak']-9))<.1
+    E.zone={t['id']:dict(level=108.0,up=True,spot=112,at=time.time())};tick();assert abs(tr()['stop']-107.5)<.06
+    F.px=110;tick();assert abs(tr()['stop']-107.5)<.06;F.px=107;tick();assert tr()['status']=='closed' and tr()['pnl']>0 and tr()['exit_reason']=='Trailing stop';E.zone={}
+def opt_(strat,ml=100,leg='x'):
+    inst=dict(kind='OPT',key='NSE_FNO:5',legs=[dict(g=1,key='NSE_FNO:5',label=leg)],tick=.05,lot=65,expiry='2026-12-31',name='P',ml=ml,mp=3*ml,und='NIFTY')
+    return S.x("INSERT INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst) VALUES('NIFTY',?,'x',100,0,50,130,7000,'','new',?,?,?)",strat,time.time(),time.time()+999,json.dumps(inst)).lastrowid
+def test_option_stop_follows_premium_and_zone():
+    E.decide(opt_('vix_low_put'),True);tick();F.opt=140;tick();t=tr();assert abs(t['stop']-(t['peak']-50))<.1
+    E.zone={t['id']:dict(level=25100.0,up=False,spot=25200,at=time.time())};tick();assert tr()['status']=='closed' and tr()['exit_reason']=='Supply zone टूटा';E.zone={}
+def test_auto_live_needs_consent():
+    c=TestClient(A.app);tok='z'*40;S.x('INSERT INTO sessions VALUES(?,?)',A.sha(tok),time.time()+99);c.cookies.set('mm',tok);h={'X-MM':'1'}
+    assert c.post('/api/set',json=dict(k='auto_live',v=True,confirm='AUTO'),headers=h).status_code==409
+    live();prop();tick();assert not F.placed;assert c.post('/api/set',json=dict(k='auto_live',v=True,confirm='AUTO'),headers=h).status_code==409
+    S.set('auto_live',True);tick();assert len(F.placed)==1;S.set('auto_live',False)
+
+def test_calendar_greeks():
+    S,v=25000,.14;T=[5/365,33/365];p=[Q.price(S,24600,t,v,'pe') for t in T];g=Q.spread([(-1,24600,'pe',p[0]),(1,24600,'pe',p[1])],S,T,p[1]-p[0],65)
+    assert g['theta']>0 and g['vega']>0 and 0<g['pop']<100 and len(g['be'])==2
+def test_every_option_has_map():
+    assert set(st_.MAP)==set(st_.OPTIONS) and all(st_.rr_ok(k) for k,v in st_.MAP.items() if v['phases'])
+
+def test_index_atr_trail_both_ways():
+    import trailing as tl;t0=dt.datetime(2026,12,1,9,15,tzinfo=mk.IST);b=[]
+    for d in range(12): b+=[(t0+dt.timedelta(days=d,hours=i),p,p+10,p-10,p) for i,p in enumerate([1000+d*20+i*5 for i in range(6)])]
+    since=t0+dt.timedelta(days=5);a=tl.day_atr(b);assert 40<a<50
+    l1=tl.index_level(b[:48],7,True,since,b[47][4]);l2=tl.index_level(b,7,True,since,b[-1][4]);assert l1<l2<b[-1][4]
+    m=[(t,2000-o,2000-l,2000-h,2000-c) for t,o,h,l,c in b];h1=tl.index_level(m[:48],7,False,since,m[47][4]);h2=tl.index_level(m,7,False,since,m[-1][4]);assert h1>h2>m[-1][4]
+def test_zones_reads_live_bars(monkeypatch):
+    t0=T0-dt.timedelta(days=20);b=[(t0+dt.timedelta(hours=i*4),x,x+5,x-5,x) for i,x in enumerate([25000-i*8 for i in range(130)])]
+    monkeypatch.setattr(mk,'hourly',lambda y:(b,23950.0));E.decide(opt_('vix_low_put'),True);tick();S.x("UPDATE trades SET opened=?",(T0-dt.timedelta(days=5)).timestamp());E.zones();z=E.zone[tr()['id']];assert z['up'] is False and z['level']>z['spot'];E.zone={}

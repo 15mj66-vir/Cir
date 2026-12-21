@@ -80,7 +80,7 @@ def logout(req: Request): user(req); S.x("DELETE FROM sessions"); return dict(ok
 # ---------- state ----------
 def view(t):
     i = json.loads(t["inst"]); r = {k: t[k] for k in ("id", "symbol", "strategy", "mode", "status", "qty", "bought", "sold", "stop", "init_stop", "last", "last_at", "exit_reason", "note", "opened", "closed", "pnl", "take", "bars")}
-    r.update(name=i["name"], kind=i["kind"], legs=i.get("legs"), greeks=i.get("greeks"), lots=t["qty"] // i["lot"], avg=E.avg(t), sname=(st.RULES.get(t["strategy"]) or st.OPTIONS[t["strategy"]])["name"])
+    r.update(zone=E.zone.get(t["id"]), name=i["name"], kind=i["kind"], legs=i.get("legs"), greeks=i.get("greeks"), lots=t["qty"] // i["lot"], avg=E.avg(t), sname=(st.RULES.get(t["strategy"]) or st.OPTIONS[t["strategy"]])["name"])
     if t["status"] != "closed": r["pnl"] = E.open_pnl(t)
     return r
 @app.get("/api/state")
@@ -95,10 +95,11 @@ def state(req: Request):
         x = [t["pnl"] for t in closed if t["mode"] == md]; w, l = sum(v for v in x if v > 0), -sum(v for v in x if v < 0)
         stats[md] = dict(n=len(x), win=round(100 * sum(v > 0 for v in x) / len(x)) if x else None, pf=round(w / l, 2) if l else None, pnl=sum(x), q=quant.stats(x[::-1], E.capital()), equity=E.equity(md), day=E.day_pnl(md))
     d = S.get("dhan_info") or {}
-    return dict(now=n.timestamp(), clock=n.strftime("%H:%M"), open=mk.is_open(n), mode=m, live_on=bool(S.get("live_on")), kill=bool(S.get("kill")), stop_mode=S.get("stop_mode", "half"), auto_paper=bool(S.get("auto_paper", True)), eq_on=[v["name"] for v in st.RULES.values() if (S.get("market") or {}).get("regime") in v["when"]], eq_off=[v["name"] for v in st.RULES.values() if (S.get("market") or {}).get("regime") not in v["when"]], capital=E.capital(),
+    return dict(now=n.timestamp(), clock=n.strftime("%H:%M"), open=mk.is_open(n), mode=m, live_on=bool(S.get("live_on")), kill=bool(S.get("kill")), auto_live=bool(S.get("auto_live")), auto_paper=bool(S.get("auto_paper", True)), eq_on=[v["name"] for v in st.RULES.values() if (S.get("market") or {}).get("regime") in v["when"]], eq_off=[v["name"] for v in st.RULES.values() if (S.get("market") or {}).get("regime") not in v["when"]], capital=E.capital(),
         limit_hit=E.limit_hit(m), beat=E.beat, scanning=E.scanning, errors=E.err, radar=E.radar, market=S.get("market"), opt_on=[st.OPTIONS[k]["name"] for k in st.wanted(S.get("market"))] if (S.get("market") or {}).get("vix_rank") is not None else [], proposals=P, trades=[view(t) for t in E.open_trades()], closed=[view(t) for t in closed[:40]], stats=stats,
         dhan=dict(set=bool(E.dhan), ok=E.dhan_ok(), client=("••" + E.dhan.cid[-4:]) if E.dhan else None, **{k: d.get(k) for k in ("exp", "funds", "data", "ips", "error", "data_error", "ips_error", "ddpi", "segments")}), ip=E.server_ip, checks=E.live_checks(),
-        rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(k), group="EQ", trial=v["trial"], base=v["base"], when=v["when_text"]) for k, v in st.RULES.items()] + [dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(k), group="OPT", trial=v["trial"]) for k, v in st.OPTIONS.items()], rejected=st.REJECTED, safe=bool(S.get("safe")), checks_run=S.get("checks"), factors=[dict(name=learn.name(k), f=v["f"], why=v["why"]) for k, v in S.get("factors", {}).items() if v.get("why")],
+        phases=[dict(key=k, name=v, opts=[dict(name=st.OPTIONS[o]["name"], dirn=st.MAP[o]["dirn"], greeks=st.MAP[o]["greeks"]) for o in st.MAP if k in st.MAP[o]["phases"]]) for k, v in st.PHASE.items()],
+        rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(k), group="EQ", trial=v["trial"], base=v["base"], when=v["when_text"]) for k, v in st.RULES.items()] + [dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(k), group="OPT", dirn=st.MAP[k]["dirn"], greeks=st.MAP[k]["greeks"], trial=v["trial"]) for k, v in st.OPTIONS.items()], rejected=st.REJECTED, safe=bool(S.get("safe")), checks_run=S.get("checks"), factors=[dict(name=learn.name(k), f=v["f"], why=v["why"]) for k, v in S.get("factors", {}).items() if v.get("why")],
         blocked=[dict(name=learn.name(k.split("|")[0]), when=learn.REG.get(k.split("|")[1]), until=v["until"]) for k, v in S.get("blocked", {}).items() if v["until"] > n.date().isoformat()], conditions=S.get("conditions", {}), lessons=sorted(S.get("lessons", {}).values(), key=lambda v: -v["at"])[:40],
         log=S.q("SELECT at,level,text FROM audit ORDER BY id DESC LIMIT 40"), vapid=S.get("vapid_pub"))
 
@@ -124,14 +125,13 @@ async def man(i: int, req: Request):
 async def set_(req: Request):
     user(req); d = await req.json(); k, v = d.get("k"), d.get("v")
     if k == "kill": S.set("kill", bool(v)); E.alert("Kill switch चालू: नई खरीद बंद। खुले सौदों के stop चलते रहेंगे।" if v else "Kill switch बंद", "warn")
-    elif k == "stop_mode":
-        if v not in ("half", "atr"): raise HTTPException(400)
-        with E.lock:   # results under one stop rule say nothing about the other, so learning starts afresh
-            S.set("stop_mode", v); S.set("learn_since", time.time()); S.set("factors", {}); S.set("blocked", {})
-            for p in S.q("SELECT * FROM proposals WHERE status IN('new','approved')"):
-                i = json.loads(p["inst"])
-                if i["kind"] == "EQ": x = E.stop_for(p["ref"], p["strategy"], p["atr"], i["tick"]); S.update("proposals", p["id"], stop=x, risk=E.loss(i, p["ref"], x, p["qty"]))
-        S.log("Stop का तरीका: " + ("सौदे की रकम का 0.5%" if v == "half" else "ATR (जाँचा हुआ)"), "warn")
+    elif k == "auto_live":
+        if v:
+            done = S.one("SELECT COUNT(*) c FROM trades WHERE mode='paper' AND status='closed'")["c"]
+            if S.get("mode") != "live": raise HTTPException(409, "पहले Live चालू करें")
+            if done < 10: raise HTTPException(409, f"पहले Paper में 10 सौदे पूरे होने दें। अभी {done} हुए हैं।")
+            if d.get("confirm") != "AUTO": raise HTTPException(409, "पुष्टि के लिए AUTO लिखें")
+        S.set("auto_live", bool(v)); E.alert("Live में पूरा अपने-आप: " + ("चालू। ऐप बिना पूछे असली order भेजेगा।" if v else "बंद। अब हर खरीद से पहले पूछेगा।"), "warn")
     elif k == "auto_paper": S.set("auto_paper", bool(v))
     elif k == "capital":
         try: v = float(v)
@@ -148,7 +148,7 @@ async def set_(req: Request):
             for n, ok in E.live_checks():
                 if not ok: raise HTTPException(409, "अभी चालू नहीं हो सकता: " + n + " — यह बाकी है")
         S.x("UPDATE proposals SET status='new',mode=NULL WHERE status='approved'")   # an old YES never carries into another mode
-        S.set("live_on", v == "live"); S.set("mode", v); S.log("Mode: " + v, "warn")
+        S.set("live_on", v == "live"); S.set("auto_live", False); S.set("mode", v); S.log("Mode: " + v, "warn")
     else: raise HTTPException(400)
     return dict(ok=1)
 @app.post("/api/dhan")

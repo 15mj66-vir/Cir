@@ -98,6 +98,7 @@ BULL, UP, DOWN, ANY = ("strong_bull",), ("strong_bull", "bull"), ("bear", "stron
 WHEN = {BULL: "तेज़ बढ़त", UP: "बढ़त", DOWN: "गिरावट", ANY: "तेज़ गिरावट छोड़कर हर समय"}
 # One exit for every stock rule: 3 ATR stop, 4.5 ATR trailing, up to 120 sessions. Winners get room, so the average win is at least twice the average loss.
 T = M = S = dict(stop=3.0, trail=4.5, hold=120)
+VERSION = 4   # raise when rules change: forces a fresh scan
 MIN_RR = 2.0   # owner's rule: below 1:2 no trade is taken, in any mode
 # rule, base, market condition, exit profile: same numbers as in the tests
 RULES = {
@@ -159,25 +160,65 @@ OPTIONS = {
  "breakdown_put": dict(name="Breakdown: PUT spread (200 अंक)", why="NIFTY ने 10 दिन का निचला स्तर तोड़ा। PUT spread से गिरावट का फ़ायदा, नुकसान तय।",
    und=("NIFTY", "SENSEX"), days=(8, 15), trial=True, test=dict(n=40, win=45, first=dict(n=19, pf=1.65), second=dict(n=21, pf=1.45), sensex=dict(n=28, pf_first=1.66, pf_second=1.66), years="2024-2026")),
 }
+
+def _t(n, w, rr, a, b, sx): return dict(n=n, win=w, rr=rr, first=dict(n=a[0], pf=a[1]), second=dict(n=b[0], pf=b[1]), sensex_all=sx, years="2024-2026")
+# Added 22 Dec 2026: chosen on NIFTY 2024-01..2025-06, then profitable on untouched NIFTY 2025-07..2026-12 and on SENSEX. Few trades, so paper first.
+OPTIONS.update({
+ "thrust_call": dict(name="तेज़ उछाल: ATM CALL", why="NIFTY एक दिन में सामान्य चाल से 1.2 गुना से ज़्यादा चढ़ा। ऐसी तेज़ी अक्सर कुछ दिन और चलती है। नुकसान आधे premium तक, मुनाफ़ा खुला।", days=(8, 15), test=_t(23, 48, 3.04, (15, 2.82), (8, 2.73), 2.12)),
+ "slide_straddle": dict(name="धीमी गिरावट: Straddle", why="बाज़ार धीरे-धीरे गिर रहा है। ऐसी हालत के बाद बड़ी चाल अक्सर आती है, ऊपर या नीचे। CALL और PUT दोनों खरीदे जाते हैं।", days=(8, 15), stop=.3, take=2.0, test=_t(23, 52, 3.06, (10, 4.32), (13, 2.85), 1.96)),
+ "fear_call": dict(name="डर के बाद वापसी: ATM CALL", why="बाज़ार बिना दिशा उछल-कूद कर रहा है और VIX ऊँचा है। डर घटते ही वापसी तेज़ होती है।", days=(8, 15), test=_t(20, 50, 2.74, (11, 2.87), (9, 2.6), 1.78)),
+ "call_backspread": dict(name="Call Backspread", why="1 ATM CALL बेचकर 2 ऊपर के CALL खरीदे जाते हैं। बड़ी तेज़ी में मुनाफ़ा बढ़ता जाता है, नुकसान सीमित।", days=(8, 15), test=_t(18, 33, 4.15, (9, 1.51), (9, 2.54), 3.19)),
+ "iron_fly": dict(name="Iron Butterfly (Theta)", why="बाज़ार धीरे चढ़ रहा है। ATM CALL और PUT बेचकर दोनों तरफ़ बचाव खरीदा जाता है। भाव आसपास रहे तो समय बीतने से कमाई।", days=(20, 40), test=_t(26, 46, 2.31, (16, 1.8), (10, 2.31), 1.27)),
+ "put_calendar": dict(name="Put Calendar (Theta और Vega)", why="इस हफ़्ते का PUT बेचकर बाद की expiry का वही PUT खरीदा जाता है। पास वाले की time value जल्दी घटती है।", days=(2, 7), test=_t(27, 41, 2.02, (11, 1.33), (16, 1.42), 2.36)),
+ "wide_strangle": dict(name="बड़ी चाल: दूर का Strangle", why="बाज़ार तेज़ भाग रहा है। दूर के सस्ते CALL और PUT दोनों खरीदे जाते हैं। 5 में से 4 सौदे नुकसान में जाते हैं, एक बड़ी चाल सब निकाल देती है।", days=(2, 7), take=1.5, test=_t(45, 20, 6.68, (30, 1.81), (15, 1.41), 1.55)),
+ "squeeze_put": dict(name="सिकुड़न: PUT spread (200 अंक)", why="बाज़ार ठहरा हुआ है और range बहुत छोटी है। नीचे टूटने पर कमाई, नुकसान तय।", days=(8, 15), test=_t(34, 41, 2.39, (12, 1.35), (22, 1.84), 1.74)),
+ "month_put_spread": dict(name="धीमी गिरावट: महीने का PUT spread", why="बाज़ार धीरे-धीरे गिर रहा है। महीने भर की expiry में 500 अंक तक की गिरावट से कमाई।", days=(20, 40), test=_t(19, 42, 2.9, (9, 2.36), (10, 1.96), 1.6)),
+})
+for v in OPTIONS.values(): v.setdefault("und", ("NIFTY", "SENSEX")); v.setdefault("trial", True); v.setdefault("stop", .5); v.setdefault("take", None)
+# Live trailing for options. gap: how far the stop follows the best premium, in units of the most that can be lost; start: profit needed first.
+# index=(k, up): also leave when NIFTY/SENSEX breaks its last hourly demand (CALL) or supply (PUT) zone; k = bars needed to confirm it.
+for k, v in dict(thrust_call=(7, True), fear_call=(7, True), call_backspread=(7, True), vix_low_put=(7, False), vix_low_spread=(7, False), squeeze_put=(14, False), month_put_spread=(21, False)).items(): OPTIONS[k]["index"] = v
+for k, v in OPTIONS.items(): v["trail"] = {"wide_strangle": (.5, .5), "strangle": (.5, .5), "slide_straddle": (1., .5)}.get(k, (0., v["stop"])); v.setdefault("index", None)
+FAR = "far"   # leg from the later expiry (calendar)
+PHASE = dict(up_fast="तेज़ चढ़ता", up_slow="धीरे चढ़ता", still="ठहरा हुआ (accumulation)", choppy="बिना दिशा, उछल-कूद", down_slow="धीरे गिरता", down_fast="तेज़ गिरता")
+# What each strategy earns from: phases it is meant for, directional or not, and the main Greeks.
+_g = lambda ph, d, g: dict(phases=ph, dirn=d, greeks=g)
+MAP = dict(gamma_blast=_g(("still",), "दोनों तरफ़", "Gamma, Delta"), vix_low_put=_g(("up_slow", "still"), "गिरावट", "Delta, Gamma, Vega"), vix_low_spread=_g(("up_slow", "still"), "गिरावट", "Delta"), put_butterfly=_g(("still", "down_fast"), "हल्की गिरावट", "Theta, Delta"),
+    strangle=_g(("choppy", "still"), "बिना दिशा", "Gamma, Vega"), thrust_call=_g(("up_fast",), "तेज़ी", "Delta, Gamma"), slide_straddle=_g(("down_slow",), "बिना दिशा", "Gamma, Vega"), fear_call=_g(("choppy",), "तेज़ी", "Delta, Gamma"),
+    call_backspread=_g(("choppy",), "तेज़ी", "Gamma, Vega"), iron_fly=_g(("up_slow",), "बिना दिशा", "Theta"), put_calendar=_g(("down_slow",), "बिना दिशा", "Theta, Vega"), wide_strangle=_g(("up_fast",), "बिना दिशा", "Gamma"),
+    squeeze_put=_g(("still",), "गिरावट", "Delta, Gamma"), month_put_spread=_g(("down_slow",), "गिरावट", "Delta"), vix_high_condor=_g((), "बिना दिशा", "Theta"), call_butterfly=_g((), "हल्की तेज़ी", "Theta"), straddle=_g((), "बिना दिशा", "Gamma, Vega"), breakdown_put=_g((), "गिरावट", "Delta"))
 INDEX = {"NIFTY": dict(und=13, seg="NSE_FNO", step=50, y="^NSEI", lot=65), "SENSEX": dict(und=51, seg="BSE_FNO", step=100, y="^BSESN", lot=20)}
 OPT_RR = {"vix_low_put": 3.28, "vix_low_spread": 3.37, "vix_high_condor": 0.52, "put_butterfly": 2.98, "call_butterfly": 1.3, "straddle": 1.91, "strangle": 3.53, "breakdown_put": 1.81}   # NIFTY 2024-2026, average win / average loss after costs
-for k, v in OPTIONS.items(): v["test"]["rr"] = OPT_RR.get(k)
-def rr_ok(name): return name == "gamma_blast" or (OPT_RR[name] if name in OPTIONS else RULES[name]["test"]["atr"]["rr"]) >= MIN_RR   # gamma: untested, so its target itself is set at 1:2
+for k, v in OPTIONS.items(): v["test"].setdefault("rr", OPT_RR.get(k)); OPT_RR[k] = v["test"]["rr"]
+def rr_ok(name): return name == "gamma_blast" or ((OPT_RR[name] or 0) if name in OPTIONS else RULES[name]["test"]["atr"]["rr"]) >= MIN_RR   # gamma: untested, so its target itself is set at 1:2
 def vix_rank(s): w = s.close[-250:]; return sum(x <= w[-1] for x in w) / len(w)
 
 def condition(s):
     """Trend side and quietness of the index, as used in the option tests."""
-    c, a, b = s.close[-1], s.ind["ema20"][-1], s.ind["ema50"][-1]; w = [x for x in s.ind["bb_width"][-250:] if x == x]
-    return dict(side="up" if a > b and c > a else "down" if a < b and c < a else "mid", squeeze=sum(x <= w[-1] for x in w) / len(w) < .2, breakdown=c < min(s.close[-11:-1]) and c < min(s.low[-11:-1]))
+    c, a, b = s.close[-1], s.ind["ema20"][-1], s.ind["ema50"][-1]; w = [x for x in s.ind["bb_width"][-250:] if x == x]; pr = sum(x <= w[-1] for x in w) / len(w); atr = s.ind["atr"][-1]
+    side = "up" if a > b and c > a else "down" if a < b and c < a else "mid"; z = (c - s.close[-6]) / atr   # speed: 5-day move in ATRs
+    ph = ("up_fast" if z > 1.5 else "up_slow") if side == "up" else ("down_fast" if z < -1.5 else "down_slow") if side == "down" else "still" if pr < .5 else "choppy"
+    return dict(side=side, squeeze=pr < .2, breakdown=c < min(s.close[-11:-1]) and c < min(s.low[-11:-1]), phase=ph, speed=round(z, 1), thrust=c - s.close[-2] > 1.2 * atr)
 def wanted(m):
     """Which option strategies fit today's market."""
-    low, high, side = m["vix_rank"] < .4, m["vix_rank"] > .6, m["side"]
+    low, high, side = m["vix_rank"] < .4, m["vix_rank"] > .6, m["side"]; ph = m.get("phase")
     on = dict(breakdown_put=bool(m.get("breakdown")), vix_low_put=low, vix_low_spread=low, vix_high_condor=high and 40 < m["rsi"] < 60, put_butterfly=m["squeeze"] or (side == "down" and high),
-              call_butterfly=side == "mid" and high, straddle=low, strangle=low and side == "mid")
+              call_butterfly=side == "mid" and high, straddle=low, strangle=low and side == "mid",
+              thrust_call=bool(m.get("thrust")), slide_straddle=ph == "down_slow", fear_call=ph == "choppy" and high, call_backspread=ph == "choppy" and high, iron_fly=ph == "up_slow",
+              put_calendar=ph == "down_slow" and high, wide_strangle=ph == "up_fast", squeeze_put=m["squeeze"], month_put_spread=ph == "down_slow")
     return [k for k in OPTIONS if on.get(k) and rr_ok(k)]
 def build(name, u, spot, em):
     """Legs [(sign, strike, type)] and wing width in points."""
     I = INDEX[u]; r = lambda x: round(x / I["step"]) * I["step"]; a = r(spot); W = 500 if u == "NIFTY" else 1500
+    k = 1 if u == "NIFTY" else 3
+    if name in ("thrust_call", "fear_call"): return [(1, a, "ce")], 0
+    if name == "slide_straddle": return [(1, a, "ce"), (1, a, "pe")], 0
+    if name == "wide_strangle": return [(1, a + 500 * k, "ce"), (1, a - 500 * k, "pe")], 0
+    if name == "call_backspread": w = 200 * k; return [(-1, a, "ce"), (1, a + w, "ce"), (1, a + w, "ce")], w
+    if name == "iron_fly": w = 500 * k; return [(1, a - w, "pe"), (-1, a, "pe"), (-1, a, "ce"), (1, a + w, "ce")], w
+    if name == "put_calendar": x = a - 400 * k; return [(-1, x, "pe"), (1, x, "pe", FAR)], 0
+    if name == "squeeze_put": w = 200 * k; return [(1, a, "pe"), (-1, a - w, "pe")], w
+    if name == "month_put_spread": w = 500 * k; return [(1, a, "pe"), (-1, a - w, "pe")], w
     if name == "gamma_blast": return [(1, a, "ce" if em > 0 else "pe")], 0
     if name == "vix_low_put": return [(1, a, "pe")], 0
     if name == "vix_low_spread": return [(1, a, "pe"), (-1, a - W, "pe")], W
