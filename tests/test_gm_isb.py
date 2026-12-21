@@ -11,7 +11,10 @@ def make_bars(n=100, drift=0.002, start=None):
     base = synthetic.bars(n, 11, drift, 0.002)
     if start is None:
         return base
-    return [bar.model_copy(update={"time": start + timedelta(days=i)}) for i, bar in enumerate(base)]
+    return [
+        bar.model_copy(update={"time": start + timedelta(days=i)})
+        for i, bar in enumerate(base)
+    ]
 
 
 def test_config_rejects_risk_above_half_percent():
