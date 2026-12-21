@@ -49,6 +49,7 @@ pip install -e ".[dev]"
 pytest
 akhand-arth demo        # one synthetic paper trade; asks for your Yes/No
 akhand-arth benchmark   # measures the agent cohort on synthetic scenarios
+akhand-arth hub --bars bars.csv --costs config/costs.example.json --instrument NIFTY --licensed
 akhand-arth backtest --bars bars.csv --costs config/costs.example.json --strategy liquidity-sweep --walk-forward 1000 250
 ```
 Build your own strategy as JSON: copy `config/strategy.example.json` and use `--spec` in place of `--strategy`.
@@ -58,6 +59,7 @@ The HTTP API for the Floot app: `pip install -e ".[api]"`, copy `config/api-sett
 There is no live-broker code in this repository.
 
 ## Development status
+- [Central Super Brain](docs/SUPER_BRAIN.md): all 21 departments in one run, and its real-data result
 - [Work order status](docs/WORK_ORDER_STATUS.md): every item, what is done and what is needed
 - [Audit report, 19 Dec 2026](docs/AUDIT_2026-12-19.md): what is built, what is not, known weaknesses
 - [Master Scope & Sequence](docs/MASTER_SCOPE_AND_SEQUENCE.md)

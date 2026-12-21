@@ -1,0 +1,298 @@
+{
+ "costs": "EXAMPLE ONLY - replace every rate with your broker's current charges",
+ "note": "index bars carry no volume, so rules that need volume cannot signal here",
+ "1d": {
+  "bars": 1258,
+  "from": "2021-05-24 15:30:00+05:30",
+  "to": "2026-07-02 15:30:00+05:30",
+  "runs": 172,
+  "decisions": {
+   "NO_TRADE": 172
+  },
+  "with_signal": 15,
+  "runs_with_a_proven_strategy": 0,
+  "runs_with_a_proven_cycle": 9,
+  "runs_where_the_model_was_useful": 8,
+  "blocked_by": {
+   "Strategy Generation": 157,
+   "Backtesting & Simulation": 172
+  },
+  "errors": [],
+  "proposals": [],
+  "last_run": [
+   {
+    "name": "Central Super Brain",
+    "status": "ok",
+    "stance": "neutral",
+    "summary": "3 departments voted; consensus neutral"
+   },
+   {
+    "name": "Market Intelligence",
+    "status": "ok",
+    "stance": "neutral",
+    "summary": "regime range"
+   },
+   {
+    "name": "Technical Analysis",
+    "status": "ok",
+    "stance": "neutral",
+    "summary": "no_20_bar_breakout"
+   },
+   {
+    "name": "Fundamental Analysis",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   },
+   {
+    "name": "Quantitative Research",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "volatility 13.6% a year, worst fall 17.0%"
+   },
+   {
+    "name": "Options Intelligence",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   },
+   {
+    "name": "Futures & Commodities",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   },
+   {
+    "name": "Order Flow & Microstructure",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   },
+   {
+    "name": "Strategy Generation",
+    "status": "blocked",
+    "stance": "abstain",
+    "summary": "no strategy has a signal on the last bar"
+   },
+   {
+    "name": "Backtesting & Simulation",
+    "status": "blocked",
+    "stance": "abstain",
+    "summary": "proven on this history: none"
+   },
+   {
+    "name": "Risk Management",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "no proven trade to size"
+   },
+   {
+    "name": "Capital Allocation",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "no approved trade to fund"
+   },
+   {
+    "name": "Execution Intelligence",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "nothing to execute"
+   },
+   {
+    "name": "AI ML & Deep Learning",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "did not beat the base rate on unseen bars, so it gives no view"
+   },
+   {
+    "name": "Probability Intelligence",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "fewer than 10 past trades in every strategy"
+   },
+   {
+    "name": "Market Cycle Intelligence",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "no proven cycle"
+   },
+   {
+    "name": "News & Event Intelligence",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   },
+   {
+    "name": "Data Engineering",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "1255 clean bars"
+   },
+   {
+    "name": "Audit & Self-Correction",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "run recorded; log intact"
+   },
+   {
+    "name": "Security & Governance",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "paper mode; no broker access in this engine"
+   },
+   {
+    "name": "Money Making Intelligence",
+    "status": "ok",
+    "stance": "neutral",
+    "summary": "daily regime sideways, volatility normal"
+   }
+  ]
+ },
+ "15m": {
+  "bars": 31373,
+  "from": "2021-05-24 09:30:00+05:30",
+  "to": "2026-07-02 15:30:00+05:30",
+  "runs": 248,
+  "decisions": {
+   "NO_TRADE": 248
+  },
+  "with_signal": 27,
+  "runs_with_a_proven_strategy": 0,
+  "runs_with_a_proven_cycle": 10,
+  "runs_where_the_model_was_useful": 5,
+  "blocked_by": {
+   "Backtesting & Simulation": 248,
+   "Strategy Generation": 221
+  },
+  "errors": [],
+  "proposals": [],
+  "last_run": [
+   {
+    "name": "Central Super Brain",
+    "status": "ok",
+    "stance": "neutral",
+    "summary": "2 departments voted; consensus neutral"
+   },
+   {
+    "name": "Market Intelligence",
+    "status": "ok",
+    "stance": "neutral",
+    "summary": "regime range"
+   },
+   {
+    "name": "Technical Analysis",
+    "status": "ok",
+    "stance": "neutral",
+    "summary": "no_20_bar_breakout"
+   },
+   {
+    "name": "Fundamental Analysis",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   },
+   {
+    "name": "Quantitative Research",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "volatility 19.2% a year, worst fall 6.9%"
+   },
+   {
+    "name": "Options Intelligence",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   },
+   {
+    "name": "Futures & Commodities",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   },
+   {
+    "name": "Order Flow & Microstructure",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   },
+   {
+    "name": "Strategy Generation",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "liquidity-sweep: buy"
+   },
+   {
+    "name": "Backtesting & Simulation",
+    "status": "blocked",
+    "stance": "abstain",
+    "summary": "proven on this history: none"
+   },
+   {
+    "name": "Risk Management",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "no proven trade to size"
+   },
+   {
+    "name": "Capital Allocation",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "no approved trade to fund"
+   },
+   {
+    "name": "Execution Intelligence",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "nothing to execute"
+   },
+   {
+    "name": "AI ML & Deep Learning",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "did not beat the base rate on unseen bars, so it gives no view"
+   },
+   {
+    "name": "Probability Intelligence",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "average clearly above zero: none"
+   },
+   {
+    "name": "Market Cycle Intelligence",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "no proven cycle"
+   },
+   {
+    "name": "News & Event Intelligence",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   },
+   {
+    "name": "Data Engineering",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "1500 clean bars"
+   },
+   {
+    "name": "Audit & Self-Correction",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "run recorded; log intact"
+   },
+   {
+    "name": "Security & Governance",
+    "status": "ok",
+    "stance": "abstain",
+    "summary": "paper mode; no broker access in this engine"
+   },
+   {
+    "name": "Money Making Intelligence",
+    "status": "no_data",
+    "stance": "abstain",
+    "summary": "its input was not supplied"
+   }
+  ]
+ }
+}

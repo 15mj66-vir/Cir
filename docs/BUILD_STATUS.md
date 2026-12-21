@@ -2,6 +2,15 @@
 
 Last updated: 2026-12-21
 
+## Integration branch, 2026-12-22
+
+`claude/charming-einstein-j00ha3` contains `main` plus the work of these open pull requests, merged and
+tested together: the #20-#29 stream stack, #22, #40/#42, #44-#91 department queue and research
+stack, #73/#74, #76, #93/#94. From #37 only the four analysis engines were taken; its queue,
+identity and API code duplicates the stack above. New here: probability, cycles, news, allocation,
+learning model and the [Central Super Brain](SUPER_BRAIN.md). Nothing was merged to `main`.
+The sections below describe earlier states.
+
 ## Operating rule
 
 ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs its app runtime, UI, database, deployment or connected resources. Use Replit/Claude/Grok/Manus only for specific work that cannot be completed here or for independent review. Do not claim external review or execution without evidence.

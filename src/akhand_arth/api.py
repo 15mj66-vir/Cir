@@ -58,6 +58,7 @@ from .research_pipeline import ResearchDepartmentPipeline
 from .risk import evaluate_risk
 from .sqlite_task_queue import SQLiteTaskQueue
 from .store import SqliteStore
+from .super_brain import DEPARTMENTS, HubRequest, HubResult, run_hub
 
 Positive = Annotated[float, Field(gt=0)]
 Finite = Annotated[float, Field(allow_inf_nan=False)]
@@ -270,6 +271,27 @@ def create_app(
             return analyse_payoff(body.legs, body.costs)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    hub_audit, hub_lock = AuditLog(folder / "hub_audit.jsonl"), Lock()
+
+    @app.get("/v1/hub/departments", dependencies=secure)
+    def hub_departments() -> dict[str, Any]:
+        return {
+            "departments": [{"department_id": i, "name": n} for i, n in DEPARTMENTS],
+            "paper_only": True,
+        }
+
+    @app.post("/v1/hub/run", dependencies=secure)
+    def hub_run(body: HubRequest) -> HubResult:
+        # The server's capital, costs and kill switch win over whatever the caller sent.
+        safe = body.model_copy(
+            update={
+                "capital": settings.capital, "costs": settings.costs,
+                "kill_switch": body.kill_switch or broker.killed,
+            }
+        )
+        with hub_lock:
+            return run_hub(safe, now=clock(), audit=hub_audit)
 
     @app.get("/v1/agents/registry", dependencies=secure)
     def agent_registry_summary() -> dict[str, Any]:

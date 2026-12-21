@@ -1,4 +1,4 @@
-"""Command line: akhand-arth demo | benchmark | backtest."""
+"""Command line: akhand-arth demo | benchmark | backtest | hub."""
 from __future__ import annotations
 
 import argparse
@@ -30,6 +30,7 @@ from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, PaperBroker, PortfolioLimits
 from .risk import evaluate_risk
 from .strategies import library
+from .super_brain import HubRequest, run_hub
 
 GRID = [{"atr_mult": x} for x in (1.5, 2.0, 3.0)]
 
@@ -111,7 +112,33 @@ def main(argv: list[str] | None = None) -> int:
     bt.add_argument("--capital", type=float, default=2_000_000)
     bt.add_argument("--lot-size", type=float, default=1)
     bt.add_argument("--walk-forward", nargs=2, type=int, metavar=("TRAIN", "TEST"))
+    hub = commands.add_parser("hub", help="run all 21 departments once on your own bars")
+    hub.add_argument("--bars", required=True, help="CSV: time,open,high,low,close,volume")
+    hub.add_argument("--costs", required=True, help="JSON cost schedule, see config/")
+    hub.add_argument("--instrument", required=True)
+    hub.add_argument("--venue", default="NSE", choices=["NSE", "BSE", "MCX"])
+    hub.add_argument("--timeframe", default="1d")
+    hub.add_argument("--bars-per-year", type=int, default=252)
+    hub.add_argument("--lot-size", type=float, default=1)
+    hub.add_argument("--max-age-minutes", type=float, default=15)
+    hub.add_argument("--licensed", action="store_true", help="you may use this price data")
+    hub.add_argument("--extra", help="JSON with option, future, news, fundamentals, ...")
     args = parser.parse_args(argv)
+    if args.command == "hub":
+        extra = json.loads(Path(args.extra).read_text(encoding="utf-8")) if args.extra else {}
+        request = HubRequest.model_validate(
+            extra
+            | {
+                "run_id": f"cli-{utc_now():%Y%m%dT%H%M%S}", "instrument": args.instrument,
+                "venue": args.venue, "timeframe": args.timeframe, "source_ref": args.bars,
+                "bars_per_year": args.bars_per_year, "lot_size": args.lot_size,
+                "licensed": args.licensed, "max_bar_age_minutes": args.max_age_minutes,
+                "bars": load_bars_csv(args.bars)[-5000:],
+                "costs": json.loads(Path(args.costs).read_text(encoding="utf-8")),
+            }
+        )
+        print(run_hub(request).model_dump_json(indent=2))
+        return 0
     if args.command == "demo":
         return demo()
     if args.command == "benchmark":
