@@ -78,3 +78,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Independent Risk Guardian veto, kill switch, margin/liquidity checks and audit trail remain mandatory.
 - No live order placement, broker credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
 - 500 is a staged logical-specialist target, not a claim that 500 agents are active or that 500 foundation models exist.
+
+
+## GM-ISB-001 required-context isolation follow-up
+
+- Source review found that signal alignment iterated every caller-supplied confirmation series, although construction only requires names in required_confirmations. An unrelated optional timeframe could therefore veto a setup or fail when its data was unavailable.
+- Follow-up branch chatgpt/gm-isb-required-context-isolation-r19 limits the confirmation gate to explicitly required timeframe names and adds a regression using an unreadable optional series.
+- This is a source/test change only. Exact-head Ruff, Python 3.11/3.13 pytest and CrewAI CI are pending; no performance or paper-trading validation is claimed.
