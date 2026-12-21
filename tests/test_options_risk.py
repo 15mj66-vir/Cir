@@ -35,3 +35,20 @@ def test_stress_pnl_deducts_costs():
 def test_negative_cost_rejected():
     with pytest.raises(ValueError):
         stress_pnl(100, 0, 0, -1)
+
+
+@pytest.mark.parametrize("capital", [float("nan"), float("inf")])
+def test_non_finite_capital_rejected(capital):
+    with pytest.raises(ValueError):
+        RiskBudget(capital)
+
+
+@pytest.mark.parametrize("max_loss", [float("nan"), float("inf")])
+def test_non_finite_max_loss_rejected(max_loss):
+    with pytest.raises(ValueError):
+        size_defined_risk_position(RiskBudget(100_000), max_loss)
+
+
+def test_non_finite_stress_inputs_rejected():
+    with pytest.raises(ValueError, match="finite"):
+        stress_pnl(float("nan"), 0, 0, 0)

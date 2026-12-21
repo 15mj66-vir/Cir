@@ -84,7 +84,7 @@ def test_breaker_versions_are_monotonic_across_store_instances(tmp_path):
             range(32),
         ))
     assert sorted(versions) == list(range(1, 33))
-    assert second.load()[1] == 32
+    assert second.load_versioned()[1] == 32
 
 
 def test_checkpoint_versions_are_monotonic_across_store_instances(tmp_path):
@@ -94,26 +94,39 @@ def test_checkpoint_versions_are_monotonic_across_store_instances(tmp_path):
     with ThreadPoolExecutor(max_workers=8) as pool:
         versions = list(pool.map(
             lambda index: (first if index % 2 else second).record(
-                checked_at=NOW + timedelta(microseconds=index), outcome="OK"
-            ),
+                checked_at=NOW, outcome="OK"
+            ).state_version,
             range(32),
         ))
     assert sorted(versions) == list(range(1, 33))
-    assert second.latest()[2] == 32
+    assert second.load().state_version == 32
 
 
 def test_provider_fails_closed_when_any_store_is_missing(tmp_path):
     database = tmp_path / "shared-safety.db"
     breaker_store = SQLiteCircuitBreakerStore(database)
     checkpoint_store = SQLiteProtectiveCheckpoint(database)
-    breaker_store.save(BreakerSnapshot(BreakerState.CLOSED, "healthy", NOW))
     provider = SQLiteExecutionStateProvider(
         breaker_store=breaker_store,
         checkpoint_store=checkpoint_store,
         clock=lambda: NOW,
     )
-    with pytest.raises(ValueError, match="incomplete"):
+    with pytest.raises(RuntimeError, match="incomplete"):
         provider()
+    breaker_store.save(BreakerSnapshot(BreakerState.CLOSED, "healthy", NOW))
+    assert not provider().recovery_ready  # no healthy cycle recorded yet
+
+
+def test_breaker_store_rejects_unusable_state(tmp_path):
+    store = SQLiteCircuitBreakerStore(tmp_path / "b.db")
+    for bad in (
+        BreakerSnapshot("CLOSED?", "x", NOW),
+        BreakerSnapshot(BreakerState.OPEN, " ", NOW),
+        BreakerSnapshot(BreakerState.OPEN, "x", NOW.replace(tzinfo=None)),
+    ):
+        with pytest.raises(ValueError):
+            store.save(bad)
+    assert store.load() is None
 
 
 def test_provider_rejects_stores_on_different_databases(tmp_path):
@@ -130,7 +143,10 @@ def test_future_checkpoint_does_not_enable_recovery(tmp_path):
     breaker_store = SQLiteCircuitBreakerStore(database)
     checkpoint_store = SQLiteProtectiveCheckpoint(database)
     breaker_store.save(BreakerSnapshot(BreakerState.CLOSED, "healthy", NOW))
-    checkpoint_store.record(checked_at=NOW + timedelta(minutes=1), outcome="OK")
+    late = NOW + timedelta(minutes=1)
+    checkpoint_store.record(checked_at=late, outcome="OK")
+    checkpoint_store.record(checked_at=late, outcome="OK")
+    assert not checkpoint_store.load().recovery_required
     provider = SQLiteExecutionStateProvider(
         breaker_store=breaker_store,
         checkpoint_store=checkpoint_store,

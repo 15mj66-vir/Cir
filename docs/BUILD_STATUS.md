@@ -6,7 +6,10 @@ Last updated: 2026-12-21
 
 `claude/charming-einstein-j00ha3` contains `main` plus the work of these open pull requests, merged and
 tested together: the #20-#29 stream stack, #22, #40/#42, #44-#91 department queue and research
-stack, #73/#74, #76, #93/#94. From #37 only the four analysis engines were taken; its queue,
+stack, #73 (tool registry, paper orders, broker-event and recovery safety), #74, #76, #93/#94.
+#73 arrived with 7 failing tests and one version race in the recovery checkpoint; all are fixed here,
+and `main`'s stricter safety-state guards were kept. #73 only models broker orders: nothing in it can
+send one. From #37 only the four analysis engines were taken; its queue,
 identity and API code duplicates the stack above. New here: probability, cycles, news, allocation,
 learning model and the [Central Super Brain](SUPER_BRAIN.md). Nothing was merged to `main`.
 The sections below describe earlier states.
