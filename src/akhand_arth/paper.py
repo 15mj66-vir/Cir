@@ -1,6 +1,7 @@
 """Paper execution behind every mandatory gate. There is no live broker code here."""
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -312,7 +313,12 @@ class PaperBroker:
             name = pos.proposal.instrument
             ours[name] = ours.get(name, 0.0) + sign * pos.units
         names = sorted(ours.keys() | external_units.keys())
-        wrong = [n for n in names if ours.get(n, 0.0) != external_units.get(n, 0.0)]
+        wrong = [
+            n for n in names
+            if not math.isclose(
+                ours.get(n, 0.0), external_units.get(n, 0.0), rel_tol=1e-9, abs_tol=1e-8
+            )
+        ]
         self.audit.record("reconciled", "positions", mismatches=wrong)
         if wrong:
             self.kill("system", f"position mismatch: {', '.join(wrong)}")
