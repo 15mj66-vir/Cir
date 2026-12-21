@@ -358,7 +358,8 @@ def build_library(market: Series) -> list[StrategyDef]:
 
 
 # Departments from the blueprint that daily OHLCV cannot test honestly (no option-price,
-# order-book or paired-basis history here). They stay inactive until real data exists.
+# order-book or paired-basis history here). Intraday Nifty options are tested separately on
+# real option prices in intraday_options.py.
 NOT_TESTABLE = {
     "Options Directional": "historical option premiums not available",
     "Options Spreads": "historical option premiums not available",
