@@ -88,6 +88,11 @@ class Engine:
     def stop_for(self, c, rule, atr, t):
         """Owner's rule: lose at most 0.5% of the money put in the trade. Other choice: the ATR stop used in the tests."""
         return tick(c * .995, t, True) if self.half() else tick(c - st.RULES[rule]["stop"] * atr, t, False)
+    def rr(self, inst, name, price, stop, q):
+        """Reward per rupee of loss: average tested win and loss under the stop in use, with this order's real charges."""
+        if inst["kind"] != "EQ": return st.OPTIONS[name]["test"]["rr"] or st.MIN_RR
+        b = st.RULES[name]["test"]["half" if self.half() else "atr"]; c = 100 * (cost(inst, "BUY", price, q) + cost(inst, "SELL", stop, q)) / (price * q)
+        return round((b["w"] + .33 - c) / (b["l"] - .33 + c), 2)
     def factor(self, k): return min(1, (self.s.get("factors", {}).get(k) or {}).get("f", 1))   # learning can only lower risk
     @staticmethod
     def loss(inst, c, stop, q): return round((c - stop) * q + cost(inst, "BUY", c, q) + cost(inst, "SELL", stop, q))
@@ -121,7 +126,7 @@ class Engine:
                     if reg not in r["when"] or self.factor(name) == 0 or not learn.allowed(self.s, name, reg) or not r["fn"](s, len(s) - 1): continue
                     inst = dict(kind="EQ", key="NSE_EQ:" + mk.INST[sym]["id"], tick=mk.INST[sym]["tick"], lot=1, name=mk.INST[sym]["name"])
                     stop = self.stop_for(c, name, a, inst["tick"]); q = self.size(inst, c, c - r["stop"] * a, RISK * self.capital() * (self.factor(name) or 1))
-                    if q < 1 or time.time() > exp: continue
+                    if q < 1 or time.time() > exp or not st.rr_ok(name) or self.rr(inst, name, c, stop, q) < st.MIN_RR: continue
                     if self.s.one("SELECT 1 FROM proposals WHERE symbol=? AND signal_date=? AND strategy<>?", sym, day.isoformat(), name): continue  # one card per stock; best-tested rule first
                     ok = True
                     cur = self.s.x("""INSERT OR IGNORE INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst,note)
@@ -166,7 +171,8 @@ class Engine:
         G = quant.spread([(g, k, t, p) for (g, k, t), p in zip(want, px)], spot, T, net, I["lot"])
         if G is None or any(not math.isfinite(v) for v in G.values() if isinstance(v, float)) or not 3 < G["iv"] < 150: raise ValueError("Greeks/IV सही नहीं बने, भाव भरोसे लायक नहीं")
         inst = dict(kind="OPT", key=legs[0]["key"], legs=legs, tick=0.05, lot=I["lot"], expiry=ex, name=f"{u} {ex[8:10]}-{ex[5:7]} " + (f"{want[0][1]} PE" if len(legs) == 1 else st.OPTIONS[name]["name"].split(":")[-1].split(" (")[0].strip()), ml=ml, mp=mp, und=u, greeks=G)
-        stop = round(net - .5 * ml, 2); take = None if name in ("vix_low_put", "vix_low_spread", "breakdown_put", "gamma_blast") else round(net + (1 if name in ("straddle", "strangle") else .5) * mp, 2)
+        stop = round(net - .5 * ml, 2); take = None if name in ("vix_low_put", "vix_low_spread", "breakdown_put") else round(net + (1 if name in ("straddle", "strangle") else .5) * mp, 2)
+        if name == "gamma_blast": f = cost(inst, "BUY", px, I["lot"]) + 2 * cost(inst, "SELL", px, I["lot"]); take = round(net + (2 * (.5 * ml * I["lot"] + f) + f) / I["lot"], 2)
         per = .5 * ml * I["lot"] + cost(inst, "BUY", px, I["lot"]) + cost(inst, "SELL", px, I["lot"]); lots = int(RISK * self.factor(name) * self.capital() // per)
         if lots < 1: self.s.log(f"{inst['name']}: एक lot का जोखिम ₹{per:,.0f} है, सीमा से ज़्यादा; छोड़ा", "info"); return
         q = lots * I["lot"]; exp = min(time.time() + 1800, dt.datetime.combine(today, dt.time(15, 10), mk.IST).timestamp())
@@ -220,6 +226,7 @@ class Engine:
         if self.s.get("safe"): raise Refuse("ऐप ने गड़बड़ पकड़ी है; ठीक होने तक नई खरीद बंद")
         if self.factor(p["strategy"]) == 0: raise Refuse("यह रणनीति सुधार के लिए रोकी गई है")
         if not learn.allowed(self.s, p["strategy"], (self.s.get("market") or {}).get("regime")): raise Refuse("इस बाज़ार हालत में यह रणनीति नुकसान दे चुकी है, अभी बंद है")
+        if not st.rr_ok(p["strategy"]) or self.rr(json.loads(p["inst"]), p["strategy"], p["ref"], p["stop"], p["qty"]) < st.MIN_RR: raise Refuse("Risk-reward 1:2 से कम है, इसलिए सौदा नहीं")
         if self.limit_hit(m): raise Refuse("आज का 1.5% नुकसान पूरा हो गया; नई खरीद कल")
         op = self.open_trades(m)
         if len(op) >= MAX_POS: raise Refuse("10 सौदे पहले से खुले हैं")
@@ -301,6 +308,7 @@ class Engine:
             if abs(c - p["ref"]) > .15 * inst["ml"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव बदल गया। खरीद नहीं हुई।"); return
             d = c - p["ref"]; ml = inst["ml"] + d; stop = round(c - .5 * ml, 2); take = None if p["take"] is None else round(p["take"] + d, 2)
             per = .5 * ml * inst["lot"] + 2 * cost(inst, "BUY", px, inst["lot"]); qty = min(p["qty"], int(RISK * self.factor(p["strategy"]) * self.capital() // per) * inst["lot"])
+        if qty >= 1 and self.rr(inst, p["strategy"], c, stop, qty) < st.MIN_RR: self.s.update("proposals", p["id"], status="blocked", note="Risk-reward 1:2 से कम है, इसलिए सौदा नहीं"); return
         if qty < 1: self.s.update("proposals", p["id"], status="blocked", note="जोखिम सीमा में एक भी शेयर/lot नहीं आता"); return
         if m == "live" and c * qty * 1.003 > (self.dhan.funds() if self.dhan else 0):
             f = self.dhan.funds(); qty = int(f / (c * 1.003)) // inst["lot"] * inst["lot"]
@@ -366,7 +374,6 @@ class Engine:
     def exit_reason(self, t, inst, c, n):
         if c <= t["stop"]: return "Trailing stop" if t["stop"] > t["init_stop"] else "Stop-loss"
         if inst["kind"] == "EQ":
-            if self.s.get(f"rx{t['id']}"): return "वापसी पूरी हुई"
             return "समय पूरा" if t["bars"] >= st.RULES[t["strategy"]]["hold"] and n.time() >= dt.time(15, 10) else None
         a = self.avg(t); g, pk = c - a, t["peak"] - a; big = .5 * inst["mp"]
         if t["take"] is not None and c >= t["take"]: return "मुनाफ़े का लक्ष्य मिला"
@@ -389,8 +396,6 @@ class Engine:
             if inst["kind"] != "EQ" or t["status"] == "wait_buy" or not s or s.dates[-1] != day or t["trail_day"] >= day.isoformat(): continue
             first = dt.datetime.fromtimestamp(t["opened"], mk.IST).date()
             new = tick(s.close[-1] - st.RULES[t["strategy"]]["trail"] * s.ind["atr"][-1], inst["tick"], False)
-            R = st.RULES[t["strategy"]]
-            if day >= first and R.get("rsi_exit") and s.ind["rsi2"][-1] > R["rsi_exit"]: self.s.set(f"rx{t['id']}", 1)
             if day >= first: self.s.update("trades", t["id"], stop=max(t["stop"], new), trail_day=day.isoformat(), bars=sum(d >= first for d in s.dates[-200:]))
 
     # ---------- real orders ----------

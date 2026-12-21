@@ -96,7 +96,9 @@ MARKET = None   # Nifty series, set by the nightly scan (for relative strength)
 
 BULL, UP, DOWN, ANY = ("strong_bull",), ("strong_bull", "bull"), ("bear", "strong_bear"), ("strong_bull", "bull", "sideways", "bear")
 WHEN = {BULL: "तेज़ बढ़त", UP: "बढ़त", DOWN: "गिरावट", ANY: "तेज़ गिरावट छोड़कर हर समय"}
-T, M, S = dict(stop=3.0, trail=3.5, hold=120), dict(stop=2.5, trail=3.0, hold=40), dict(stop=2.0, trail=2.5, hold=20)
+# One exit for every stock rule: 3 ATR stop, 4.5 ATR trailing, up to 120 sessions. Winners get room, so the average win is at least twice the average loss.
+T = M = S = dict(stop=3.0, trail=4.5, hold=120)
+MIN_RR = 2.0   # owner's rule: below 1:2 no trade is taken, in any mode
 # rule, base, market condition, exit profile: same numbers as in the tests
 RULES = {
  "trend_ema_cross": dict(fn=ema_cross, base="Trend", when=ANY, **T, name="ट्रेंड शुरू (EMA 20/50)", why="20 दिन का औसत 50 दिन के औसत से ऊपर निकला और भाव 200 दिन के औसत से ऊपर है।"),
@@ -109,7 +111,7 @@ RULES = {
  "volume_dry": dict(fn=volume_dry, base="Volume", when=UP, **M, name="Volume: बिकवाली सूखी", why="गिरावट में volume बहुत कम है, यानी बेचने वाले कम हैं।"),
  "bos": dict(fn=bos, base="Break of Structure", when=BULL, **T, name="Break of Structure (BOS)", why="भाव ने पिछला swing high तोड़ा और bottom ऊपर उठ रहे हैं।"),
  "hammer": dict(fn=hammer, base="Candle", when=BULL, **S, name="Hammer candle", why="10 दिन के निचले भाव से उसी दिन तेज़ वापसी हुई।"),
- "mean_rev": dict(fn=mean_rev, base="Mean Reversion", when=BULL, stop=3.0, trail=9.0, hold=10, rsi_exit=70, name="Mean Reversion: अचानक गिरावट से वापसी", why="तेज़ी वाला शेयर एक दिन में 5% से ज़्यादा गिरा। अक्सर कुछ दिन में वापस आता है।"),
+ "mean_rev": dict(fn=mean_rev, base="Mean Reversion", when=BULL, **T, name="Mean Reversion: अचानक गिरावट से वापसी", why="तेज़ी वाला शेयर एक दिन में 5% से ज़्यादा गिरा। अक्सर कुछ दिन में वापस आता है।"),
  "month_momentum": dict(fn=month_momentum, base="दुनिया: Momentum Factor", when=UP, **T, name="महीने के सबसे तेज़ 10 शेयर", why="पिछले 12 महीने के सबसे मज़बूत 10 शेयरों में है। महीने के आख़िरी दिन चुना जाता है।"),
  "minervini": dict(fn=minervini, base="दुनिया: Trend Template", when=UP, **M, name="Minervini Trend Template (dip पर)", why="सारे औसत सही क्रम में ऊपर हैं और दो दिन की छोटी गिरावट आई है।"),
  "supertrend": dict(fn=supertrend, base="दुनिया: Supertrend", when=BULL, **T, name="Supertrend पलटा", why="Supertrend गिरावट से बढ़त में बदला और भाव 200 दिन के औसत से ऊपर है।"),
@@ -158,6 +160,9 @@ OPTIONS = {
    und=("NIFTY", "SENSEX"), days=(8, 15), trial=True, test=dict(n=40, win=45, first=dict(n=19, pf=1.65), second=dict(n=21, pf=1.45), sensex=dict(n=28, pf_first=1.66, pf_second=1.66), years="2024-2026")),
 }
 INDEX = {"NIFTY": dict(und=13, seg="NSE_FNO", step=50, y="^NSEI", lot=65), "SENSEX": dict(und=51, seg="BSE_FNO", step=100, y="^BSESN", lot=20)}
+OPT_RR = {"vix_low_put": 3.28, "vix_low_spread": 3.37, "vix_high_condor": 0.52, "put_butterfly": 2.98, "call_butterfly": 1.3, "straddle": 1.91, "strangle": 3.53, "breakdown_put": 1.81}   # NIFTY 2024-2026, average win / average loss after costs
+for k, v in OPTIONS.items(): v["test"]["rr"] = OPT_RR.get(k)
+def rr_ok(name): return name == "gamma_blast" or (OPT_RR[name] if name in OPTIONS else RULES[name]["test"]["atr"]["rr"]) >= MIN_RR   # gamma: untested, so its target itself is set at 1:2
 def vix_rank(s): w = s.close[-250:]; return sum(x <= w[-1] for x in w) / len(w)
 
 def condition(s):
@@ -169,7 +174,7 @@ def wanted(m):
     low, high, side = m["vix_rank"] < .4, m["vix_rank"] > .6, m["side"]
     on = dict(breakdown_put=bool(m.get("breakdown")), vix_low_put=low, vix_low_spread=low, vix_high_condor=high and 40 < m["rsi"] < 60, put_butterfly=m["squeeze"] or (side == "down" and high),
               call_butterfly=side == "mid" and high, straddle=low, strangle=low and side == "mid")
-    return [k for k in OPTIONS if on.get(k)]
+    return [k for k in OPTIONS if on.get(k) and rr_ok(k)]
 def build(name, u, spot, em):
     """Legs [(sign, strike, type)] and wing width in points."""
     I = INDEX[u]; r = lambda x: round(x / I["step"]) * I["step"]; a = r(spot); W = 500 if u == "NIFTY" else 1500

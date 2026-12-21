@@ -58,6 +58,8 @@ def clean():
     E.quotes={};E.bars={};E.err={};E.server_ip='1.2.3.4';E.dhan=None;E._y=0;A.tries.clear()
     S.set('dhan_client','1000000001');S.secret_set('dhan_token',TOK);E.load_dhan();E.check_dhan()
     E.dhan._q=0;S.set('auto_paper',False);S.set('stop_mode','atr')
+import strategies as st_
+RR_STOCK=list(st_.RULES)
 def prop(sym='TITAN',ref=100.0,atr=2.0,qty=None,strat='pullback_ema20'):
     inst=dict(kind='EQ',key='NSE_EQ:3506',tick=.05,lot=1,name=sym);stop=ref-2.5*atr;q=qty or E.size(inst,ref,stop)
     return S.x("INSERT INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst) VALUES(?,?,?,?,?,?,?,?,'',?,?,?,?)",sym,strat,'2026-12-21',ref,atr,stop,q,q*(ref-stop),'new',time.time(),time.time()+9999,json.dumps(inst)).lastrowid
@@ -118,7 +120,7 @@ def test_restart_midorder():
     from engine import Engine
     e2=Engine(S);e2.server_ip='1.2.3.4';S.x('UPDATE trades SET next_try=0');e2.tick();assert tr()['status']=='open' and len(F.placed)==1
 def test_manual_flow():
-    S.set('mode','manual');E.decide(prop(),True);tick();t=tr();assert t['status']=='wait_buy';E.manual(t['id'],'BUY',100,101);t=tr();assert t['status']=='open' and abs(t['stop']-(t['bought'] and 101-5))<.3
+    S.set('mode','manual');E.decide(prop(),True);tick();t=tr();assert t['status']=='wait_buy';E.manual(t['id'],'BUY',100,101);t=tr();assert t['status']=='open' and abs(t['stop']-(t['bought'] and 101-6))<.3
     F.px=95;tick();assert tr()['status']=='wait_sell';E.manual(t['id'],'SELL',100,95);assert tr()['status']=='closed' and not F.placed
 def test_split_guard():
     E.decide(prop(),True);tick()
@@ -127,8 +129,8 @@ def test_split_guard():
 def test_trailing():
     E.decide(prop(),True);tick();clock[0]=T0.replace(hour=16)
     class B:close=[100.0,120.0];dates=[dt.date(2026,12,21),dt.date(2026,12,22)];ind={'atr':[2.0,2.0]}
-    E.bars={'TITAN':B};E.trail();assert tr()['stop']==114;B.close=[100.0,110.0];S.x("UPDATE trades SET trail_day='2026-12-21'");E.trail();assert tr()['stop']==114
-OPT=dict(vix_low_put=(dict(vix_rank=.2,side='up',squeeze=False),['vix_low_put','vix_low_spread','straddle']),b=(dict(vix_rank=.8,side='mid',squeeze=True),['vix_high_condor','put_butterfly','call_butterfly']))
+    E.bars={'TITAN':B};E.trail();assert tr()['stop']==111;B.close=[100.0,110.0];S.x("UPDATE trades SET trail_day='2026-12-21'");E.trail();assert tr()['stop']==111
+OPT=dict(vix_low_put=(dict(vix_rank=.2,side='up',squeeze=False),['vix_low_put','vix_low_spread']),b=(dict(vix_rank=.8,side='mid',squeeze=True),['put_butterfly']))
 @pytest.mark.parametrize('k',list(OPT))
 def test_options_propose(k,monkeypatch):
     import engine;monkeypatch.setattr(engine.time,'sleep',lambda *_:None)
@@ -157,10 +159,12 @@ def test_web_security():
     assert c2.post('/api/login',json=dict(password='longpassword1')).status_code==429
 def test_trial_strategy_paper_only():
     S.set('mode','manual');pytest.raises(Refuse,E.decide,prop(strat='thrust'),True);S.set('mode','paper');assert E.decide(prop('LT',strat='thrust'),True)
-def test_mean_reversion_exit():
-    E.decide(prop(strat='mean_rev'),True);tick();clock[0]=T0.replace(hour=16)
-    class B:close=[100.0,104.0];dates=[dt.date(2026,12,21),dt.date(2026,12,22)];ind={'atr':[2.0,2.0],'rsi2':[10,90]}
-    E.bars={'TITAN':B};E.trail();clock[0]=T0+dt.timedelta(days=1);tick();assert tr()['status']=='closed' and tr()['exit_reason']=='वापसी पूरी हुई'
+def test_min_risk_reward():
+    for k in RR_STOCK: assert st_.RULES[k]['test']['atr']['rr']>=2 and st_.RULES[k]['test']['half']['rr']>=2
+    assert [k for k in st_.OPTIONS if not st_.rr_ok(k)]==['vix_high_condor','call_butterfly','straddle','breakdown_put']
+    with pytest.raises(Exception,match='1:2'): E.guard(S.one('SELECT * FROM proposals WHERE id=?',prop(strat='straddle')),'paper')
+    i=json.dumps(dict(kind='EQ',key='NSE_EQ:1',tick=.05,lot=1,name='x'));assert E.rr(json.loads(i),'keltner',100,95,1000)>=2>E.rr(json.loads(i),'keltner',100,95,10)
+
 def test_fully_automatic_paper():
     S.x("DELETE FROM kv WHERE k='auto_paper'");prop();tick();assert tr()['status']=='open' and not F.placed;F.px=94;tick();assert tr()['status']=='closed'
 def test_live_never_auto():
@@ -234,4 +238,4 @@ def test_half_percent_of_trade_value():
 def test_switch_updates_open_ideas():
     i=prop();c=TestClient(A.app);tok='z'*40;S.x('INSERT INTO sessions VALUES(?,?)',A.sha(tok),time.time()+99);c.cookies.set('mm',tok);h={'X-MM':'1'}
     assert c.post('/api/set',json=dict(k='stop_mode',v='half'),headers=h).status_code==200 and S.one('SELECT stop FROM proposals WHERE id=?',i)['stop']==99.5
-    c.post('/api/set',json=dict(k='stop_mode',v='atr'),headers=h);assert S.one('SELECT stop FROM proposals WHERE id=?',i)['stop']==95
+    c.post('/api/set',json=dict(k='stop_mode',v='atr'),headers=h);assert S.one('SELECT stop FROM proposals WHERE id=?',i)['stop']==94
