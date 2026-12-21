@@ -21,6 +21,7 @@ from .strategies import Strategy
 class BacktestConfig(Contract):
     capital: float
     costs: CostSchedule
+    risk_fraction: float = 0.005
     lot_size: float = 1.0
     trail_atr: float = 2.0
     session_exit_time: str | None = None
@@ -96,6 +97,7 @@ def run_backtest(
         decision = evaluate_risk(
             RiskRequest(
                 capital=config.capital,
+                risk_fraction=config.risk_fraction,
                 entry_price=raw,
                 stop_price=stop,
                 side=signal.side,
