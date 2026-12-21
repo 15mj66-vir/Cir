@@ -184,12 +184,15 @@ def create_app(
     department_queue: SQLiteTaskQueue | None = None,
     research_queue: SQLiteTaskQueue | None = None,
     research_supervisor: DepartmentWorkerSupervisor | None = None,
+    research_artifact_store: ResearchArtifactStore | None = None,
 ) -> FastAPI:
     if len(token) < 32:
         raise ValueError("the API token must have at least 32 characters")
     folder = Path(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    research_artifacts = ResearchArtifactStore(folder / "research_artifacts.sqlite")
+    research_artifacts = research_artifact_store or ResearchArtifactStore(
+        folder / "research_artifacts.sqlite"
+    )
     agent_orchestrator = AdvisoryOrchestrator(initial_cohort(), timeout=5.0)
     active_agent_registry = build_initial_registry()
     role_catalogue = load_catalogue(
