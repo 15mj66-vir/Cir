@@ -16,7 +16,7 @@
 4. Detects a 20-bar breakout, 1.5x prior-20-bar volume expansion, and a retest/confirmation within the configured 1–4 bar window.
 5. Applies a deterministic 100-point score (default threshold 80). OHLCV cannot establish institutional identity, and the liquidity score is only a volume-history proxy.
 6. Derives a structural/ATR stop distance. Existing risk sizing includes the supplied cost schedule.
-7. Exits using the existing event-driven backtest's trailing stop, set to 3 × ATR(14).
+7. Exits using the existing event-driven backtest's trailing stop, set to 3 × ATR(14). Intraday profile additionally flattens at 15:25 Asia/Kolkata and at an observed session boundary.
 
 ## Running
 Install the project and development dependencies, then run:
