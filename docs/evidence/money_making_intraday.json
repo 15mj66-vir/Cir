@@ -1,0 +1,117 @@
+{
+ "rule": "Intraday department test: 15-minute Opening Range Breakout on Nifty (index futures costs).\n\nData (not stored here): github.com/technovusin/nifty50-historical-data, folder 1min/.\nRule: opening range = 09:15-09:30 high/low. First 15-minute close above the high (long) or below\nthe low (short) before 13:00 enters at the next bar's open. Stop = other side of the range,\ncapped at 1.5x the range; exit at 15:15 at the latest. One trade a day. 0.5% planned risk.\nIn-sample 2017-2021, out-of-sample 2022-2026.",
+ "days": [
+  "2017-04-03",
+  "2026-12-21"
+ ],
+ "costs": "NSE index futures 2026: STT 0.05% sell, stamp 0.002% buy, NSE+SEBI, GST 18%, Rs 20/order; slippage 0.01% a side assumed",
+ "in_sample": {
+  "trades": 1085,
+  "win_rate": 0.4165898617511521,
+  "profit_factor": 0.7963285278998734,
+  "expectancy_r": -0.09159018752875017,
+  "t_stat": -3.082775207825472,
+  "avg_win_r": 0.8596117109541767,
+  "avg_loss_r": -0.7708054452132413,
+  "payoff_ratio": 1.1152122968155307,
+  "total_r": -99.37535346869393,
+  "net_pnl": -990488.2950571779,
+  "max_drawdown_r": 107.10359802843152,
+  "recovery_factor": -0.9278432778916907,
+  "sharpe_monthly": -1.503939079190299,
+  "sortino_monthly": -1.5305337162592605,
+  "years_positive": 0.0,
+  "by_year_r": {
+   "2017": -20.11,
+   "2018": -19.07,
+   "2019": -21.15,
+   "2020": -24.87,
+   "2021": -14.18
+  },
+  "avg_hold_days": 0.0
+ },
+ "out_of_sample": {
+  "trades": 1143,
+  "win_rate": 0.41907261592300965,
+  "profit_factor": 0.7597718118205783,
+  "expectancy_r": -0.10601326014919675,
+  "t_stat": -3.786928325038081,
+  "avg_win_r": 0.800073927919518,
+  "avg_loss_r": -0.7596514575662364,
+  "payoff_ratio": 1.053211864402639,
+  "total_r": -121.17315635053188,
+  "net_pnl": -1204007.7297916005,
+  "max_drawdown_r": 133.9565902930013,
+  "recovery_factor": -0.9045703245020763,
+  "sharpe_monthly": -1.9419059537876133,
+  "sortino_monthly": -1.8379370917018762,
+  "years_positive": 0.2,
+  "by_year_r": {
+   "2022": 3.94,
+   "2023": -49.12,
+   "2024": -18.56,
+   "2025": -24.3,
+   "2026": -33.14
+  },
+  "avg_hold_days": 0.0
+ },
+ "oos_long": {
+  "trades": 568,
+  "win_rate": 0.4137323943661972,
+  "profit_factor": 0.6887420982007131,
+  "expectancy_r": -0.1384192985661706,
+  "t_stat": -3.728307785394052,
+  "avg_win_r": 0.7403095662690877,
+  "avg_loss_r": -0.7585432722487102,
+  "payoff_ratio": 0.9759622072376063,
+  "total_r": -78.6221615855849,
+  "net_pnl": -781396.2615663571,
+  "max_drawdown_r": 84.50529864868825,
+  "recovery_factor": -0.9303814416707624,
+  "sharpe_monthly": -2.030875527772784,
+  "sortino_monthly": -1.8910462062689837,
+  "years_positive": 0.0,
+  "by_year_r": {
+   "2022": -5.13,
+   "2023": -20.54,
+   "2024": -13.71,
+   "2025": -16.63,
+   "2026": -22.6
+  },
+  "avg_hold_days": 0.0
+ },
+ "oos_short": {
+  "trades": 575,
+  "win_rate": 0.42434782608695654,
+  "profit_factor": 0.8310218950195367,
+  "expectancy_r": -0.07400173002599474,
+  "t_stat": -1.7699332253922369,
+  "avg_win_r": 0.8576338663943177,
+  "avg_loss_r": -0.7607663388675544,
+  "payoff_ratio": 1.127328882178142,
+  "total_r": -42.55099476494697,
+  "net_pnl": -422611.4682252434,
+  "max_drawdown_r": 57.028145466910544,
+  "recovery_factor": -0.7461402508632574,
+  "sharpe_monthly": -0.9533324317574793,
+  "sortino_monthly": -1.0856374870481142,
+  "years_positive": 0.2,
+  "by_year_r": {
+   "2022": 9.08,
+   "2023": -28.58,
+   "2024": -4.85,
+   "2025": -7.66,
+   "2026": -10.54
+  },
+  "avg_hold_days": 0.0
+ },
+ "monte_carlo_oos": {
+  "median_max_dd_r": 127.16473897984619,
+  "p95_max_dd_r": 139.4049564332129,
+  "p99_max_dd_r": 146.9045167404719
+ },
+ "random_entry_oos": {
+  "random_mean_r": -0.2199964264367582,
+  "beats_random_pct": 100.0
+ }
+}
