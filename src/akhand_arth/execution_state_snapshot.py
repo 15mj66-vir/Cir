@@ -1,9 +1,9 @@
 """Versioned execution-safety snapshot assembled from durable SQLite stores."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Callable
+from datetime import UTC, datetime
 
 from .market_data_circuit_breaker import BreakerState, SQLiteCircuitBreakerStore
 from .protective_checkpoint import SQLiteProtectiveCheckpoint
@@ -25,7 +25,7 @@ class SQLiteExecutionStateProvider:
         self,
         breaker_store: SQLiteCircuitBreakerStore,
         checkpoint_store: SQLiteProtectiveCheckpoint,
-        clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._breaker_store = breaker_store
         self._checkpoint_store = checkpoint_store
