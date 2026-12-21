@@ -62,6 +62,8 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Breaker and checkpoint writes use SQLite `BEGIN IMMEDIATE` and monotonic persisted versions.
 - Snapshot reads both tables in one read transaction and fails closed when either row is absent or malformed.
 - Tests retain the three original assertions and add concurrent multi-instance versioning, missing-state, mismatched-database and future-checkpoint cases.
-- Exact-head CI: run #1753 was queued at last inspection; no test result is claimed.
+- Exact-head CI run #1754 completed with Ruff failures in both Python versions; Pytest was skipped. Exact findings: UP035 for Callable/Iterator imports and E501 in the snapshot provider.
+- Corrected those four Ruff findings in follow-up commits. Latest code commit: `9201e211fc9c7474b7b051946f42bcfb954ce481`.
+- A new exact-head CI result for that correction is not yet available. Do not mark tests passed.
 - Local runtime tests were not available in this run. Integration-tested and paper-validated status remain outstanding.
 - PR #86 is draft/open; no merge or live execution is authorized.
