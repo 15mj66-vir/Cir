@@ -192,3 +192,18 @@ def test_error_detection(monkeypatch):
     S.set('scan_day',mk.last_done(T0).isoformat());learn.detect(E);assert not S.get('safe'),S.get('checks');E.decide(pid,True);tick()
     S.x('UPDATE trades SET stop=1');learn.detect(E);assert tr()['stop']==tr()['init_stop']
     closed('bos',1,0);S.x("UPDATE trades SET pnl=99999 WHERE status='closed'");learn.detect(E);assert S.get('safe');F.px=90;tick();assert not E.open_trades()
+
+import quant as Q
+def test_greeks_against_numeric_derivatives():
+    S,K,T,v,h=25500,25300,12/365,.14,1e-3
+    for k in('ce','pe'):
+        g=Q.greeks(S,K,T,v,k);p=lambda S=S,T=T,v=v,r=Q.R:Q.price(S,K,T,v,k,r);D=lambda f,x,e:(f(x+e)-f(x-e))/(2*e);d=lambda S=S,T=T,v=v:Q.greeks(S,K,T,v,k)['delta']
+        for name,num in dict(delta=D(lambda x:p(S=x),S,1),gamma=D(lambda x:d(S=x),S,1),theta=-D(lambda x:p(T=x),T,1e-6)/365,vega=D(lambda x:p(v=x),v,1e-5)/100,rho=D(lambda x:p(r=x),Q.R,1e-5)/100,vanna=D(lambda x:d(v=x),v,1e-5)/100,vomma=D(lambda x:Q.greeks(S,K,T,x,k)['vega'],v,1e-5)/100,charm=-D(lambda x:d(T=x),T,1e-6)/365).items():
+            assert g[name]==pytest.approx(num,rel=1e-3),(k,name)
+        assert Q.iv(p(),S,K,T,k)==pytest.approx(v,abs=1e-6)
+    import math;assert Q.price(S,K,T,v,'ce')-Q.price(S,K,T,v,'pe')==pytest.approx(S-K*math.exp(-Q.R*T))
+def test_spread_probability():
+    S,T,v=25500,12/365,.14;p=Q.price(S,25500,T,v,'pe');g=Q.spread([(1,25500,'pe',p)],S,T,p,65);import math
+    be=25500-p;sd=v*math.sqrt(T);exact=Q.N((math.log(be/S)-(Q.R-v*v/2)*T)/sd);assert abs(g['pop']-100*exact)<=1 and abs(g['be'][0]-be)<30 and g['delta']<0<g['gamma'] and g['theta']<0
+    assert Q.spread([(1,25500,'pe',9e5)],S,T,9e5,65) is None
+def test_stats(): s=Q.stats([100,-50,200,-100,-100]+[10]*6,1e4);assert s['dd']==200 and s['mc95']>=0 and s['rr']==pytest.approx((360/8)/(250/3),abs=.01)

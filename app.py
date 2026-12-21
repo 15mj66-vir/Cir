@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization as ser
-import learn, market as mk, strategies as st
+import learn, market as mk, quant, strategies as st
 from dhan import Dhan, DhanError
 from engine import Engine, Refuse, MODES
 from store import Store
@@ -80,7 +80,7 @@ def logout(req: Request): user(req); S.x("DELETE FROM sessions"); return dict(ok
 # ---------- state ----------
 def view(t):
     i = json.loads(t["inst"]); r = {k: t[k] for k in ("id", "symbol", "strategy", "mode", "status", "qty", "bought", "sold", "stop", "init_stop", "last", "last_at", "exit_reason", "note", "opened", "closed", "pnl", "take", "bars")}
-    r.update(name=i["name"], kind=i["kind"], legs=i.get("legs"), avg=E.avg(t), sname=(st.RULES.get(t["strategy"]) or st.OPTIONS[t["strategy"]])["name"])
+    r.update(name=i["name"], kind=i["kind"], legs=i.get("legs"), greeks=i.get("greeks"), lots=t["qty"] // i["lot"], avg=E.avg(t), sname=(st.RULES.get(t["strategy"]) or st.OPTIONS[t["strategy"]])["name"])
     if t["status"] != "closed": r["pnl"] = E.open_pnl(t)
     return r
 @app.get("/api/state")
@@ -88,12 +88,12 @@ def state(req: Request):
     user(req, False); m = E.mode(); n = mk.now(); P = []
     for p in S.q("SELECT * FROM proposals WHERE status IN('new','approved') OR (status IN('blocked','expired') AND created>?) ORDER BY id DESC LIMIT 20", time.time() - 86400):
         i = json.loads(p["inst"]); R = st.RULES.get(p["strategy"]) or st.OPTIONS[p["strategy"]]
-        P.append({**{k: p[k] for k in ("id", "symbol", "strategy", "ref", "stop", "qty", "risk", "reason", "status", "note", "expires", "take", "signal_date", "mode")}, "name": i["name"], "kind": i["kind"], "legs": i.get("legs"), "value": p["ref"] * p["qty"], "sname": R["name"], "when": R.get("when_text"), "test": R["test"]})
+        P.append({**{k: p[k] for k in ("id", "symbol", "strategy", "ref", "stop", "qty", "risk", "reason", "status", "note", "expires", "take", "signal_date", "mode")}, "name": i["name"], "kind": i["kind"], "legs": i.get("legs"), "greeks": i.get("greeks"), "lots": p["qty"] // i["lot"], "value": p["ref"] * p["qty"], "sname": R["name"], "when": R.get("when_text"), "test": R["test"]})
     rank = {k: j for j, k in enumerate([*st.RULES, *st.OPTIONS])}; P.sort(key=lambda p: (p["status"] not in ("new", "approved"), rank[p["strategy"]]))
     closed = S.q("SELECT * FROM trades WHERE status='closed' ORDER BY closed DESC LIMIT 100"); stats = {}
     for md in MODES:
         x = [t["pnl"] for t in closed if t["mode"] == md]; w, l = sum(v for v in x if v > 0), -sum(v for v in x if v < 0)
-        stats[md] = dict(n=len(x), win=round(100 * sum(v > 0 for v in x) / len(x)) if x else None, pf=round(w / l, 2) if l else None, pnl=sum(x), equity=E.equity(md), day=E.day_pnl(md))
+        stats[md] = dict(n=len(x), win=round(100 * sum(v > 0 for v in x) / len(x)) if x else None, pf=round(w / l, 2) if l else None, pnl=sum(x), q=quant.stats(x[::-1], E.capital()), equity=E.equity(md), day=E.day_pnl(md))
     d = S.get("dhan_info") or {}
     return dict(now=n.timestamp(), clock=n.strftime("%H:%M"), open=mk.is_open(n), mode=m, live_on=bool(S.get("live_on")), kill=bool(S.get("kill")), auto_paper=bool(S.get("auto_paper", True)), eq_on=[v["name"] for v in st.RULES.values() if (S.get("market") or {}).get("regime") in v["when"]], eq_off=[v["name"] for v in st.RULES.values() if (S.get("market") or {}).get("regime") not in v["when"]], capital=E.capital(),
         limit_hit=E.limit_hit(m), beat=E.beat, scanning=E.scanning, errors=E.err, market=S.get("market"), opt_on=[st.OPTIONS[k]["name"] for k in st.wanted(S.get("market"))] if (S.get("market") or {}).get("vix_rank") is not None else [], proposals=P, trades=[view(t) for t in E.open_trades()], closed=[view(t) for t in closed[:40]], stats=stats,

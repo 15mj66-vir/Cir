@@ -1,7 +1,7 @@
 """The brain: nightly scan -> proposal -> owner's YES -> entry -> automatic stop, trailing and exit.
 No AI model is in this path; every exit is a fixed rule. All state lives in the database, so a restart resumes."""
 import datetime as dt, json, math, os, threading, time, uuid
-import learn, market as mk, strategies as st
+import learn, market as mk, quant, strategies as st
 from dhan import Dhan, DhanError, Unknown, FINAL
 
 RISK, DAY_LOSS, MAX_POS, MAX_OPEN_RISK, MAX_NOTIONAL = 0.005, 0.015, 10, 0.05, 0.20
@@ -156,7 +156,10 @@ class Engine:
         net = sum(l["g"] * p for l, p in zip(legs, px)); condor = name == "vix_high_condor"
         ml = 200 + net if condor else net; mp = -net if condor else W - net if W else net if len(legs) == 2 else 3 * net
         if ml <= 0 or mp < 12: raise ValueError("सौदा फ़ायदे लायक नहीं")
-        inst = dict(kind="OPT", key=legs[0]["key"], legs=legs, tick=0.05, lot=I["lot"], expiry=ex, name=f"{u} {ex[8:10]}-{ex[5:7]} " + (f"{want[0][1]} PE" if len(legs) == 1 else st.OPTIONS[name]["name"].split(":")[-1].split(" (")[0].strip()), ml=ml, mp=mp, und=u)
+        T = ((dt.datetime.combine(dt.date.fromisoformat(ex), dt.time(15, 30), mk.IST) - mk.now()).total_seconds()) / (365 * 86400)
+        G = quant.spread([(g, k, t, p) for (g, k, t), p in zip(want, px)], spot, T, net, I["lot"])
+        if G is None or any(not math.isfinite(v) for v in G.values() if isinstance(v, float)) or not 3 < G["iv"] < 150: raise ValueError("Greeks/IV सही नहीं बने, भाव भरोसे लायक नहीं")
+        inst = dict(kind="OPT", key=legs[0]["key"], legs=legs, tick=0.05, lot=I["lot"], expiry=ex, name=f"{u} {ex[8:10]}-{ex[5:7]} " + (f"{want[0][1]} PE" if len(legs) == 1 else st.OPTIONS[name]["name"].split(":")[-1].split(" (")[0].strip()), ml=ml, mp=mp, und=u, greeks=G)
         stop = round(net - .5 * ml, 2); take = None if name in ("vix_low_put", "vix_low_spread", "breakdown_put") else round(net + (1 if name in ("straddle", "strangle") else .5) * mp, 2)
         per = .5 * ml * I["lot"] + cost(inst, "BUY", px, I["lot"]) + cost(inst, "SELL", px, I["lot"]); lots = int(RISK * self.factor(name) * self.capital() // per)
         if lots < 1: self.s.log(f"{inst['name']}: एक lot का जोखिम ₹{per:,.0f} है, सीमा से ज़्यादा; छोड़ा", "info"); return
