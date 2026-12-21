@@ -57,7 +57,7 @@ def clean():
         else:S.x(f'DELETE FROM {t}')
     E.quotes={};E.bars={};E.err={};E.server_ip='1.2.3.4';E.dhan=None;E._y=0;A.tries.clear()
     S.set('dhan_client','1000000001');S.secret_set('dhan_token',TOK);E.load_dhan();E.check_dhan()
-    E.dhan._q=0;S.set('auto_paper',False)
+    E.dhan._q=0;S.set('auto_paper',False);S.set('stop_mode','atr')
 def prop(sym='TITAN',ref=100.0,atr=2.0,qty=None,strat='pullback_ema20'):
     inst=dict(kind='EQ',key='NSE_EQ:3506',tick=.05,lot=1,name=sym);stop=ref-2.5*atr;q=qty or E.size(inst,ref,stop)
     return S.x("INSERT INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst) VALUES(?,?,?,?,?,?,?,?,'',?,?,?,?)",sym,strat,'2026-12-21',ref,atr,stop,q,q*(ref-stop),'new',time.time(),time.time()+9999,json.dumps(inst)).lastrowid
@@ -227,3 +227,11 @@ def test_gamma_blast_only_near_expiry():
     s=radar.speed(b);g=radar.gamma_blast(b,s,0,n);assert g['on'] and g['dir']==1 and not radar.gamma_blast(b,s,3,n)['on']
 def test_oi_walls():
     oc={k:dict(ce=dict(oi=900 if k==25300 else 100,previous_oi=50),pe=dict(oi=800 if k==24800 else 100,previous_oi=900)) for k in range(24500,25600,50)};w=radar.oi_walls(oc,25010);assert w['seller']==25300 and w['buyer']==24800 and w['seller_add'] and not w['buyer_add']
+
+def test_half_percent_of_trade_value():
+    S.set('stop_mode','half');E.decide(prop(),True);tick();t=tr();v=t['buy_value'];assert abs((t['buy_value']/t['bought']-t['stop'])*t['bought']-v*.005)<=.06*t['bought'] and v>100000
+    F.px=t['stop']-.2;tick();t=tr();assert t['status']=='closed' and .005*v<-t['pnl']<.0115*v
+def test_switch_updates_open_ideas():
+    i=prop();c=TestClient(A.app);tok='z'*40;S.x('INSERT INTO sessions VALUES(?,?)',A.sha(tok),time.time()+99);c.cookies.set('mm',tok);h={'X-MM':'1'}
+    assert c.post('/api/set',json=dict(k='stop_mode',v='half'),headers=h).status_code==200 and S.one('SELECT stop FROM proposals WHERE id=?',i)['stop']==99.5
+    c.post('/api/set',json=dict(k='stop_mode',v='atr'),headers=h);assert S.one('SELECT stop FROM proposals WHERE id=?',i)['stop']==95

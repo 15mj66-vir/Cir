@@ -84,7 +84,13 @@ class Engine:
     def limit_hit(self, mode): return self.day_pnl(mode) <= -DAY_LOSS * self.capital()
     def risk_of(self, t): return max(0, (self.avg(t) or t["init_stop"]) - t["stop"]) * (t["bought"] - t["sold"] or t["qty"])
 
+    def half(self): return self.s.get("stop_mode", "half") == "half"
+    def stop_for(self, c, rule, atr, t):
+        """Owner's rule: lose at most 0.5% of the money put in the trade. Other choice: the ATR stop used in the tests."""
+        return tick(c * .995, t, True) if self.half() else tick(c - st.RULES[rule]["stop"] * atr, t, False)
     def factor(self, k): return min(1, (self.s.get("factors", {}).get(k) or {}).get("f", 1))   # learning can only lower risk
+    @staticmethod
+    def loss(inst, c, stop, q): return round((c - stop) * q + cost(inst, "BUY", c, q) + cost(inst, "SELL", stop, q))
     def size(self, inst, price, stop, budget=None):
         """Shares so that loss to the stop plus all costs stays within 0.5% of capital."""
         cap = self.capital(); unit = price - stop; budget = budget or RISK * cap
@@ -114,12 +120,12 @@ class Engine:
                 for name, r in st.RULES.items():
                     if reg not in r["when"] or self.factor(name) == 0 or not learn.allowed(self.s, name, reg) or not r["fn"](s, len(s) - 1): continue
                     inst = dict(kind="EQ", key="NSE_EQ:" + mk.INST[sym]["id"], tick=mk.INST[sym]["tick"], lot=1, name=mk.INST[sym]["name"])
-                    stop = tick(c - r["stop"] * a, inst["tick"], False); q = self.size(inst, c, stop, RISK * self.capital() * (self.factor(name) or 1))
+                    stop = self.stop_for(c, name, a, inst["tick"]); q = self.size(inst, c, c - r["stop"] * a, RISK * self.capital() * (self.factor(name) or 1))
                     if q < 1 or time.time() > exp: continue
                     if self.s.one("SELECT 1 FROM proposals WHERE symbol=? AND signal_date=? AND strategy<>?", sym, day.isoformat(), name): continue  # one card per stock; best-tested rule first
                     ok = True
                     cur = self.s.x("""INSERT OR IGNORE INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst,note)
-                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", sym, name, day.isoformat(), c, a, stop, q, round((c - stop) * q + cost(inst, "BUY", c, q) + cost(inst, "SELL", stop, q)), r["why"],
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", sym, name, day.isoformat(), c, a, stop, q, self.loss(inst, c, stop, q), r["why"],
                         "new" if ok else "blocked", time.time(), exp, json.dumps(inst), None if ok else "बाज़ार तेज़ गिरावट में है, नई खरीद बंद")
                     if cur.rowcount and ok: new += 1
             vix = B.get("^INDIAVIX")
@@ -290,7 +296,7 @@ class Engine:
         c = self.net(inst, px)
         if inst["kind"] == "EQ":
             if abs(c - p["ref"]) > p["atr"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव ₹{c:,.2f} हो गया, योजना से दूर। खरीद नहीं हुई।"); return
-            stop = tick(c - st.RULES[p["strategy"]]["stop"] * p["atr"], inst["tick"], False); qty = min(p["qty"], self.size(inst, c, stop, RISK * self.capital() * self.factor(p["strategy"]))); take = None
+            stop = self.stop_for(c, p["strategy"], p["atr"], inst["tick"]); qty = min(p["qty"], self.size(inst, c, c - st.RULES[p["strategy"]]["stop"] * p["atr"], RISK * self.capital() * self.factor(p["strategy"]))); take = None
         else:
             if abs(c - p["ref"]) > .15 * inst["ml"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव बदल गया। खरीद नहीं हुई।"); return
             d = c - p["ref"]; ml = inst["ml"] + d; stop = round(c - .5 * ml, 2); take = None if p["take"] is None else round(p["take"] + d, 2)
@@ -321,7 +327,9 @@ class Engine:
         if side == "SELL" and t["sold"] >= t["bought"]: self.closed(t)
         return t
     def opened(self, t):
-        a = self.avg(t); self.s.update("trades", t["id"], status="open", last=a, peak=a, last_at=time.time(), attempts=0, next_try=0, note=None)
+        a = self.avg(t); i = json.loads(t["inst"])
+        if i["kind"] == "EQ" and self.half(): t["stop"] = tick(a * .995, i["tick"], True); self.s.update("trades", t["id"], stop=t["stop"], init_stop=t["stop"])
+        self.s.update("trades", t["id"], status="open", last=a, peak=a, last_at=time.time(), attempts=0, next_try=0, note=None)
         self.alert(f"खरीद हुई: {json.loads(t['inst'])['name']}, {t['bought']} नग, ₹{a:,.2f}। Stop ₹{t['stop']:,.2f}", "trade")
     def closed(self, t):
         pnl = t["sell_value"] - t["buy_value"] - t["costs"]; self.s.update("trades", t["id"], status="closed", pnl=pnl, closed=time.time(), last=t["sell_value"] / t["sold"], note=None)

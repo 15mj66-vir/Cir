@@ -53,10 +53,11 @@ def lesson(t, m):
     if hours < 72 and pk < .3: return r, "गलत समय पर खरीद", "खरीदते ही गिरा, कभी ठीक मुनाफ़े में नहीं आया"
     return r, "सामान्य नुकसान", "नियम सही चला पर चाल नहीं आई। stop ने नुकसान सीमित रखा"
 
-def conditions(seen):
+def conditions(seen, since=0):
     """Profit and loss by market condition at entry, and by strategy in that condition."""
     A, B = {}, {}
     for v in seen.values():
+        if v["at"] <= since: continue
         c = v.get("c") or {}
         for k in ([REG[c["reg"]]] if c.get("reg") in REG else []) + (["डर (VIX) " + c["vix"]] if c.get("vix") else []): A.setdefault(k, []).append(v["r"])
         if c.get("reg"): B.setdefault(v["s"] + "|" + c["reg"], []).append(v["r"])
@@ -71,7 +72,7 @@ def review(E):
         r, tag, why = lesson(t, m); seen[str(t["id"])] = dict(s=t["strategy"], m=t["mode"], r=round(r, 2), tag=tag, why=why, name=json.loads(t["inst"])["name"], at=t["closed"], c=json.loads(t["ctx"] or "{}"))
     S.set("lessons", seen); F = S.get("factors", {}); today = mk.now().date().isoformat()
     for k in [*st.RULES, *st.OPTIONS]:
-        f = F.get(k, dict(f=1, since=0)); x = [v["r"] for v in seen.values() if v["s"] == k and v["at"] > f["since"]][-LOOK:]
+        f = F.get(k, dict(f=1, since=0)); x = [v["r"] for v in seen.values() if v["s"] == k and v["at"] > max(f["since"], S.get("learn_since", 0))][-LOOK:]
         if f["f"] == 0:
             if today >= f["until"]: F[k] = dict(f=.5, since=time.time(), why="आराम पूरा, आधे पैसे से दोबारा परख"); S.log(f"सुधार: {name(k)} आधे पैसे से वापस", "learn")
             continue
@@ -85,7 +86,7 @@ def review(E):
         else: continue
         if new["f"] != f["f"]:
             F[k] = new; E.alert(f"सुधार: {name(k)} " + {0: "रोकी गई", .5: "का पैसा आधा किया", 1: "फिर पूरे पैसे पर"}[new["f"]] + f"। {new['why']}", "learn")
-    S.set("factors", F); A, B = conditions(seen); S.set("conditions", A); blocked = S.get("blocked", {})
+    S.set("factors", F); A, B = conditions(seen, S.get("learn_since", 0)); S.set("conditions", A); blocked = S.get("blocked", {})
     for k, x in B.items():   # the same mistake in the same condition: stop repeating it for 60 days
         x = x[-LOOK:]; until = blocked.get(k, {}).get("until", "")
         if until > today or len(x) - blocked.get(k, {}).get("n", 0) < MIN: continue
