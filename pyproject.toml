@@ -17,6 +17,7 @@ dev = ["fastapi>=0.115", "httpx>=0.27", "httpx2>=2.0", "pytest>=8.0", "pytest-co
 
 [project.scripts]
 akhand-arth = "akhand_arth.cli:main"
+gm-isb-backtest = "akhand_arth.gm_isb:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
