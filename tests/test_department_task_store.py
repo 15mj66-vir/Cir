@@ -1,0 +1,185 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from akhand_arth.contracts import DepartmentTaskEnvelope, TaskStatus
+from akhand_arth.department_task_store import SqliteDepartmentTaskStore
+
+NOW = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
+
+
+def make_envelope(**changes):
+    body = {
+        "department_id": "market-intelligence",
+        "task_id": "task-001",
+        "correlation_id": "corr-001",
+        "schema_version": "1.0",
+        "created_at": NOW,
+        "expires_at": NOW + timedelta(minutes=10),
+        "status": TaskStatus.QUEUED,
+        "payload": {"objective": "Assess NIFTY", "instrument": "NIFTY", "context": {}},
+    }
+    return DepartmentTaskEnvelope(**(body | changes))
+
+
+def make_store(tmp_path):
+    return SqliteDepartmentTaskStore(tmp_path / "tasks.db")
+
+
+def test_enqueue_is_idempotent_for_identical_task(tmp_path):
+    store = make_store(tmp_path)
+    item = make_envelope()
+    assert store.enqueue(item) is True
+    assert store.enqueue(item) is False
+    assert store.get(item.task_id)["status"] == "queued"
+    store.close()
+
+
+def test_enqueue_rejects_same_id_with_different_content(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    with pytest.raises(ValueError, match="different envelope"):
+        store.enqueue(make_envelope(payload={"objective": "different"}))
+    store.close()
+
+
+def test_enqueue_rejects_non_queued_envelope(tmp_path):
+    store = make_store(tmp_path)
+    with pytest.raises(ValueError, match="only queued"):
+        store.enqueue(make_envelope(status=TaskStatus.RUNNING))
+    store.close()
+
+
+def test_claim_marks_running_and_increments_attempts(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    claimed = store.claim_next(now=NOW)
+    assert claimed.envelope.status is TaskStatus.RUNNING
+    assert claimed.lease_token == 1
+    assert store.get("task-001")["attempts"] == 1
+    store.close()
+
+
+def test_claim_returns_none_when_queue_is_empty(tmp_path):
+    store = make_store(tmp_path)
+    assert store.claim_next(now=NOW) is None
+    store.close()
+
+
+def test_claim_expires_stale_tasks_without_dispatching(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope(created_at=NOW - timedelta(seconds=1), expires_at=NOW))
+    assert store.claim_next(now=NOW) is None
+    assert store.get("task-001")["status"] == "expired"
+    store.close()
+
+
+def test_expired_running_lease_is_reclaimed(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    first = store.claim_next(now=NOW, lease_seconds=10)
+    second = store.claim_next(now=NOW + timedelta(seconds=11), lease_seconds=10)
+    assert first.envelope.status is TaskStatus.RUNNING
+    assert second.envelope.status is TaskStatus.RUNNING
+    assert second.lease_token == first.lease_token + 1
+    assert store.get("task-001")["attempts"] == 2
+    store.close()
+
+
+def test_complete_persists_result_and_prevents_second_completion(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    lease = store.claim_next(now=NOW)
+    store.complete("task-001", {"finding_count": 2}, lease_token=lease.lease_token, now=NOW)
+    assert store.get("task-001")["status"] == "completed"
+    assert store.get("task-001")["result"] == {"finding_count": 2}
+    with pytest.raises(ValueError, match="not currently leased"):
+        store.complete("task-001", {}, lease_token=lease.lease_token, now=NOW)
+    store.close()
+
+
+def test_fail_retries_then_stops_at_attempt_limit(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    first = store.claim_next(now=NOW)
+    assert store.fail(
+        "task-001", "temporary", max_attempts=2, lease_token=first.lease_token, now=NOW
+    ) is TaskStatus.QUEUED
+    second = store.claim_next(now=NOW + timedelta(seconds=1))
+    assert store.fail(
+        "task-001", "again", max_attempts=2, lease_token=second.lease_token,
+        now=NOW + timedelta(seconds=1)
+    ) is TaskStatus.FAILED
+    assert store.get("task-001")["status"] == "failed"
+    store.close()
+
+
+def test_result_rejects_non_finite_json(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    lease = store.claim_next(now=NOW)
+    with pytest.raises(ValueError):
+        store.complete("task-001", {"bad": float("nan")}, lease_token=lease.lease_token, now=NOW)
+    store.close()
+
+
+def test_lease_duration_is_bounded(tmp_path):
+    store = make_store(tmp_path)
+    with pytest.raises(ValueError, match="lease_seconds"):
+        store.claim_next(now=NOW, lease_seconds=0)
+    store.close()
+
+
+def test_expired_lease_cannot_write_even_before_reclaim(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    lease = store.claim_next(now=NOW, lease_seconds=5)
+    expired_at = NOW + timedelta(seconds=6)
+    with pytest.raises(ValueError, match="not currently leased"):
+        store.complete("task-001", {"late": True}, lease_token=lease.lease_token, now=expired_at)
+    with pytest.raises(ValueError, match="lease expired"):
+        store.fail("task-001", "late failure", lease_token=lease.lease_token, now=expired_at)
+    assert store.get("task-001")["status"] == "running"
+    store.close()
+
+
+def test_stale_worker_cannot_complete_after_lease_is_reclaimed(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    first = store.claim_next(now=NOW, lease_seconds=5)
+    second = store.claim_next(now=NOW + timedelta(seconds=6), lease_seconds=5)
+    with pytest.raises(ValueError, match="not currently leased"):
+        store.complete("task-001", {"stale": True}, lease_token=first.lease_token,
+                       now=NOW + timedelta(seconds=6))
+    store.complete("task-001", {"current": True}, lease_token=second.lease_token,
+                   now=NOW + timedelta(seconds=6))
+    assert store.get("task-001")["result"] == {"current": True}
+    store.close()
+
+
+def test_stale_worker_cannot_fail_reclaimed_task(tmp_path):
+    store = make_store(tmp_path)
+    store.enqueue(make_envelope())
+    first = store.claim_next(now=NOW, lease_seconds=5)
+    second = store.claim_next(now=NOW + timedelta(seconds=6), lease_seconds=5)
+    with pytest.raises(ValueError, match="stale"):
+        store.fail("task-001", "late failure", lease_token=first.lease_token,
+                       now=NOW + timedelta(seconds=6))
+    assert store.get("task-001")["status"] == "running"
+    assert store.fail(
+        "task-001", "current failure", lease_token=second.lease_token, max_attempts=2,
+        now=NOW + timedelta(seconds=6)
+    ) is TaskStatus.FAILED
+    assert store.get("task-001")["status"] == "failed"
+    store.close()
+
+
+
+def test_lease_is_capped_at_task_expiry(tmp_path):
+    store = make_store(tmp_path)
+    expiry = NOW + timedelta(seconds=4)
+    store.enqueue(make_envelope(expires_at=expiry))
+    lease = store.claim_next(now=NOW, lease_seconds=60)
+    assert lease is not None
+    assert store.get("task-001")["lease_until"] == expiry.isoformat()
+    store.close()
