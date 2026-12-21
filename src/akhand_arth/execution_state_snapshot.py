@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
 
 from .market_data_circuit_breaker import BreakerState, SQLiteCircuitBreakerStore
 from .protective_checkpoint import SQLiteProtectiveCheckpoint
@@ -68,7 +68,9 @@ class SQLiteExecutionStateProvider:
                 ):
                     raise ValueError
             except (TypeError, ValueError) as exc:
-                raise ValueError("corrupt execution safety state; recovery must fail closed") from exc
+                raise ValueError(
+                    "corrupt execution safety state; recovery must fail closed"
+                ) from exc
             db.commit()
             return ExecutionStateSnapshot(
                 breaker_state=breaker_state,
