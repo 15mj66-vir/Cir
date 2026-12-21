@@ -8,11 +8,11 @@ from akhand_arth.gm_isb import GMISBConfig, _aligned_history, gm_isb_strategy
 from akhand_arth.contracts import Side
 
 
-def make_bars(n=100, trend=0.2, start=None):
-    base = synthetic.bars(n, 11, trend=trend, noise=0.002)
+def make_bars(n=100, drift=0.002, start=None):
+    base = synthetic.bars(n, 11, drift, 0.002)
     if start is None:
         return base
-    return [b.model_copy(update={"time": start + timedelta(days=i)}) for i, b in enumerate(base)]
+    return [bar.model_copy(update={"time": start + timedelta(days=i)}) for i, bar in enumerate(base)]
 
 
 def test_config_rejects_risk_above_half_percent():
@@ -56,13 +56,11 @@ def test_strategy_has_canonical_identity_and_warmup():
 
 
 def test_required_higher_timeframe_alignment_is_checked_at_signal_time():
-    main = make_bars(100, trend=0.4)
-    weekly = make_bars(80, trend=0.3, start=main[0].time - timedelta(days=70))
+    main = make_bars(100, drift=0.003)
+    weekly = make_bars(80, drift=0.003, start=main[0].time - timedelta(days=70))
     strategy = gm_isb_strategy(
         GMISBConfig(required_confirmations=("weekly",), score_threshold=0),
         {"weekly": weekly},
     )
-    # A signal is not guaranteed by an arbitrary series; this verifies no exception
-    # and that any returned signal has the expected typed direction.
     signal = strategy.rule(main[-60:])
     assert signal is None or signal.side in {Side.BUY, Side.SELL}
