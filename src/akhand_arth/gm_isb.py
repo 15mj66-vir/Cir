@@ -268,7 +268,8 @@ def main(argv: list[str] | None = None) -> int:
     strategy = gm_isb_strategy(cfg, confirmation, benchmark)
     result = run_backtest(
         data, strategy,
-        BacktestConfig(capital=cfg.capital, costs=costs, lot_size=args.lot_size,
+        BacktestConfig(capital=cfg.capital, costs=costs, risk_fraction=cfg.risk_fraction,
+                       lot_size=args.lot_size,
                        trail_atr=cfg.atr_trail_multiple,
                        session_exit_time="15:25" if cfg.style == "intraday" else None),
     )
