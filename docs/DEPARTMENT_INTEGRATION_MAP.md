@@ -44,6 +44,7 @@ All departments exchange typed, versioned messages. No department calls a broker
 | 18 | Data Engineering | Vendor/broker events, instrument master and entitlement | Normalized, quality-checked canonical events | `market_data.py`, `feeds.py`, `data_quality.py`, `instruments.py`, `dhan_feed.py` | Strong foundation; real licensed feeds not connected |
 | 19 | Audit & Self-Correction | API/agent/strategy decisions, failures and evaluation results | Audit chain, error reports and controlled test proposals | `audit.py`, `store.py`, `benchmark.py` | Audit foundation; autonomous self-modification not allowed |
 | 20 | Security & Governance | Identity, roles, secrets, permissions, policy and incidents | Access decisions, kill state and compliance evidence | `api.py`, `approval_gate.py`, `audit.py`, `agent_registry.py` | Core controls; production security/deployment review remains |
+| 21 | Money Making Intelligence | Daily OHLCV and delivery for the universe, market proxy, cost schedule | Market regime, active strategies with T-644 scores, advisory proposals sized by the Risk Guardian | `money_making/` package, `scripts/money_making_backtest.py`, [MONEY_MAKING_DEPARTMENT.md](MONEY_MAKING_DEPARTMENT.md) | Implemented and backtested on real NSE data 2010–2026 (paper/advisory only) |
 
 ## Dependency graph and integration order
 
