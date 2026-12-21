@@ -174,6 +174,6 @@ async def push(req: Request):
     S.x("INSERT OR REPLACE INTO push VALUES(?,?)", ep, json.dumps(d)); notify("Money Making", "सूचना चालू हो गई"); return dict(ok=1)
 
 @app.get("/health")
-def health(): return dict(ok=True, loop_age=round(time.time() - E.beat) if E.beat else None)
+def health(): return dict(ok=True, loop_age=round(time.time() - E.beat) if E.beat else None, scan=S.get("scan_day"), safe=bool(S.get("safe")), err=bool(E.err))
 F = {"/": "index.html", "/sw.js": "sw.js", "/manifest.json": "manifest.json", "/icon.svg": "icon.svg", "/icon.png": "icon.png"}
 for path, f in F.items(): app.add_api_route(path, (lambda f=f: (lambda: FileResponse(os.path.join(HERE, "web", f))))(), methods=["GET"])

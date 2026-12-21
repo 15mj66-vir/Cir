@@ -49,6 +49,40 @@ def mean_rev(s, i): return _up(s, i) and s.close[i] < .95 * s.close[i-1]
 def sweep_bear(s, i): return s.low[i] < _ll(s, i, 55) < s.close[i] and s.close[i] > s.open[i]
 def rsi_div(s, i): r = s.ind["rsi14"]; return s.low[i] < _ll(s, i, 20) and r[i] > min(r[i-20:i]) + 3 and s.close[i] > s.open[i]
 def thrust(s, i): return s.close[i] - s.close[i-1] > 2 * s.ind["atr"][i-1]
+# ---- well-known strategies from other markets that also passed on Indian data
+def _sma(s, i, n): return sum(s.close[i-n+1:i+1]) / n
+def minervini(s, i):
+    c = s.close[i]; a, b, d = _sma(s, i, 50), _sma(s, i, 150), _sma(s, i, 200)
+    return s.ind["rsi2"][i] < 10 and c > a > b > d > _sma(s, i - 21, 200) and c > 1.3 * _ll(s, i, 249, -1) and c > .75 * _hh(s, i, 249, -1)
+def keltner(s, i): return _up(s, i) and s.close[i] > s.open[i] and s.low[i] < s.ind["ema20"][i] - 2 * s.ind["atr"][i]
+def ichimoku(s, i):
+    f = lambda j, n: (max(s.high[j-n+1:j+1]) + min(s.low[j-n+1:j+1])) / 2; top = lambda j: max((f(j-26, 9) + f(j-26, 26)) / 2, f(j-26, 52))
+    return s.close[i] > top(i) and s.close[i-1] <= top(i-1) and f(i, 9) > f(i, 26)
+def _super(s):
+    """Supertrend side (+1/-1) for every bar, factor 3 on ATR14."""
+    if "st" in s.ind: return s.ind["st"]
+    n, A = len(s), s.ind["atr"]; m = [(h + l) / 2 for h, l in zip(s.high, s.low)]; u = [x + 3 * a for x, a in zip(m, A)]; d = [x - 3 * a for x, a in zip(m, A)]; r = [1] * n
+    for i in range(20, n):
+        c = s.close[i-1]; pu, pd = u[i-1], d[i-1]
+        if not (u[i] < pu or c > pu or pu != pu): u[i] = pu
+        if not (d[i] > pd or c < pd or pd != pd): d[i] = pd
+        r[i] = 1 if s.close[i] > pu else -1 if s.close[i] < pd else r[i-1]
+    s.ind["st"] = r; return r
+def supertrend(s, i): r = _super(s); return _up(s, i) and r[i] == 1 and r[i-1] == -1
+RANK, MONTH_END = {}, False   # filled by the nightly scan: {(symbol, date): (momentum rank, volatility rank)}
+def ranks(series, day):
+    """Cross-section on one day: 12-1 month momentum (0 = strongest) and 60-day volatility (0 = calmest)."""
+    import math
+    q = []
+    for s in series:
+        i = s.index_on_or_before(day)
+        if i is None or s.dates[i] != day or i < 250: continue
+        r = [math.log(s.close[k] / s.close[k-1]) for k in range(i-59, i+1)]; m = sum(r) / 60; q.append((s.symbol, s.close[i-21] / s.close[i-250] - 1, (sum((x - m) ** 2 for x in r) / 60) ** .5))
+    if len(q) < 15: return {}
+    a, b = {x[0]: k for k, x in enumerate(sorted(q, key=lambda x: -x[1]))}, {x[0]: k for k, x in enumerate(sorted(q, key=lambda x: x[2]))}
+    return {(x[0], day): (a[x[0]], b[x[0]]) for x in q}
+def month_momentum(s, i): r = RANK.get((s.symbol, s.dates[i])); return bool(MONTH_END and r and r[0] < 10 and _up(s, i) and s.close[i] > s.ind["ema50"][i])
+def month_lowvol(s, i): r = RANK.get((s.symbol, s.dates[i])); return bool(MONTH_END and r and r[1] < 10 and _up(s, i))
 MARKET = None   # Nifty series, set by the nightly scan (for relative strength)
 
 BULL, UP, DOWN, ANY = ("strong_bull",), ("strong_bull", "bull"), ("bear", "strong_bear"), ("strong_bull", "bull", "sideways", "bear")
@@ -67,6 +101,12 @@ RULES = {
  "bos": dict(fn=bos, base="Break of Structure", when=BULL, **T, name="Break of Structure (BOS)", why="भाव ने पिछला swing high तोड़ा और bottom ऊपर उठ रहे हैं।"),
  "hammer": dict(fn=hammer, base="Candle", when=BULL, **S, name="Hammer candle", why="10 दिन के निचले भाव से उसी दिन तेज़ वापसी हुई।"),
  "mean_rev": dict(fn=mean_rev, base="Mean Reversion", when=BULL, stop=3.0, trail=9.0, hold=10, rsi_exit=70, name="Mean Reversion: अचानक गिरावट से वापसी", why="तेज़ी वाला शेयर एक दिन में 5% से ज़्यादा गिरा। अक्सर कुछ दिन में वापस आता है।"),
+ "month_momentum": dict(fn=month_momentum, base="दुनिया: Momentum Factor", when=UP, **T, name="महीने के सबसे तेज़ 10 शेयर", why="पिछले 12 महीने के सबसे मज़बूत 10 शेयरों में है। महीने के आख़िरी दिन चुना जाता है।"),
+ "minervini": dict(fn=minervini, base="दुनिया: Trend Template", when=UP, **M, name="Minervini Trend Template (dip पर)", why="सारे औसत सही क्रम में ऊपर हैं और दो दिन की छोटी गिरावट आई है।"),
+ "supertrend": dict(fn=supertrend, base="दुनिया: Supertrend", when=BULL, **T, name="Supertrend पलटा", why="Supertrend गिरावट से बढ़त में बदला और भाव 200 दिन के औसत से ऊपर है।"),
+ "month_lowvol": dict(fn=month_lowvol, base="दुनिया: Low Volatility", when=UP, **T, name="सबसे शांत 10 शेयर", why="सबसे कम उतार-चढ़ाव वाले 10 शेयरों में है। महीने के आख़िरी दिन चुना जाता है।"),
+ "keltner": dict(fn=keltner, base="दुनिया: Keltner Channel", when=UP, **M, name="Keltner Channel से वापसी", why="तेज़ी वाला शेयर channel के नीचे तक गिरा और उसी दिन ऊपर बंद हुआ।"),
+ "ichimoku": dict(fn=ichimoku, base="दुनिया: Ichimoku", when=UP, **T, name="Ichimoku Cloud के ऊपर", why="भाव Ichimoku cloud के ऊपर निकला।"),
  "choch_reversal": dict(fn=choch, base="Reversal", when=ANY, **M, name="गिरावट से पलटाव (CHoCH)", why="छोटी गिरावट के बाद शेयर ने 20 दिन की ऊँचाई तोड़ी।"),
  "sweep_bear": dict(fn=sweep_bear, base="Liquidity Sweep", when=DOWN, **M, name="Liquidity Sweep (गिरते बाज़ार में)", why="भाव 55 दिन के निचले स्तर के नीचे जाकर उसी दिन वापस ऊपर बंद हुआ।"),
  "rsi_div": dict(fn=rsi_div, base="Divergence", when=DOWN, **M, name="RSI Divergence (गिरते बाज़ार में)", why="भाव नया निचला स्तर बना रहा है पर RSI नहीं, यानी गिरावट कमज़ोर हो रही है।"),

@@ -103,7 +103,7 @@ class Engine:
             nifty = B.get("^NSEI")
             if not nifty or nifty.dates[-1] != day or len(B) < 40:
                 self.err["scan"] = f"{day:%d-%m} के closing भाव अभी पूरे नहीं आए; अपने-आप दोबारा कोशिश होगी"; return
-            self.bars = B; st.MARKET = nifty; reg = st.regime(nifty); new = 0; watch = []
+            self.bars = B; st.MARKET = nifty; st.RANK = st.ranks([s for k, s in B.items() if not k.startswith("^")], day); st.MONTH_END = mk.next_day(day).month != day.month; reg = st.regime(nifty); new = 0; watch = []
             exp = dt.datetime.combine(mk.next_day(day), dt.time(11, 0), mk.IST).timestamp()
             for sym, s in B.items():
                 if sym.startswith("^"): continue
