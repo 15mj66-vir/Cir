@@ -92,3 +92,50 @@ def test_bullish_breakout_retest_emits_buy_signal():
     assert signal is not None
     assert signal.side is Side.BUY
     assert "score=" in signal.reason
+
+def test_profile_defaults_are_consistent_for_direct_api_construction():
+    assert GMISBConfig(style="intraday").required_confirmations == ("daily", "weekly")
+    assert GMISBConfig(style="swing").required_confirmations == ("daily", "weekly")
+    assert GMISBConfig(style="positional").required_confirmations == ("monthly", "weekly")
+
+
+def test_explicit_confirmation_override_is_preserved_for_positional():
+    assert GMISBConfig(
+        style="positional", required_confirmations=("4h", "weekly")
+    ).required_confirmations == ("4h", "weekly")
+
+
+def test_volume_window_controls_breakout_volume_baseline():
+    from akhand_arth.bars import Bar
+
+    raw = []
+    for i in range(60):
+        close = 100 + i * 0.1
+        raw.append({
+            "time": synthetic.START + timedelta(days=i),
+            "open": close - 0.03, "high": close + 0.05,
+            "low": close - 0.05, "close": close, "volume": 1000,
+        })
+    raw[57]["volume"] = 3000
+    raw[58].update({
+        "open": 106.45, "high": 106.60, "low": 106.40,
+        "close": 106.50, "volume": 2000,
+    })
+    raw[59].update({
+        "open": 105.85, "high": 106.30, "low": 105.70,
+        "close": 106.20, "volume": 1200,
+    })
+    bars = [Bar(**item) for item in raw]
+    narrow = gm_isb_strategy(
+        GMISBConfig(required_confirmations=(), volume_window=1)
+    )
+    broad = gm_isb_strategy(
+        GMISBConfig(required_confirmations=(), volume_window=20)
+    )
+    assert narrow.rule(bars) is None
+    assert broad.rule(bars) is not None
+
+
+def test_invalid_volume_window_is_rejected():
+    with pytest.raises(ValueError, match="volume_window"):
+        GMISBConfig(volume_window=0)
