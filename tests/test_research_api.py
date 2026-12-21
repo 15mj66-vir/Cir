@@ -777,6 +777,35 @@ def test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatc
     assert stopped.json()["paper_only"] is True
     assert stopped.json()["execution_authorized"] is False
 
+    # Reopen the same durable artifact database to verify supervisor output
+    # survives store/process recreation and remains readable through the API.
+    reopened_artifacts = ResearchArtifactStore(
+        tmp_path / "supervised-artifacts.sqlite"
+    )
+    persisted = reopened_artifacts.list_correlation("api-correlation-1")
+    assert len(persisted) == 3
+    assert {item.department_id for item in persisted} == {
+        "market-intelligence",
+        "quant-research",
+        "risk-guardian",
+    }
+    reopened_client = TestClient(
+        create_app(
+            settings,
+            OWNER_TOKEN,
+            tmp_path,
+            clock=clock,
+            research_queue=queue,
+            research_artifact_store=reopened_artifacts,
+        )
+    )
+    reopened_result = reopened_client.get(
+        "/v1/research/runs/api-correlation-1", headers=AUTH
+    )
+    assert reopened_result.status_code == 200, reopened_result.text
+    assert reopened_result.json()["complete"] is True
+    assert len(reopened_result.json()["artifacts"]) == 3
+
     mismatched = DepartmentWorkerSupervisor(
         queue,
         {"catalogue-only": lambda _task_id, _payload: None},
