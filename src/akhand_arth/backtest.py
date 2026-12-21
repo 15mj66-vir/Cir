@@ -4,9 +4,11 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from datetime import time as clock_time
 from math import sqrt
 from statistics import fmean, stdev
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from .bars import Bar
 from .contracts import Contract, RiskRequest, Side
@@ -19,8 +21,11 @@ from .strategies import Strategy
 class BacktestConfig(Contract):
     capital: float
     costs: CostSchedule
+    risk_fraction: float = 0.005
     lot_size: float = 1.0
     trail_atr: float = 2.0
+    session_exit_time: str | None = None
+    session_timezone: str = "Asia/Kolkata"
 
 
 class ClosedTrade(Contract):
@@ -72,6 +77,11 @@ def run_backtest(
 ) -> Result:
     """`start` is the first bar whose close may give a signal; earlier bars are warm-up."""
     costs, result = config.costs, Result([])
+    session_cutoff = (
+        clock_time.fromisoformat(config.session_exit_time)
+        if config.session_exit_time is not None else None
+    )
+    session_zone = ZoneInfo(config.session_timezone)
     i = max(strategy.lookback - 1, start)
     while i < len(bars) - 1:
         signal = strategy.rule(bars[i + 1 - strategy.lookback : i + 1])
@@ -87,6 +97,7 @@ def run_backtest(
         decision = evaluate_risk(
             RiskRequest(
                 capital=config.capital,
+                risk_fraction=config.risk_fraction,
                 entry_price=raw,
                 stop_price=stop,
                 side=signal.side,
@@ -107,6 +118,17 @@ def run_backtest(
                 exit_raw, why = bar.open, "gap through stop"
             elif (bar.low <= stop) if sign > 0 else (bar.high >= stop):
                 exit_raw, why = stop, "stop"
+            elif session_cutoff is not None and (
+                bar.time.astimezone(session_zone).time().replace(tzinfo=None) >= session_cutoff
+            ):
+                exit_raw, why = bar.close, "intraday session end"
+            elif (
+                session_cutoff is not None
+                and j < len(bars) - 1
+                and bars[j + 1].time.astimezone(session_zone).date()
+                > bar.time.astimezone(session_zone).date()
+            ):
+                exit_raw, why = bar.close, "intraday session boundary"
             elif j == len(bars) - 1:
                 exit_raw, why = bar.close, "end of data"
             if why:

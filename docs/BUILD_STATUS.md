@@ -1,6 +1,6 @@
 # Akhand Arth Param AI — Engineering Build Status
 
-Last updated: 2026-12-19
+Last updated: 2026-12-21
 
 ## Operating rule
 
@@ -11,6 +11,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Phase 1 foundation: draft PR #2; typed contracts, agent registry/orchestration boundary and deterministic planned-risk calculation.
 - Phase 2 market microstructure: draft PR #5; market event contracts, deterministic replay and descriptive microstructure metrics.
 - Phase 3 governed coordination: draft PR #6; independent-agent quorum, advisory-only findings, and explicit proposal approval state machine.
+- Research Guardian follow-up: PR #87; clock propagation and complementary directional-veto regression, stacked on PR #78.
+- Research API artifact-store injection: PR #89; shared artifact-store dependency and supervisor lifecycle integration test.
+- SQLite task queue connection closure: PR #91; explicit connection close semantics.
+- GM-ISB-001: PR #93; executable multi-timeframe breakout/retest research strategy and backtest CLI.
 
 ## Status by evidence level
 
@@ -21,31 +25,48 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 | Market event contracts | Implemented | PR #5 |
 | Deterministic event replay | Implemented | PR #5 |
 | Spread/depth/trade-intensity metrics | Implemented | PR #5; descriptive proxies only |
-| Governed agent quorum | Implemented; CI pending | PR #6 |
-| Human YES/NO proposal lifecycle | Implemented; CI pending | PR #6; approval does not place an order |
-| External LLM provider integration | Not verified in this repository | Credentials and runtime connectivity not established |
+| Governed agent quorum | Implemented; CI pending on its stacked branch | PR #6 |
+| Human YES/NO proposal lifecycle | Implemented; CI pending on its stacked branch | PR #6; approval does not place an order |
+| External LLM provider integration | Not verified | Credentials and runtime connectivity not established |
 | Live NSE/BSE/MCX feed entitlement | Not connected/verified | No live feed claim |
-| Strategy runtime/backtest | Implemented | Walk-forward on real Nifty and Bank Nifty bars: no proven edge, see AUDIT_2026-12-19.md |
-| Paper order lifecycle | Implemented | Approval hash, kill switch, SQLite state; paper only |
+| Strategy runtime/backtest | Implemented research components | Existing backtester and GM-ISB-001; no profitability claim |
+| Paper order lifecycle | Implemented components; end-to-end validation pending | Approval hash, kill switch and SQLite state; paper only |
 | 500 agents actively running | Not claimed | 500 is a staged logical-role target, not current runtime capacity |
+| Research supervisor + shared artifact API store | CI verified | PR #89; run #1778 exact head, 428 passed, 1 skipped, 93.97% coverage on Python 3.11 and 3.13; CrewAI passed |
+| Starlette TestClient httpx2 migration | CI verified at prior head | PR #90; run #1781 and follow-up run #1783 reported green; compatibility guard included in later test suite |
+| SQLite task queue connection closure | CI verified at corrected head | PR #91; corrected head `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`, push run #1790 (`50844508503`) all 3 jobs succeeded |
+| GM-ISB-001 strategy/backtest | CI verified at current PR head | PR #93 head `4ca95640898c54ad3e492172104c16df629feb6b`, run #1833 (`50847228772`) all 3 jobs succeeded; configuration audit findings remain open |
 
-## CI and validation
+## CI and validation evidence
 
-- Phase 2 CI run 50521964554 failed Ruff on two import-order findings in tests. Those two files were corrected in follow-up commits.
-- The connector did not return a subsequent workflow run/status for the correction commits at the time of this update. Therefore Phase 2 is not marked CI-passing.
-- Phase 3 CI has not yet returned a workflow run/status for the current branch. Therefore Phase 3 is not marked CI-passing.
+- PR #86 SQLite safety foundation previously passed Python 3.11/3.13 Ruff, pytest/coverage and CrewAI checks. This is source CI evidence, not deployment or paper validation.
+- PR #89 exact-head push run #1778 (`50799649682`) validated shared artifact-store close/reopen persistence in one process: 428 passed, 1 skipped, 93.97% coverage on Python 3.11 and 3.13; CrewAI passed. It is not multi-host or crash/power-loss recovery.
+- PR #90 exact-head dependency migration run #1781 (`50809692977`) passed Python 3.11/3.13 and CrewAI; the httpx2 compatibility guard was added subsequently and included in the later 429-test run #1783.
+- PR #91 initial run #1787 (`50831349668`) failed before pytest due Ruff I001 import ordering. Corrected in `6f70bcfb3a555812cee376add214b910411f42c4`; the corrected branch head is `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`. Push run #1790 (`50844508503`) completed all three jobs successfully. Actual warning-count reduction remains unverified because a before/after warning inventory has not been recorded.
+- PR #92 Money Making Intelligence remains exploratory. Its description reports 6.4% CAGR against 12.7% Nifty buy-and-hold and acknowledges survivorship bias from applying today's Nifty constituents to prior years. It is not accepted as a demonstrated edge. Point-in-time constituents, delisted names, corporate actions/dividends, cost completeness, liquidity/lot constraints, parameter leakage and reproducibility require audit. The missing execution-state provider is restored in PR #93 but is not available on main until integration/merge decisions are made.
+- PR #93 head `4ca95640898c54ad3e492172104c16df629feb6b` has exact-head pull-request workflow run #1833 (`50847228772`); Python 3.11, Python 3.13 and CrewAI jobs all succeeded. This is code/test CI only, not performance validation or paper trading.
 - No PR has been merged. No broker orders have been sent. No live trading is enabled.
+
+## GM-ISB-001 focused source-review findings
+
+- `GMISBConfig.volume_window` is declared but unused; volume baseline currently uses the breakout lookback slice. Remove the unused parameter or wire it into the calculation with explicit warm-up tests.
+- CLI profile resolution selects monthly+weekly confirmations for positional and daily+weekly for intraday/swing, but direct API construction `GMISBConfig(style="positional")` inherits the dataclass daily+weekly default. Unify API and CLI profile resolution and test all styles plus explicit overrides.
+- These findings were recorded in PR #93 review discussion. Do not promote to paper until resolved and validated.
+- OHLCV volume is only a proxy, not institutional participant identification. Costs in the example file must be replaced by dated verified charges. Supplied timeframe bars must be timestamped at completed candle close; no synthetic tick feed is claimed.
+- Planned risk 0.5% including estimated costs is not a guaranteed realized-loss cap; gaps and slippage may exceed it.
 
 ## Next sequence
 
-1. Restore reliable CI feedback and obtain green Ruff + pytest for Phases 1–3.
-2. Add provenance, freshness and conflict classification to agent findings.
-3. Extend risk checks to market-data quality, instrument lot/tick, liquidity and execution-cost inputs.
-4. Build setup/indicator contracts with completed-bar-only semantics and no look-ahead.
-5. Add stop/target/time-exit calculations and cost-aware sizing.
-6. Build deterministic historical replay/backtest, then walk-forward/OOS and robustness validation.
-7. Build paper order/position/kill-switch lifecycle with human approval and audit.
-8. Prepare an exact integration handoff list for Floot/Replit/other tools only after the ChatGPT/GitHub work is exhausted.
+1. Resolve the GM-ISB-001 configuration findings and add tests for positional/swing/intraday defaults and volume-window semantics.
+2. Inspect actual PR #91 before/after pytest warning logs to quantify SQLite ResourceWarning reduction; do not suppress warnings wholesale.
+3. Validate Research Guardian directional veto, provenance, freshness and conflict handling on exact current heads.
+4. Integrate the durable execution-state snapshot provider with application startup/recovery and fail-closed semantics.
+5. Validate mandatory human YES/NO, immutable audit trail, kill switch, margin/liquidity checks and idempotent proposal handling end-to-end.
+6. Enforce market-data freshness, authorization and licensing contracts; distinguish delayed/public from licensed live/tick/order-book data.
+7. Expand completed-bar-only setup/indicator contracts, no-lookahead, warm-up/null rules and instrument/timeframe profiles.
+8. Run deterministic backtest, costs stress, walk-forward/OOS, robustness and Monte Carlo on representative point-in-time datasets.
+9. Validate paper order/position/stop/kill-switch lifecycle using ₹20,00,000 simulated capital only.
+10. Prepare exact Floot/Replit handoff only for runtime/UI/database/deployment tasks that cannot be completed in GitHub.
 
 ## Safety invariants
 
@@ -54,4 +75,6 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Gaps, slippage, outages and rejected exits can exceed planned loss; no guaranteed maximum realized loss.
 - Missing, stale or unauthorized data must fail closed.
 - Every paper-trade proposal requires explicit human YES/NO.
-- No live order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+- Independent Risk Guardian veto, kill switch, margin/liquidity checks and audit trail remain mandatory.
+- No live order placement, broker credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+- 500 is a staged logical-specialist target, not a claim that 500 agents are active or that 500 foundation models exist.
