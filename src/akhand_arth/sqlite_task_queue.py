@@ -242,7 +242,7 @@ class SQLiteTaskQueue:
             params.append(department_id)
         where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         params.append(limit)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT event_id, task_id, department_id, event_type, worker_id, "
                 "attempt, occurred_at FROM department_task_audit"
@@ -259,7 +259,7 @@ class SQLiteTaskQueue:
         if envelope.expires_at <= now:
             raise ValueError("task deadline must be in the future")
         body, fingerprint, payload = self._fingerprint(envelope)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             self._sweep(db, now)
             previous = db.execute(
@@ -315,7 +315,7 @@ class SQLiteTaskQueue:
         if lease_seconds <= 0:
             raise ValueError("lease_seconds must be positive")
         now = self._now()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             self._sweep(db, now)
             if department_id is None:
@@ -382,7 +382,7 @@ class SQLiteTaskQueue:
         if lease_seconds <= 0:
             raise ValueError("lease_seconds must be positive")
         now = self._now()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             row = self._leased_row(db, lease.task_id, lease.worker_id, lease.lease_token, now)
             until = min(now + timedelta(seconds=lease_seconds), self._parse(row["expires_at"]))
@@ -400,7 +400,7 @@ class SQLiteTaskQueue:
 
     def acknowledge(self, lease: TaskLease) -> None:
         now = self._now()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             row = self._leased_row(
                 db, lease.task_id, lease.worker_id, lease.lease_token, now
@@ -424,7 +424,7 @@ class SQLiteTaskQueue:
         if not reason:
             raise ValueError("a rejection reason is required")
         now = self._now()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             row = self._leased_row(db, lease.task_id, lease.worker_id, lease.lease_token, now)
             status = (
@@ -454,7 +454,7 @@ class SQLiteTaskQueue:
         self, task_id: str, *, department_id: str | None = None
     ) -> DepartmentTaskEnvelope | None:
         """Return the immutable original task envelope for provenance hand-offs."""
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             if department_id is None:
                 row = db.execute(
                     "SELECT envelope_json FROM department_tasks WHERE task_id = ?",
@@ -474,7 +474,7 @@ class SQLiteTaskQueue:
         self, task_id: str, *, department_id: str | None = None
     ) -> TaskSnapshot | None:
         now = self._now()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             self._sweep(db, now)
             if department_id is None:
@@ -510,7 +510,7 @@ class SQLiteTaskQueue:
         ):
             raise ValueError("department_id must contain 1 to 80 characters")
         now = self._now()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             self._sweep(db, now)
             if department_id is None:
@@ -543,7 +543,7 @@ class SQLiteTaskQueue:
     def counts_by_department(self) -> dict[str, dict[str, int]]:
         """Return swept task counts grouped by department without exposing payloads."""
         now = self._now()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             self._sweep(db, now)
             rows = db.execute(
@@ -565,7 +565,7 @@ class SQLiteTaskQueue:
 
     def counts(self) -> dict[str, int]:
         now = self._now()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             self._sweep(db, now)
             rows = db.execute(
