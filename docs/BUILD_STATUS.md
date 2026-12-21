@@ -65,3 +65,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - The other failure is the injected supervisor health lifecycle assertion in `tests/test_research_api.py::test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatch`; it remains outstanding and must not be hidden or weakened.
 - PR #87 is stacked on PR #78's base branch. The current main workflow's pull_request base filter does not include that target branch; push validation is available because the head branch matches `chatgpt/**`. PR #81 proposes the broader target filter and manual dispatch but remains unmerged.
 - No live trading, broker execution, paper validation, or PR merge is implied by these checks.
+
+## 2026-12-21 Research API completion-order regression
+
+- PR #87 exact-head push run #1768 (`50741925490`) completed with Ruff passing on Python 3.11/3.13 and CrewAI passing; pytest failed on `test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatch`.
+- Actual failure at `tests/test_research_api.py:763`: all three department queue counters reached succeeded, but `/v1/research/runs/{correlation_id}` returned `complete=false`.
+- Added a narrow API correction on follow-up branch `chatgpt/research-artifact-completion-order-guard-r15`: completion now requires exactly the three expected department artifacts, independent of result ordering.
+- Follow-up source commit: `b2c35521217ef7c6a05450f418c0dfc698929555` (`src/akhand_arth/api.py`).
+- This is a hypothesis-driven correction to an order-sensitive completion predicate; exact-head CI is required to confirm whether it resolves the supervisor regression.
+- PR #87 remains open/draft; this follow-up is stacked on PR #87 and is not merged. No runtime integration or paper validation is claimed.
