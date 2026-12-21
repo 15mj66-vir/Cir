@@ -1,0 +1,157 @@
+"""End-to-end tests against a fake Dhan server: no real broker, no real money."""
+import os, sys, tempfile, threading, json, time, datetime as dt, http.server
+import pytest
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,R)
+class Fake:
+    def __init__(s): s.reset()
+    def reset(s): s.px=100.0; s.orders={}; s.fill='full'; s.reject=None; s.drop=False; s.age=0; s.n=0; s.funds=5e6; s.ip='1.2.3.4'; s.opt=100.0; s.placed=[]
+F=Fake()
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(s,*a):pass
+    def out(s,j,c=200):
+        b=json.dumps(j).encode(); s.send_response(c); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.wfile.write(b)
+    def do_GET(s):
+        p=s.path
+        if p=='/profile':return s.out(dict(dhanClientId='1000000001')) if len(s.headers['access-token'])>49 and 'bad' not in s.headers['access-token'] else s.out(dict(errorCode='DH-901',errorMessage='x'),401)
+        if p=='/fundlimit':return s.out(dict(availabelBalance=F.funds))
+        if p=='/ip/getIP':return s.out(dict(primaryIP=F.ip))
+        if p=='/holdings':return s.out([])
+        if p=='/positions':return s.out([])
+        if p.startswith('/orders/external/'):
+            o=[o for o in F.orders.values() if o['correlationId']==p.split('/')[-1]]
+            return s.out(o[0]) if o else s.out(dict(errorCode='DH-907',errorMessage='none'),404)
+        if p.startswith('/orders/'):return s.out(F.orders[p.split('/')[-1]])
+    def do_DELETE(s):
+        o=F.orders[s.path.split('/')[-1]]
+        if o['orderStatus']=='PENDING':o['orderStatus']='CANCELLED'
+        s.out(o)
+    def do_POST(s):
+        b=json.loads(s.rfile.read(int(s.headers['Content-Length']))); p=s.path
+        if p=='/marketfeed/quote':
+            t=(dt.datetime.now(dt.timezone(dt.timedelta(hours=5.5)))-dt.timedelta(seconds=F.age)).strftime('%d/%m/%Y %H:%M:%S')
+            return s.out(dict(data={g:{str(i):dict(last_price=F.px if g=='NSE_EQ' else F.opt,last_trade_time=t,depth=dict(buy=[dict(price=(F.px if g=='NSE_EQ' else F.opt)-.1,quantity=9)],sell=[dict(price=(F.px if g=='NSE_EQ' else F.opt)+.1,quantity=9)])) for i in ids} for g,ids in b.items()}))
+        if p=='/optionchain/expirylist':return s.out(dict(data=[(dt.date.today()+dt.timedelta(d)).isoformat() for d in(0,3,10,17)]))
+        if p=='/optionchain':
+            pr=lambda k,t:max(2,(k-25000 if t=='pe' else 25000-k)*.5+120)
+            return s.out(dict(data=dict(last_price=25010,oc={f'{k}.000000':{t:dict(security_id=k*10+(t=='ce'),top_ask_price=pr(k,t)+.5,top_bid_price=pr(k,t)-.5) for t in('ce','pe')} for k in range(22000,28050,50)})))
+        if p=='/orders':
+            F.placed.append(b)
+            if F.reject:return s.out(dict(errorCode='DH-906',errorMessage=F.reject),400)
+            F.n+=1;q=b['quantity'];f={'full':q,'none':0,'part':q//2,'oms':0}[F.fill if not isinstance(F.fill,list) else F.fill.pop(0) if len(F.fill)>1 else F.fill[0]]
+            o=dict(b,orderId=str(F.n),orderStatus='TRADED' if f==q else 'REJECTED' if F.fill=='oms' else 'PENDING',filledQty=f,averageTradedPrice=b['price'] if f else 0,omsErrorDescription='IP not whitelisted' if F.fill=='oms' else '');F.orders[str(F.n)]=o
+            if F.drop:F.drop=False;s.close_connection=True;s.connection.close();return
+            return s.out(dict(orderId=str(F.n),orderStatus='TRANSIT'))
+srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
+os.environ.update(MM_DHAN=f'http://127.0.0.1:{srv.server_port}',MM_LOOP='0',MM_DATA=tempfile.mkdtemp(),MM_SETUP='s'*24,MM_ORDER_WAIT='0.4')
+import app as A, market as mk, strategies as st
+from engine import Refuse
+from fastapi.testclient import TestClient
+E,S=A.E,A.S; T0=dt.datetime(2026,12,22,10,0,tzinfo=mk.IST); clock=[T0]
+mk.now=lambda:clock[0]; mk.yahoo_quotes=lambda s:{}
+TOK='t'*60
+@pytest.fixture(autouse=True)
+def clean():
+    F.reset(); clock[0]=T0
+    for t in('proposals','trades','orders','audit','kv','sessions'):
+        if t=='kv':S.x("DELETE FROM kv WHERE k NOT IN('vapid','vapid_pub','pw')")
+        else:S.x(f'DELETE FROM {t}')
+    E.quotes={};E.bars={};E.err={};E.server_ip='1.2.3.4';E.dhan=None;E._y=0;A.tries.clear()
+    S.set('dhan_client','1000000001');S.secret_set('dhan_token',TOK);E.load_dhan();E.check_dhan()
+    E.dhan._q=0
+def prop(sym='TITAN',ref=100.0,atr=2.0,qty=None,strat='pullback_ema20'):
+    inst=dict(kind='EQ',key='NSE_EQ:3506',tick=.05,lot=1,name=sym);stop=ref-2.5*atr;q=qty or E.size(inst,ref,stop)
+    return S.x("INSERT INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst) VALUES(?,?,?,?,?,?,?,?,'',?,?,?,?)",sym,strat,'2026-12-21',ref,atr,stop,q,q*(ref-stop),'new',time.time(),time.time()+9999,json.dumps(inst)).lastrowid
+def live():S.set('mode','live');S.set('live_on',True)
+def tr():return S.q('SELECT * FROM trades ORDER BY id DESC')[0]
+def tick():E.dhan and setattr(E.dhan,'_q',0);E.tick()
+
+def test_size_within_half_percent():
+    inst=dict(kind='EQ');q=E.size(inst,100,95);assert q*5<10000 and q*5>8500
+    assert E.size(inst,100,99.9)*100<=.2*2e6+1
+def test_no_buy_without_yes(): prop();tick();assert not S.q('SELECT * FROM trades')
+def test_paper_buy_stop_exit():
+    i=prop();E.decide(i,True);tick();t=tr();assert t['status']=='open' and t['mode']=='paper' and not F.placed
+    F.px=94;tick();t=tr();assert t['status']=='closed' and t['exit_reason']=='Stop-loss' and -13500<t['pnl']<-9000
+def test_double_yes():
+    i=prop();E.decide(i,True)
+    with pytest.raises(Refuse):E.decide(i,True)
+    tick();tick();assert len(S.q('SELECT * FROM trades'))==1
+def test_stale_quote_blocks(): F.age=400;E.decide(prop(),True);tick();assert not S.q('SELECT * FROM trades')
+def test_moved_price_blocks(): E.decide(prop(),True);F.px=103;tick();assert not S.q('SELECT * FROM trades') and S.q('SELECT * FROM proposals')[0]['status']=='blocked'
+def test_expired(): i=prop();S.x('UPDATE proposals SET expires=1');pytest.raises(Refuse,E.decide,i,True)
+def test_kill_blocks_entry_not_exit():
+    E.decide(prop(),True);tick();S.set('kill',True);pytest.raises(Refuse,E.decide,prop('LT'),True);F.px=90;tick();assert tr()['status']=='closed'
+def test_daily_loss_lock():
+    for s in('A','B','C','D'):E.decide(prop(s),True)
+    tick();assert len(E.open_trades())==4;F.px=94;tick();assert E.limit_hit('paper');pytest.raises(Refuse,E.decide,prop('X'),True)
+    clock[0]=T0+dt.timedelta(days=1);assert not E.limit_hit('paper')
+def test_live_gates():
+    S.set('mode','live');pytest.raises(Refuse,E.decide,prop(),True);S.set('live_on',True);E.server_ip='9.9.9.9';pytest.raises(Refuse,E.decide,S.q('SELECT id FROM proposals')[0]['id'],True);assert not F.placed
+def test_live_buy_sell():
+    live();E.decide(prop(),True);tick();t=tr();assert t['status']=='open' and len(F.placed)==1 and F.placed[0]['productType']=='CNC'
+    F.px=94;tick();assert tr()['status']=='closed' and [o['transactionType'] for o in F.placed]==['BUY','SELL'] and F.placed[1]['quantity']==t['bought']
+def test_live_partial_then_rest():
+    live();F.fill=['part','full'];E.decide(prop(),True);tick()
+    for _ in range(4):S.x('UPDATE trades SET next_try=0');tick()
+    t=tr();assert t['status']=='open' and t['bought']==t['qty']==sum(o['filledQty'] for o in F.orders.values())
+def test_live_lost_reply_no_duplicate():
+    live();F.drop=True;E.decide(prop(),True);tick()
+    for _ in range(3):S.x('UPDATE trades SET next_try=0');tick()
+    t=tr();assert t['status']=='open' and len(F.placed)==1 and t['bought']==F.placed[0]['quantity']
+def test_live_never_fills():
+    live();F.fill='none';E.decide(prop(),True);tick()
+    for _ in range(6):S.x('UPDATE trades SET next_try=0');tick()
+    assert tr()['status']=='failed' and len(F.placed)==3 and all(o['orderStatus']=='CANCELLED' for o in F.orders.values())
+@pytest.mark.parametrize('how',['oms','api'])
+def test_live_reject_stops(how):
+    live()
+    if how=='oms':F.fill='oms'
+    else:F.reject='Invalid IP'
+    E.decide(prop(),True);tick()
+    for _ in range(3):S.x('UPDATE trades SET next_try=0');tick()
+    assert tr()['status']=='failed' and len(F.placed)==1
+def test_exit_reject_alerts_and_retries():
+    live();E.decide(prop(),True);tick();F.reject='DDPI missing';F.px=94;tick();t=tr();assert t['status']=='exiting' and any('खुद बेचें' in a['text'] for a in S.q('SELECT * FROM audit'))
+    F.reject=None;S.x('UPDATE trades SET next_try=0');tick();assert tr()['status']=='closed'
+def test_restart_midorder():
+    live();F.fill='none';E.decide(prop(),True);tick();o=list(F.orders.values())[0];o.update(orderStatus='TRADED',filledQty=o['quantity'],averageTradedPrice=o['price'])
+    from engine import Engine
+    e2=Engine(S);e2.server_ip='1.2.3.4';S.x('UPDATE trades SET next_try=0');e2.tick();assert tr()['status']=='open' and len(F.placed)==1
+def test_manual_flow():
+    S.set('mode','manual');E.decide(prop(),True);tick();t=tr();assert t['status']=='wait_buy';E.manual(t['id'],'BUY',100,101);t=tr();assert t['status']=='open' and abs(t['stop']-(t['bought'] and 101-5))<.3
+    F.px=95;tick();assert tr()['status']=='wait_sell';E.manual(t['id'],'SELL',100,95);assert tr()['status']=='closed' and not F.placed
+def test_split_guard():
+    E.decide(prop(),True);tick()
+    class B:close=[100.0];dates=[mk.last_done(T0)]
+    E.bars={'TITAN':B};F.px=50;tick();assert tr()['status']=='open'
+def test_trailing():
+    E.decide(prop(),True);tick();clock[0]=T0.replace(hour=16)
+    class B:close=[100.0,120.0];dates=[dt.date(2026,12,21),dt.date(2026,12,22)];ind={'atr':[2.0,2.0]}
+    E.bars={'TITAN':B};E.trail();assert tr()['stop']==114;B.close=[100.0,110.0];S.x("UPDATE trades SET trail_day='2026-12-21'");E.trail();assert tr()['stop']==114
+OPT=dict(vix_low_put=(dict(vix_rank=.2,side='up',squeeze=False),['vix_low_put','vix_low_spread','straddle']),b=(dict(vix_rank=.8,side='mid',squeeze=True),['vix_high_condor','put_butterfly','call_butterfly']))
+@pytest.mark.parametrize('k',list(OPT))
+def test_options_propose(k,monkeypatch):
+    import engine;monkeypatch.setattr(engine.time,'sleep',lambda *_:None)
+    m,want=OPT[k];S.set('market',dict(m,day='2026-12-21',vix=13.0,rsi=50));clock[0]=T0;S.set('capital',2e6)
+    monkeypatch.setattr(mk,'now',lambda:dt.datetime.now(mk.IST).replace(hour=10));monkeypatch.setattr(mk,'last_done',lambda n=None:dt.date(2026,12,21));monkeypatch.setattr(mk,'trading_day',lambda d:True)
+    E.scan_options();P=S.q('SELECT * FROM proposals');got={p['strategy'] for p in P};logs=[a['text'] for a in S.q('SELECT * FROM audit')]
+    assert got|{w for w in want if any('सीमा से ज़्यादा' in l or 'आज का भाव' in l for l in logs)}>=set(want),logs
+    assert P and all(p['risk']<=10000 for p in P)
+    for p in P:
+        i=json.loads(p['inst']);assert i['ml']>0 and p['stop']<p['ref'] and (p['take'] is None or p['take']>p['ref'])
+def test_option_paper_cycle():
+    inst=dict(kind='OPT',key='NSE_FNO:5',legs=[dict(g=1,key='NSE_FNO:5',label='x')],tick=.05,lot=65,expiry='2026-12-31',name='P',ml=100,mp=300,und='NIFTY')
+    i=S.x("INSERT INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst) VALUES('NIFTY','vix_low_put','x',100,0,50,130,7000,'','new',?,?,?)",time.time(),time.time()+999,json.dumps(inst)).lastrowid
+    E.decide(i,True);tick();assert tr()['status']=='open';F.opt=300;tick();assert tr()['status']=='open';F.opt=180;tick();t=tr();assert t['status']=='closed' and t['pnl']>0 and 'घटने' in t['exit_reason']
+def test_web_security():
+    S.x("DELETE FROM kv WHERE k='pw'");c=TestClient(A.app)
+    assert c.get('/api/state').status_code==401 and c.post('/api/setup',json=dict(key='bad',password='x'*12)).status_code==403
+    assert c.post('/api/setup',json=dict(key='s'*24,password='longpassword1')).status_code==200;assert c.post('/api/setup',json=dict(key='s'*24,password='longpassword1')).status_code==400
+    h={'X-MM':'1'};assert c.post('/api/set',json=dict(k='kill',v=1)).status_code==403 and c.post('/api/set',json=dict(k='kill',v=1),headers=h).status_code==200
+    r=c.get('/api/state');assert r.status_code==200 and TOK not in r.text and '1000000001' not in r.text
+    assert c.post('/api/set',json=dict(k='mode',v='live'),headers=h).status_code==409
+    assert c.post('/api/dhan',json=dict(client='1000000001',token='bad'+'x'*60),headers=h).status_code==409 and E.dhan.token==TOK
+    assert c.post('/api/dhan',json=dict(client='1000000001',token='n'*60),headers=h).status_code==200 and E.dhan.token=='n'*60 and 'n'*60 not in str(S.q('SELECT v FROM kv'))
+    c2=TestClient(A.app)
+    for _ in range(8):c2.post('/api/login',json=dict(password='no'))
+    assert c2.post('/api/login',json=dict(password='longpassword1')).status_code==429

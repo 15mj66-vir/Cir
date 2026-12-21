@@ -1,0 +1,252 @@
+{
+"BHARTIARTL": {
+"id": "10604",
+"name": "Bharti Airtel",
+"tick": 0.1
+},
+"MARUTI": {
+"id": "10999",
+"name": "Maruti Suzuki",
+"tick": 1.0
+},
+"INDIGO": {
+"id": "11195",
+"name": "Interglobe Aviation",
+"tick": 0.5
+},
+"LT": {
+"id": "11483",
+"name": "Larsen & Toubro",
+"tick": 0.1
+},
+"ULTRACEMCO": {
+"id": "11532",
+"name": "UltraTech Cement",
+"tick": 1.0
+},
+"TCS": {
+"id": "11536",
+"name": "Tata Consultancy Services",
+"tick": 0.1
+},
+"NTPC": {
+"id": "11630",
+"name": "NTPC",
+"tick": 0.05
+},
+"JSWSTEEL": {
+"id": "11723",
+"name": "JSW Steel",
+"tick": 0.1
+},
+"GRASIM": {
+"id": "1232",
+"name": "Grasim Industries",
+"tick": 0.1
+},
+"HDFCBANK": {
+"id": "1333",
+"name": "HDFC Bank",
+"tick": 0.05
+},
+"TECHM": {
+"id": "13538",
+"name": "Tech Mahindra",
+"tick": 0.05
+},
+"HINDALCO": {
+"id": "1363",
+"name": "Hindalco Industries",
+"tick": 0.05
+},
+"HINDUNILVR": {
+"id": "1394",
+"name": "Hindustan Unilever",
+"tick": 0.1
+},
+"POWERGRID": {
+"id": "14977",
+"name": "Power Grid Corporation of India",
+"tick": 0.05
+},
+"ADANIPORTS": {
+"id": "15083",
+"name": "Adani Ports & SEZ",
+"tick": 0.1
+},
+"APOLLOHOSP": {
+"id": "157",
+"name": "Apollo Hospitals",
+"tick": 0.5
+},
+"INFY": {
+"id": "1594",
+"name": "Infosys",
+"tick": 0.1
+},
+"ITC": {
+"id": "1660",
+"name": "ITC",
+"tick": 0.05
+},
+"BAJAJ-AUTO": {
+"id": "16669",
+"name": "Bajaj Auto",
+"tick": 1.0
+},
+"BAJAJFINSV": {
+"id": "16675",
+"name": "Bajaj Finserv",
+"tick": 0.1
+},
+"NESTLEIND": {
+"id": "17963",
+"name": "Nestle",
+"tick": 0.1
+},
+"JIOFIN": {
+"id": "18143",
+"name": "Jio Financial Services",
+"tick": 0.01
+},
+"KOTAKBANK": {
+"id": "1922",
+"name": "Kotak Bank",
+"tick": 0.05
+},
+"TRENT": {
+"id": "1964",
+"name": "Trent",
+"tick": 0.1
+},
+"M&M": {
+"id": "2031",
+"name": "Mahindra & Mahindra",
+"tick": 0.1
+},
+"COALINDIA": {
+"id": "20374",
+"name": "Coal India",
+"tick": 0.05
+},
+"SBILIFE": {
+"id": "21808",
+"name": "SBI Life Insurance",
+"tick": 0.1
+},
+"MAXHEALTH": {
+"id": "22377",
+"name": "Max Healthcare Institute",
+"tick": 0.1
+},
+"ASIANPAINT": {
+"id": "236",
+"name": "Asian Paints",
+"tick": 0.1
+},
+"ONGC": {
+"id": "2475",
+"name": "Oil & Natural Gas Corporation",
+"tick": 0.01
+},
+"ADANIENT": {
+"id": "25",
+"name": "Adani Enterprises",
+"tick": 0.1
+},
+"RELIANCE": {
+"id": "2885",
+"name": "Reliance Industries",
+"tick": 0.1
+},
+"SBIN": {
+"id": "3045",
+"name": "State Bank of India",
+"tick": 0.1
+},
+"BAJFINANCE": {
+"id": "317",
+"name": "Bajaj Finance",
+"tick": 0.1
+},
+"SUNPHARMA": {
+"id": "3351",
+"name": "Sun Pharmaceutical",
+"tick": 0.1
+},
+"TATACONSUM": {
+"id": "3432",
+"name": "Tata Consumer Products",
+"tick": 0.1
+},
+"TMPV": {
+"id": "3456",
+"name": "Tata Motors Passenger Vehicles",
+"tick": 0.05
+},
+"TATASTEEL": {
+"id": "3499",
+"name": "Tata Steel",
+"tick": 0.01
+},
+"TITAN": {
+"id": "3506",
+"name": "Titan",
+"tick": 0.1
+},
+"WIPRO": {
+"id": "3787",
+"name": "Wipro",
+"tick": 0.01
+},
+"BEL": {
+"id": "383",
+"name": "Bharat Electronics",
+"tick": 0.05
+},
+"SHRIRAMFIN": {
+"id": "4306",
+"name": "Shriram Finance",
+"tick": 0.05
+},
+"HDFCLIFE": {
+"id": "467",
+"name": "HDFC Life Insurance",
+"tick": 0.05
+},
+"ICICIBANK": {
+"id": "4963",
+"name": "ICICI Bank",
+"tick": 0.1
+},
+"ETERNAL": {
+"id": "5097",
+"name": "Eternal",
+"tick": 0.05
+},
+"AXISBANK": {
+"id": "5900",
+"name": "Axis Bank",
+"tick": 0.1
+},
+"CIPLA": {
+"id": "694",
+"name": "Cipla",
+"tick": 0.1
+},
+"HCLTECH": {
+"id": "7229",
+"name": "HCL Technologies",
+"tick": 0.1
+},
+"DRREDDY": {
+"id": "881",
+"name": "Dr Reddys Laboratories",
+"tick": 0.1
+},
+"EICHERMOT": {
+"id": "910",
+"name": "Eicher Motors",
+"tick": 0.5
+}
+}

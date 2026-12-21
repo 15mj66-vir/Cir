@@ -1,0 +1,479 @@
+"""The brain: nightly scan -> proposal -> owner's YES -> entry -> automatic stop, trailing and exit.
+No AI model is in this path; every exit is a fixed rule. All state lives in the database, so a restart resumes."""
+import datetime as dt, json, math, os, threading, time, uuid
+import market as mk, strategies as st
+from dhan import Dhan, DhanError, Unknown, FINAL
+
+RISK, DAY_LOSS, MAX_POS, MAX_OPEN_RISK, MAX_NOTIONAL = 0.005, 0.015, 10, 0.05, 0.20
+MODES = ("paper", "manual", "live")
+TRY_WAIT = float(os.environ.get("MM_ORDER_WAIT", "6"))
+
+class Refuse(Exception): pass
+
+def tick(p, t, up): return round((math.ceil if up else math.floor)(p / t - (1e-6 if up else -1e-6)) * t, 2)
+
+def cost(inst, side, price, qty):
+    if inst["kind"] == "EQ":
+        v = price * qty; return v * (0.00115 if side == "BUY" else 0.001) + v * 0.0000363 + (15.93 if side == "SELL" else 0)
+    c = 0
+    for g, p in zip([l["g"] for l in inst["legs"]], price if isinstance(price, list) else [price]):
+        sells = (g > 0) == (side == "SELL"); c += 23.6 + abs(p) * qty * (0.00045 + (0.001 if sells else 0))
+    return c
+
+class Engine:
+    def __init__(self, store, notify=lambda *a: None):
+        self.s, self.notify = store, notify
+        self.lock = threading.RLock(); self.dhan = None; self.bars = {}; self.scanning = False
+        self.quotes = {}; self.err = {}; self.beat = 0; self.stop_flag = False; self.server_ip = None; self.ips = None
+        self.load_dhan()
+
+    # ---------- settings ----------
+    def mode(self): return self.s.get("mode", "paper")
+    def capital(self): return float(self.s.get("capital", 2_000_000))
+    def alert(self, text, level="alert"):
+        self.s.log(text, level); self.notify("Money Making", text)
+    def load_dhan(self):
+        c, t = self.s.get("dhan_client"), self.s.secret_get("dhan_token")
+        self.dhan = Dhan(c, t, os.environ.get("MM_DHAN", "https://api.dhan.co/v2")) if c and t else None
+    def dhan_ok(self):
+        i = self.s.get("dhan_info") or {}
+        return bool(self.dhan and i.get("ok") and (i.get("exp") is None or i["exp"] > time.time()))
+    def check_dhan(self):
+        """Verify the token, data plan, funds and registered IP. Each result is shown to the owner."""
+        i = dict(ok=False, exp=self.dhan.expiry(), at=time.time())
+        try:
+            p = self.dhan.profile(); i["ok"] = True
+            if str(p.get("dhanClientId") or self.dhan.cid) != self.dhan.cid: i["ok"] = False; i["error"] = "Client ID और token अलग खाते के हैं"
+            i["segments"] = p.get("activeSegment"); i["ddpi"] = p.get("ddpi")
+        except DhanError as e: i["error"] = "Token गलत है या पुराना हो गया" if e.code in ("DH-901", "401", "403") else str(e)
+        if i["ok"]:
+            for k, f in (("funds", self.dhan.funds), ("data", lambda: bool(self.dhan.quotes(["NSE_EQ:2885"]))), ("ips", self.dhan.registered_ips)):
+                try: i[k] = f()
+                except DhanError as e: i[k] = None if k != "data" else False; i[k + "_error"] = str(e)
+        self.s.set("dhan_info", i); return i
+    def find_ip(self):
+        try:
+            import requests; self.server_ip = requests.get("https://api.ipify.org", timeout=6).text.strip()
+        except Exception: self.server_ip = None
+    def live_checks(self):
+        i = self.s.get("dhan_info") or {}
+        return [("Dhan token चालू है", self.dhan_ok()), ("Dhan का live data चालू है", bool(i.get("data"))),
+                ("Server का IP Dhan में दर्ज है", bool(self.server_ip and self.server_ip in (i.get("ips") or []))),
+                ("Dhan खाते में पैसा है", bool((i.get("funds") or 0) > 0))]
+
+    # ---------- account ----------
+    def base(self, mode=None):
+        c = self.capital(); return c
+    def equity(self, mode):
+        r = self.s.one("SELECT COALESCE(SUM(pnl),0) p FROM trades WHERE mode=? AND status='closed'", mode)["p"]
+        return self.capital() + r + sum(self.open_pnl(t) for t in self.open_trades(mode))
+    def open_trades(self, mode=None):
+        q = "SELECT * FROM trades WHERE status NOT IN('closed','failed')"
+        return self.s.q(q + " AND mode=?", mode) if mode else self.s.q(q)
+    @staticmethod
+    def avg(t): return t["buy_value"] / t["bought"] if t["bought"] else 0
+    def open_pnl(self, t):
+        left = t["bought"] - t["sold"]
+        return t["sell_value"] - t["buy_value"] + left * (t["last"] if t["last"] is not None else self.avg(t)) - t["costs"] if t["bought"] else 0
+    def day_pnl(self, mode):
+        today = mk.now().date().isoformat(); b = self.s.get("daybase_" + mode)
+        e = self.equity(mode)
+        if not b or b["d"] != today:
+            b = dict(d=today, e=self.s.get("lasteq_" + mode, e)); self.s.set("daybase_" + mode, b)
+        self.s.set("lasteq_" + mode, e); return e - b["e"]
+    def limit_hit(self, mode): return self.day_pnl(mode) <= -DAY_LOSS * self.capital()
+    def risk_of(self, t): return max(0, (self.avg(t) or t["init_stop"]) - t["stop"]) * (t["bought"] - t["sold"] or t["qty"])
+
+    def size(self, inst, price, stop, budget=None):
+        """Shares so that loss to the stop plus all costs stays within 0.5% of capital."""
+        cap = self.capital(); unit = price - stop; budget = budget or RISK * cap
+        if unit <= 0: return 0
+        q = int(min(budget / unit, MAX_NOTIONAL * cap / price)); f = lambda q: unit * q + cost(inst, "BUY", price, q) + cost(inst, "SELL", stop, q) + price * q * 0.001
+        while q > 0 and f(q) > budget: q -= 1
+        return q
+
+    # ---------- scan ----------
+    def scan(self):
+        day = mk.last_done()
+        if self.scanning: return
+        self.scanning = True
+        try:
+            B, bad = mk.all_bars(day)
+            nifty = B.get("^NSEI")
+            if not nifty or nifty.dates[-1] != day or len(B) < 40:
+                self.err["scan"] = f"{day:%d-%m} के closing भाव अभी पूरे नहीं आए; अपने-आप दोबारा कोशिश होगी"; return
+            self.bars = B; reg = st.regime(nifty); new = 0; watch = []
+            exp = dt.datetime.combine(mk.next_day(day), dt.time(11, 0), mk.IST).timestamp()
+            for sym, s in B.items():
+                if sym.startswith("^"): continue
+                if s.dates[-1] != day: bad.append(sym); continue
+                a, c = s.ind["atr"][-1], s.close[-1]
+                e20, e50, e200 = (s.ind[k][-1] for k in ("ema20", "ema50", "ema200"))
+                if e20 < e50 and (e50 - e20) / c < 0.004 and c > e200 and e20 > s.ind["ema20"][-2]: watch.append(dict(symbol=sym, gap=round((e50 - e20) / c * 100, 2)))
+                for name, r in st.RULES.items():
+                    if not r["fn"](s, len(s) - 1): continue
+                    inst = dict(kind="EQ", key="NSE_EQ:" + mk.INST[sym]["id"], tick=mk.INST[sym]["tick"], lot=1, name=mk.INST[sym]["name"])
+                    stop = tick(c - r["stop"] * a, inst["tick"], False); q = self.size(inst, c, stop)
+                    if q < 1 or time.time() > exp: continue
+                    ok = reg != "strong_bear"
+                    cur = self.s.x("""INSERT OR IGNORE INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst,note)
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", sym, name, day.isoformat(), c, a, stop, q, round((c - stop) * q + cost(inst, "BUY", c, q) + cost(inst, "SELL", stop, q)), r["why"],
+                        "new" if ok else "blocked", time.time(), exp, json.dumps(inst), None if ok else "बाज़ार तेज़ गिरावट में है, नई खरीद बंद")
+                    if cur.rowcount and ok: new += 1
+            vix = B.get("^INDIAVIX")
+            self.s.set("market", dict(day=day.isoformat(), nifty=round(nifty.close[-1], 2), regime=reg, vix=round(vix.close[-1], 2) if vix else None,
+                vix_rank=round(st.vix_rank(vix), 2) if vix and vix.dates[-1] == day else None, rsi=round(nifty.ind["rsi14"][-1], 1),
+                **st.condition(nifty), support=round(min(nifty.low[-20:]), 0), resistance=round(max(nifty.high[-20:]), 0), missing=bad, watch=sorted(watch, key=lambda w: w["gap"])[:6]))
+            self.s.set("scan_day", day.isoformat()); self.err.pop("scan", None)
+            self.s.log(f"{day:%d-%m-%Y} की जाँच पूरी: {len(B)-1} शेयर/सूचकांक, {new} नए मौके")
+            if new: self.alert(f"{new} नया मौका मिला। ऐप खोलकर हाँ या नहीं बताएँ।", "proposal")
+        finally: self.scanning = False
+
+    def scan_options(self):
+        """Once a day after 9:30, if the VIX rule is on and Dhan is connected, price today's contract."""
+        m = self.s.get("market") or {}; today = mk.now().date()
+        if self.s.get("opt_day") == today.isoformat() or not self.dhan_ok() or m.get("vix_rank") is None or m.get("day") != mk.last_done().isoformat(): return
+        want = [(k, u) for k in st.wanted(m) for u in st.OPTIONS[k]['und']]
+        for name, u in want:
+            try: self.propose_option(name, u, m)
+            except (DhanError, KeyError, StopIteration, ValueError, TypeError) as e:
+                self.s.log(f"{st.OPTIONS[name]['name']} ({u}): आज का भाव नहीं बना: {type(e).__name__} {e}", "warn")
+            time.sleep(3.1)
+        self.err.pop("opt", None); self.s.set("opt_day", today.isoformat())
+
+    def propose_option(self, name, u, m):
+        I = st.INDEX[u]; today = mk.now().date(); lo, hi = st.OPTIONS[name]["days"]
+        ex = next(e for e in sorted(self.dhan.expiries(I["und"])) if lo <= (dt.date.fromisoformat(e[:10]) - today).days <= hi)[:10]
+        time.sleep(3.1); spot, oc = self.dhan.chain(I["und"], ex); days = (dt.date.fromisoformat(ex) - today).days
+        want, W = st.build(name, u, spot, spot * m["vix"] / 100 * math.sqrt(days / 365))
+        legs, px = [], []
+        for g, k, t in want:
+            o = oc[k][t]; p = float(o["top_ask_price"] if g > 0 else o["top_bid_price"])
+            if p <= 0 or float(o["top_ask_price"]) > 1.15 * float(o["top_bid_price"]) + 1: raise ValueError("bid/ask का फ़र्क़ बहुत ज़्यादा")
+            legs.append(dict(g=g, key=f"{I['seg']}:{o['security_id']}", label=f"{'खरीदें' if g > 0 else 'बेचें'} {u} {k} {t.upper()}")); px.append(p)
+        net = sum(l["g"] * p for l, p in zip(legs, px)); condor = name == "vix_high_condor"
+        ml = 200 + net if condor else net; mp = -net if condor else W - net if W else net if len(legs) == 2 else 3 * net
+        if ml <= 0 or mp < 12: raise ValueError("सौदा फ़ायदे लायक नहीं")
+        inst = dict(kind="OPT", key=legs[0]["key"], legs=legs, tick=0.05, lot=I["lot"], expiry=ex, name=f"{u} {ex[8:10]}-{ex[5:7]} " + (f"{want[0][1]} PE" if len(legs) == 1 else st.OPTIONS[name]["name"].split(":")[-1].split(" (")[0].strip()), ml=ml, mp=mp, und=u)
+        stop = round(net - .5 * ml, 2); take = None if name in ("vix_low_put", "vix_low_spread") else round(net + (1 if name in ("straddle", "strangle") else .5) * mp, 2)
+        per = .5 * ml * I["lot"] + cost(inst, "BUY", px, I["lot"]) + cost(inst, "SELL", px, I["lot"]); lots = int(RISK * self.capital() // per)
+        if lots < 1: self.s.log(f"{inst['name']}: एक lot का जोखिम ₹{per:,.0f} है, सीमा से ज़्यादा; छोड़ा", "info"); return
+        q = lots * I["lot"]; exp = min(time.time() + 1800, dt.datetime.combine(today, dt.time(15, 10), mk.IST).timestamp())
+        c = self.s.x("""INSERT OR IGNORE INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst,take)
+            VALUES(?,?,?,?,?,?,?,?,?,'new',?,?,?,?)""", u, name, today.isoformat(), net, 0, stop, q, round(per * lots), st.OPTIONS[name]["why"], time.time(), exp, json.dumps(inst), take)
+        if c.rowcount: self.alert(f"{inst['name']}: नया option मौका। 30 मिनट में हाँ या नहीं बताएँ।", "proposal")
+
+    # ---------- owner's decision ----------
+    def decide(self, pid, yes):
+        with self.lock:
+            p = self.s.one("SELECT * FROM proposals WHERE id=?", pid)
+            if not p or p["status"] != "new": raise Refuse("इस मौके पर फ़ैसला पहले ही हो चुका है")
+            if time.time() > p["expires"]: self.s.update("proposals", pid, status="expired"); raise Refuse("समय निकल गया")
+            if not yes: self.s.update("proposals", pid, status="rejected", decided=time.time()); self.s.log(f"{p['symbol']}: आपने नहीं कहा"); return "ठीक है, छोड़ दिया"
+            m = self.mode(); self.guard(p, m)
+            self.s.update("proposals", pid, status="approved", mode=m, decided=time.time())
+            self.s.log(f"{p['symbol']}: आपने हाँ कहा ({m})")
+            return "हाँ दर्ज हुआ" + ("" if mk.entry_ok() else "। बाज़ार खुलते ही (9:16 के बाद) लगेगा")
+
+    def guard(self, p, m):
+        """Risk Guardian: the last word before any new entry."""
+        if self.s.get("kill"): raise Refuse("Kill switch चालू है")
+        if self.limit_hit(m): raise Refuse("आज का 1.5% नुकसान पूरा हो गया; नई खरीद कल")
+        op = self.open_trades(m)
+        if len(op) >= MAX_POS: raise Refuse("10 सौदे पहले से खुले हैं")
+        inst = json.loads(p["inst"])
+        if any(t["symbol"] == p["symbol"] and (inst["kind"] == "EQ" or t["strategy"] == p["strategy"]) for t in op): raise Refuse("इसका सौदा पहले से खुला है")
+        if inst["kind"] == "OPT":
+            if m != "paper" and any(json.loads(t["inst"])["kind"] == "OPT" for t in op): raise Refuse("एक index option सौदा पहले से खुला है")
+            if len(inst["legs"]) > 1 and m != "paper": raise Refuse("कई हिस्सों वाला option सौदा अभी सिर्फ़ Paper में चलेगा")
+        if sum(self.risk_of(t) for t in op) + p["risk"] > MAX_OPEN_RISK * self.capital(): raise Refuse("कुल खुला जोखिम 5% से ऊपर जाएगा")
+        if m == "live":
+            if not self.s.get("live_on"): raise Refuse("असली ट्रेडिंग चालू नहीं है")
+            for n, ok in self.live_checks():
+                if not ok: raise Refuse("रुका: " + n + " — यह पूरा नहीं है")
+
+    # ---------- prices ----------
+    def refresh(self, items):
+        """items: [(symbol, inst)]. Dhan first; Yahoo only for stocks and never for live entries."""
+        keys = {}
+        for sym, inst in items:
+            for l in inst.get("legs") or [dict(key=inst["key"])]: keys[l["key"]] = sym if inst["kind"] == "EQ" else None
+        got = {}
+        if keys and self.dhan_ok():
+            try: got = self.dhan.quotes(list(keys)); self.err.pop("quote", None)
+            except DhanError as e: self.err["quote"] = "Dhan के भाव रुके: " + str(e)
+        miss = {s: k for k, s in keys.items() if s and k not in got}
+        if miss and time.time() - getattr(self, "_y", 0) > 14:
+            self._y = time.time()
+            for s, q in mk.yahoo_quotes(list(miss)).items(): got[miss[s]] = q
+        for k, q in got.items(): self.quotes[k] = dict(q, got=time.time())
+
+    def price(self, inst, side, live=False):
+        """Price you could trade at now, or None when the quote is old. Per-leg list for spreads."""
+        out = []
+        for l in inst.get("legs") or [dict(key=inst["key"], g=1)]:
+            q = self.quotes.get(l["key"]); n = time.time()
+            if not q or n - q["got"] > 20 or not q["at"]: return None
+            lim = 120 if inst["kind"] == "EQ" and q["src"] == "Dhan" else 300 if inst["kind"] == "OPT" else 1500
+            if n - q["at"] > lim or (live and q["src"] != "Dhan"): return None
+            buy = (l["g"] > 0) == (side == "BUY"); out.append((q["ask"] if buy else q["bid"]) or (None if inst["kind"] == "OPT" else q["ltp"]))
+        if None in out: return None
+        return out
+    @staticmethod
+    def net(inst, px): return sum(l["g"] * p for l, p in zip(inst.get("legs") or [dict(g=1)], px))
+
+    # ---------- main loop ----------
+    def tick(self):
+        with self.lock:
+            n = mk.now(); self.beat = time.time()
+            for p in self.s.q("SELECT * FROM proposals WHERE status IN('new','approved') AND expires<?", time.time()):
+                self.s.update("proposals", p["id"], status="expired", note="समय निकल गया")
+            if not mk.is_open(n): return
+            T = self.open_trades(); P = self.s.q("SELECT * FROM proposals WHERE status IN('approved','new')")
+            self.refresh([(x["symbol"], json.loads(x["inst"])) for x in T + P])
+            for t in T:
+                try: self.manage(t, n)
+                except Unknown as e: self.s.update("trades", t["id"], note=str(e))
+                except DhanError as e: self.s.update("trades", t["id"], note=str(e))
+            if mk.entry_ok(n):
+                if self.s.get("auto_paper") and self.mode() == "paper":
+                    for p in P:
+                        if p["status"] == "new":
+                            try: self.decide(p["id"], True)
+                            except Refuse as e: self.s.update("proposals", p["id"], note=str(e))
+                for p in self.s.q("SELECT * FROM proposals WHERE status='approved'"): self.enter(p)
+            for m in MODES: self.day_pnl(m)
+
+    def enter(self, p):
+        inst, m = json.loads(p["inst"]), p["mode"]; name = inst["name"]
+        try: self.guard(p, m)
+        except Refuse as e: self.s.update("proposals", p["id"], status="blocked", note=str(e)); self.alert(f"{name}: खरीद नहीं हुई। {e}"); return
+        px = self.price(inst, "BUY", m == "live")
+        if px is None: self.s.update("proposals", p["id"], note="ताज़ा भाव का इंतज़ार"); return
+        c = self.net(inst, px)
+        if inst["kind"] == "EQ":
+            if abs(c - p["ref"]) > p["atr"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव ₹{c:,.2f} हो गया, योजना से दूर। खरीद नहीं हुई।"); return
+            stop = tick(c - st.RULES[p["strategy"]]["stop"] * p["atr"], inst["tick"], False); qty = min(p["qty"], self.size(inst, c, stop)); take = None
+        else:
+            if abs(c - p["ref"]) > .15 * inst["ml"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव बदल गया। खरीद नहीं हुई।"); return
+            d = c - p["ref"]; ml = inst["ml"] + d; stop = round(c - .5 * ml, 2); take = None if p["take"] is None else round(p["take"] + d, 2)
+            per = .5 * ml * inst["lot"] + 2 * cost(inst, "BUY", px, inst["lot"]); qty = min(p["qty"], int(RISK * self.capital() // per) * inst["lot"])
+        if qty < 1: self.s.update("proposals", p["id"], status="blocked", note="जोखिम सीमा में एक भी शेयर/lot नहीं आता"); return
+        if m == "live" and c * qty * 1.003 > (self.dhan.funds() if self.dhan else 0):
+            f = self.dhan.funds(); qty = int(f / (c * 1.003)) // inst["lot"] * inst["lot"]
+            if qty < 1: self.s.update("proposals", p["id"], status="blocked", note="Dhan में पैसा कम है"); self.alert(f"{name}: Dhan में पैसा कम है।"); return
+        self.s.update("proposals", p["id"], status="done")
+        cur = self.s.x("""INSERT INTO trades(proposal_id,symbol,strategy,mode,status,qty,atr,stop,init_stop,inst,take,opened,trail_day)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""", p["id"], p["symbol"], p["strategy"], m, "entering", qty, p["atr"], stop, stop, p["inst"], take, time.time(), p["signal_date"])
+        t = self.s.one("SELECT * FROM trades WHERE id=?", cur.lastrowid)
+        if m == "paper": self.fill(t, "BUY", qty, px, paper=True)
+        elif m == "manual":
+            self.s.update("trades", t["id"], status="wait_buy", last=c); self.alert(f"अभी Dhan में खरीदें: {name}, {qty} नग, भाव ₹{c:,.2f} के आसपास। फिर ऐप में 'खरीद लिया' दबाएँ।")
+        else: self.work(t, "BUY")
+
+    # ---------- fills ----------
+    def fill(self, t, side, qty, px, paper=False):
+        inst = json.loads(t["inst"]); px = px if isinstance(px, list) else [px]
+        if paper and inst["kind"] == "EQ": px = [px[0] * (1.0005 if side == "BUY" else 0.9995)]
+        v = self.net(inst, px) * qty; c = t["costs"] + cost(inst, side, px if inst["kind"] == "OPT" else px[0], qty)
+        if side == "BUY": u = dict(bought=t["bought"] + qty, buy_value=t["buy_value"] + v, costs=c)
+        else: u = dict(sold=t["sold"] + qty, sell_value=t["sell_value"] + v, costs=c)
+        self.s.update("trades", t["id"], **u); t = self.s.one("SELECT * FROM trades WHERE id=?", t["id"])
+        if side == "BUY" and t["bought"] >= t["qty"] or side == "BUY" and t["mode"] != "live": self.opened(t)
+        if side == "SELL" and t["sold"] >= t["bought"]: self.closed(t)
+        return t
+    def opened(self, t):
+        a = self.avg(t); self.s.update("trades", t["id"], status="open", last=a, peak=a, last_at=time.time(), attempts=0, next_try=0, note=None)
+        self.alert(f"खरीद हुई: {json.loads(t['inst'])['name']}, {t['bought']} नग, ₹{a:,.2f}। Stop ₹{t['stop']:,.2f}", "trade")
+    def closed(self, t):
+        pnl = t["sell_value"] - t["buy_value"] - t["costs"]; self.s.update("trades", t["id"], status="closed", pnl=pnl, closed=time.time(), last=t["sell_value"] / t["sold"], note=None)
+        self.alert(f"सौदा बंद: {json.loads(t['inst'])['name']}। {'मुनाफ़ा' if pnl >= 0 else 'नुकसान'} ₹{abs(pnl):,.0f} ({t['exit_reason']})", "trade")
+
+    # ---------- managing open trades ----------
+    def manage(self, t, n):
+        inst = json.loads(t["inst"]); live = t["mode"] == "live"
+        if t["status"] in ("entering", "exiting") and live:
+            if time.time() >= t["next_try"]: self.work(t, "BUY" if t["status"] == "entering" else "SELL")
+            return
+        if t["status"] == "wait_buy":
+            if n.time() >= dt.time(15, 15): self.s.update("trades", t["id"], status="failed", note="आपने खरीद दर्ज नहीं की"); self.alert(f"{inst['name']}: खरीद दर्ज नहीं हुई, सौदा रद्द।")
+            return
+        px = self.price(inst, "SELL")
+        if px is None:
+            if time.time() - (t["last_at"] or 0) > 600: self.s.update("trades", t["id"], note="ताज़ा भाव नहीं मिल रहे, stop पर नज़र नहीं रख पा रहा")
+            if time.time() - (t["last_at"] or 0) > 600 and not self.s.get(f"stale{t['id']}") == n.date().isoformat():
+                self.s.set(f"stale{t['id']}", n.date().isoformat()); self.alert(f"{inst['name']}: 10 मिनट से भाव नहीं आ रहे। Dhan में खुद नज़र रखें।")
+            return
+        c = self.net(inst, px)
+        if inst["kind"] == "EQ":
+            ref = (self.bars.get(t["symbol"]) or None); ref = ref.close[-1] if ref and ref.dates[-1] == mk.last_done(n) else None
+            if ref and c < .72 * ref:  # looks like a split/bonus or a bad price, not a fall we can trust
+                self.s.update("trades", t["id"], note="भाव अचानक बहुत गिरा (split/bonus?)। खुद जाँचें।")
+                if not self.s.get(f"jump{t['id']}"): self.s.set(f"jump{t['id']}", 1); self.alert(f"{inst['name']}: भाव अचानक बहुत गिरा। Split/bonus हो सकता है, खुद जाँचें।")
+                return
+        up = dict(last=c, last_at=time.time(), peak=max(t["peak"] or c, c), note=None if t["status"] == "open" else t["note"]); self.s.update("trades", t["id"], **up); t.update(up)
+        if t["status"] == "wait_sell": return
+        why = self.exit_reason(t, inst, c, n)
+        if why: self.begin_exit(t, inst, px, why)
+
+    def exit_reason(self, t, inst, c, n):
+        if c <= t["stop"]: return "Trailing stop" if t["stop"] > t["init_stop"] else "Stop-loss"
+        if inst["kind"] == "EQ":
+            return "समय पूरा" if t["bars"] >= st.RULES[t["strategy"]]["hold"] and n.time() >= dt.time(15, 10) else None
+        a = self.avg(t); g, pk = c - a, t["peak"] - a; big = .5 * inst["mp"]
+        if t["take"] is not None and c >= t["take"]: return "मुनाफ़े का लक्ष्य मिला"
+        if pk > big and g < .5 * pk: return "मुनाफ़ा घटने लगा"
+        if (dt.date.fromisoformat(inst["expiry"]) - n.date()).days <= 1 and n.time() >= dt.time(15, 5): return "Expiry पास है"
+        return None
+
+    def begin_exit(self, t, inst, px, why):
+        self.s.update("trades", t["id"], exit_reason=why); t["exit_reason"] = why; left = t["bought"] - t["sold"]
+        if t["mode"] == "paper": self.fill(t, "SELL", left, px, paper=True)
+        elif t["mode"] == "manual":
+            self.s.update("trades", t["id"], status="wait_sell"); self.alert(f"अभी Dhan में बेचें: {inst['name']}, {left} नग। कारण: {why}। फिर ऐप में 'बेच दिया' दबाएँ।")
+        else: self.s.update("trades", t["id"], status="exiting", attempts=0, next_try=0); self.work(self.s.one("SELECT * FROM trades WHERE id=?", t["id"]), "SELL")
+
+    def trail(self):
+        """After each session: raise stops from the day's close, exactly as in the back-test."""
+        day = mk.last_done()
+        for t in self.open_trades():
+            inst = json.loads(t["inst"]); s = self.bars.get(t["symbol"])
+            if inst["kind"] != "EQ" or t["status"] == "wait_buy" or not s or s.dates[-1] != day or t["trail_day"] >= day.isoformat(): continue
+            first = dt.datetime.fromtimestamp(t["opened"], mk.IST).date()
+            new = tick(s.close[-1] - st.RULES[t["strategy"]]["trail"] * s.ind["atr"][-1], inst["tick"], False)
+            if day >= first: self.s.update("trades", t["id"], stop=max(t["stop"], new), trail_day=day.isoformat(), bars=sum(d >= first for d in s.dates[-200:]))
+
+    # ---------- real orders ----------
+    def work(self, t, side):
+        """One step of a live entry or exit. Orders are saved before they are sent and never re-sent blindly."""
+        inst = json.loads(t["inst"]); name = inst["name"]
+        for o in self.s.q("SELECT * FROM orders WHERE trade_id=? AND done=0", t["id"]):
+            if not self.settle(t, o, cancel=True): self.s.update("trades", t["id"], next_try=time.time() + 5, note="पिछले order की पुष्टि का इंतज़ार"); return
+        t = self.s.one("SELECT * FROM trades WHERE id=?", t["id"])
+        if t["status"] in ("closed", "open") : return
+        left = t["qty"] - t["bought"] if side == "BUY" else t["bought"] - t["sold"]
+        if side == "BUY" and (self.s.get("kill") or t["attempts"] >= 3 or not mk.entry_ok()):
+            if t["bought"]: self.s.update("trades", t["id"], qty=t["bought"]); self.opened(self.s.one("SELECT * FROM trades WHERE id=?", t["id"]))
+            else: self.s.update("trades", t["id"], status="failed", note=t["note"] or "order पूरा नहीं हुआ"); self.alert(f"{name}: खरीद नहीं हो पाई। {t['note'] or ''}")
+            return
+        self.refresh([(t["symbol"], inst)]); px = self.price(inst, side, live=(side == "BUY"))
+        if px is None: self.s.update("trades", t["id"], next_try=time.time() + 5, attempts=t["attempts"] + (side == "BUY"), note="ताज़ा भाव का इंतज़ार"); return
+        k = min(t["attempts"], 4); slip = (.001 + .001 * k) if inst["kind"] == "EQ" else (.01 + .01 * k)
+        price = max(inst["tick"], tick(px[0] * (1 + slip if side == "BUY" else 1 - slip), inst["tick"], side == "BUY"))
+        cid = f"mm{t['id']}{side[0]}{uuid.uuid4().hex[:12]}"
+        oid = self.s.x("INSERT INTO orders(trade_id,side,cid,qty,price,status,created) VALUES(?,?,?,?,?,?,?)", t["id"], side, cid, left, price, "SENDING", time.time()).lastrowid
+        self.s.update("trades", t["id"], attempts=t["attempts"] + 1)
+        try:
+            r = self.dhan.place(side, inst["key"], left, price, cid); self.s.update("orders", oid, broker_id=str(r["orderId"]), status=r.get("orderStatus") or "PENDING")
+        except Unknown as e: self.s.update("orders", oid, status="UNKNOWN", error=str(e))
+        except DhanError as e:
+            self.s.update("orders", oid, status="REJECTED", error=str(e), done=1); self.refused(t, side, name, str(e)); return
+        end = time.time() + TRY_WAIT; o = self.s.one("SELECT * FROM orders WHERE id=?", oid)
+        while time.time() < end:
+            time.sleep(min(1, TRY_WAIT / 3))
+            if self.settle(t, o): break
+            o = self.s.one("SELECT * FROM orders WHERE id=?", oid)
+        self.s.x("UPDATE trades SET next_try=? WHERE id=? AND status IN('entering','exiting')", time.time() + (1 if self.s.one("SELECT done FROM orders WHERE id=?", oid)["done"] else 0), t["id"])
+
+    def refused(self, t, side, name, msg):
+        n = self.s.one("SELECT attempts FROM trades WHERE id=?", t["id"])["attempts"]
+        self.s.update("trades", t["id"], note=msg[:200], next_try=time.time() + (2 if side == "BUY" else min(300, 10 * n)))
+        if side == "BUY": self.s.update("trades", t["id"], attempts=9)
+        elif n in (1, 4): self.alert(f"जल्दी करें: {name} अपने-आप नहीं बिका। Dhan में खुद बेचें। कारण: {msg[:120]}")
+
+    def settle(self, t, o, cancel=False):
+        """Bring one order up to date with the broker. True once it is final and its fills are booked."""
+        try: b = self.dhan.order(o["broker_id"]) if o["broker_id"] else self.dhan.by_cid(o["cid"])
+        except Unknown: return False
+        except DhanError as e:
+            if o["broker_id"] or e.code in ("DH-901", "DH-904", "401", "429"): return False
+            if time.time() - o["created"] < 30: return False   # it may still be arriving
+            self.s.update("orders", o["id"], status="NOT_PLACED", done=1); return True
+        if not b.get("orderId"): return False
+        s = b.get("orderStatus", ""); self.s.update("orders", o["id"], broker_id=str(b["orderId"]), status=s)
+        if s not in FINAL:
+            if cancel:
+                try: self.dhan.cancel(b["orderId"])
+                except DhanError: pass
+                time.sleep(min(1, TRY_WAIT / 3))
+                try: b = self.dhan.order(b["orderId"])
+                except DhanError: return False
+                s = b.get("orderStatus", "")
+            if s not in FINAL: return False
+        q = int(b.get("filledQty") or (o["qty"] if s == "TRADED" else 0)); avg = float(b.get("averageTradedPrice") or 0)
+        if q and not avg: return False
+        err = b.get("omsErrorDescription") or None
+        with self.s.lock:
+            if self.s.one("SELECT done FROM orders WHERE id=?", o["id"])["done"]: return True
+            self.s.update("orders", o["id"], status=s, filled=q, avg=avg, error=err, done=1)
+            if q: self.fill(self.s.one("SELECT * FROM trades WHERE id=?", t["id"]), o["side"], q, avg)
+        if s == "REJECTED": self.refused(t, o["side"], json.loads(t["inst"])["name"], err or "Dhan ने order लौटा दिया")
+        return True
+
+    # ---------- buttons ----------
+    def manual(self, tid, side, qty, price):
+        with self.lock:
+            t = self.s.one("SELECT * FROM trades WHERE id=?", tid)
+            if not t or t["mode"] != "manual": raise Refuse("सौदा नहीं मिला")
+            if not (0 < price < 1e6 and 0 < qty): raise Refuse("भाव और संख्या सही भरें")
+            if side == "BUY":
+                if t["status"] != "wait_buy" or qty > 2 * t["qty"]: raise Refuse("संख्या योजना से बहुत ज़्यादा है या सौदा खुल चुका है")
+                shift = price - (t["last"] or price); self.s.update("trades", tid, qty=qty, stop=round(t["stop"] + shift, 2), init_stop=round(t["init_stop"] + shift, 2)); self.fill(self.s.one("SELECT * FROM trades WHERE id=?", tid), "BUY", qty, price)
+            else:
+                if t["status"] not in ("open", "wait_sell") or qty != t["bought"] - t["sold"]: raise Refuse("पूरी संख्या भरें: " + str(t["bought"] - t["sold"]))
+                self.s.update("trades", tid, exit_reason=t["exit_reason"] or "आपने बेचा"); self.fill(self.s.one("SELECT * FROM trades WHERE id=?", tid), "SELL", qty, price)
+    def exit_now(self, tid):
+        with self.lock:
+            t = self.s.one("SELECT * FROM trades WHERE id=?", tid)
+            if not t: raise Refuse("सौदा नहीं मिला")
+            if t["status"] == "wait_buy": self.s.update("trades", tid, status="failed", note="आपने रद्द किया"); return
+            if t["status"] != "open": raise Refuse("इस पर काम चल रहा है")
+            if not mk.is_open(): raise Refuse("बाज़ार बंद है (9:15 से 3:30)")
+            inst = json.loads(t["inst"]); self._y = 0; self.refresh([(t["symbol"], inst)]); px = self.price(inst, "SELL")
+            if px is None: raise Refuse("ताज़ा भाव नहीं मिला, 10 सेकंड बाद फिर दबाएँ")
+            self.begin_exit(t, inst, px, "आपने बेचा")
+
+    # ---------- background ----------
+    def reconcile(self):
+        """Live positions must exist at the broker; warn (never trade) if they do not match."""
+        L = [t for t in self.open_trades("live") if t["status"] == "open"]
+        if not L or not self.dhan_ok(): return
+        try:
+            have = {}
+            for h in self.dhan.holdings(): have[str(h.get("securityId"))] = have.get(str(h.get("securityId")), 0) + int(h.get("totalQty") or 0)
+            for p in self.dhan.positions(): have[str(p.get("securityId"))] = have.get(str(p.get("securityId")), 0) + int(p.get("netQty") or 0)
+        except DhanError: return
+        for t in L:
+            i = json.loads(t["inst"]); k = i["key"].split(":")[1]
+            if have.get(k, 0) < t["bought"] - t["sold"]:
+                self.s.update("trades", t["id"], note="Dhan में इतनी संख्या नहीं दिख रही")
+                if self.s.get(f"rec{t['id']}") != mk.now().date().isoformat(): self.s.set(f"rec{t['id']}", mk.now().date().isoformat()); self.alert(f"{i['name']}: ऐप और Dhan की संख्या नहीं मिल रही। Dhan में जाँचें।")
+
+    def keep_token(self):
+        if not self.dhan or not self.dhan_ok(): 
+            if self.dhan and self.s.get("tok_warn") != mk.now().date().isoformat() and mk.trading_day(mk.now().date()) and mk.now().hour >= 8:
+                self.s.set("tok_warn", mk.now().date().isoformat()); self.alert("Dhan का token पुराना हो गया। ऐप में नया token डालें।")
+            return
+        e = self.dhan.expiry()
+        if e and e - time.time() < 12 * 3600 and time.time() - self.s.get("renew_try", 0) > 3600:
+            self.s.set("renew_try", time.time())
+            try: self.s.secret_set("dhan_token", self.dhan.renew()); self.check_dhan(); self.s.log("Dhan token अपने-आप 24 घंटे आगे बढ़ा")
+            except DhanError as x: self.s.log(f"Token नहीं बढ़ा: {x}", "warn")
+
+    def run(self):
+        slow = rec = 0
+        while not self.stop_flag:
+            try:
+                n = mk.now()
+                if time.time() - slow > 300:
+                    slow = time.time(); self.keep_token()
+                    if not self.server_ip or n.minute < 5: self.find_ip()
+                    if self.s.get("scan_day") != mk.last_done(n).isoformat() or not self.bars: self.scan()
+                    with self.lock: self.trail()
+                if mk.entry_ok(n) and n.time() >= dt.time(9, 30) and time.time() - getattr(self, "_o", 0) > 300: self._o = time.time(); self.scan_options()
+                self.tick()
+                if mk.is_open(n) and time.time() - rec > 120: rec = time.time(); self.reconcile()
+                self.err.pop("loop", None)
+            except Exception as e:
+                import traceback; traceback.print_exc(); self.err["loop"] = f"{type(e).__name__}: {e}"[:200]
+            time.sleep(5 if mk.is_open() else 20)
