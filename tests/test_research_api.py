@@ -159,6 +159,17 @@ def test_research_worker_health_requires_owner_auth(tmp_path, costs, clock):
     assert client.get("/v1/research/workers/health").status_code == 401
 
 
+def test_research_api_rejects_naive_expiry_timestamp(tmp_path, costs, clock):
+    client = make_client(tmp_path, costs, clock)
+    payload = research_payload(clock)
+    payload["expires_at"] = "2026-12-20T14:00:00"
+
+    response = client.post("/v1/research/runs", headers=AUTH, json=payload)
+
+    assert response.status_code == 422
+    assert "expires_at must include a timezone offset" in response.text
+
+
 def test_research_api_rejects_undeclared_market_source(tmp_path, costs, clock):
     client = make_client(tmp_path, costs, clock)
     payload = research_payload(clock)
