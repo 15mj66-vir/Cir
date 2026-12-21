@@ -57,7 +57,7 @@ def clean():
         else:S.x(f'DELETE FROM {t}')
     E.quotes={};E.bars={};E.err={};E.server_ip='1.2.3.4';E.dhan=None;E._y=0;A.tries.clear()
     S.set('dhan_client','1000000001');S.secret_set('dhan_token',TOK);E.load_dhan();E.check_dhan()
-    E.dhan._q=0
+    E.dhan._q=0;S.set('auto_paper',False)
 def prop(sym='TITAN',ref=100.0,atr=2.0,qty=None,strat='pullback_ema20'):
     inst=dict(kind='EQ',key='NSE_EQ:3506',tick=.05,lot=1,name=sym);stop=ref-2.5*atr;q=qty or E.size(inst,ref,stop)
     return S.x("INSERT INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst) VALUES(?,?,?,?,?,?,?,?,'',?,?,?,?)",sym,strat,'2026-12-21',ref,atr,stop,q,q*(ref-stop),'new',time.time(),time.time()+9999,json.dumps(inst)).lastrowid
@@ -161,3 +161,7 @@ def test_mean_reversion_exit():
     E.decide(prop(strat='mean_rev'),True);tick();clock[0]=T0.replace(hour=16)
     class B:close=[100.0,104.0];dates=[dt.date(2026,12,21),dt.date(2026,12,22)];ind={'atr':[2.0,2.0],'rsi2':[10,90]}
     E.bars={'TITAN':B};E.trail();clock[0]=T0+dt.timedelta(days=1);tick();assert tr()['status']=='closed' and tr()['exit_reason']=='वापसी पूरी हुई'
+def test_fully_automatic_paper():
+    S.x("DELETE FROM kv WHERE k='auto_paper'");prop();tick();assert tr()['status']=='open' and not F.placed;F.px=94;tick();assert tr()['status']=='closed'
+def test_live_never_auto():
+    S.x("DELETE FROM kv WHERE k='auto_paper'");live();prop();tick();assert not F.placed and not S.q('SELECT * FROM trades')

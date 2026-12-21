@@ -127,7 +127,7 @@ class Engine:
                 **st.condition(nifty), support=round(min(nifty.low[-20:]), 0), resistance=round(max(nifty.high[-20:]), 0), missing=bad, watch=sorted(watch, key=lambda w: w["gap"])[:6]))
             self.s.set("scan_day", day.isoformat()); self.err.pop("scan", None)
             self.s.log(f"{day:%d-%m-%Y} की जाँच पूरी: {len(B)-1} शेयर/सूचकांक, {new} नए मौके")
-            if new: self.alert(f"{new} नया मौका मिला। ऐप खोलकर हाँ या नहीं बताएँ।", "proposal")
+            if new: self.alert(f"{new} नए मौके मिले। " + ("Paper में ऐप खुद खरीदेगा।" if self.mode() == "paper" and self.s.get("auto_paper", True) else "ऐप खोलकर हाँ या नहीं बताएँ।"), "proposal")
         finally: self.scanning = False
 
     def scan_options(self):
@@ -238,7 +238,7 @@ class Engine:
                 except Unknown as e: self.s.update("trades", t["id"], note=str(e))
                 except DhanError as e: self.s.update("trades", t["id"], note=str(e))
             if mk.entry_ok(n):
-                if self.s.get("auto_paper") and self.mode() == "paper":
+                if self.s.get("auto_paper", True) and self.mode() == "paper":
                     for p in P:
                         if p["status"] == "new":
                             try: self.decide(p["id"], True)
