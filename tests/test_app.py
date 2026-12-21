@@ -165,3 +165,30 @@ def test_fully_automatic_paper():
     S.x("DELETE FROM kv WHERE k='auto_paper'");prop();tick();assert tr()['status']=='open' and not F.placed;F.px=94;tick();assert tr()['status']=='closed'
 def test_live_never_auto():
     S.x("DELETE FROM kv WHERE k='auto_paper'");live();prop();tick();assert not F.placed and not S.q('SELECT * FROM trades')
+
+import learn
+def closed(k,r,i,reg='bull',peak=100):
+    inst=json.dumps(dict(kind='EQ',name='X'));S.x("INSERT INTO trades(symbol,strategy,mode,status,qty,bought,buy_value,sold,sell_value,stop,init_stop,costs,pnl,opened,closed,exit_reason,inst,peak,ctx) VALUES('X',?,'paper','closed',100,100,10000,100,?,95,95,0,?,?,?,'Stop-loss',?,?,?)",k,10000+500*r,500*r,time.time()-9e5,time.time()+i,inst,peak,json.dumps(dict(reg=reg,vix='कम',nifty=100)))
+BAD=[-1,-.9,-1,.5,-1,-.8,-1,-.2]
+def test_self_correction():
+    for i,r in enumerate(BAD):closed('bos',r,i)
+    for i in range(9):closed('hammer',1 if i%2 else -.4,i)
+    F=learn.review(E);assert F['bos']['f']<1 and 'hammer' not in F and E.factor('bos')<1 and len(S.get('lessons'))==17
+    F['bos'].update(f=0,until='2030-01-01');S.set('factors',F);pytest.raises(Refuse,E.decide,prop(strat='bos'),True)
+    F['bos']['until']='2026-12-01';S.set('factors',F);assert learn.review(E)['bos']['f']==.5
+def test_bad_condition_blocked():
+    for i,r in enumerate(BAD):closed('volume_dry',r,i,'bull')
+    for i in range(12):closed('volume_dry',1.5,i,'strong_bull')
+    learn.review(E);assert not learn.allowed(S,'volume_dry','bull') and learn.allowed(S,'volume_dry','strong_bull') and S.get('conditions')['बढ़त']['r']<0<S.get('conditions')['तेज़ बढ़त']['r']
+    S.set('market',dict(regime='bull'));pytest.raises(Refuse,E.decide,prop(strat='volume_dry'),True)
+def test_reasons():
+    S.set('market',dict(regime='bull',nifty=95));closed('bos',-1,0);closed('bos',-1,1,peak=106);closed('bos',2,2,peak=112);learn.review(E)
+    assert [v['tag'] for v in S.get('lessons').values()]==['पूरा बाज़ार गिरा','मुनाफ़ा लौटा','बड़ी चाल पकड़ी']
+def test_factor_never_raises_risk(): S.set('factors',dict(bos=dict(f=3)));assert E.factor('bos')==1
+def test_half_factor_halves_size():
+    S.set('factors',dict(pullback_ema20=dict(f=.5)));E.decide(prop(),True);tick();assert tr()['qty']*5<=5000 and json.loads(tr()['ctx']) is not None
+def test_error_detection(monkeypatch):
+    monkeypatch.setattr(E,'scan',lambda:None);pid=prop();learn.detect(E);assert S.get('safe');pytest.raises(Refuse,E.decide,pid,True)
+    S.set('scan_day',mk.last_done(T0).isoformat());learn.detect(E);assert not S.get('safe'),S.get('checks');E.decide(pid,True);tick()
+    S.x('UPDATE trades SET stop=1');learn.detect(E);assert tr()['stop']==tr()['init_stop']
+    closed('bos',1,0);S.x("UPDATE trades SET pnl=99999 WHERE status='closed'");learn.detect(E);assert S.get('safe');F.px=90;tick();assert not E.open_trades()

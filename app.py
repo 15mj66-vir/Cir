@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization as ser
-import market as mk, strategies as st
+import learn, market as mk, strategies as st
 from dhan import Dhan, DhanError
 from engine import Engine, Refuse, MODES
 from store import Store
@@ -98,7 +98,8 @@ def state(req: Request):
     return dict(now=n.timestamp(), clock=n.strftime("%H:%M"), open=mk.is_open(n), mode=m, live_on=bool(S.get("live_on")), kill=bool(S.get("kill")), auto_paper=bool(S.get("auto_paper", True)), eq_on=[v["name"] for v in st.RULES.values() if (S.get("market") or {}).get("regime") in v["when"]], eq_off=[v["name"] for v in st.RULES.values() if (S.get("market") or {}).get("regime") not in v["when"]], capital=E.capital(),
         limit_hit=E.limit_hit(m), beat=E.beat, scanning=E.scanning, errors=E.err, market=S.get("market"), opt_on=[st.OPTIONS[k]["name"] for k in st.wanted(S.get("market"))] if (S.get("market") or {}).get("vix_rank") is not None else [], proposals=P, trades=[view(t) for t in E.open_trades()], closed=[view(t) for t in closed[:40]], stats=stats,
         dhan=dict(set=bool(E.dhan), ok=E.dhan_ok(), client=("••" + E.dhan.cid[-4:]) if E.dhan else None, **{k: d.get(k) for k in ("exp", "funds", "data", "ips", "error", "data_error", "ips_error", "ddpi", "segments")}), ip=E.server_ip, checks=E.live_checks(),
-        rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], group="EQ", trial=v["trial"], base=v["base"], when=v["when_text"]) for k, v in st.RULES.items()] + [dict(key=k, name=v["name"], why=v["why"], test=v["test"], group="OPT", trial=v["trial"]) for k, v in st.OPTIONS.items()], rejected=st.REJECTED,
+        rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], group="EQ", trial=v["trial"], base=v["base"], when=v["when_text"]) for k, v in st.RULES.items()] + [dict(key=k, name=v["name"], why=v["why"], test=v["test"], group="OPT", trial=v["trial"]) for k, v in st.OPTIONS.items()], rejected=st.REJECTED, safe=bool(S.get("safe")), checks_run=S.get("checks"), factors=[dict(name=learn.name(k), f=v["f"], why=v["why"]) for k, v in S.get("factors", {}).items() if v.get("why")],
+        blocked=[dict(name=learn.name(k.split("|")[0]), when=learn.REG.get(k.split("|")[1]), until=v["until"]) for k, v in S.get("blocked", {}).items() if v["until"] > n.date().isoformat()], conditions=S.get("conditions", {}), lessons=sorted(S.get("lessons", {}).values(), key=lambda v: -v["at"])[:40],
         log=S.q("SELECT at,level,text FROM audit ORDER BY id DESC LIMIT 40"), vapid=S.get("vapid_pub"))
 
 # ---------- actions ----------

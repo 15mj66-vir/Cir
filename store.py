@@ -25,6 +25,7 @@ class Store:
         CREATE TABLE IF NOT EXISTS sessions(h TEXT PRIMARY KEY, expires REAL);
         CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, sub TEXT);
         """)
+        if "ctx" not in [r[1] for r in self.db.execute("PRAGMA table_info(trades)")]: self.db.execute("ALTER TABLE trades ADD COLUMN ctx TEXT")
         self.db.commit()
         key = os.environ.get("MM_SECRET")
         if not key:

@@ -58,7 +58,7 @@ def _fill(s, sym, upto):
 
 def bars(sym, upto):
     """Daily bars up to and including `upto` (closed sessions only)."""
-    j = _chart(sym if sym.startswith("^") else sym + ".NS", "5y", "1d"); q = j["indicators"]["quote"][0]
+    j = _chart(sym if sym.startswith("^") else sym + ".NS", "10y" if sym == "^NSEI" else "5y", "1d"); q = j["indicators"]["quote"][0]
     s = Series(sym, [], [], [], [], [], [])
     for i, t in enumerate(j["timestamp"]):
         d = dt.datetime.fromtimestamp(t, IST).date()
