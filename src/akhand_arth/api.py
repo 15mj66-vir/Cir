@@ -543,8 +543,9 @@ def create_app(
         return {
             "correlation_id": correlation_id,
             "artifacts": [item.model_dump(mode="json") for item in artifacts],
-            "complete": departments
-            == ["market-intelligence", "quant-research", "risk-guardian"],
+            "complete": len(departments) == 3
+            and set(departments)
+            == {"market-intelligence", "quant-research", "risk-guardian"},
             "paper_only": True,
             "execution_authorized": False,
         }
