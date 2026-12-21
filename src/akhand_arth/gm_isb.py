@@ -16,7 +16,7 @@ from .backtest import BacktestConfig, run_backtest
 from .bars import Bar, load_bars_csv
 from .contracts import Side
 from .costs import CostSchedule
-from .indicators import atr, sma
+from .indicators import atr
 from .strategies import Signal, Strategy
 
 
@@ -57,18 +57,29 @@ def _aligned_history(
     return aligned[-minimum * 3 :]
 
 
+def _ema(values: Sequence[float], period: int) -> float:
+    """Standard recursive EMA, seeded with the first-period simple mean."""
+    if len(values) < period:
+        raise ValueError("not enough values for EMA")
+    alpha = 2 / (period + 1)
+    current = fmean(values[:period])
+    for value in values[period:]:
+        current = alpha * value + (1 - alpha) * current
+    return current
+
+
 def _trend_up(bars: Sequence[Bar]) -> bool:
     if len(bars) < 50:
         return False
     closes = [bar.close for bar in bars]
-    return closes[-1] > sma(closes, 20) > sma(closes, 50)
+    return closes[-1] > _ema(closes, 20) > _ema(closes, 50)
 
 
 def _trend_down(bars: Sequence[Bar]) -> bool:
     if len(bars) < 50:
         return False
     closes = [bar.close for bar in bars]
-    return closes[-1] < sma(closes, 20) < sma(closes, 50)
+    return closes[-1] < _ema(closes, 20) < _ema(closes, 50)
 
 
 def gm_isb_strategy(
@@ -94,8 +105,8 @@ def gm_isb_strategy(
             return None
         last = bars[-1]
         closes = [bar.close for bar in bars]
-        main_up = closes[-1] > sma(closes, 20) > sma(closes, 50)
-        main_down = closes[-1] < sma(closes, 20) < sma(closes, 50)
+        main_up = closes[-1] > _ema(closes, 20) > _ema(closes, 50)
+        main_down = closes[-1] < _ema(closes, 20) < _ema(closes, 50)
         if not (main_up or main_down):
             return None
 
