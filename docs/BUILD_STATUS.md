@@ -133,3 +133,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - A bounded follow-up branch replaces these usages with `with closing(... ) as db` in the queue implementation and tests. This explicitly closes each short-lived connection on success and exception paths. Exact-head CI is required before claiming warning reduction or full resolution.
 - No warnings are suppressed. Remaining third-party CrewAI and runner deprecations are separate from the SQLite connection lifecycle.
 - This is a source/test resource-lifecycle correction only; it does not establish multi-host storage, deployment, broker connectivity or paper validation.
+
+
+## 2026-12-21 SQLite task-queue CI follow-up
+
+- PR #91 exact-head push Run #1787 (ID 50831349668) checked out commit `cea191c6772445b67683685a31ca153d5f51eaad`.
+- CrewAI adapter job passed. Both Python matrix jobs failed before pytest because Ruff reported I001 import ordering in `tests/test_sqlite_task_queue.py`; no runtime/test assertion failure was reached.
+- Corrected only the import ordering in commit `6f70bcfb3a555812cee376add214b910411f42c4`; no assertions or source behavior were changed.
+- A new exact-head CI run is required. SQLite connection-close correction and warning reduction remain unverified until that run completes.
+- A separate open Draft PR #92 introduces a Money Making Intelligence department. Its claims and evidence require independent repository/data audit before adoption; it is not treated as merged or validated by this ledger.
