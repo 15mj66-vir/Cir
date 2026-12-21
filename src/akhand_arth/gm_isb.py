@@ -14,9 +14,9 @@ from statistics import fmean
 
 from .backtest import BacktestConfig, run_backtest
 from .bars import Bar, load_bars_csv
+from .contracts import Side
 from .costs import CostSchedule
 from .indicators import atr, sma
-from .contracts import Side
 from .strategies import Signal, Strategy
 
 
