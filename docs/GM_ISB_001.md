@@ -11,7 +11,7 @@
 ## Implementation
 `akhand_arth.gm_isb.gm_isb_strategy` builds a repository-native Strategy object and runs through the existing event-driven `run_backtest`. It:
 1. Uses completed execution bars only.
-2. Confirms 20/50 SMA direction on the execution timeframe.
+2. Confirms 20/50 EMA direction on the execution timeframe.
 3. Optionally aligns named higher timeframes using only bars whose close timestamp is at or before the signal timestamp.
 4. Detects a 20-bar breakout, 1.5x prior-20-bar volume expansion, and a retest/confirmation within the configured 1–4 bar window.
 5. Applies a deterministic 100-point score (default threshold 80). OHLCV cannot establish institutional identity, and the liquidity score is only a volume-history proxy.
