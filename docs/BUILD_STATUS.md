@@ -111,3 +111,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - The new close/reopen persistence regression in `tests/test_research_api.py` is included in the exact-head test run and passed as part of the suite. This validates local SQLite close/reopen within one test process, not multi-host deployment or crash/power-loss recovery.
 - Python 3.13 emitted 621 warnings in the pytest run; the suite still passed. Python 3.11 emitted one warning. Warning inventory and dependency compatibility remain maintenance work; do not suppress warnings wholesale.
 - The latest source/test/ledger head is CI-tested. No production deployment, multi-host persistence, external market-feed entitlement, paper trading, or live trading is validated.
+
+
+## 2026-12-21 Starlette TestClient httpx2 migration
+
+- PR #90 head branch: `chatgpt/starlette-httpx2-testclient-r17`, exact source commit `8af2a71e5779b91ebb4f81aced883960f5f57610`.
+- Push workflow Run #1781 (ID `50809692977`) completed successfully. All three jobs passed: Python 3.11, Python 3.13, and CrewAI adapter.
+- Python 3.11: Ruff passed; 428 passed, 1 skipped; total coverage 93.97%. Dependency installation log confirms `httpx2==2.18.1` and Starlette `1.11.2` were installed. No `StarletteDeprecationWarning` appeared in the Python 3.11 job log.
+- Python 3.13: Ruff and pytest passed; 428 passed, 1 skipped; coverage 93.97%. The log still reports many ResourceWarnings, including unclosed SQLite database connections in task-queue tests. These warnings are not suppressed and remain a separate cleanup task.
+- Added `tests/test_starlette_httpx2_compat.py` at commit `e59945da1f24d57369b20abb8da55fe366f16c6c`. It imports `starlette.testclient` in a fresh subprocess with `StarletteDeprecationWarning` promoted to an error, ensuring the deprecated httpx fallback cannot silently return.
+- This regression test is newly committed and has not yet been run by CI. A fresh exact-head run is required before claiming the warning guard passes.
+- PR #90 remains Draft/open. The dependency is in the development extra only; direct `httpx` remains installed for any existing code that imports it. No production transport behavior changed.
+- This is test dependency compatibility validation only; it is not a deployment, market-feed, broker, paper-trading, or live-trading validation.
