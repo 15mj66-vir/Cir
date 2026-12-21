@@ -98,7 +98,7 @@ BULL, UP, DOWN, ANY = ("strong_bull",), ("strong_bull", "bull"), ("bear", "stron
 WHEN = {BULL: "तेज़ बढ़त", UP: "बढ़त", DOWN: "गिरावट", ANY: "तेज़ गिरावट छोड़कर हर समय"}
 # One exit for every stock rule (see trailing.py): stop under the recent demand zone, moving up with each new zone, up to 120 sessions.
 T = M = S = dict(hold=120)
-VERSION = 5   # raise when rules change: forces a fresh scan
+VERSION = 6   # raise when rules change: forces a fresh scan
 MIN_RR = 2.0   # owner's rule: below 1:2 no trade is taken, in any mode
 # rule, base, market condition, exit profile: same numbers as in the tests
 RULES = {
@@ -191,6 +191,27 @@ INDEX = {"NIFTY": dict(und=13, seg="NSE_FNO", step=50, y="^NSEI", lot=65), "SENS
 OPT_RR = {"vix_low_put": 3.28, "vix_low_spread": 3.37, "vix_high_condor": 0.52, "put_butterfly": 2.98, "call_butterfly": 1.3, "straddle": 1.91, "strangle": 3.53, "breakdown_put": 1.81}   # NIFTY 2024-2026, average win / average loss after costs
 for k, v in OPTIONS.items(): v["test"].setdefault("rr", OPT_RR.get(k)); OPT_RR[k] = v["test"]["rr"]
 def rr_ok(name): return name == "gamma_blast" or ((OPT_RR[name] or 0) if name in OPTIONS else RULES[name]["test"]["atr"]["rr"]) >= MIN_RR   # gamma: untested, so its target itself is set at 1:2
+# ---- Same-day strategies (see intraday.py). Closed by 15:15. sf: stop, share of premium; zone: 5-minute candles used for the demand/supply trail; tgt: target in units of risk.
+_i = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "intra_test.json")))
+def _it(k): a, p, s = _i[k]["all"], _i[k]["parts"], _i[k]["sx"]; return dict(n=a["n"], win=a["win"], rr=round(a["rr"], 2), pf=round(a["pf"], 2), parts=[round(x["pf"], 2) for x in p], sensex_all=round(s["pf"], 2), first=dict(n=p[0]["n"], pf=round(p[0]["pf"], 2)), second=dict(n=p[1]["n"] + p[2]["n"], pf=round(p[2]["pf"], 2)), years="2021-2026")
+INTRA = {
+ "expiry_pullback": dict(name="Expiry सुबह का Pullback (Gamma)", why="आज expiry है। NIFTY दिन के औसत भाव तक लौटा और वहीं से उसी दिशा में मुड़ा। Expiry पर ATM option बहुत तेज़ बढ़ता है।", und=("NIFTY", "SENSEX"), stop=.35, zone=18, trial=False),
+ "expiry_open_break": dict(name="Expiry: पहले 5 मिनट का Breakout (Gamma)", why="आज expiry है। पहले 5 मिनट की range बड़े trend की दिशा में टूटी। लक्ष्य जोखिम का 3 गुना।", und=("NIFTY",), stop=.2, tgt=3, trial=False),
+ "noise_break": dict(name="असामान्य चाल का Breakout", why="भाव open से इतनी दूर निकल गया जितना इस समय तक आम तौर पर नहीं जाता। ऐसी चाल अक्सर दिन भर चलती है।", und=("NIFTY",), stop=.3, zone=12, trial=False),
+ "expiry_fly": dict(name="Expiry Iron Butterfly (Theta)", why="आज expiry है। 10:15 पर ATM CALL और PUT बेचकर 200 अंक दूर बचाव खरीदा जाता है। समय बीतने से premium गलता है।", und=("NIFTY",), stop=.2, trial=False),
+ "day_pullback": dict(name="औसत भाव पर Pullback", why="भाव दिन के औसत तक लौटा और वहीं से उसी दिशा में मुड़ा।", und=("NIFTY", "SENSEX"), stop=.35, zone=18, trial=True),
+ "scalp_thrust": dict(name="Scalping: तेज़ candle", why="दिन की दिशा में सामान्य से लगभग दोगुनी बड़ी 5 मिनट की candle बनी। सौदा ज़्यादा से ज़्यादा 1 घंटा।", und=("NIFTY",), stop=.2, zone=4, mins=60, trial=True),
+}
+for k, v in INTRA.items(): v.update(intra=True, test=_it(k), days=(0, 7), take=None, index=None, trail=(9e9, 1)); v.setdefault("zone", None); v.setdefault("tgt", None); v.setdefault("mins", 400)
+OPTIONS.update(INTRA)
+OPT_RR.update({k: v["test"]["rr"] for k, v in INTRA.items()})
+MAP.update(expiry_pullback=_g((), "दोनों तरफ़", "Gamma, Delta"), expiry_open_break=_g((), "दोनों तरफ़", "Gamma, Delta"), noise_break=_g((), "दोनों तरफ़", "Delta, Gamma"), expiry_fly=_g((), "बिना दिशा", "Theta"), day_pullback=_g((), "दोनों तरफ़", "Delta"), scalp_thrust=_g((), "दोनों तरफ़", "Delta"))
+# ---- Owner's rule: nothing is held longer than 7 days. Only option strategies that still work with that limit stay on; the stock rules (weeks long) are retired.
+MAX_DAYS = 7
+SWING = dict(vix_low_put=(64, 47, 3.01, 3.39, 2.18, 2.27), vix_low_spread=(62, 55, 2.08, 2.83, 2.32, 2.49), thrust_call=(24, 46, 3.11, 2.3, 3.89, 3.11), fear_call=(23, 39, 3.14, 3.33, 1.19, 1.91), call_backspread=(21, 29, 4.11, 1.85, 1.5, 2.98), put_calendar=(27, 41, 2.12, 1.33, 1.53, 2.36), wide_strangle=(45, 20, 6.67, 1.81, 1.41, 1.55))
+for k, (n, w, r, a, b, sx) in SWING.items(): OPTIONS[k]["test"] = dict(n=n, win=w, rr=r, first=dict(pf=a), second=dict(pf=b), sensex_all=sx, years="2024-2026"); OPT_RR[k] = r
+ACTIVE = list(INTRA) + list(SWING)
+STOCKS_ON = False
 def vix_rank(s): w = s.close[-250:]; return sum(x <= w[-1] for x in w) / len(w)
 
 def condition(s):
@@ -206,11 +227,13 @@ def wanted(m):
               call_butterfly=side == "mid" and high, straddle=low, strangle=low and side == "mid",
               thrust_call=bool(m.get("thrust")), slide_straddle=ph == "down_slow", fear_call=ph == "choppy" and high, call_backspread=ph == "choppy" and high, iron_fly=ph == "up_slow",
               put_calendar=ph == "down_slow" and high, wide_strangle=ph == "up_fast", squeeze_put=m["squeeze"], month_put_spread=ph == "down_slow")
-    return [k for k in OPTIONS if on.get(k) and rr_ok(k)]
+    return [k for k in OPTIONS if on.get(k) and rr_ok(k) and k in SWING]
 def build(name, u, spot, em):
     """Legs [(sign, strike, type)] and wing width in points."""
     I = INDEX[u]; r = lambda x: round(x / I["step"]) * I["step"]; a = r(spot); W = 500 if u == "NIFTY" else 1500
     k = 1 if u == "NIFTY" else 3
+    if name == "expiry_fly": return [(1, a - 200, "pe"), (-1, a, "pe"), (-1, a, "ce"), (1, a + 200, "ce")], 200
+    if name in INTRA: return [(1, a, "ce" if em > 0 else "pe")], 0
     if name in ("thrust_call", "fear_call"): return [(1, a, "ce")], 0
     if name == "slide_straddle": return [(1, a, "ce"), (1, a, "pe")], 0
     if name == "wide_strangle": return [(1, a + 500 * k, "ce"), (1, a - 500 * k, "pe")], 0

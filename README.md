@@ -1,11 +1,6 @@
 # Money Making
+Hindi mobile web app for NIFTY and SENSEX options. Same-day strategies (intraday.py) are checked on every closed 5-minute candle and closed by 15:15; swing option strategies are held 7 days at most. Modes: paper (automatic), manual (owner trades in Dhan), live (Dhan API). Without Dhan data, paper trades use Black-Scholes prices at India VIX and are marked as estimates.
 
-Hindi mobile web app: scans Nifty 50 after each close, proposes tested trades, waits for the owner's YES, then manages stop, trailing and exit by fixed rules. Modes: paper, manual (owner trades in Dhan), live (Dhan API).
+Risk: 0.5% of total capital per trade sets the quantity, 1.5% a day stops new entries. No trade below 1:2 average risk-reward. Stops trail with the index demand zone (CALL) or supply zone (PUT). Live entries ask the owner each time unless he types AUTO after 10 closed paper trades.
 
-Run: `MM_SETUP=<24+ random chars> MM_DATA=./data uvicorn app:app` then open `/#setup=<same chars>` once to set the password. Tests: `pytest -q tests` (fake Dhan server). One worker only: the engine is a single background thread.
-
-Environment: `MM_DATA` (persistent folder), `MM_SETUP` (one-time setup key), `MM_SECRET` (Fernet key that encrypts the Dhan token). No secrets belong in this repository.
-
-Risk-reward: no trade below 1:2 (average tested win / average loss, after this order's charges).
-
-Risk: 0.5% of total capital per trade sets the quantity. The stop sits just under the recent demand zone (daily swing low confirmed by 5 sessions, minus 0.25 ATR, at least 1 ATR from entry) and moves up with each newer zone, checked live on hourly bars. PUT/CALL trades also leave when the index breaks its recent supply/demand zone. Live entries ask the owner each time unless he types AUTO after 10 closed paper trades.
+Stock rules in strategies.py are retired (they held for weeks); they stay only so that old records can be read.

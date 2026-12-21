@@ -78,19 +78,43 @@ def all_bars(upto):
             except Exception: bad.append(fs[f])
     return out, bad
 
-def five_min(dhan=None):
-    """Closed 5-minute NIFTY candles of the last few sessions; Dhan when connected, else Yahoo."""
-    n, rows = now(), None
-    if dhan:
-        try: rows = dhan.intraday(13, (n - dt.timedelta(days=8)).strftime("%Y-%m-%d 09:15:00"), n.strftime("%Y-%m-%d %H:%M:00"))
-        except Exception: rows = None
-    if not rows or n.timestamp() - rows[-1][0] > 1200 and is_open(n):
-        j = _chart("^NSEI", "8d", "5m"); q = j["indicators"]["quote"][0]; rows = [(t, q["open"][i], q["high"][i], q["low"][i], q["close"][i]) for i, t in enumerate(j["timestamp"])]
+SEC = dict(NIFTY=(13, "^NSEI"), SENSEX=(51, "^BSESN"))
+def _five(rows, n):
     out = []
     for t, *v in rows:
         d = dt.datetime.fromtimestamp(t, IST)
         if None not in v and dt.time(9, 15) <= d.time() < dt.time(15, 30) and t + 300 <= n.timestamp(): out.append((d, *v))
-    return out[-400:]
+    return out
+def _y5(u, rng):
+    j = _chart(SEC[u][1], rng, "5m"); q = j["indicators"]["quote"][0]; return [(t, q["open"][i], q["high"][i], q["low"][i], q["close"][i]) for i, t in enumerate(j["timestamp"])]
+def five_min(dhan=None, u="NIFTY"):
+    """Closed 5-minute index candles of the last few sessions; Dhan when connected, else Yahoo."""
+    n, rows = now(), None
+    if dhan:
+        try: rows = dhan.intraday(SEC[u][0], (n - dt.timedelta(days=8)).strftime("%Y-%m-%d 09:15:00"), n.strftime("%Y-%m-%d %H:%M:00"))
+        except Exception: rows = None
+    if not rows or n.timestamp() - rows[-1][0] > 660 and is_open(n): rows = _y5(u, "8d")
+    return _five(rows, n)[-400:]
+def five_min_history(u): return _five(_y5(u, "60d"), now())
+def expiry(u, k=0, known=None):
+    """The k-th coming weekly expiry (0 = nearest, today included): NIFTY Tuesday, SENSEX Thursday, one trading day earlier on a holiday."""
+    d = now().date()
+    if known:
+        x = sorted(e for e in known if e >= d.isoformat())
+        if len(x) > k: return dt.date.fromisoformat(x[k])
+    w = 1 if u == "NIFTY" else 3; e = d + dt.timedelta(days=(w - d.weekday()) % 7); out = []
+    while len(out) <= k + 1:
+        x = e
+        while not trading_day(x): x -= dt.timedelta(days=1)
+        if x >= d: out.append(x)
+        e += dt.timedelta(days=7)
+    return out[k]
+def trading_years(ex, n=None):
+    """Market time left to an expiry, in years of 252 sessions."""
+    n = n or now(); d = n.date(); t = 0
+    if trading_day(d): t = max(0, min(375, 930 - n.hour * 60 - n.minute)) / 375
+    while d < ex: d += dt.timedelta(days=1); t += trading_day(d)
+    return t / 252
 
 def hourly(y):
     """(closed hourly bars, latest price) for one Yahoo symbol, about three months."""

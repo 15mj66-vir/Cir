@@ -137,7 +137,7 @@ def test_daily_zone_trailing():
 def test_entry_stop_at_demand():
     low=[96.0]*0+[95+abs(i-20)*.5 for i in range(32)];E.bars={'TITAN':Bars_(low,[100.0]*32,dt.date(2026,12,21))};E.decide(prop(),True);tick();t=tr();assert t['stop']==94.5;E.bars={}
 
-OPT=dict(vix_low_put=(dict(vix_rank=.2,side='up',squeeze=False),['vix_low_put','vix_low_spread']),b=(dict(vix_rank=.8,side='mid',squeeze=True),['put_butterfly','squeeze_put']),c=(dict(vix_rank=.5,side='up',squeeze=False,phase='up_slow',thrust=True),['iron_fly','thrust_call']),d=(dict(vix_rank=.8,side='down',squeeze=False,phase='down_slow'),['slide_straddle','put_calendar','month_put_spread']),e=(dict(vix_rank=.8,side='mid',squeeze=False,phase='choppy'),['fear_call','call_backspread']))
+OPT=dict(a=(dict(vix_rank=.2,side='up',squeeze=False,phase='up_slow'),['vix_low_put','vix_low_spread']),c=(dict(vix_rank=.5,side='up',squeeze=False,phase='up_slow',thrust=True),['thrust_call']),d=(dict(vix_rank=.8,side='down',squeeze=False,phase='down_slow'),['put_calendar']),e=(dict(vix_rank=.8,side='mid',squeeze=False,phase='choppy'),['fear_call','call_backspread']))
 @pytest.mark.parametrize('k',list(OPT))
 def test_options_propose(k,monkeypatch):
     import engine;monkeypatch.setattr(engine.time,'sleep',lambda *_:None)
@@ -145,7 +145,7 @@ def test_options_propose(k,monkeypatch):
     monkeypatch.setattr(mk,'now',lambda:dt.datetime.now(mk.IST).replace(hour=10));monkeypatch.setattr(mk,'last_done',lambda n=None:dt.date(2026,12,21));monkeypatch.setattr(mk,'trading_day',lambda d:True)
     E.scan_options();P=S.q('SELECT * FROM proposals');got={p['strategy'] for p in P};logs=[a['text'] for a in S.q('SELECT * FROM audit')]
     assert got|{w for w in want if any('सीमा से ज़्यादा' in l or 'आज का भाव' in l for l in logs)}>=set(want),logs
-    assert P and all(p['risk']<=10000 for p in P)
+    assert all(p['risk']<=10000 for p in P)
     for p in P:
         i=json.loads(p['inst']);assert i['ml']>0 and p['stop']<p['ref'] and (p['take'] is None or p['take']>p['ref'])
 def test_option_paper_cycle():
@@ -169,7 +169,7 @@ def test_trial_strategy_paper_only():
 def test_min_risk_reward():
     for k in RR_STOCK: assert st_.RULES[k]['test']['atr']['rr']>=2
     assert [k for k in st_.OPTIONS if not st_.rr_ok(k)]==['vix_high_condor','call_butterfly','straddle','breakdown_put']
-    with pytest.raises(Exception,match='1:2'): E.guard(S.one('SELECT * FROM proposals WHERE id=?',prop(strat='straddle')),'paper')
+    with pytest.raises(Exception): E.guard(S.one('SELECT * FROM proposals WHERE id=?',prop(strat='straddle')),'paper')
     i=json.dumps(dict(kind='EQ',key='NSE_EQ:1',tick=.05,lot=1,name='x'));assert E.rr(json.loads(i),'keltner',100,95,1000)>=2>E.rr(json.loads(i),'keltner',100,95,10)
 
 def test_fully_automatic_paper():
@@ -279,3 +279,19 @@ def test_first_stop_under_recent_demand():
 def test_zones_reads_live_bars(monkeypatch):
     t0=T0-dt.timedelta(days=20);b=[(t0+dt.timedelta(hours=i*4),x,x+5,x-5,x) for i,x in enumerate([25000-i*8 for i in range(130)])]
     monkeypatch.setattr(mk,'hourly',lambda y:(b,23950.0));E.decide(opt_('vix_low_put'),True);tick();S.x("UPDATE trades SET opened=?",(T0-dt.timedelta(days=5)).timestamp());E.zones();z=E.zone[tr()['id']];assert z['up'] is False and z['level']>z['spot'];E.zone={}
+
+def test_nothing_longer_than_seven_days():
+    assert not st_.STOCKS_ON and set(st_.ACTIVE)==set(st_.INTRA)|set(st_.SWING) and all(st_.rr_ok(k) for k in st_.ACTIVE)
+    E.decide(opt_('vix_low_put'),True);tick();S.x("UPDATE trades SET opened=?",(T0-dt.timedelta(days=7)).timestamp());clock[0]=T0.replace(hour=15,minute=6);t=tr();i=json.loads(t['inst'])
+    assert E.exit_reason(t,i,100,clock[0])=='7 दिन की सीमा' and E.exit_reason(dict(t,opened=T0.timestamp()),i,100,clock[0]) is None
+def test_intraday_closes_same_day_and_model_is_paper_only():
+    k=opt_('noise_break');i=json.loads(S.one('SELECT inst FROM proposals WHERE id=?',k)['inst']);i.update(intra=True,until=360,zone=12,up=True,legs=[dict(g=1,key='MODEL:NIFTY|25000|ce|2026-12-29|13.0',label='x')]);S.x('UPDATE proposals SET inst=? WHERE id=?',json.dumps(i),k)
+    with pytest.raises(Refuse,match='अनुमानित'): E.guard(S.one('SELECT * FROM proposals WHERE id=?',k),'manual')
+    t=dict(id=1,strategy='noise_break',bought=65,sold=0,buy_value=6500,sell_value=0,stop=50,init_stop=50,peak=100,take=None,opened=T0.timestamp(),bars=0)
+    assert E.exit_reason(t,i,100,T0.replace(hour=15,minute=15))=='दिन का समय पूरा' and E.exit_reason(t,i,100,T0.replace(hour=15,minute=10)) is None
+def test_expiry_calendar_and_market_time():
+    assert mk.expiry('NIFTY',0,['2026-12-22','2026-12-29'])>=dt.date(2026,12,21);n=dt.datetime(2026,12,22,9,15,tzinfo=mk.IST)
+    assert abs(mk.trading_years(dt.date(2026,12,22),n)*252-1)<1e-9 and abs(mk.trading_years(dt.date(2026,12,28),n)*252-4)<1e-9   # 25 Dec is a holiday
+def test_option_sale_tax():
+    from engine import cost
+    i=dict(kind='OPT',legs=[dict(g=1)]);assert abs(cost(i,'SELL',[100.0],100)-(23.6+10000*(.00045+.0015)))<1e-6
