@@ -3,8 +3,8 @@ from datetime import timedelta
 import pytest
 
 from akhand_arth import synthetic
-from akhand_arth.gm_isb import GMISBConfig, _aligned_history, gm_isb_strategy
 from akhand_arth.contracts import Side
+from akhand_arth.gm_isb import GMISBConfig, _aligned_history, gm_isb_strategy
 
 
 def make_bars(n=100, drift=0.002, start=None):
