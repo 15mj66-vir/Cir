@@ -100,3 +100,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Added test commit `a7828f413cac93bb31974fac60e0c139fb697017` to `tests/test_research_api.py`: after supervisor shutdown, reopen the same SQLite artifact database, assert all three department artifacts persist, recreate the API app with the reopened store, and assert the correlation endpoint remains complete.
 - The new reopen regression has not yet been run; a fresh push CI result is required.
 - Evidence is in-process SQLite close/reopen persistence only. It does not establish multi-host WAL support, deployment lifecycle, external feed entitlement, paper execution, or live trading.
+
+
+## 2026-12-21 exact-head artifact reopen validation
+
+- PR #89 head: `20dcdb0f11f60625984860311f918f9cc16ffdf1` (branch `chatgpt/research-artifact-store-injection-r16`).
+- Push workflow Run #1778 (ID `50799649682`) checked out this exact branch head, confirmed from the job log's `git log -1 --format=%H` output.
+- All three jobs succeeded: Python 3.11, Python 3.13, and CrewAI adapter.
+- Python 3.11: 428 passed, 1 skipped, 93.97% coverage; Python 3.13: 428 passed, 1 skipped, 93.97% coverage. Ruff passed in both matrix jobs. CrewAI adapter: 1 passed.
+- The new close/reopen persistence regression in `tests/test_research_api.py` is included in the exact-head test run and passed as part of the suite. This validates local SQLite close/reopen within one test process, not multi-host deployment or crash/power-loss recovery.
+- Python 3.13 emitted 621 warnings in the pytest run; the suite still passed. Python 3.11 emitted one warning. Warning inventory and dependency compatibility remain maintenance work; do not suppress warnings wholesale.
+- The latest source/test/ledger head is CI-tested. No production deployment, multi-host persistence, external market-feed entitlement, paper trading, or live trading is validated.
