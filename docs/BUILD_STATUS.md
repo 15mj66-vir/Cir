@@ -49,15 +49,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 ## GM-ISB-001 focused source-review findings
 
-- `GMISBConfig.volume_window` is declared but unused; volume baseline currently uses the breakout lookback slice. Remove the unused parameter or wire it into the calculation with explicit warm-up tests.
-- CLI profile resolution selects monthly+weekly confirmations for positional and daily+weekly for intraday/swing, but direct API construction `GMISBConfig(style="positional")` inherits the dataclass daily+weekly default. Unify API and CLI profile resolution and test all styles plus explicit overrides.
-- These findings were recorded in PR #93 review discussion. Do not promote to paper until resolved and validated.
+- Initial PR #93 audit found that `volume_window` was unused and direct API positional defaults differed from CLI defaults.
+- Corrected in commits `914786f0f8c8be09725210df9094ce8556e783c0` and `b3622452b30a16f8edfd8ef2efc4765cec5bad76`: volume baseline now uses the configured prior-bar window; direct API profile defaults now match CLI (positional monthly+weekly; intraday/swing daily+weekly); explicit confirmation overrides are preserved; invalid window values are rejected.
+- Added regression tests for profile defaults, explicit overrides, volume-window sensitivity and invalid window rejection. Exact-head CI for this correction is pending; do not claim the findings resolved until both Python versions and CrewAI checks pass.
 - OHLCV volume is only a proxy, not institutional participant identification. Costs in the example file must be replaced by dated verified charges. Supplied timeframe bars must be timestamped at completed candle close; no synthetic tick feed is claimed.
 - Planned risk 0.5% including estimated costs is not a guaranteed realized-loss cap; gaps and slippage may exceed it.
 
 ## Next sequence
 
-1. Resolve the GM-ISB-001 configuration findings and add tests for positional/swing/intraday defaults and volume-window semantics.
+1. Validate the GM-ISB-001 configuration correction at exact head: volume-window semantics, positional/swing/intraday defaults and explicit overrides.
 2. Inspect actual PR #91 before/after pytest warning logs to quantify SQLite ResourceWarning reduction; do not suppress warnings wholesale.
 3. Validate Research Guardian directional veto, provenance, freshness and conflict handling on exact current heads.
 4. Integrate the durable execution-state snapshot provider with application startup/recovery and fail-closed semantics.
