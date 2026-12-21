@@ -65,3 +65,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - The other failure is the injected supervisor health lifecycle assertion in `tests/test_research_api.py::test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatch`; it remains outstanding and must not be hidden or weakened.
 - PR #87 is stacked on PR #78's base branch. The current main workflow's pull_request base filter does not include that target branch; push validation is available because the head branch matches `chatgpt/**`. PR #81 proposes the broader target filter and manual dispatch but remains unmerged.
 - No live trading, broker execution, paper validation, or PR merge is implied by these checks.
+
+## 2026-12-22 Research Guardian shared-artifact-store backport
+
+- Exact-head Run #1769 on PR #87 failed the supervisor lifecycle assertion at tests/test_research_api.py:763: the injected supervisor pipeline wrote to its supplied ResearchArtifactStore, while create_app constructed a separate store for the correlation endpoint.
+- Backport the already CI-validated PR #89 dependency-injection correction without changing the Research Guardian branch base: create_app accepts an optional research_artifact_store and the supervisor lifecycle test passes the same `artifacts` instance used by ResearchDepartmentPipeline.
+- This is a narrow integration wiring correction. Exact-head Python 3.11/3.13 Ruff + pytest and CrewAI CI are required; do not claim resolution until green.
+- PR #87 remains Draft/open. No merge, broker execution, paper validation, or live-data validation is implied.
