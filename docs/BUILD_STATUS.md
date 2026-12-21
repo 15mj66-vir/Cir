@@ -74,3 +74,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Follow-up source commit: `b2c35521217ef7c6a05450f418c0dfc698929555` (`src/akhand_arth/api.py`).
 - This is a hypothesis-driven correction to an order-sensitive completion predicate; exact-head CI is required to confirm whether it resolves the supervisor regression.
 - PR #87 remains open/draft; this follow-up is stacked on PR #87 and is not merged. No runtime integration or paper validation is claimed.
+
+
+## 2026-12-21 Research supervisor artifact-store wiring
+
+- PR #88's follow-up supervisor regression was not caused by artifact ordering: the test constructed `ResearchDepartmentPipeline` with an injected `ResearchArtifactStore`, while `create_app` independently constructed a second store at `research_artifacts.sqlite` for the read endpoint.
+- Queue counters therefore reflected tasks processed by the supervisor, but `/v1/research/runs/{correlation_id}` read a different database and saw no persisted artifacts.
+- Added an explicit optional `research_artifact_store` dependency to `create_app`; the same store is now shared by the API reader and injected pipeline handlers when the host supplies it.
+- Updated `test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatch` to inject the exact artifact store used by the pipeline. No assertions were weakened.
+- Follow-up branch: `chatgpt/research-artifact-store-injection-r16`. Exact-head CI is pending; this correction is not yet validated.
+- No broker route, live execution, deployment, paper validation, or PR merge is introduced.
