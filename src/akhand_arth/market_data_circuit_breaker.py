@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
+from typing import Iterator
 
 
 class BreakerState(StrEnum):
@@ -37,11 +39,15 @@ class SQLiteCircuitBreakerStore:
                 )"""
             )
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self.database, timeout=10, isolation_level=None)
-        db.execute("PRAGMA busy_timeout=10000")
-        db.execute("PRAGMA synchronous=FULL")
-        return db
+        try:
+            db.execute("PRAGMA busy_timeout=10000")
+            db.execute("PRAGMA synchronous=FULL")
+            yield db
+        finally:
+            db.close()
 
     def save(self, snapshot: BreakerSnapshot) -> int:
         if not isinstance(snapshot.state, BreakerState):
@@ -52,9 +58,7 @@ class SQLiteCircuitBreakerStore:
             raise ValueError("circuit-breaker timestamp must be timezone-aware")
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute(
-                "SELECT version FROM market_breaker WHERE id = 1"
-            ).fetchone()
+            row = db.execute("SELECT version FROM market_breaker WHERE id = 1").fetchone()
             version = (row[0] if row else 0) + 1
             db.execute(
                 """INSERT INTO market_breaker VALUES (1, ?, ?, ?, ?)
@@ -73,13 +77,14 @@ class SQLiteCircuitBreakerStore:
             ).fetchall()
         if not rows:
             return None
-        if len(rows) != 1:
-            raise ValueError("corrupt circuit-breaker state")
         state, reason, changed_at, version = rows[0]
         try:
             timestamp = datetime.fromisoformat(changed_at)
             snapshot = BreakerSnapshot(BreakerState(state), reason, timestamp)
-            if timestamp.tzinfo is None or timestamp.utcoffset() is None or version < 1:
+            if (
+                timestamp.tzinfo is None or timestamp.utcoffset() is None
+                or not reason or version < 1
+            ):
                 raise ValueError
         except (TypeError, ValueError) as exc:
             raise ValueError("corrupt circuit-breaker state; recovery must fail closed") from exc
