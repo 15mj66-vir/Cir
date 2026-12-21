@@ -72,3 +72,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Backport the already CI-validated PR #89 dependency-injection correction without changing the Research Guardian branch base: create_app accepts an optional research_artifact_store and the supervisor lifecycle test passes the same `artifacts` instance used by ResearchDepartmentPipeline.
 - This is a narrow integration wiring correction. Exact-head Python 3.11/3.13 Ruff + pytest and CrewAI CI are required; do not claim resolution until green.
 - PR #87 remains Draft/open. No merge, broker execution, paper validation, or live-data validation is implied.
+
+
+## 2026-12-22 Research Guardian shared-store backport validation
+
+- Push workflow run #1769 (run ID 50890111014) completed successfully on branch `chatgpt/research-guardian-bullish-sell-regression-r14` after the shared-store backport.
+- Python 3.11: Ruff and pytest passed; 428 passed, 1 skipped; total coverage 93.97%.
+- Python 3.13: Ruff and pytest passed; 428 passed, 1 skipped; total coverage 93.97%.
+- CrewAI adapter: 1 passed. All three CI jobs completed successfully.
+- The injected supervisor lifecycle/shared-artifact-store regression and both directional Risk Guardian conflict tests are included in the passing suite.
+- Python 3.13 still reports 605 warnings; Python 3.11 reports 1 warning. The warning count is not considered resolved; classify and reduce remaining warnings in a separate bounded task.
+- This validates the PR branch CI only. It does not establish mainline integration, licensed live-data validation, paper-trading validation, or live execution authorization.
+- PR #87 remains Draft/open; no merge performed.
