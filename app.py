@@ -88,7 +88,7 @@ def state(req: Request):
     user(req, False); m = E.mode(); n = mk.now(); P = []
     for p in S.q("SELECT * FROM proposals WHERE status IN('new','approved') OR (status IN('blocked','expired') AND created>?) ORDER BY id DESC LIMIT 20", time.time() - 86400):
         i = json.loads(p["inst"]); R = st.RULES.get(p["strategy"]) or st.OPTIONS[p["strategy"]]
-        P.append({**{k: p[k] for k in ("id", "symbol", "strategy", "ref", "stop", "qty", "risk", "reason", "status", "note", "expires", "take", "signal_date", "mode")}, "name": i["name"], "kind": i["kind"], "legs": i.get("legs"), "value": p["ref"] * p["qty"], "sname": R["name"], "test": R["test"]})
+        P.append({**{k: p[k] for k in ("id", "symbol", "strategy", "ref", "stop", "qty", "risk", "reason", "status", "note", "expires", "take", "signal_date", "mode")}, "name": i["name"], "kind": i["kind"], "legs": i.get("legs"), "value": p["ref"] * p["qty"], "sname": R["name"], "when": R.get("when_text"), "test": R["test"]})
     rank = {k: j for j, k in enumerate([*st.RULES, *st.OPTIONS])}; P.sort(key=lambda p: (p["status"] not in ("new", "approved"), rank[p["strategy"]]))
     closed = S.q("SELECT * FROM trades WHERE status='closed' ORDER BY closed DESC LIMIT 100"); stats = {}
     for md in MODES:
@@ -98,7 +98,7 @@ def state(req: Request):
     return dict(now=n.timestamp(), clock=n.strftime("%H:%M"), open=mk.is_open(n), mode=m, live_on=bool(S.get("live_on")), kill=bool(S.get("kill")), auto_paper=bool(S.get("auto_paper")), capital=E.capital(),
         limit_hit=E.limit_hit(m), beat=E.beat, scanning=E.scanning, errors=E.err, market=S.get("market"), opt_on=[st.OPTIONS[k]["name"] for k in st.wanted(S.get("market"))] if (S.get("market") or {}).get("vix_rank") is not None else [], proposals=P, trades=[view(t) for t in E.open_trades()], closed=[view(t) for t in closed[:40]], stats=stats,
         dhan=dict(set=bool(E.dhan), ok=E.dhan_ok(), client=("••" + E.dhan.cid[-4:]) if E.dhan else None, **{k: d.get(k) for k in ("exp", "funds", "data", "ips", "error", "data_error", "ips_error", "ddpi", "segments")}), ip=E.server_ip, checks=E.live_checks(),
-        rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], group="EQ") for k, v in st.RULES.items()] + [dict(key=k, name=v["name"], why=v["why"], test=v["test"], group="OPT", trial=v["trial"]) for k, v in st.OPTIONS.items()], rejected=st.REJECTED,
+        rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], group="EQ", trial=v["trial"], base=v["base"], when=v["when_text"]) for k, v in st.RULES.items()] + [dict(key=k, name=v["name"], why=v["why"], test=v["test"], group="OPT", trial=v["trial"]) for k, v in st.OPTIONS.items()], rejected=st.REJECTED,
         log=S.q("SELECT at,level,text FROM audit ORDER BY id DESC LIMIT 40"), vapid=S.get("vapid_pub"))
 
 # ---------- actions ----------

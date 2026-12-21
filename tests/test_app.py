@@ -155,3 +155,9 @@ def test_web_security():
     c2=TestClient(A.app)
     for _ in range(8):c2.post('/api/login',json=dict(password='no'))
     assert c2.post('/api/login',json=dict(password='longpassword1')).status_code==429
+def test_trial_strategy_paper_only():
+    S.set('mode','manual');pytest.raises(Refuse,E.decide,prop(strat='thrust'),True);S.set('mode','paper');assert E.decide(prop('LT',strat='thrust'),True)
+def test_mean_reversion_exit():
+    E.decide(prop(strat='mean_rev'),True);tick();clock[0]=T0.replace(hour=16)
+    class B:close=[100.0,104.0];dates=[dt.date(2026,12,21),dt.date(2026,12,22)];ind={'atr':[2.0,2.0],'rsi2':[10,90]}
+    E.bars={'TITAN':B};E.trail();clock[0]=T0+dt.timedelta(days=1);tick();assert tr()['status']=='closed' and tr()['exit_reason']=='वापसी पूरी हुई'

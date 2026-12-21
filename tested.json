@@ -1,0 +1,146 @@
+{
+ "trend_ema_cross": {
+  "n": 797,
+  "win": 43,
+  "pf": 1.76,
+  "rr": 2.35,
+  "pf_first": 1.52,
+  "pf_second": 1.54,
+  "over_random": 0.063
+ },
+ "choch_reversal": {
+  "n": 902,
+  "win": 42,
+  "pf": 1.34,
+  "rr": 1.86,
+  "pf_first": 1.23,
+  "pf_second": 1.19,
+  "over_random": 0.017
+ },
+ "pullback_ema20": {
+  "n": 1962,
+  "win": 41,
+  "pf": 1.34,
+  "rr": 1.95,
+  "pf_first": 1.29,
+  "pf_second": 1.08,
+  "over_random": 0.022
+ },
+ "ms_pull": {
+  "n": 647,
+  "win": 43,
+  "pf": 1.85,
+  "rr": 2.5,
+  "pf_first": 1.61,
+  "pf_second": 1.44,
+  "over_random": -0.041
+ },
+ "triangle": {
+  "n": 365,
+  "win": 39,
+  "pf": 1.72,
+  "rr": 2.68,
+  "pf_first": 1.69,
+  "pf_second": 1.6,
+  "over_random": -0.052
+ },
+ "bos": {
+  "n": 657,
+  "win": 37,
+  "pf": 1.45,
+  "rr": 2.49,
+  "pf_first": 1.42,
+  "pf_second": 1.33,
+  "over_random": -0.16
+ },
+ "breakout_100": {
+  "n": 526,
+  "win": 38,
+  "pf": 1.62,
+  "rr": 2.62,
+  "pf_first": 1.53,
+  "pf_second": 1.44,
+  "over_random": -0.089
+ },
+ "rs_leader": {
+  "n": 232,
+  "win": 46,
+  "pf": 2.08,
+  "rr": 2.47,
+  "pf_first": 2.02,
+  "pf_second": 1.49,
+  "over_random": 0.024
+ },
+ "momentum_dip": {
+  "n": 328,
+  "win": 45,
+  "pf": 1.64,
+  "rr": 2.04,
+  "pf_first": 1.4,
+  "pf_second": 1.62,
+  "over_random": 0.043
+ },
+ "volume_dry": {
+  "n": 724,
+  "win": 44,
+  "pf": 1.51,
+  "rr": 1.91,
+  "pf_first": 1.5,
+  "pf_second": 1.38,
+  "over_random": 0.098
+ },
+ "rsi40": {
+  "n": 355,
+  "win": 50,
+  "pf": 2.05,
+  "rr": 2.09,
+  "pf_first": 1.63,
+  "pf_second": 1.62,
+  "over_random": 0.188
+ },
+ "hammer": {
+  "n": 320,
+  "win": 48,
+  "pf": 1.54,
+  "rr": 1.64,
+  "pf_first": 1.35,
+  "pf_second": 1.51,
+  "over_random": 0.109
+ },
+ "mean_rev": {
+  "n": 143,
+  "win": 70,
+  "pf": 2.45,
+  "rr": 1.05,
+  "pf_first": 1.53,
+  "pf_second": 2.88,
+  "over_random": 0.181
+ },
+ "sweep_bear": {
+  "n": 183,
+  "win": 56,
+  "pf": 2.96,
+  "rr": 2.3,
+  "pf_first": 1.76,
+  "pf_second": 2.86,
+  "over_random": 0.173
+ },
+ "rsi_div": {
+  "n": 180,
+  "win": 50,
+  "pf": 2.19,
+  "rr": 2.19,
+  "pf_first": 1.63,
+  "pf_second": 1.91,
+  "over_random": 0.0
+ },
+ "thrust": {
+  "n": 561,
+  "win": 39,
+  "pf": 1.24,
+  "rr": 1.9,
+  "pf_first": 1.34,
+  "pf_second": 1.18,
+  "over_random": 0.002
+ }
+}
