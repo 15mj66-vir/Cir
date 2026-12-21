@@ -51,7 +51,7 @@ def test_required_confirmation_with_insufficient_history_blocks_signal():
 
 
 def test_strategy_has_canonical_identity_and_warmup():
-    strategy = gm_isb_strategy()
+    strategy = gm_isb_strategy(GMISBConfig(required_confirmations=()))
     assert strategy.name == "GM-ISB-001"
     assert strategy.version == "1.0.0"
     assert strategy.lookback == 60
@@ -86,7 +86,9 @@ def test_bullish_breakout_retest_emits_buy_signal():
     })
     from akhand_arth.bars import Bar
 
-    signal = gm_isb_strategy().rule([Bar(**bar) for bar in bars])
+    signal = gm_isb_strategy(GMISBConfig(required_confirmations=())).rule(
+        [Bar(**bar) for bar in bars]
+    )
     assert signal is not None
     assert signal.side is Side.BUY
     assert "score=" in signal.reason
