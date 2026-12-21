@@ -78,6 +78,20 @@ def all_bars(upto):
             except Exception: bad.append(fs[f])
     return out, bad
 
+def five_min(dhan=None):
+    """Closed 5-minute NIFTY candles of the last few sessions; Dhan when connected, else Yahoo."""
+    n, rows = now(), None
+    if dhan:
+        try: rows = dhan.intraday(13, (n - dt.timedelta(days=8)).strftime("%Y-%m-%d 09:15:00"), n.strftime("%Y-%m-%d %H:%M:00"))
+        except Exception: rows = None
+    if not rows or n.timestamp() - rows[-1][0] > 1200 and is_open(n):
+        j = _chart("^NSEI", "8d", "5m"); q = j["indicators"]["quote"][0]; rows = [(t, q["open"][i], q["high"][i], q["low"][i], q["close"][i]) for i, t in enumerate(j["timestamp"])]
+    out = []
+    for t, *v in rows:
+        d = dt.datetime.fromtimestamp(t, IST)
+        if None not in v and dt.time(9, 15) <= d.time() < dt.time(15, 30) and t + 300 <= n.timestamp(): out.append((d, *v))
+    return out[-400:]
+
 def yahoo_quotes(symbols):
     def one(s):
         try:

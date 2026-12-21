@@ -1,7 +1,7 @@
 """The brain: nightly scan -> proposal -> owner's YES -> entry -> automatic stop, trailing and exit.
 No AI model is in this path; every exit is a fixed rule. All state lives in the database, so a restart resumes."""
 import datetime as dt, json, math, os, threading, time, uuid
-import learn, market as mk, quant, strategies as st
+import learn, market as mk, quant, radar, strategies as st
 from dhan import Dhan, DhanError, Unknown, FINAL
 
 RISK, DAY_LOSS, MAX_POS, MAX_OPEN_RISK, MAX_NOTIONAL = 0.005, 0.015, 10, 0.05, 0.20
@@ -24,7 +24,7 @@ class Engine:
     def __init__(self, store, notify=lambda *a: None):
         self.s, self.notify = store, notify
         self.lock = threading.RLock(); self.dhan = None; self.bars = {}; self.scanning = False
-        self.quotes = {}; self.err = {}; self.beat = 0; self.stop_flag = False; self.server_ip = None; self.ips = None
+        self.quotes = {}; self.err = {}; self.beat = 0; self.stop_flag = False; self.radar = None; self.server_ip = None; self.ips = None
         self.load_dhan()
 
     # ---------- settings ----------
@@ -103,7 +103,7 @@ class Engine:
             nifty = B.get("^NSEI")
             if not nifty or nifty.dates[-1] != day or len(B) < 40:
                 self.err["scan"] = f"{day:%d-%m} के closing भाव अभी पूरे नहीं आए; अपने-आप दोबारा कोशिश होगी"; return
-            self.bars = B; st.MARKET = nifty; st.RANK = st.ranks([s for k, s in B.items() if not k.startswith("^")], day); st.MONTH_END = mk.next_day(day).month != day.month; reg = st.regime(nifty); new = 0; watch = []
+            self.bars = B; st.MARKET = nifty; st.RANK = st.ranks([s for k, s in B.items() if not k.startswith("^")], day); st.MONTH_END = mk.next_day(day).month != day.month; st.WEEK_END = mk.next_day(day).isocalendar()[1] != day.isocalendar()[1]; reg = st.regime(nifty); new = 0; watch = []
             exp = dt.datetime.combine(mk.next_day(day), dt.time(11, 0), mk.IST).timestamp()
             for sym, s in B.items():
                 if sym.startswith("^"): continue
@@ -143,11 +143,11 @@ class Engine:
             time.sleep(3.1)
         self.err.pop("opt", None); self.s.set("opt_day", today.isoformat())
 
-    def propose_option(self, name, u, m):
+    def propose_option(self, name, u, m, side=1):
         I = st.INDEX[u]; today = mk.now().date(); lo, hi = st.OPTIONS[name]["days"]
         ex = next(e for e in sorted(self.dhan.expiries(I["und"])) if lo <= (dt.date.fromisoformat(e[:10]) - today).days <= hi)[:10]
         time.sleep(3.1); spot, oc = self.dhan.chain(I["und"], ex); days = (dt.date.fromisoformat(ex) - today).days
-        want, W = st.build(name, u, spot, spot * m["vix"] / 100 * math.sqrt(days / 365))
+        want, W = st.build(name, u, spot, side * spot * m["vix"] / 100 * math.sqrt(days / 365))
         legs, px = [], []
         for g, k, t in want:
             o = oc[k][t]; p = float(o["top_ask_price"] if g > 0 else o["top_bid_price"])
@@ -160,13 +160,41 @@ class Engine:
         G = quant.spread([(g, k, t, p) for (g, k, t), p in zip(want, px)], spot, T, net, I["lot"])
         if G is None or any(not math.isfinite(v) for v in G.values() if isinstance(v, float)) or not 3 < G["iv"] < 150: raise ValueError("Greeks/IV सही नहीं बने, भाव भरोसे लायक नहीं")
         inst = dict(kind="OPT", key=legs[0]["key"], legs=legs, tick=0.05, lot=I["lot"], expiry=ex, name=f"{u} {ex[8:10]}-{ex[5:7]} " + (f"{want[0][1]} PE" if len(legs) == 1 else st.OPTIONS[name]["name"].split(":")[-1].split(" (")[0].strip()), ml=ml, mp=mp, und=u, greeks=G)
-        stop = round(net - .5 * ml, 2); take = None if name in ("vix_low_put", "vix_low_spread", "breakdown_put") else round(net + (1 if name in ("straddle", "strangle") else .5) * mp, 2)
+        stop = round(net - .5 * ml, 2); take = None if name in ("vix_low_put", "vix_low_spread", "breakdown_put", "gamma_blast") else round(net + (1 if name in ("straddle", "strangle") else .5) * mp, 2)
         per = .5 * ml * I["lot"] + cost(inst, "BUY", px, I["lot"]) + cost(inst, "SELL", px, I["lot"]); lots = int(RISK * self.factor(name) * self.capital() // per)
         if lots < 1: self.s.log(f"{inst['name']}: एक lot का जोखिम ₹{per:,.0f} है, सीमा से ज़्यादा; छोड़ा", "info"); return
         q = lots * I["lot"]; exp = min(time.time() + 1800, dt.datetime.combine(today, dt.time(15, 10), mk.IST).timestamp())
         c = self.s.x("""INSERT OR IGNORE INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst,take)
             VALUES(?,?,?,?,?,?,?,?,?,'new',?,?,?,?)""", u, name, today.isoformat(), net, 0, stop, q, round(per * lots), st.OPTIONS[name]["why"], time.time(), exp, json.dumps(inst), take)
         if c.rowcount: self.alert(f"{inst['name']}: नया option मौका। 30 मिनट में हाँ या नहीं बताएँ।", "proposal")
+
+    def look(self):
+        """Refresh the live market reading; on an expiry-day squeeze break, alert once and offer the paper-only trade."""
+        n = mk.now(); s = self.bars.get("^NSEI")
+        if not s: return
+        d = self.dhan if self.dhan_ok() and (self.s.get("dhan_info") or {}).get("data") else None; b = mk.five_min(d); last = b[-1][0].date() if b else None
+        days = [(s.dates[i], s.open[i], s.high[i], s.low[i], s.close[i]) for i in range(max(0, len(s) - 130), len(s)) if not last or s.dates[i] < last]
+        ex, oc = getattr(self, "_ex", None), getattr(self, "_oc", None)
+        if d and mk.is_open(n) and time.time() - getattr(self, "_oct", 0) > 180:
+            self._oct = time.time()
+            try:
+                if not ex or ex[0] != n.date(): self._ex = ex = (n.date(), sorted(e[:10] for e in d.expiries(13) if e[:10] >= n.date().isoformat())[0]); time.sleep(3.1)
+                self._oc = oc = d.chain(13, ex[1])[1]
+            except (DhanError, IndexError, KeyError, ValueError): pass
+        if ex and ex[0] == n.date(): dte = (dt.date.fromisoformat(ex[1]) - n.date()).days
+        else:   # NIFTY weekly expiry is Tuesday, or the trading day before a Tuesday holiday
+            e = n.date() + dt.timedelta(days=(1 - n.date().weekday()) % 7)
+            while not mk.trading_day(e): e -= dt.timedelta(days=1)
+            dte = (e - n.date()).days if e >= n.date() else None
+        r = radar.read(b, days, n, dte if mk.is_open(n) else None, oc if mk.is_open(n) else None)
+        if not r: return
+        r["live"] = mk.is_open(n) and time.time() - r["at"] < 1500; self.radar = r
+        if r["gamma"]["on"] and r["live"] and self.s.get("gb_day") != n.date().isoformat():
+            self.s.set("gb_day", n.date().isoformat()); self.alert(f"Gamma blast की स्थिति: NIFTY {'ऊपर' if r['gamma']['dir'] > 0 else 'नीचे'} की तरफ़ टूटा। " + ", ".join(r["gamma"]["why"]))
+            m = self.s.get("market") or {}
+            if d and m.get("vix"):
+                try: self.propose_option("gamma_blast", "NIFTY", m, r["gamma"]["dir"])
+                except (DhanError, KeyError, StopIteration, ValueError, TypeError) as e: self.s.log(f"Gamma blast का सौदा नहीं बना: {e}", "warn")
 
     # ---------- owner's decision ----------
     def decide(self, pid, yes):
@@ -487,6 +515,10 @@ class Engine:
                     if self.s.get("review_day") != self.s.get("scan_day"): learn.review(self); self.s.set("review_day", self.s.get("scan_day"))
                 if mk.entry_ok(n) and n.time() >= dt.time(9, 30) and time.time() - getattr(self, "_o", 0) > 300: self._o = time.time(); self.scan_options()
                 self.tick()
+                if time.time() - getattr(self, "_lk", 0) > (45 if mk.is_open(n) else 900):
+                    self._lk = time.time()
+                    try: self.look(); self.err.pop("look", None)
+                    except Exception as e: self.err["look"] = f"बाज़ार की live जानकारी रुकी: {type(e).__name__}"
                 if mk.is_open(n) and time.time() - rec > 120: rec = time.time(); self.reconcile()
                 self.err.pop("loop", None)
             except Exception as e:

@@ -70,6 +70,10 @@ class Dhan:
         d = self.call("POST", "/optionchain", dict(UnderlyingScrip=und, UnderlyingSeg="IDX_I", Expiry=expiry)).get("data") or {}
         return float(d.get("last_price") or 0), {round(float(k)): v for k, v in (d.get("oc") or {}).items()}
 
+    def intraday(self, sec, start, end):
+        """5-minute index candles: [(epoch, open, high, low, close)]."""
+        j = self.call("POST", "/charts/intraday", dict(securityId=str(sec), exchangeSegment="IDX_I", instrument="INDEX", interval="5", oi=False, fromDate=start, toDate=end))
+        j = j.get("data", j); return list(zip(j["timestamp"], j["open"], j["high"], j["low"], j["close"]))
     def place(self, side, key, qty, price, cid):
         seg, sec = key.split(":")
         j = self.call("POST", "/orders", dict(dhanClientId=self.cid, correlationId=cid, transactionType=side, exchangeSegment=seg,

@@ -196,5 +196,32 @@
   "pf_first": 1.44,
   "pf_second": 1.38,
   "over_random": 0.003
+ },
+ "low_beta": {
+  "n": 265,
+  "win": 43,
+  "pf": 1.72,
+  "rr": 2.24,
+  "pf_first": 1.78,
+  "pf_second": 2.26,
+  "over_random": 0.078
+ },
+ "low_max": {
+  "n": 289,
+  "win": 43,
+  "pf": 1.74,
+  "rr": 2.35,
+  "pf_first": 1.87,
+  "pf_second": 1.59,
+  "over_random": 0.1
+ },
+ "mom_week_dip": {
+  "n": 901,
+  "win": 45,
+  "pf": 1.52,
+  "rr": 1.89,
+  "pf_first": 1.54,
+  "pf_second": 1.41,
+  "over_random": 0.107
  }
 }

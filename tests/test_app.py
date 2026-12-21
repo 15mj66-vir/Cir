@@ -207,3 +207,23 @@ def test_spread_probability():
     be=25500-p;sd=v*math.sqrt(T);exact=Q.N((math.log(be/S)-(Q.R-v*v/2)*T)/sd);assert abs(g['pop']-100*exact)<=1 and abs(g['be'][0]-be)<30 and g['delta']<0<g['gamma'] and g['theta']<0
     assert Q.spread([(1,25500,'pe',9e5)],S,T,9e5,65) is None
 def test_stats(): s=Q.stats([100,-50,200,-100,-100]+[10]*6,1e4);assert s['dd']==200 and s['mc95']>=0 and s['rr']==pytest.approx((360/8)/(250/3),abs=.01)
+
+import radar
+def bars5(px,day=dt.date(2026,12,22),start=(9,15)):
+    t=dt.datetime.combine(day,dt.time(*start),mk.IST);o=[];p=px[0]
+    for c in px:o.append((t,p,max(p,c)+3,min(p,c)-3,c));p=c;t+=dt.timedelta(minutes=5)
+    return o
+DAYS=[(dt.date(2026,12,1)+dt.timedelta(i),25000,25100+10*(i%3),24900-10*(i%4),25000) for i in range(20)]
+def test_radar_trend_and_levels():
+    up=radar.read(bars5([25000+4*i+(8 if i%7<3 else -8) for i in range(70)]),DAYS,T0);dn=radar.read(bars5([25000-4*i+(8 if i%7<3 else -8) for i in range(70)]),DAYS,T0)
+    assert up['trend']['k']==1 and dn['trend']['k']==-1
+    for r in(up,dn):
+        assert [x['p'] for x in r['S']]==sorted((x['p'] for x in r['S']),reverse=True) and [x['p'] for x in r['R']]==sorted(x['p'] for x in r['R']) and r['S'][0]['p']<r['spot']<r['R'][0]['p'] and len(r['S'])==len(r['R'])==3
+def test_big_candle_and_speed():
+    b=bars5([25000+(6 if i%2 else -6) for i in range(69)]+[25090]);r=radar.read(b,DAYS,T0);assert 'बहुत बड़ी हरी' in r['candle']['name'] and r['candle']['dir']==1
+    q=radar.speed(bars5([25000+(12 if i%2 else -12) for i in range(80)]+[25012]*8));assert q['x']<.6 and 'रुका' in q['name']
+def test_gamma_blast_only_near_expiry():
+    b=bars5([25000+(9 if i%2 else -9) for i in range(48)]+[25000+(2 if i%2 else -2) for i in range(12)]+[25030,25070]);n=b[-1][0]+dt.timedelta(minutes=5);assert n.hour>=13
+    s=radar.speed(b);g=radar.gamma_blast(b,s,0,n);assert g['on'] and g['dir']==1 and not radar.gamma_blast(b,s,3,n)['on']
+def test_oi_walls():
+    oc={k:dict(ce=dict(oi=900 if k==25300 else 100,previous_oi=50),pe=dict(oi=800 if k==24800 else 100,previous_oi=900)) for k in range(24500,25600,50)};w=radar.oi_walls(oc,25010);assert w['seller']==25300 and w['buyer']==24800 and w['seller_add'] and not w['buyer_add']

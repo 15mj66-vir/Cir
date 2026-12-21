@@ -69,20 +69,29 @@ def _super(s):
         r[i] = 1 if s.close[i] > pu else -1 if s.close[i] < pd else r[i-1]
     s.ind["st"] = r; return r
 def supertrend(s, i): r = _super(s); return _up(s, i) and r[i] == 1 and r[i-1] == -1
-RANK, MONTH_END = {}, False   # filled by the nightly scan: {(symbol, date): (momentum rank, volatility rank)}
+RANK, MONTH_END, WEEK_END = {}, False, False   # filled by the nightly scan: {(symbol, date): {...}}
 def ranks(series, day):
-    """Cross-section on one day: 12-1 month momentum (0 = strongest) and 60-day volatility (0 = calmest)."""
+    """Cross-section on one day. mo, vol: position (0 = strongest / calmest). wk, beta, mx: share of stocks ranked above (near 1 = weakest / lowest)."""
     import math
     q = []
     for s in series:
         i = s.index_on_or_before(day)
         if i is None or s.dates[i] != day or i < 250: continue
-        r = [math.log(s.close[k] / s.close[k-1]) for k in range(i-59, i+1)]; m = sum(r) / 60; q.append((s.symbol, s.close[i-21] / s.close[i-250] - 1, (sum((x - m) ** 2 for x in r) / 60) ** .5))
+        r = [math.log(s.close[k] / s.close[k-1]) for k in range(i-119, i+1)]; v = r[-60:]; m = sum(v) / 60; beta = NaN
+        if MARKET:
+            x = [MARKET.close[MARKET.index_on_or_before(s.dates[k])] for k in range(i-120, i+1)]; x = [math.log(b / a) for a, b in zip(x, x[1:])]; mx, my = sum(x) / 120, sum(r) / 120
+            beta = sum((a - mx) * (b - my) for a, b in zip(x, r)) / (sum((a - mx) ** 2 for a in x) or 1e-12)
+        q.append((s.symbol, s.close[i-21] / s.close[i-250] - 1, (sum((x - m) ** 2 for x in v) / 60) ** .5, s.close[i] / s.close[i-5] - 1, beta, max(r[-21:])))
     if len(q) < 15: return {}
-    a, b = {x[0]: k for k, x in enumerate(sorted(q, key=lambda x: -x[1]))}, {x[0]: k for k, x in enumerate(sorted(q, key=lambda x: x[2]))}
-    return {(x[0], day): (a[x[0]], b[x[0]]) for x in q}
-def month_momentum(s, i): r = RANK.get((s.symbol, s.dates[i])); return bool(MONTH_END and r and r[0] < 10 and _up(s, i) and s.close[i] > s.ind["ema50"][i])
-def month_lowvol(s, i): r = RANK.get((s.symbol, s.dates[i])); return bool(MONTH_END and r and r[1] < 10 and _up(s, i))
+    pos = lambda k, rev: {x[0]: n for n, x in enumerate(sorted((x for x in q if x[k] == x[k]), key=lambda x: -x[k] if rev else x[k]))}
+    a, b, c, d, e = pos(1, True), pos(2, False), pos(3, True), pos(4, True), pos(5, True)
+    return {(x[0], day): dict(mo=a[x[0]], vol=b[x[0]], wk=c[x[0]] / len(q), beta=d.get(x[0], 0) / len(q), mx=e[x[0]] / len(q)) for x in q}
+def _rank(s, i): return RANK.get((s.symbol, s.dates[i])) if _up(s, i) else None
+def month_momentum(s, i): r = _rank(s, i); return bool(MONTH_END and r and r["mo"] < 10 and s.close[i] > s.ind["ema50"][i])
+def month_lowvol(s, i): r = _rank(s, i); return bool(MONTH_END and r and r["vol"] < 10)
+def low_beta(s, i): r = _rank(s, i); return bool(MONTH_END and r and r["beta"] > .8)
+def low_max(s, i): r = _rank(s, i); return bool(MONTH_END and r and r["mx"] > .7 and r["mo"] < 20)
+def mom_week_dip(s, i): r = _rank(s, i); return bool(WEEK_END and r and r["wk"] > .7 and r["mo"] < 20)
 MARKET = None   # Nifty series, set by the nightly scan (for relative strength)
 
 BULL, UP, DOWN, ANY = ("strong_bull",), ("strong_bull", "bull"), ("bear", "strong_bear"), ("strong_bull", "bull", "sideways", "bear")
@@ -105,6 +114,9 @@ RULES = {
  "minervini": dict(fn=minervini, base="दुनिया: Trend Template", when=UP, **M, name="Minervini Trend Template (dip पर)", why="सारे औसत सही क्रम में ऊपर हैं और दो दिन की छोटी गिरावट आई है।"),
  "supertrend": dict(fn=supertrend, base="दुनिया: Supertrend", when=BULL, **T, name="Supertrend पलटा", why="Supertrend गिरावट से बढ़त में बदला और भाव 200 दिन के औसत से ऊपर है।"),
  "month_lowvol": dict(fn=month_lowvol, base="दुनिया: Low Volatility", when=UP, **T, name="सबसे शांत 10 शेयर", why="सबसे कम उतार-चढ़ाव वाले 10 शेयरों में है। महीने के आख़िरी दिन चुना जाता है।"),
+ "low_beta": dict(fn=low_beta, base="दुनिया: Betting Against Beta", when=UP, **T, name="Low Beta शेयर", why="बाज़ार से सबसे कम हिलने वाले शेयरों में है। महीने के आख़िरी दिन चुना जाता है।"),
+ "low_max": dict(fn=low_max, base="दुनिया: MAX Effect", when=UP, **T, name="बिना उछल-कूद वाला मज़बूत शेयर", why="साल भर मज़बूत रहा है पर पिछले महीने कोई असामान्य उछाल नहीं आया।"),
+ "mom_week_dip": dict(fn=mom_week_dip, base="दुनिया: Momentum + Reversal", when=UP, **M, name="मज़बूत शेयर की हफ़्ते वाली गिरावट", why="साल के मज़बूत शेयरों में है, पर इस हफ़्ते बाकी से ज़्यादा गिरा है।"),
  "keltner": dict(fn=keltner, base="दुनिया: Keltner Channel", when=UP, **M, name="Keltner Channel से वापसी", why="तेज़ी वाला शेयर channel के नीचे तक गिरा और उसी दिन ऊपर बंद हुआ।"),
  "ichimoku": dict(fn=ichimoku, base="दुनिया: Ichimoku", when=UP, **T, name="Ichimoku Cloud के ऊपर", why="भाव Ichimoku cloud के ऊपर निकला।"),
  "choch_reversal": dict(fn=choch, base="Reversal", when=ANY, **M, name="गिरावट से पलटाव (CHoCH)", why="छोटी गिरावट के बाद शेयर ने 20 दिन की ऊँचाई तोड़ी।"),
@@ -126,6 +138,8 @@ def regime(s):
 
 # Index options: real NSE/BSE closing prices, chosen on Jan 2024-Jun 2025, checked on Jul 2025-Dec 2026 and on SENSEX.
 OPTIONS = {
+ "gamma_blast": dict(name="Gamma Blast (expiry)", why="Expiry के आसपास दोपहर बाद दबा हुआ भाव तेज़ी से टूटा है। ATM option की क़ीमत बहुत तेज़ बदल सकती है, दोनों तरफ़।",
+   und=("NIFTY",), days=(0, 1), trial=True, test=dict(n=0, years="")),
  "vix_low_put": dict(name="Option buying: सस्ता PUT", why="India VIX साल के निचले 40% में है, यानी options सस्ते हैं। बड़ी गिरावट आई तो PUT तेज़ी से बढ़ता है; नुकसान तय रहता है।",
    und=("NIFTY", "SENSEX"), days=(8, 15), trial=False, test=dict(n=53, win=39, first=dict(n=20, pf=2.78), second=dict(n=33, pf=1.95), sensex=dict(n=46, pf_first=2.54, pf_second=1.97), years="2024-2026")),
  "vix_low_spread": dict(name="PUT spread (500 अंक)", why="India VIX कम है। ATM PUT खरीदकर 500 अंक नीचे का PUT बेचा जाता है: लागत कम, फ़ायदा 500 अंक की गिरावट तक।",
@@ -155,10 +169,11 @@ def wanted(m):
     low, high, side = m["vix_rank"] < .4, m["vix_rank"] > .6, m["side"]
     on = dict(breakdown_put=bool(m.get("breakdown")), vix_low_put=low, vix_low_spread=low, vix_high_condor=high and 40 < m["rsi"] < 60, put_butterfly=m["squeeze"] or (side == "down" and high),
               call_butterfly=side == "mid" and high, straddle=low, strangle=low and side == "mid")
-    return [k for k in OPTIONS if on[k]]
+    return [k for k in OPTIONS if on.get(k)]
 def build(name, u, spot, em):
     """Legs [(sign, strike, type)] and wing width in points."""
     I = INDEX[u]; r = lambda x: round(x / I["step"]) * I["step"]; a = r(spot); W = 500 if u == "NIFTY" else 1500
+    if name == "gamma_blast": return [(1, a, "ce" if em > 0 else "pe")], 0
     if name == "vix_low_put": return [(1, a, "pe")], 0
     if name == "vix_low_spread": return [(1, a, "pe"), (-1, a - W, "pe")], W
     if name == "breakdown_put": w = W * 2 // 5; return [(1, a, "pe"), (-1, a - w, "pe")], w
