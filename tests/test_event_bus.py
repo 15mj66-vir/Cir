@@ -1,4 +1,5 @@
 from datetime import timedelta
+from threading import Event, Thread
 
 import pytest
 
@@ -71,7 +72,6 @@ def test_event_bus_isolates_subscriber_failure():
     assert len(received) == 1
 
 
-
 def test_event_bus_retries_failed_subscriber_without_redelivering_successes():
     bus = InMemoryEventBus()
     attempts = {"flaky": 0}
@@ -126,3 +126,94 @@ def test_event_bus_rejects_duplicate_subscriber():
     bus.subscribe("x", "same", lambda _: None)
     with pytest.raises(ValueError, match="duplicate subscriber"):
         bus.subscribe("x", "same", lambda _: None)
+
+
+def test_event_bus_does_not_evict_an_inflight_delivery():
+    bus = InMemoryEventBus(max_events=1)
+    entered = Event()
+    release = Event()
+    received = []
+
+    def blocking_subscriber(event):
+        entered.set()
+        if event.event_id == "first":
+            assert release.wait(timeout=3)
+        received.append(event.event_id)
+
+    bus.subscribe("market.feature.ready", "worker", blocking_subscriber)
+    errors = []
+
+    def publish_first():
+        try:
+            bus.publish(make_event("first"))
+        except Exception as exc:  # pragma: no cover - asserted below
+            errors.append(exc)
+
+    worker = Thread(target=publish_first)
+    worker.start()
+    assert entered.wait(timeout=3)
+
+    with pytest.raises(RuntimeError, match="capacity exhausted by unfinished"):
+        bus.publish(make_event("second"))
+
+    assert bus.retained_event_ids() == ("first",)
+    release.set()
+    worker.join(timeout=3)
+
+    assert not worker.is_alive()
+    assert errors == []
+    assert received == ["first"]
+
+    # Capacity becomes reusable after the original delivery completes.
+    result = bus.publish(make_event("second"))
+    assert result.delivered_to == ("worker",)
+    assert bus.retained_event_ids() == ("second",)
+
+
+def test_event_bus_retains_failed_delivery_until_retry_succeeds():
+    bus = InMemoryEventBus(max_events=1)
+    attempts = {"worker": 0}
+
+    def flaky(_):
+        attempts["worker"] += 1
+        if attempts["worker"] == 1:
+            raise RuntimeError("temporary failure")
+
+    bus.subscribe("market.feature.ready", "worker", flaky)
+    event = make_event("retryable")
+
+    first = bus.publish(event)
+    assert first.failures[0].subscriber == "worker"
+
+    with pytest.raises(RuntimeError, match="capacity exhausted by unfinished"):
+        bus.publish(make_event("next"))
+
+    retry = bus.publish(event)
+    assert retry.duplicate is True
+    assert retry.delivered_to == ("worker",)
+    assert retry.failures == ()
+
+    next_result = bus.publish(make_event("next"))
+    assert next_result.delivered_to == ("worker",)
+    assert attempts["worker"] == 3
+
+
+def test_late_subscriber_does_not_block_retention_or_receive_old_event():
+    bus = InMemoryEventBus(max_events=1)
+    first = make_event("before-subscription")
+
+    initial = bus.publish(first)
+    assert initial.delivered_to == ()
+
+    received = []
+    bus.subscribe("market.feature.ready", "late-worker", received.append)
+
+    retry = bus.publish(first)
+    assert retry.duplicate is True
+    assert retry.delivered_to == ()
+    assert received == []
+
+    next_result = bus.publish(make_event("after-subscription"))
+    assert next_result.delivered_to == ("late-worker",)
+    assert [event.event_id for event in received] == ["after-subscription"]
+    assert bus.retained_event_ids() == ("after-subscription",)

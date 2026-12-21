@@ -63,6 +63,8 @@ Subscriber = Callable[[EventEnvelope], None]
 class InMemoryEventBus:
     """Bounded, thread-safe dispatcher with idempotent event IDs.
 
+    Each event snapshots its subscriber set on first publish. Later subscriptions
+    do not retroactively become required recipients of retained historical events.
     Callbacks run outside the bus lock. A subscriber exception is isolated and
     reported; it never makes the event look successfully delivered to that
     subscriber. This bus is not durable and must not be used as a production
@@ -78,6 +80,7 @@ class InMemoryEventBus:
         self._subscribers: dict[str, list[tuple[str, Subscriber]]] = defaultdict(list)
         self._seen: dict[str, str] = {}
         self._delivered: dict[str, set[str]] = {}
+        self._required: dict[str, set[str]] = {}
         self._inflight: dict[str, set[str]] = {}
         self._order: deque[str] = deque()
 
@@ -90,6 +93,24 @@ class InMemoryEventBus:
                 raise ValueError(f"duplicate subscriber: {subscriber_id}")
             entries.append((subscriber_id, callback))
 
+    def _make_room_for_event(self) -> None:
+        """Evict the oldest completed event, never an active delivery."""
+        while len(self._order) >= self._max_events:
+            evictable = None
+            for event_id in self._order:
+                if self._inflight.get(event_id):
+                    continue
+                if self._required[event_id].issubset(self._delivered[event_id]):
+                    evictable = event_id
+                    break
+            if evictable is None:
+                raise RuntimeError("event retention capacity exhausted by unfinished deliveries")
+            self._order.remove(evictable)
+            self._seen.pop(evictable, None)
+            self._delivered.pop(evictable, None)
+            self._required.pop(evictable, None)
+            self._inflight.pop(evictable, None)
+
     def publish(self, event: EventEnvelope) -> DispatchResult:
         now = self._clock()
         if event.expires_at <= now:
@@ -100,23 +121,27 @@ class InMemoryEventBus:
             if duplicate and previous != event.fingerprint:
                 raise ValueError("event ID reused with different content")
             if not duplicate:
+                targets = tuple(self._subscribers.get(event.event_type, ()))
+                self._make_room_for_event()
                 self._seen[event.event_id] = event.fingerprint
                 self._delivered[event.event_id] = set()
+                self._required[event.event_id] = {subscriber_id for subscriber_id, _ in targets}
                 self._inflight[event.event_id] = set()
                 self._order.append(event.event_id)
-                while len(self._order) > self._max_events:
-                    expired_id = self._order.popleft()
-                    self._seen.pop(expired_id, None)
-                    self._delivered.pop(expired_id, None)
-                    self._inflight.pop(expired_id, None)
+            else:
+                completed = self._delivered[event.event_id]
+                in_flight = self._inflight[event.event_id]
+                callbacks = dict(self._subscribers.get(event.event_type, ()))
+                targets = tuple(
+                    (subscriber_id, callbacks[subscriber_id])
+                    for subscriber_id in self._required[event.event_id]
+                    if subscriber_id in callbacks
+                    and subscriber_id not in completed
+                    and subscriber_id not in in_flight
+                )
 
             completed = self._delivered[event.event_id]
             in_flight = self._inflight[event.event_id]
-            targets = tuple(
-                (subscriber_id, callback)
-                for subscriber_id, callback in self._subscribers.get(event.event_type, ())
-                if subscriber_id not in completed and subscriber_id not in in_flight
-            )
             in_flight.update(subscriber_id for subscriber_id, _ in targets)
 
         delivered: list[str] = []
