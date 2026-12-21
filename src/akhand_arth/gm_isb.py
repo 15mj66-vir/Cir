@@ -119,9 +119,11 @@ def gm_isb_strategy(
 
         htf_up = htf_down = True
         if confirmations:
+            # Only explicitly required contexts may participate in the gate.
+            # Optional caller-supplied series must not silently veto a setup.
             aligned = {
-                name: _aligned_history(series, last.time)
-                for name, series in confirmations.items()
+                name: _aligned_history(confirmations[name], last.time)
+                for name in cfg.required_confirmations
             }
             if any(len(history) < 50 for history in aligned.values()):
                 return None

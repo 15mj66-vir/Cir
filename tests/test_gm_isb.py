@@ -139,3 +139,19 @@ def test_volume_window_controls_breakout_volume_baseline():
 def test_invalid_volume_window_is_rejected():
     with pytest.raises(ValueError, match="volume_window"):
         GMISBConfig(volume_window=0)
+
+
+class _UnexpectedOptionalSeries:
+    def __iter__(self):
+        raise AssertionError("optional confirmation series must not be read")
+
+
+def test_optional_confirmation_timeframe_cannot_veto_required_context():
+    main = make_bars(80, drift=0.003)
+    weekly = make_bars(60, drift=0.003, start=main[0].time - timedelta(days=30))
+    strategy = gm_isb_strategy(
+        GMISBConfig(required_confirmations=("weekly",)),
+        {"weekly": weekly, "monthly": _UnexpectedOptionalSeries()},
+    )
+    # It may find no setup, but must not inspect an unrequested context.
+    strategy.rule(main[-60:])
