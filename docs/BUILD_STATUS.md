@@ -94,3 +94,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Changes use contextlib.closing; transaction commit/rollback behavior remains explicit in the existing methods. No warning suppression or assertion weakening.
 - Exact-head CI is pending. Do not claim warning reduction or branch integration until the new workflow completes.
 - PR #87 remains Draft/open; no merge, broker execution, live data, or paper validation.
+
+
+## 2026-12-22 — SQLite warning backport follow-up
+
+- Exact-head CI for the SQLite warning backport initially failed Ruff in both Python 3.11 and 3.13: `tests/test_sqlite_task_queue.py` used `closing` at 11 sites without importing it (Run #1851/#1852/#1853; latest failing run #1853).
+- Corrected by adding the missing standard-library import; commit: `b2bde7d6a9e3d21eca21cd27c293d56d7181e51f`.
+- The production connection-close correction in `src/akhand_arth/sqlite_task_queue.py` had a successful Python CI run at commit `2f9197b45336f2dbb689ecacdaf8cda716fa1269` (Run #1850). The later test and usage-budget commits were blocked by the missing test import before pytest ran; no warning-reduction claim is made for those later commits until exact-head CI completes.
+- Next validation: Ruff + full pytest on Python 3.11/3.13, then inspect ResourceWarning count and remaining source locations. SQLite's connection context manager commits/rolls back but does not close; explicit closure remains required.
+- Safety: research and paper-only; no broker orders, live trading, credentials, billing, or PR merges.
