@@ -55,3 +55,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Missing, stale or unauthorized data must fail closed.
 - Every paper-trade proposal requires explicit human YES/NO.
 - No live order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+
+## SQLite safety-state implementation — 2026-12-21
+
+- Draft PR #86 adds `market_data_circuit_breaker.py`, `protective_checkpoint.py`, and `execution_state_snapshot.py`.
+- Breaker and checkpoint writes use SQLite `BEGIN IMMEDIATE` and monotonic persisted versions.
+- Snapshot reads both tables in one read transaction and fails closed when either row is absent or malformed.
+- Tests retain the three original assertions and add concurrent multi-instance versioning, missing-state, mismatched-database and future-checkpoint cases.
+- Exact-head CI: run #1753 was queued at last inspection; no test result is claimed.
+- Local runtime tests were not available in this run. Integration-tested and paper-validated status remain outstanding.
+- PR #86 is draft/open; no merge or live execution is authorized.
