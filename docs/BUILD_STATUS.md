@@ -157,3 +157,21 @@ The blob SHAs differ for all five files. Do not retarget or merge PR #93 automat
 - The job-step API confirms Ruff and pytest steps completed successfully in both Python jobs; CrewAI adapter test step completed successfully. Detailed pytest counts, coverage percentages and warning counts were not exposed in the returned job summary, so they are intentionally not inferred.
 - PR #95 remains Draft/open and unmerged. This is push-branch CI evidence, not merge approval or paper validation.
 - The PR #95 branch is five commits ahead of main and zero commits behind at the comparison checkpoint; only `docs/BUILD_STATUS.md` differs in that branch comparison. Main remains unchanged.
+
+## Fresh GitHub checkpoint — 2026-12-22 12:47 IST
+
+Repository state was re-read from the connected GitHub integration; this section supersedes earlier status snapshots where the same PR has moved.
+
+- Default branch `main` currently points to `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- PR #87: open, Draft, mergeable; base `chatgpt/research-guardian-hardening`; head `3f7f00408b72993d55a958e4e10ccf86abed08ea`. Its body contains historical CI entries and must not be treated as evidence for commits not at this exact head.
+- PR #93: open, Draft, not mergeable; base `main`; head `fe635c4cab7a1c4afcd0fcacf0025882591ab0df`. Mainline reconciliation remains blocked; do not retarget, overwrite, or merge.
+- PR #95: open, Draft, mergeable; base `main`; head `e5578926b23446b7f5469b280e19e87095d79fb7`.
+- Push workflow Run #1870 (ID `50989095023`) for PR #95 head `e5578926b23446b7f5469b280e19e87095d79fb7` completed with conclusion `success`. This is exact-head push validation. It does not authorize merge and does not imply paper validation.
+- The main-branch copy of this ledger is still an older document (blob `935b6001920264f9e9ef24e585d7ad18f01ad494`) and still describes PR #86 as draft/open, although current repository history shows PR #86 merged at `f683dd58e4dd3c6046ecfd0959d8e958c8caf51b`. PR #95 is the proposed correction; until approved and merged, the main copy remains stale.
+- Recent main commits observed: `834c564aa7eb2eef394357f808e52e5f7d4abe38` (PR #92) and `f683dd58e4dd3c6046ecfd0959d8e958c8caf51b` (PR #86).
+
+Validation discipline:
+- Record push CI and pull-request synthetic merge CI separately.
+- A successful branch CI validates only that exact head and its tested environment.
+- Do not claim full-system integration, licensed live-data validation, paper-trading validation, profitability, or live execution authorization from CI alone.
+- Keep all PRs Draft/open; no merge was performed in this run.
