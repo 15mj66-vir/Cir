@@ -1,0 +1,1092 @@
+{
+"360ONE": {
+"id": "13061",
+"name": "360 One WAM",
+"tick": 0.1
+},
+"ABB": {
+"id": "13",
+"name": "ABB",
+"tick": 0.5
+},
+"ABCAPITAL": {
+"id": "21614",
+"name": "Aditya Birla Capital",
+"tick": 0.05
+},
+"ACUTAAS": {
+"id": "5578",
+"name": "Acutaas Chemicals",
+"tick": 0.1
+},
+"ADANIENSOL": {
+"id": "10217",
+"name": "Adani Energy Solutions",
+"tick": 0.1
+},
+"ADANIENT": {
+"id": "25",
+"name": "Adani Enterprises",
+"tick": 0.1
+},
+"ADANIGREEN": {
+"id": "3563",
+"name": "Adani Green Energy",
+"tick": 0.1
+},
+"ADANIPORTS": {
+"id": "15083",
+"name": "Adani Ports & SEZ",
+"tick": 0.1
+},
+"ADANIPOWER": {
+"id": "17388",
+"name": "Adani Power",
+"tick": 0.01
+},
+"ALKEM": {
+"id": "11703",
+"name": "Alkem Laboratories",
+"tick": 0.5
+},
+"AMBER": {
+"id": "1185",
+"name": "Amber Enterprises",
+"tick": 0.5
+},
+"AMBUJACEM": {
+"id": "1270",
+"name": "Ambuja Cements",
+"tick": 0.05
+},
+"ANANDRATHI": {
+"id": "7145",
+"name": "Anand Rathi Wealth",
+"tick": 0.1
+},
+"ANGELONE": {
+"id": "324",
+"name": "Angel One",
+"tick": 0.05
+},
+"APARINDS": {
+"id": "11491",
+"name": "Apar Industries",
+"tick": 1.0
+},
+"APLAPOLLO": {
+"id": "25780",
+"name": "APL Apollo Tubes",
+"tick": 0.1
+},
+"APOLLOHOSP": {
+"id": "157",
+"name": "Apollo Hospitals",
+"tick": 0.5
+},
+"ASHOKLEY": {
+"id": "212",
+"name": "Ashok Leyland",
+"tick": 0.01
+},
+"ASIANPAINT": {
+"id": "236",
+"name": "Asian Paints",
+"tick": 0.1
+},
+"ASTRAL": {
+"id": "14418",
+"name": "Astral",
+"tick": 0.1
+},
+"ATHERENERG": {
+"id": "757645",
+"name": "Ather Energy",
+"tick": 0.1
+},
+"AUBANK": {
+"id": "21238",
+"name": "AU Small Finance Bank",
+"tick": 0.1
+},
+"AUROPHARMA": {
+"id": "275",
+"name": "Aurobindo Pharma",
+"tick": 0.1
+},
+"AXISBANK": {
+"id": "5900",
+"name": "Axis Bank",
+"tick": 0.1
+},
+"BAJAJ-AUTO": {
+"id": "16669",
+"name": "Bajaj Auto",
+"tick": 1.0
+},
+"BAJAJFINSV": {
+"id": "16675",
+"name": "Bajaj Finserv",
+"tick": 0.1
+},
+"BAJFINANCE": {
+"id": "317",
+"name": "Bajaj Finance",
+"tick": 0.1
+},
+"BANDHANBNK": {
+"id": "2263",
+"name": "Bandhan Bank",
+"tick": 0.01
+},
+"BANKBARODA": {
+"id": "4668",
+"name": "Bank of Baroda",
+"tick": 0.05
+},
+"BANKINDIA": {
+"id": "4745",
+"name": "Bank of India",
+"tick": 0.01
+},
+"BDL": {
+"id": "2144",
+"name": "Bharat Dynamics",
+"tick": 0.1
+},
+"BEL": {
+"id": "383",
+"name": "Bharat Electronics",
+"tick": 0.05
+},
+"BHARATFORG": {
+"id": "422",
+"name": "Bharat Forge",
+"tick": 0.1
+},
+"BHARTIARTL": {
+"id": "10604",
+"name": "Bharti Airtel",
+"tick": 0.1
+},
+"BHEL": {
+"id": "438",
+"name": "Bharat Heavy Electricals",
+"tick": 0.05
+},
+"BIOCON": {
+"id": "11373",
+"name": "Biocon",
+"tick": 0.05
+},
+"BLUESTARCO": {
+"id": "8311",
+"name": "Blue Star",
+"tick": 0.1
+},
+"BOSCHLTD": {
+"id": "2181",
+"name": "Bosch",
+"tick": 5.0
+},
+"BPCL": {
+"id": "526",
+"name": "Bharat Petroleum",
+"tick": 0.05
+},
+"BRITANNIA": {
+"id": "547",
+"name": "Britannia Industries",
+"tick": 0.1
+},
+"BSE": {
+"id": "19585",
+"name": "BSE",
+"tick": 0.1
+},
+"CAMS": {
+"id": "342",
+"name": "CAMS",
+"tick": 0.05
+},
+"CANBK": {
+"id": "10794",
+"name": "Canara Bank",
+"tick": 0.01
+},
+"CDSL": {
+"id": "21174",
+"name": "CDSL",
+"tick": 0.1
+},
+"CGPOWER": {
+"id": "760",
+"name": "CG Power & Industrial Solutions",
+"tick": 0.05
+},
+"CHOLAFIN": {
+"id": "685",
+"name": "Cholamandalam Investment",
+"tick": 0.1
+},
+"CIPLA": {
+"id": "694",
+"name": "Cipla",
+"tick": 0.1
+},
+"COALINDIA": {
+"id": "20374",
+"name": "Coal India",
+"tick": 0.05
+},
+"COCHINSHIP": {
+"id": "21508",
+"name": "Cochin Shipyard",
+"tick": 0.1
+},
+"COFORGE": {
+"id": "11543",
+"name": "Coforge",
+"tick": 0.1
+},
+"COLPAL": {
+"id": "15141",
+"name": "Colgate Palmolive",
+"tick": 0.1
+},
+"CONCOR": {
+"id": "4749",
+"name": "Container Corporation of India",
+"tick": 0.05
+},
+"COROMANDEL": {
+"id": "739",
+"name": "Coromandel International",
+"tick": 0.1
+},
+"CROMPTON": {
+"id": "17094",
+"name": "Crompton Greaves",
+"tick": 0.01
+},
+"CUB": {
+"id": "5701",
+"name": "City Union Bank",
+"tick": 0.01
+},
+"CUMMINSIND": {
+"id": "1901",
+"name": "Cummins",
+"tick": 0.1
+},
+"DABUR": {
+"id": "772",
+"name": "Dabur India",
+"tick": 0.05
+},
+"DATAPATTNS": {
+"id": "7358",
+"name": "Data Patterns",
+"tick": 0.1
+},
+"DELHIVERY": {
+"id": "9599",
+"name": "Delhivery",
+"tick": 0.05
+},
+"DIVISLAB": {
+"id": "10940",
+"name": "Divis Laboratories",
+"tick": 1.0
+},
+"DIXON": {
+"id": "21690",
+"name": "Dixon Technologies",
+"tick": 1.0
+},
+"DLF": {
+"id": "14732",
+"name": "DLF",
+"tick": 0.05
+},
+"DMART": {
+"id": "19913",
+"name": "Avenue Supermarts DMart",
+"tick": 0.1
+},
+"DRREDDY": {
+"id": "881",
+"name": "Dr Reddys Laboratories",
+"tick": 0.1
+},
+"EICHERMOT": {
+"id": "910",
+"name": "Eicher Motors",
+"tick": 0.5
+},
+"ENRIN": {
+"id": "756871",
+"name": "Siemens Energy",
+"tick": 0.1
+},
+"ETERNAL": {
+"id": "5097",
+"name": "Eternal",
+"tick": 0.05
+},
+"FEDERALBNK": {
+"id": "1023",
+"name": "Federal Bank",
+"tick": 0.05
+},
+"FORCEMOT": {
+"id": "11573",
+"name": "Force Motors",
+"tick": 5.0
+},
+"FORTIS": {
+"id": "14592",
+"name": "Fortis Healthcare",
+"tick": 0.05
+},
+"GAIL": {
+"id": "4717",
+"name": "GAIL",
+"tick": 0.01
+},
+"GLENMARK": {
+"id": "7406",
+"name": "Glenmark Pharmaceuticals",
+"tick": 0.1
+},
+"GMRAIRPORT": {
+"id": "13528",
+"name": "GMR Airports",
+"tick": 0.01
+},
+"GODFRYPHLP": {
+"id": "1181",
+"name": "Godfrey Phillips",
+"tick": 0.1
+},
+"GODREJCP": {
+"id": "10099",
+"name": "Godrej Consumer Products",
+"tick": 0.05
+},
+"GODREJPROP": {
+"id": "17875",
+"name": "Godrej Properties",
+"tick": 0.1
+},
+"GRASIM": {
+"id": "1232",
+"name": "Grasim Industries",
+"tick": 0.1
+},
+"GVT&D": {
+"id": "16783",
+"name": "GE Vernova T&D",
+"tick": 0.1
+},
+"HAL": {
+"id": "2303",
+"name": "Hindustan Aeronautics",
+"tick": 0.5
+},
+"HAVELLS": {
+"id": "9819",
+"name": "Havells",
+"tick": 0.1
+},
+"HCLTECH": {
+"id": "7229",
+"name": "HCL Technologies",
+"tick": 0.1
+},
+"HDFCAMC": {
+"id": "4244",
+"name": "HDFC AMC",
+"tick": 0.1
+},
+"HDFCBANK": {
+"id": "1333",
+"name": "HDFC Bank",
+"tick": 0.05
+},
+"HDFCLIFE": {
+"id": "467",
+"name": "HDFC Life Insurance",
+"tick": 0.05
+},
+"HEROMOTOCO": {
+"id": "1348",
+"name": "Hero Motocorp",
+"tick": 0.5
+},
+"HINDALCO": {
+"id": "1363",
+"name": "Hindalco Industries",
+"tick": 0.05
+},
+"HINDPETRO": {
+"id": "1406",
+"name": "Hindustan Petroleum",
+"tick": 0.05
+},
+"HINDUNILVR": {
+"id": "1394",
+"name": "Hindustan Unilever",
+"tick": 0.1
+},
+"HINDZINC": {
+"id": "1424",
+"name": "Hindustan Zinc",
+"tick": 0.05
+},
+"HYUNDAI": {
+"id": "25844",
+"name": "Hyundai Motor India",
+"tick": 0.1
+},
+"ICICIBANK": {
+"id": "4963",
+"name": "ICICI Bank",
+"tick": 0.1
+},
+"ICICIGI": {
+"id": "21770",
+"name": "ICICI Lombard General Insurance",
+"tick": 0.1
+},
+"ICICILIFE": {
+"id": "18652",
+"name": "ICICI Life Insurance",
+"tick": 0.05
+},
+"IDEA": {
+"id": "14366",
+"name": "Vodafone Idea",
+"tick": 0.01
+},
+"IDFCFIRSTB": {
+"id": "11184",
+"name": "IDFC First Bank",
+"tick": 0.01
+},
+"INDHOTEL": {
+"id": "1512",
+"name": "Indian Hotels Company",
+"tick": 0.05
+},
+"INDIANB": {
+"id": "14309",
+"name": "Indian Bank",
+"tick": 0.05
+},
+"INDIGO": {
+"id": "11195",
+"name": "Interglobe Aviation",
+"tick": 0.5
+},
+"INDUSINDBK": {
+"id": "5258",
+"name": "Indusind Bank",
+"tick": 0.05
+},
+"INDUSTOWER": {
+"id": "29135",
+"name": "Indus Towers",
+"tick": 0.05
+},
+"INFY": {
+"id": "1594",
+"name": "Infosys",
+"tick": 0.1
+},
+"INOXWIND": {
+"id": "7852",
+"name": "Inox Wind",
+"tick": 0.01
+},
+"IOC": {
+"id": "1624",
+"name": "Indian Oil Corporation",
+"tick": 0.01
+},
+"IRFC": {
+"id": "2029",
+"name": "IRFC",
+"tick": 0.01
+},
+"ITC": {
+"id": "1660",
+"name": "ITC",
+"tick": 0.05
+},
+"JINDALSTEL": {
+"id": "6733",
+"name": "Jindal Steel",
+"tick": 0.1
+},
+"JIOFIN": {
+"id": "18143",
+"name": "Jio Financial Services",
+"tick": 0.01
+},
+"JSWENERGY": {
+"id": "17869",
+"name": "JSW Energy",
+"tick": 0.05
+},
+"JSWSTEEL": {
+"id": "11723",
+"name": "JSW Steel",
+"tick": 0.1
+},
+"JUBLFOOD": {
+"id": "18096",
+"name": "Jubilant FoodWorks",
+"tick": 0.05
+},
+"KALYANKJIL": {
+"id": "2955",
+"name": "Kalyan Jewellers",
+"tick": 0.05
+},
+"KARURVYSYA": {
+"id": "1838",
+"name": "Karur Vysya Bank",
+"tick": 0.05
+},
+"KAYNES": {
+"id": "12092",
+"name": "Kaynes Technology India",
+"tick": 0.1
+},
+"KEI": {
+"id": "13310",
+"name": "KEI Industries",
+"tick": 0.1
+},
+"KFINTECH": {
+"id": "13359",
+"name": "KFin Technologies",
+"tick": 0.05
+},
+"KOTAKBANK": {
+"id": "1922",
+"name": "Kotak Bank",
+"tick": 0.05
+},
+"KPITTECH": {
+"id": "9683",
+"name": "KPIT Technologies",
+"tick": 0.05
+},
+"LAURUSLABS": {
+"id": "19234",
+"name": "Laurus Labs",
+"tick": 0.1
+},
+"LICHSGFIN": {
+"id": "1997",
+"name": "LIC Housing Finance",
+"tick": 0.05
+},
+"LICI": {
+"id": "9480",
+"name": "LIC of India",
+"tick": 0.05
+},
+"LODHA": {
+"id": "3220",
+"name": "Lodha Developers",
+"tick": 0.1
+},
+"LT": {
+"id": "11483",
+"name": "Larsen & Toubro",
+"tick": 0.1
+},
+"LTF": {
+"id": "24948",
+"name": "L&T Finance",
+"tick": 0.05
+},
+"LTM": {
+"id": "17818",
+"name": "LTM",
+"tick": 0.1
+},
+"LUPIN": {
+"id": "10440",
+"name": "Lupin",
+"tick": 0.1
+},
+"M&M": {
+"id": "2031",
+"name": "Mahindra & Mahindra",
+"tick": 0.1
+},
+"MAHABANK": {
+"id": "11377",
+"name": "Bank of Maharashtra",
+"tick": 0.01
+},
+"MANAPPURAM": {
+"id": "19061",
+"name": "Manappuram Finance",
+"tick": 0.05
+},
+"MANKIND": {
+"id": "15380",
+"name": "Mankind Pharma",
+"tick": 0.1
+},
+"MARICO": {
+"id": "4067",
+"name": "Marico",
+"tick": 0.05
+},
+"MARUTI": {
+"id": "10999",
+"name": "Maruti Suzuki",
+"tick": 1.0
+},
+"MAXHEALTH": {
+"id": "22377",
+"name": "Max Healthcare Institute",
+"tick": 0.1
+},
+"MAZDOCK": {
+"id": "509",
+"name": "Mazagon Dock Shipbuilders",
+"tick": 0.1
+},
+"MCX": {
+"id": "31181",
+"name": "MCX",
+"tick": 0.1
+},
+"MFSL": {
+"id": "2142",
+"name": "Max Financial Services",
+"tick": 0.1
+},
+"MOTHERSON": {
+"id": "4204",
+"name": "Samvardhana Motherson International",
+"tick": 0.01
+},
+"MOTILALOFS": {
+"id": "14947",
+"name": "Motilal Oswal Financial Services",
+"tick": 0.1
+},
+"MPHASIS": {
+"id": "4503",
+"name": "Mphasis",
+"tick": 0.1
+},
+"MUTHOOTFIN": {
+"id": "23650",
+"name": "Muthoot Finance",
+"tick": 0.1
+},
+"NAM-INDIA": {
+"id": "357",
+"name": "Nippon Life India AMC",
+"tick": 0.05
+},
+"NATIONALUM": {
+"id": "6364",
+"name": "NALCO",
+"tick": 0.05
+},
+"NAUKRI": {
+"id": "13751",
+"name": "Info Edge",
+"tick": 0.1
+},
+"NAVINFLUOR": {
+"id": "14672",
+"name": "Navin Fluorine International",
+"tick": 1.0
+},
+"NBCC": {
+"id": "31415",
+"name": "NBCC",
+"tick": 0.01
+},
+"NESTLEIND": {
+"id": "17963",
+"name": "Nestle",
+"tick": 0.1
+},
+"NHPC": {
+"id": "17400",
+"name": "NHPC",
+"tick": 0.01
+},
+"NMDC": {
+"id": "15332",
+"name": "NMDC",
+"tick": 0.01
+},
+"NTPC": {
+"id": "11630",
+"name": "NTPC",
+"tick": 0.05
+},
+"NYKAA": {
+"id": "6545",
+"name": "Nykaa",
+"tick": 0.05
+},
+"OBEROIRLTY": {
+"id": "20242",
+"name": "Oberoi Realty",
+"tick": 0.1
+},
+"OFSS": {
+"id": "10738",
+"name": "Oracle Financial Services Software",
+"tick": 0.5
+},
+"OIL": {
+"id": "17438",
+"name": "Oil India",
+"tick": 0.05
+},
+"ONGC": {
+"id": "2475",
+"name": "Oil & Natural Gas Corporation",
+"tick": 0.01
+},
+"PAGEIND": {
+"id": "14413",
+"name": "Page Industries",
+"tick": 5.0
+},
+"PATANJALI": {
+"id": "17029",
+"name": "Patanjali Foods",
+"tick": 0.05
+},
+"PAYTM": {
+"id": "6705",
+"name": "One 97 Communications",
+"tick": 0.1
+},
+"PERSISTENT": {
+"id": "18365",
+"name": "Persistent Systems",
+"tick": 0.5
+},
+"PETRONET": {
+"id": "11351",
+"name": "Petronet LNG",
+"tick": 0.05
+},
+"PFC": {
+"id": "14299",
+"name": "Power Finance Corporation",
+"tick": 0.05
+},
+"PGEL": {
+"id": "25358",
+"name": "PG Electroplast",
+"tick": 0.05
+},
+"PHOENIXLTD": {
+"id": "14552",
+"name": "Phoenix Mills",
+"tick": 0.1
+},
+"PIDILITIND": {
+"id": "2664",
+"name": "Pidilite Industries",
+"tick": 0.1
+},
+"PIIND": {
+"id": "24184",
+"name": "PI Industries",
+"tick": 0.1
+},
+"PNB": {
+"id": "10666",
+"name": "Punjab National Bank",
+"tick": 0.01
+},
+"PNBHOUSING": {
+"id": "18908",
+"name": "PNB Housing Finance",
+"tick": 0.1
+},
+"POLICYBZR": {
+"id": "6656",
+"name": "PB FinTech",
+"tick": 0.1
+},
+"POLYCAB": {
+"id": "9590",
+"name": "Polycab",
+"tick": 0.5
+},
+"POWERGRID": {
+"id": "14977",
+"name": "Power Grid Corporation of India",
+"tick": 0.05
+},
+"POWERINDIA": {
+"id": "18457",
+"name": "Hitachi Energy",
+"tick": 5.0
+},
+"PREMIERENE": {
+"id": "25049",
+"name": "Premier Energies",
+"tick": 0.05
+},
+"PRESTIGE": {
+"id": "20302",
+"name": "Prestige Estates Projects",
+"tick": 0.1
+},
+"RADICO": {
+"id": "10990",
+"name": "Radico Khaitan",
+"tick": 0.1
+},
+"RBLBANK": {
+"id": "18391",
+"name": "RBL Bank",
+"tick": 0.05
+},
+"RECLTD": {
+"id": "15355",
+"name": "REC",
+"tick": 0.05
+},
+"RELIANCE": {
+"id": "2885",
+"name": "Reliance Industries",
+"tick": 0.1
+},
+"RVNL": {
+"id": "9552",
+"name": "Rail Vikas Nigam",
+"tick": 0.01
+},
+"SAGILITY": {
+"id": "27052",
+"name": "Sagility",
+"tick": 0.01
+},
+"SAIL": {
+"id": "2963",
+"name": "Steel Authority of India",
+"tick": 0.01
+},
+"SBICARD": {
+"id": "17971",
+"name": "SBI Cards",
+"tick": 0.05
+},
+"SBILIFE": {
+"id": "21808",
+"name": "SBI Life Insurance",
+"tick": 0.1
+},
+"SBIN": {
+"id": "3045",
+"name": "State Bank of India",
+"tick": 0.1
+},
+"SHREECEM": {
+"id": "3103",
+"name": "Shree Cement",
+"tick": 5.0
+},
+"SHRIRAMFIN": {
+"id": "4306",
+"name": "Shriram Finance",
+"tick": 0.05
+},
+"SIEMENS": {
+"id": "3150",
+"name": "Siemens",
+"tick": 0.1
+},
+"SOLARINDS": {
+"id": "13332",
+"name": "Solar Industries",
+"tick": 5.0
+},
+"SONACOMS": {
+"id": "4684",
+"name": "Sona BLW Precision Forgings",
+"tick": 0.05
+},
+"SRF": {
+"id": "3273",
+"name": "SRF",
+"tick": 0.1
+},
+"SUNPHARMA": {
+"id": "3351",
+"name": "Sun Pharmaceutical",
+"tick": 0.1
+},
+"SUPREMEIND": {
+"id": "3363",
+"name": "Supreme Industries",
+"tick": 0.1
+},
+"SUZLON": {
+"id": "12018",
+"name": "Suzlon Energy",
+"tick": 0.01
+},
+"SWIGGY": {
+"id": "27066",
+"name": "Swiggy",
+"tick": 0.01
+},
+"SYRMA": {
+"id": "10793",
+"name": "Syrma SGS",
+"tick": 0.1
+},
+"TATACONSUM": {
+"id": "3432",
+"name": "Tata Consumer Products",
+"tick": 0.1
+},
+"TATAELXSI": {
+"id": "3411",
+"name": "Tata Elxsi",
+"tick": 0.1
+},
+"TATAPOWER": {
+"id": "3426",
+"name": "Tata Power",
+"tick": 0.05
+},
+"TATASTEEL": {
+"id": "3499",
+"name": "Tata Steel",
+"tick": 0.01
+},
+"TCS": {
+"id": "11536",
+"name": "Tata Consultancy Services",
+"tick": 0.1
+},
+"TECHM": {
+"id": "13538",
+"name": "Tech Mahindra",
+"tick": 0.05
+},
+"TIINDIA": {
+"id": "312",
+"name": "Tube Investment",
+"tick": 0.1
+},
+"TITAN": {
+"id": "3506",
+"name": "Titan",
+"tick": 0.1
+},
+"TMPV": {
+"id": "3456",
+"name": "Tata Motors Passenger Vehicles",
+"tick": 0.05
+},
+"TORNTPHARM": {
+"id": "3518",
+"name": "Torrent Pharmaceuticals",
+"tick": 0.5
+},
+"TRENT": {
+"id": "1964",
+"name": "Trent",
+"tick": 0.1
+},
+"TVSMOTOR": {
+"id": "8479",
+"name": "TVS Motors",
+"tick": 0.1
+},
+"UJJIVANSFB": {
+"id": "15228",
+"name": "Ujjivan Small Finance Bank",
+"tick": 0.01
+},
+"ULTRACEMCO": {
+"id": "11532",
+"name": "UltraTech Cement",
+"tick": 1.0
+},
+"UNIONBANK": {
+"id": "10753",
+"name": "Union Bank of India",
+"tick": 0.01
+},
+"UNITDSPR": {
+"id": "10447",
+"name": "United Spirits",
+"tick": 0.1
+},
+"UNOMINDA": {
+"id": "14154",
+"name": "UNO Minda",
+"tick": 0.1
+},
+"UPL": {
+"id": "11287",
+"name": "UPL",
+"tick": 0.05
+},
+"VBL": {
+"id": "18921",
+"name": "Varun Beverages",
+"tick": 0.05
+},
+"VEDL": {
+"id": "3063",
+"name": "Vedanta",
+"tick": 0.01
+},
+"VMM": {
+"id": "27969",
+"name": "Vishal Mega Mart",
+"tick": 0.01
+},
+"VOLTAS": {
+"id": "3718",
+"name": "Voltas",
+"tick": 0.1
+},
+"WAAREEENER": {
+"id": "25907",
+"name": "Waaree Energies",
+"tick": 0.1
+},
+"WIPRO": {
+"id": "3787",
+"name": "Wipro",
+"tick": 0.01
+},
+"YESBANK": {
+"id": "11915",
+"name": "Yes Bank",
+"tick": 0.01
+},
+"ZYDUSLIFE": {
+"id": "7929",
+"name": "Zydus Life Science",
+"tick": 0.1
+}
+}

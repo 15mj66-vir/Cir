@@ -6,7 +6,7 @@ class Store:
     def __init__(self, folder):
         os.makedirs(folder, exist_ok=True)
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(os.path.join(folder, "mm.db"), check_same_thread=False)
+        self.path = os.path.join(folder, "mm.db"); self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript("""
         PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;

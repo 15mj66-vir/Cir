@@ -3,3 +3,5 @@ uvicorn==0.54.0
 requests==2.34.2
 cryptography
 pywebpush==2.5.0
+websocket-client==1.8.0
+numpy==2.3.5

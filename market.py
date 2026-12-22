@@ -78,6 +78,14 @@ def all_bars(upto):
             except Exception: bad.append(fs[f])
     return out, bad
 
+def was_holiday(day):
+    """A past weekday on which NIFTY did not trade at all, though the 5-minute feed works: remember it as a holiday."""
+    if now().date() <= day: return False
+    try: ds = {dt.datetime.fromtimestamp(t, IST).date() for t in _chart("^NSEI", "8d", "5m")["timestamp"]}
+    except Exception: return False
+    if day in ds or len(ds) < 3 or max(ds) < day - dt.timedelta(days=6): return False
+    HOLIDAYS.add(day.isoformat()); return True
+
 SEC = dict(NIFTY=(13, "^NSEI"), SENSEX=(51, "^BSESN"))
 def _five(rows, n):
     out = []

@@ -3,4 +3,6 @@ Hindi mobile web app for NIFTY and SENSEX options. Same-day strategies (intraday
 
 Risk: 0.5% of total capital per trade sets the quantity, 1.5% a day stops new entries. No trade below 1:2 average risk-reward. Stops trail with the index demand zone (CALL) or supply zone (PUT). Live entries ask the owner each time unless he types AUTO after 10 closed paper trades.
 
-Stock rules in strategies.py are retired (they held for weeks); they stay only so that old records can be read.
+Stock rules (swing / positional, weeks long) and the longer option strategies run again (22 Dec 2026); only the short-swing option set keeps the 7-day limit. Live prices for NSE, BSE and MCX come from the Dhan WebSocket feed (livefeed.py, read-only). advisor.py names the best strategy of the day from tested risk-reward and expectancy, with ATM Greeks, and speaks it. Minimum risk-reward is 1:2 by default (setting: 1:1.5), with no upper limit.
+
+Parts around the engine: `scanner.py` (F&O shares, tested breakouts), `every.py` (all NSE/BSE shares, lifetime high and low), `ta.py` (technical analysis), `options.py` (option desk), `world.py` (world markets, India opening forecast, news), `hub.py` (timing, repair, backup, Paper test book). None of these can place a real order; only `engine.py` can, and only in Live mode switched on by the owner.

@@ -280,8 +280,8 @@ def test_zones_reads_live_bars(monkeypatch):
     t0=T0-dt.timedelta(days=20);b=[(t0+dt.timedelta(hours=i*4),x,x+5,x-5,x) for i,x in enumerate([25000-i*8 for i in range(130)])]
     monkeypatch.setattr(mk,'hourly',lambda y:(b,23950.0));E.decide(opt_('vix_low_put'),True);tick();S.x("UPDATE trades SET opened=?",(T0-dt.timedelta(days=5)).timestamp());E.zones();z=E.zone[tr()['id']];assert z['up'] is False and z['level']>z['spot'];E.zone={}
 
-def test_nothing_longer_than_seven_days():
-    assert not st_.STOCKS_ON and set(st_.ACTIVE)==set(st_.INTRA)|set(st_.SWING) and all(st_.rr_ok(k) for k in st_.ACTIVE)
+def test_short_swing_keeps_seven_days_and_long_ones_run_again():
+    assert st_.STOCKS_ON and set(st_.ACTIVE)==set(st_.OPTIONS) and st_.group('iron_fly')=='POS' and st_.group('vix_low_put')=='SWING' and st_.group('noise_break')=='INTRA'
     E.decide(opt_('vix_low_put'),True);tick();S.x("UPDATE trades SET opened=?",(T0-dt.timedelta(days=7)).timestamp());clock[0]=T0.replace(hour=15,minute=6);t=tr();i=json.loads(t['inst'])
     assert E.exit_reason(t,i,100,clock[0])=='7 दिन की सीमा' and E.exit_reason(dict(t,opened=T0.timestamp()),i,100,clock[0]) is None
 def test_intraday_closes_same_day_and_model_is_paper_only():
@@ -295,3 +295,14 @@ def test_expiry_calendar_and_market_time():
 def test_option_sale_tax():
     from engine import cost
     i=dict(kind='OPT',legs=[dict(g=1)]);assert abs(cost(i,'SELL',[100.0],100)-(23.6+10000*(.00045+.0015)))<1e-6
+
+def test_long_option_has_no_seven_day_exit():
+    E.decide(opt_('vix_low_put'),True);tick();t=tr();i=json.loads(t['inst']);clock[0]=T0.replace(hour=15,minute=6)
+    t=dict(t,strategy='month_put_spread',opened=(T0-dt.timedelta(days=9)).timestamp());i=dict(i,expiry=(T0+dt.timedelta(days=20)).date().isoformat())
+    assert E.exit_reason(t,i,max(t['stop']+1,100),clock[0]) != '7 दिन की सीमा'
+def test_min_rr_setting_lower_limit_only():
+    old=st_.MIN_RR
+    try:
+        st_.MIN_RR=1.5;assert st_.rr_ok('straddle')   # 1.91
+        st_.MIN_RR=2.0;assert not st_.rr_ok('straddle') and st_.rr_ok('wide_strangle')   # 6.68: no upper limit
+    finally: st_.MIN_RR=old

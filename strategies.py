@@ -98,8 +98,8 @@ BULL, UP, DOWN, ANY = ("strong_bull",), ("strong_bull", "bull"), ("bear", "stron
 WHEN = {BULL: "तेज़ बढ़त", UP: "बढ़त", DOWN: "गिरावट", ANY: "तेज़ गिरावट छोड़कर हर समय"}
 # One exit for every stock rule (see trailing.py): stop under the recent demand zone, moving up with each new zone, up to 120 sessions.
 T = M = S = dict(hold=120)
-VERSION = 6   # raise when rules change: forces a fresh scan
-MIN_RR = 2.0   # owner's rule: below 1:2 no trade is taken, in any mode
+VERSION = 7   # raise when rules change: forces a fresh scan
+MIN_RR = 2.0   # owner's rule: lower limit 1:2 (setting: 1:1.5 or 1:2); no upper limit, any bigger reward is welcome
 # rule, base, market condition, exit profile: same numbers as in the tests
 RULES = {
  "trend_ema_cross": dict(fn=ema_cross, base="Trend", when=ANY, **T, name="ट्रेंड शुरू (EMA 20/50)", why="20 दिन का औसत 50 दिन के औसत से ऊपर निकला और भाव 200 दिन के औसत से ऊपर है।"),
@@ -128,7 +128,11 @@ RULES = {
  "pullback_ema20": dict(fn=pullback, base="Pullback", when=ANY, **M, name="तेज़ी में गिरावट पर खरीद", why="तेज़ी वाला शेयर 20 दिन के औसत तक आकर वापस ऊपर बंद हुआ।"),
  "thrust": dict(fn=thrust, base="Volatility Expansion", when=UP, **M, trial=True, name="Volatility: बड़ी तेज़ candle", why="एक दिन में सामान्य से दोगुनी से ज़्यादा तेज़ी आई।"),
 }
+# Whole-market breakout rule used by scanner.py. The nightly rule loop never fires it (fn is always False).
+RULES["scan_break"] = dict(fn=lambda s, i: False, base="AI संभावना + Breakout", when=ANY, hold=40, trial=True, name="AI Scanner: पूरे बाज़ार का Breakout", why="शेयर दिन, हफ़्ते, महीने या साल की ऊँचाई तोड़ता है, AI की नापी संभावना काफ़ी है और 1:2 तक रास्ता खाली है। तीन दिन में वापस अंदर लौटा तो तुरंत बाहर।")
 _n = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tested.json")))
+_s = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "scan_model.json")))["test"]
+_n["scan_break"] = dict(_s, over_random=.2, atr=dict(rr=_s["rr"], w=_s["w"], l=_s["l"]))
 for k, v in RULES.items(): v["test"] = _n[k]; v.setdefault("trial", False); v["when_text"] = WHEN[v["when"]]
 REJECTED = {k: v for k, v in _t.items() if k not in RULES and k not in ("momentum_rsi", "swing_100d_breakout", "relative_strength")}
 
@@ -188,6 +192,7 @@ MAP = dict(gamma_blast=_g(("still",), "दोनों तरफ़", "Gamma, De
     call_backspread=_g(("choppy",), "तेज़ी", "Gamma, Vega"), iron_fly=_g(("up_slow",), "बिना दिशा", "Theta"), put_calendar=_g(("down_slow",), "बिना दिशा", "Theta, Vega"), wide_strangle=_g(("up_fast",), "बिना दिशा", "Gamma"),
     squeeze_put=_g(("still",), "गिरावट", "Delta, Gamma"), month_put_spread=_g(("down_slow",), "गिरावट", "Delta"), vix_high_condor=_g((), "बिना दिशा", "Theta"), call_butterfly=_g((), "हल्की तेज़ी", "Theta"), straddle=_g((), "बिना दिशा", "Gamma, Vega"), breakdown_put=_g((), "गिरावट", "Delta"))
 INDEX = {"NIFTY": dict(und=13, seg="NSE_FNO", step=50, y="^NSEI", lot=65), "SENSEX": dict(und=51, seg="BSE_FNO", step=100, y="^BSESN", lot=20)}
+def lot(u, ex): return 25 if u == "SENSEX" and ex >= "2027-01-01" else INDEX[u]["lot"]   # BSE notice 20260930-58
 OPT_RR = {"vix_low_put": 3.28, "vix_low_spread": 3.37, "vix_high_condor": 0.52, "put_butterfly": 2.98, "call_butterfly": 1.3, "straddle": 1.91, "strangle": 3.53, "breakdown_put": 1.81}   # NIFTY 2024-2026, average win / average loss after costs
 for k, v in OPTIONS.items(): v["test"].setdefault("rr", OPT_RR.get(k)); OPT_RR[k] = v["test"]["rr"]
 def rr_ok(name): return name == "gamma_blast" or ((OPT_RR[name] or 0) if name in OPTIONS else RULES[name]["test"]["atr"]["rr"]) >= MIN_RR   # gamma: untested, so its target itself is set at 1:2
@@ -206,12 +211,14 @@ for k, v in INTRA.items(): v.update(intra=True, test=_it(k), days=(0, 7), take=N
 OPTIONS.update(INTRA)
 OPT_RR.update({k: v["test"]["rr"] for k, v in INTRA.items()})
 MAP.update(expiry_pullback=_g((), "दोनों तरफ़", "Gamma, Delta"), expiry_open_break=_g((), "दोनों तरफ़", "Gamma, Delta"), noise_break=_g((), "दोनों तरफ़", "Delta, Gamma"), expiry_fly=_g((), "बिना दिशा", "Theta"), day_pullback=_g((), "दोनों तरफ़", "Delta"), scalp_thrust=_g((), "दोनों तरफ़", "Delta"))
-# ---- Owner's rule: nothing is held longer than 7 days. Only option strategies that still work with that limit stay on; the stock rules (weeks long) are retired.
+# ---- Short swing (up to 7 days): these option strategies were re-tested with a 7-day limit and keep it.
+# 22 Dec 2026 (owner): the longer swing / positional strategies and the stock rules run again, each with its own tested exit.
 MAX_DAYS = 7
 SWING = dict(vix_low_put=(64, 47, 3.01, 3.39, 2.18, 2.27), vix_low_spread=(62, 55, 2.08, 2.83, 2.32, 2.49), thrust_call=(24, 46, 3.11, 2.3, 3.89, 3.11), fear_call=(23, 39, 3.14, 3.33, 1.19, 1.91), call_backspread=(21, 29, 4.11, 1.85, 1.5, 2.98), put_calendar=(27, 41, 2.12, 1.33, 1.53, 2.36), wide_strangle=(45, 20, 6.67, 1.81, 1.41, 1.55))
 for k, (n, w, r, a, b, sx) in SWING.items(): OPTIONS[k]["test"] = dict(n=n, win=w, rr=r, first=dict(pf=a), second=dict(pf=b), sensex_all=sx, years="2024-2026"); OPT_RR[k] = r
-ACTIVE = list(INTRA) + list(SWING)
-STOCKS_ON = False
+ACTIVE = list(OPTIONS)
+STOCKS_ON = True
+def group(k): return "INTRA" if k in INTRA else "SWING" if k in SWING else "POS"
 def vix_rank(s): w = s.close[-250:]; return sum(x <= w[-1] for x in w) / len(w)
 
 def condition(s):
@@ -227,7 +234,7 @@ def wanted(m):
               call_butterfly=side == "mid" and high, straddle=low, strangle=low and side == "mid",
               thrust_call=bool(m.get("thrust")), slide_straddle=ph == "down_slow", fear_call=ph == "choppy" and high, call_backspread=ph == "choppy" and high, iron_fly=ph == "up_slow",
               put_calendar=ph == "down_slow" and high, wide_strangle=ph == "up_fast", squeeze_put=m["squeeze"], month_put_spread=ph == "down_slow")
-    return [k for k in OPTIONS if on.get(k) and rr_ok(k) and k in SWING]
+    return [k for k in OPTIONS if on.get(k) and rr_ok(k)]
 def build(name, u, spot, em):
     """Legs [(sign, strike, type)] and wing width in points."""
     I = INDEX[u]; r = lambda x: round(x / I["step"]) * I["step"]; a = r(spot); W = 500 if u == "NIFTY" else 1500

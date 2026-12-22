@@ -104,10 +104,8 @@ def detect(E):
     S, n, out = E.s, mk.now(), []
     def add(what, ok, fix="", serious=True): out.append(dict(what=what, ok=bool(ok), fix=fix, serious=serious))
     want = mk.last_done(n).isoformat(); fresh = S.get("scan_day") == want
-    if not fresh and not E.scanning:
-        E.scan(); fresh = S.get("scan_day") == want
     add("पिछले सत्र का data पूरा", fresh, "" if fresh else "दोबारा मँगाया, अभी नहीं मिला")
-    miss = (S.get("market") or {}).get("missing") or []; add("सभी शेयरों का data", len(miss) <= 5, f"{len(miss)} शेयर छूटे: " + ", ".join(miss[:5]) if miss else "")
+    miss = (S.get("market") or {}).get("missing") or []; add("सभी शेयरों का data", len(miss) <= 5, serious=len(miss) > 25, fix= f"{len(miss)} शेयर छूटे: " + ", ".join(miss[:5]) if miss else "")
     bad = []
     for t in E.open_trades():
         if t["status"] == "wait_buy": continue
