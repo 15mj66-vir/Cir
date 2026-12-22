@@ -555,3 +555,49 @@ This checkpoint uses the connected GitHub repository and Actions APIs. It record
 - Not established by these runs: mainline integration of GM-ISB, paper execution, profitability, licensed live/tick/order-book entitlement, broker readiness or regulatory approval.
 - Next: create a clean main-based GM-ISB integration increment, port only strategy/backtest/tests/config/docs that are needed, retain canonical SQLite safety modules, then run focused tests and full CI. Keep all PRs Draft/open and do not merge without explicit approval.
 - Safety remains unchanged: ₹20,00,000 simulated paper capital only; planned risk no greater than 0.5% per trade including estimated costs (not a realized-loss guarantee); missing/stale/unauthorized data fails closed; each paper proposal requires explicit human YES/NO and independent Risk Guardian veto; preserve kill switch, margin/liquidity checks and audit logs; no live trading or broker orders.
+
+
+## Fresh connected-GitHub checkpoint — 2026-12-22 22:47 IST
+
+### Repository state
+
+- Default branch `main` remains at `834c564aa7eb2eef394357f808e52e5f7d4abe38` (PR #92 merge commit).
+- PR #86 is merged at `f683dd58e4dd3c6046ecfd0959d8e958c8caf51b`; PR #92 is merged at `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- PR #95 remains open and Draft. Its ledger branch is `chatgpt/reconcile-build-ledger-2026-12-22-r20`; the latest branch commit observed is `087c59ac16a08bbcdd250e4bea911748ef93c87a`, created 2026-12-22 16:12:57Z.
+- Comparing `main` with `087c59a...` reports 18 commits ahead, 0 behind, and only `docs/BUILD_STATUS.md` changed. No merge or retarget action was taken.
+- The main-branch copy of this ledger is stale and still contains pre-merge descriptions of PR #86/#92. The reconciled status is on the open PR #95 branch; it is not yet mainline documentation.
+
+### Exact workflow evidence for commit 087c59a
+
+- Push workflow Run #1894 (ID `51106197498`) completed successfully.
+- Pull-request workflow Run #1895 (ID `51106216023`) completed successfully.
+- Push jobs: `test (3.11)`, `test (3.13)`, and `crewai` all succeeded.
+- Pull-request jobs: `test (3.11)`, `test (3.13)`, and `crewai` all succeeded.
+- Both Python jobs completed Ruff and pytest coverage-gate steps; CrewAI adapter pytest completed successfully. Detailed test totals/coverage/warning counts were not present in the job-step metadata for these runs, so they are not inferred.
+- Run links: https://github.com/15mj66-vir/Cir/actions/runs/51106197498 and https://github.com/15mj66-vir/Cir/actions/runs/51106216023.
+- These runs validate commit `087c59a...` and its PR workflow only. They do not establish mainline integration, paper validation, profitability, licensed data entitlement, or broker/regulatory approval.
+
+### GM-ISB-001 integration blocker reconfirmed
+
+- Comparing `main` (`834c564aa7eb2eef394357f808e52e5f7d4abe38`) with `chatgpt/gm-isb-001-executable` reports `diverged`, 32 commits ahead and 2 behind; merge base `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`.
+- The comparison lists 11 changed paths, including the strategy module, backtest extension, tests, documentation/configuration, and three SQLite safety modules that duplicate canonical mainline files.
+- Do not retarget, force-push, or merge PR #93. A separate clean main-based branch should selectively port GM-ISB strategy/backtest/tests/config/docs and retain the canonical SQLite safety modules.
+- No source integration was attempted in this checkpoint; the connected GitHub capability used here exposes repository file and commit operations, but no local clone/working tree execution environment for a safe multi-file conflict resolution and local pytest run. A Git-capable workspace (GitHub Codespaces or local checkout) is the exact capability needed for that next code-level increment. Continue documentation and evidence reconciliation meanwhile.
+
+### Next engineering priorities
+
+1. Resolve the stale mainline ledger only through the existing Draft PR #95 after review/approval; do not merge automatically.
+2. Create a clean main-based GM-ISB integration branch in a Git-capable workspace, selectively port strategy/backtest/tests, and run focused plus full CI.
+3. Diagnose provider-gateway SQLite ResourceWarning separately from the task-queue connection closure.
+4. Validate Research Guardian freshness, provenance, directional conflict and idempotent handoff across its full stacked dependency chain.
+5. Validate the mandatory human YES/NO audit lifecycle, independent Risk Guardian veto, kill switch, margin/liquidity checks and restart recovery end-to-end.
+6. Continue market-data licensing/freshness, completed-bar strategy semantics, deterministic replay, OOS/walk-forward, and paper-only position lifecycle.
+
+### Safety invariants
+
+- ₹20,00,000 simulated paper capital only; planned risk up to 0.5% per trade including estimated costs, not a realized-loss guarantee.
+- Missing, stale or unauthorized data fails closed.
+- Every paper proposal requires explicit human YES/NO and independent Risk Guardian veto.
+- Preserve kill switch, margin/liquidity checks and audit logs.
+- No live trading, broker order placement, credentials, account/billing changes, publishing, or PR merge without separate explicit authorization.
+- 500 specialist agents remain a staged logical-role target, not 500 active foundation models or currently running agents.
