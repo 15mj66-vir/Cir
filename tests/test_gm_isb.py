@@ -154,3 +154,99 @@ def test_optional_confirmation_series_is_never_read():
         {"weekly": weekly, "optional": UnreadableSeries()},
     )
     strategy.rule(main[-60:])
+
+
+def test_config_rejects_invalid_numeric_parameters():
+    for changes in (
+        {"capital": 0},
+        {"risk_fraction": 0},
+        {"score_threshold": 101},
+        {"volume_multiple": 0},
+        {"atr_trail_multiple": 0},
+        {"breakout_window": 0},
+        {"retest_bars_min": 0},
+        {"retest_bars_min": 4, "retest_bars_max": 3},
+    ):
+        with pytest.raises(ValueError):
+            GMISBConfig(**changes)
+
+
+def test_ema_and_trend_helpers_cover_warmup_and_direction():
+    from akhand_arth.gm_isb import _ema, _trend_down, _trend_up
+
+    with pytest.raises(ValueError, match="not enough"):
+        _ema([1.0, 2.0], 3)
+    assert _ema([1.0, 2.0, 3.0, 4.0], 3) > 2.0
+    assert not _trend_up(make_bars(10))
+    assert not _trend_down(make_bars(10))
+    assert _trend_up(make_bars(80, drift=0.02))
+    assert _trend_down(make_bars(80, drift=-0.02))
+
+
+def test_relative_strength_score_handles_unknown_short_and_both_directions():
+    from akhand_arth.gm_isb import _relative_strength_score
+
+    instrument = make_bars(100, drift=0.02)
+    benchmark = make_bars(100, drift=0.001, start=instrument[0].time)
+    assert _relative_strength_score(instrument, None, instrument[-1].time) == 5
+    assert _relative_strength_score(instrument[:10], benchmark[:10], instrument[9].time) == 0
+    assert _relative_strength_score(instrument, benchmark, instrument[-1].time) == 10
+    assert _relative_strength_score(
+        instrument, benchmark, instrument[-1].time, bearish=True
+    ) == 0
+    weaker = make_bars(100, drift=-0.02, start=instrument[0].time)
+    assert _relative_strength_score(
+        weaker, benchmark, weaker[-1].time, bearish=True
+    ) == 10
+
+
+def test_aligned_history_is_bounded_and_flat_market_has_no_signal():
+    from akhand_arth.gm_isb import _aligned_history
+
+    bars = make_bars(220)
+    aligned = _aligned_history(bars, bars[-1].time)
+    assert len(aligned) == 150
+    strategy = gm_isb_strategy(GMISBConfig(required_confirmations=()))
+    assert strategy.rule(make_bars(59)) is None
+    assert strategy.rule(make_bars(80, drift=0.0)) is None
+
+
+def test_cli_runs_paper_backtest_without_live_order_route(tmp_path, capsys):
+    import json
+
+    from akhand_arth.gm_isb import main
+
+    bars_path = tmp_path / "bars.csv"
+    bars = make_bars(80, drift=0.0)
+    bars_path.write_text(
+        "time,open,high,low,close,volume\n"
+        + "".join(
+            f"{bar.time.isoformat()},{bar.open},{bar.high},{bar.low},{bar.close},{bar.volume}\n"
+            for bar in bars
+        ),
+        encoding="utf-8",
+    )
+    costs_path = tmp_path / "costs.json"
+    costs_path.write_text(
+        json.dumps({
+            "source": "test fixture",
+            "as_of": "2026-12-22",
+            "brokerage_per_order": 0,
+            "buy_tax_rate": 0,
+            "sell_tax_rate": 0,
+            "exchange_rate": 0,
+            "gst_rate": 0,
+            "slippage_rate": 0
+        }),
+        encoding="utf-8",
+    )
+    assert main([
+        "--bars", str(bars_path),
+        "--costs", str(costs_path),
+        "--required-confirmations",
+    ]) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["strategy"] == "GM-ISB-001"
+    assert output["paper_capital"] == 2_000_000
+    assert output["planned_risk_fraction"] == 0.005
+    assert output["summary"]["trades"] == 0
