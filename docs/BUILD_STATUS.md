@@ -88,3 +88,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - These two commits are newer than the successful exact-head CI runs #1911/#1912 on bcc3de6879aaf7c4748b0651ead0dc1c2c222559. Validation for the new head is pending; do not claim these new tests passed until exact-head CI completes.
 - Previous successful exact-head runs: Push #1911 (51133673621) and PR #1912 (51133690928), all three jobs successful, including both Python coverage-gated test jobs and CrewAI adapter.
 - No PR merged; no live trading or broker orders.
+
+
+## Exact-head validation refresh — 2026-12-23 01:46 IST
+
+- PR #96 current head at inspection: `1bc8973242887850cc9aed672aaa38de92af7349` (branch `chatgpt/gm-isb-mainline-selective-port-2026-12-22`, base `main`, open/draft, mergeable; no merge performed).
+- Exact-head Push run #1917 (ID 51147685943) completed successfully: Python 3.11, Python 3.13, and CrewAI jobs all passed. Both Python jobs completed Ruff and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90` successfully.
+- Exact-head Pull Request run #1918 (ID 51147695543) completed successfully with the same three successful jobs and both Python coverage-gated test steps passing.
+- Job metadata did not expose the exact test count or percentage; do not infer them. The successful coverage-gated pytest step proves the configured 90% minimum was met on this exact head.
+- The finite-number/negative-stop-buffer regression tests are included in this validated head. This supersedes the prior ledger statement that validation for these commits was pending.
+- CI is branch evidence only. GM-ISB remains unmerged, not paper-validated, and has no profitability claim.
+- PR #78 (Research Guardian hardening) remains open/draft and stacked on PR #70's host branch; its current head has no pull_request workflow run returned. Its push-run history includes a failed run #1765, so do not mark the current PR head CI-verified without a matching successful exact-head run.
+- Outstanding: diagnose provider-gateway/SQLite ResourceWarning from the actual warning traceback before changing code; verify Research Guardian hardening; complete end-to-end proposal/Risk Guardian integration; paper and licensed-data OOS validation.
