@@ -72,7 +72,7 @@ def test_paper_book(monkeypatch):
     assert S.one("SELECT COUNT(*) c FROM trades")["c"] == n0; S.set("lab", None); H.world.q = {}; H.world.rows = {}
 def test_new_pages_need_login_and_answer(monkeypatch):
     c = TestClient(A.app)
-    for u in ("hub/world", "hub/shares", "hub/futures", "hub/doctor", "find?q=tata", "ta?s=NIFTY", "chain?s=NIFTY"): assert c.get("/api/" + u).status_code == 401, u
+    for u in ("hub/world", "hub/shares", "hub/futures", "hub/doctor", "hub/champ", "champ/option?s=TCS", "find?q=tata", "ta?s=NIFTY", "chain?s=NIFTY"): assert c.get("/api/" + u).status_code == 401, u
     assert c.post("/api/strategy", json={}, headers={"X-MM": "1"}).status_code == 401; assert H.find("tata st")[0]["s"] == "TATASTEEL.NS"; json.dumps(H.world.view()); json.dumps(H.every.view())
 def test_event_guard(monkeypatch):
     """A result due or a USFDA objection stops a new purchase; it never touches an open trade."""
@@ -91,3 +91,24 @@ def test_event_guard(monkeypatch):
         with pytest.raises(RuntimeError): w.usfda()
         assert "USFDA" in w.bad("LUPIN")   # an outage never clears a known objection
     finally: w.events = None; S.set("fda", [])
+
+import champions as chp
+def strong(n=300):
+    c = 100 * 1.004 ** np.arange(n); X = np.array([(dt.date(2026, 12, 22).toordinal() - n + 1 + i, x * .995, x * 1.02, x * .985, x, 5e7) for i, x in enumerate(c)], float); return X
+def test_champion_read():
+    r = chp.read("TCS.NS", strong()); assert r["k"] == "lead" and r["ready"] and r["e9"] > r["e21"] > r["e50"] and r["fno"] and r["sec"] == "IT"; json.dumps(r)
+    X = strong(); h, l, c, v = X[:, 2], X[:, 3], X[:, 4], X[:, 5]; assert chp.avwap(h, l, c, v, 290) == pytest.approx(((h + l + c) / 3)[290:].mean())
+    X = strong(); X[-1, 1:5] /= 2; assert chp.read("TCS.NS", X) is None and chp.read("TCS.NS", strong(100)) is None; Y = strong(); Y[:, 5] = 10; assert chp.read("TCS.NS", Y) is None
+    t = ta.tools(*strong()[:, 1:].T); assert t["stack"][2][-1] == 1 and t["avl"][3][-1] < 100 * 1.004 ** 299
+def test_pullback_rule():
+    r = dict(adr=4., e9=100.); f = lambda l, px, h=102.: chp.pullback(r, 101., h, l, px)
+    assert f(99.8, 101.5)["all"] and not f(100.5, 101.5)["all"] and not f(99., 99.8)["all"] and not f(99.8, 100.3)["all"] and not f(97.5, 101.5)["all"]
+def test_champion_paper_trade(monkeypatch):
+    C = H.champ; n = dt.datetime(2026, 12, 23, 15, 5, tzinfo=mk.IST); r = dict(chp.read("TCS.NS", strong()), secok=True); C.R = {"TCS.NS": r}; S.set("lab", None); S.set("kill", False); real = S.one("SELECT COUNT(*) c FROM trades")["c"]; C.L = {"TCS.NS": dict(all=True, px=100., stop_px=98.)}
+    monkeypatch.setattr(C, "market", lambda: False); C.enter(n); assert not (S.get("lab") or {}).get("open"); monkeypatch.setattr(C, "market", lambda: True); C.enter(n); C.enter(n); p = S.get("lab")["open"]; assert len(p) == 1 and p[0]["risk"] <= .0025 * E.capital() + 1 and p[0]["stop"] == 98.
+    D = [dt.date(2026, 10, 1) + dt.timedelta(days=i) for i in range(85)]; D = [d for d in D if mk.trading_day(d) and d <= dt.date(2026, 12, 24)]; B = [(d.isoformat(), 100., 101., 99., 100.) for d in D]; B[-1] = (D[-1].isoformat(), 100., 100., 97., 97.5); monkeypatch.setattr(chp, "bars", lambda s: B); C.book(dt.datetime(2026, 12, 24, 17, 0, tzinfo=mk.IST)); q = S.get("lab")["open"][0]; assert q["out"] and q["stop"] >= 98.
+    clock[0] = dt.datetime(2026, 12, 28, 10, 0, tzinfo=mk.IST); H.every.R = {}; H.world.rows = {}; monkeypatch.setattr(wd, "spark", lambda s, **k: {"TCS.NS": dict(px=99., at=time.time(), hi=99, lo=99, prev=97.5)}); H.book(); L = S.get("lab"); assert not L["open"] and L["done"][0]["r"] == pytest.approx((99 - 100 - .4) / 2, abs=.01) and "औसत" in L["done"][0]["why"]
+    assert S.one("SELECT COUNT(*) c FROM trades")["c"] == real; json.dumps(C.view()); S.set("lab", None); C.R, C.L = {}, {}
+def test_champion_option(monkeypatch):
+    D = desk(monkeypatch); e = "2027-01-26"; D.O["TCS"] = {e: {float(k): {t: dict(p=round(max(.05, Q.price(3000., k, 34 / 365, .25, t)), 2), oi=500., ch=1., v=1.) for t in ("ce", "pe")} for k in range(2600, 3450, 50)}}; D.F["TCS"] = [dict(e=e, px=3010, prev=3000, oi=1, ch=0, vol=1, lot=175, S=3000.)]; S.set("capital", 2000000); x = H.champ.option("TCS"); assert x["kind"] == "CALL खरीद" and x["loss"] <= .005 * E.capital() and x["t100"] == pytest.approx(2 * x["pay"], abs=.02) and not x["ok"]; json.dumps(x)
+    with pytest.raises(ValueError): H.champ.option("NOPE")

@@ -46,6 +46,7 @@ def tools(o, h, l, c, v):
         g1, g2, g3, g4 = "Trend", "Momentum", "Volatility", "Volume"
         for n in (20, 50, 200): m = sma(c, n); T[f"sma{n}"] = (g1, f"{n} का औसत (SMA)", sg(c, m), m)
         T["cross"] = (g1, "Golden / Death Cross (50-200)", sg(sma(c, 50), sma(c, 200)), None); e9, e21 = ema(c, 9), ema(c, 21); T["ema921"] = (g1, "EMA 9-21", sg(e9, e21), e21)
+        e50 = ema(c, 50); T["stack"] = (g1, "EMA 9-21-50 का क्रम (Luk)", np.where((e9 > e21) & (e21 > e50), 1, np.where((e9 < e21) & (e21 < e50), -1, 0)), None)
         mac = ema(c, 12) - ema(c, 26); T["macd"] = (g2, "MACD", sg(mac, ema(mac, 9)), mac)
         up, dn = np.r_[0, np.diff(h)], np.r_[0, -np.diff(l)]; pdm, ndm = np.where((up > dn) & (up > 0), up, 0), np.where((dn > up) & (dn > 0), dn, 0); pdi, ndi = 100 * rma(pdm, 14) / a, 100 * rma(ndm, 14) / a; adx = rma(np.nan_to_num(100 * abs(pdi - ndi) / (pdi + ndi)), 14); T["adx"] = (g1, "ADX और DI", np.where(adx > 20, sg(pdi, ndi), 0), adx)
         s, sv = supertrend(h, l, c, rma(tr, 10)); T["super"] = (g1, "Supertrend (10,3)", s, sv); s, sv = psar(h, l); T["psar"] = (g1, "Parabolic SAR", s, sv)
@@ -62,7 +63,10 @@ def tools(o, h, l, c, v):
         T["atr"] = (g3, "ATR (14)", np.zeros(len(c), int), a); sq = (2 * sd < 1.5 * a); T["squeeze"] = (g3, "TTM Squeeze", np.where(lag(sq.astype(float), 1) == 1, np.where(sq, 0, sg(c, m20)), 0), None); T["w52"] = (g1, "52 हफ़्ते की ऊँचाई/निचाई के पास", np.where(c >= .97 * hi(h, 250), 1, np.where(c <= 1.03 * lo(l, 250), -1, 0)), None)
         if vol:
             ob = np.cumsum(np.sign(d) * v); T["obv"] = (g4, "OBV", sg(ob, ema(ob, 20)), None); mf = np.nan_to_num(((c - l) - (h - c)) / (h - l)) * v; cm = roll(mf, 20, np.sum) / roll(v, 20, np.sum); T["cmf"] = (g4, "Chaikin Money Flow", band(cm, .05, -.05), cm)
-            q = np.r_[0, np.diff(tp)]; pf, nf = roll(np.where(q > 0, tp * v, 0), 14, np.sum), roll(np.where(q < 0, tp * v, 0), 14, np.sum); mfi = 100 * pf / (pf + nf); T["mfi"] = (g4, "Money Flow Index", band(mfi, 55, 45), mfi); vw = roll(tp * v, 20, np.sum) / roll(v, 20, np.sum); T["vwap"] = (g4, "VWAP (20)", sg(c, vw), vw); rv = v / sma(v, 50); T["vol"] = (g4, "Volume (50 के औसत से)", np.where(rv > 1.5, sg(c, o), 0), rv)
+            q = np.r_[0, np.diff(tp)]; pf, nf = roll(np.where(q > 0, tp * v, 0), 14, np.sum), roll(np.where(q < 0, tp * v, 0), 14, np.sum); mfi = 100 * pf / (pf + nf); T["mfi"] = (g4, "Money Flow Index", band(mfi, 55, 45), mfi); vw = roll(tp * v, 20, np.sum) / roll(v, 20, np.sum); T["vwap"] = (g4, "VWAP (20)", sg(c, vw), vw); cp, cq = np.r_[0, np.cumsum(tp * v)], np.r_[0, np.cumsum(v)]
+            for nm, src, f, w in (("avh", h, np.argmax, 250), ("avl", -l, np.argmax, 60)):   # Anchored VWAP: from the bar of the highest high / lowest low
+                k = roll(src, w, f); i = np.arange(len(c)); a0 = np.where(np.isfinite(k), i - w + 1 + np.nan_to_num(k), 0).astype(int); av = np.where(np.isfinite(k), (cp[i+1] - cp[a0]) / (cq[i+1] - cq[a0]), np.nan); T[nm] = (g4, "Anchored VWAP, " + ("250 candle के high से" if nm == "avh" else "60 candle के low से"), sg(c, av), av)
+            rv = v / sma(v, 50); T["vol"] = (g4, "Volume (50 के औसत से)", np.where(rv > 1.5, sg(c, o), 0), rv)
     return T
 GROUPS = ("Trend", "Momentum", "Volatility", "Volume")
 def levels(o, h, l, c, intra=False):
