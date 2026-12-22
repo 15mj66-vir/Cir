@@ -538,7 +538,7 @@ This checkpoint uses the connected GitHub repository and Actions APIs. It record
 - Commit `0ac820f71ebf4e6b835f09014cb718854acda9ef` was checked through the connected GitHub commit and Actions APIs.
 - Push workflow Run #1890 (ID `51093134585`) completed successfully. All three jobs passed: `test (3.11)`, `test (3.13)`, and `crewai`. Both Python jobs passed Ruff and the pytest coverage gate; CrewAI adapter pytest passed.
 - Pull-request workflow Run #1891 (ID `51093154979`) completed successfully with the same three jobs and steps passing.
-- These are the current exact commit's workflow results; no test counts or coverage percentage are inferred because the retrieved job summary exposed step conclusions, not pytest terminal totals.
+- Detailed logs for Run #1890 confirm Python 3.11: Ruff passed; pytest 280 passed, 1 skipped, 90.25% coverage, 1 warning (Starlette/httpx deprecation). Python 3.13: Ruff passed; pytest 280 passed, 1 skipped, 90.25% coverage, 6 warnings, including unclosed SQLite database ResourceWarnings. CrewAI adapter: 1 passed, 12 dependency deprecation warnings. GitHub Actions also emitted Node.js 20 deprecation notices for checkout@v4/setup-python@v5. Run #1891's three PR jobs all completed successfully.
 - Push: https://github.com/15mj66-vir/Cir/actions/runs/51093134585
 - Pull request: https://github.com/15mj66-vir/Cir/actions/runs/51093154979
 
