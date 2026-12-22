@@ -215,3 +215,67 @@ Both workflows for the exact current head `d10931dde5cd9409c02cee6fdb57c43dbfda1
 - PR #94 is open/Draft, head `1a5e438407676f87fdf6f836683cf935d3d8d1fc`, stacked on PR #93's head; branch CI is not proof that the combined stack is integrated.
 - Next priority: inspect exact PR #93 strategy-specific diffs and tests, design a clean mainline-based integration branch without carrying stale duplicate SQLite modules, then validate that branch. In parallel, triage the open dependency stack (#78/#87/#88/#89/#90/#91) using exact-head CI evidence.
 - No PR was merged, retargeted, closed, or force-pushed in this checkpoint. No live trading, broker orders, credentials, billing, account changes, or publishing occurred.
+
+
+## Fresh connected-GitHub checkpoint — 2026-12-22 14:47 IST
+
+This checkpoint supersedes earlier PR #95 head and CI snapshots where they differ. Evidence was fetched from the connected GitHub repository, workflow-run records, job steps and decoded job logs.
+
+### Repository and branch state
+
+- Repository: `15mj66-vir/Cir`; default branch: `main`.
+- Main remains at `834c564aa7eb2eef394357f808e52e5f7d4abe38` at this checkpoint; no main-branch write was made.
+- PR #95 branch `chatgpt/reconcile-build-ledger-2026-12-22-r20` compares as 8 commits ahead and 0 behind main. Only `docs/BUILD_STATUS.md` is changed in the branch comparison.
+- PR #95 remains open and Draft. No PR was merged, retargeted, closed or force-pushed.
+- The main-branch copy of `docs/BUILD_STATUS.md` remains stale and still includes old PR #86 state. The correction is confined to the open PR #95 branch until separately approved and merged.
+
+### Exact-head CI — PR #95
+
+- Exact branch commit: `b0133a4c325b1c79172d21e06e35dd2e4773cc92` (commit message: `docs: record fresh GitHub checkpoint and exact-head CI evidence`).
+- Push workflow Run #1874, ID `51008171247`: completed, conclusion `success`.
+- Pull-request workflow Run #1875, ID `51008180090`: completed, conclusion `success`.
+- Both runs contain three successful jobs: `test (3.11)`, `test (3.13)`, and `crewai`.
+- Push Run #1874 job logs:
+  - Python 3.11: Ruff passed; pytest 280 passed, 1 skipped, 90.25% coverage, 1 warning (Starlette/httpx deprecation).
+  - Python 3.13: Ruff passed; pytest 280 passed, 1 skipped, 90.25% coverage, 6 warnings, including unclosed SQLite database ResourceWarnings and Starlette/httpx deprecation.
+  - CrewAI adapter: 1 passed; 12 dependency deprecation warnings.
+- PR Run #1875: all three jobs and their Ruff/pytest/CrewAI steps completed successfully. This is the PR workflow result; no merge was performed.
+- Node.js 20 deprecation notices for `actions/checkout@v4` and `actions/setup-python@v5` also appear in Actions logs; track separately from Python warnings.
+- Run links:
+  - https://github.com/15mj66-vir/Cir/actions/runs/51008171247
+  - https://github.com/15mj66-vir/Cir/actions/runs/51008180090
+- CI validates this documentation branch and the tested CI environment only. It is not full-system integration, paper validation, live-data validation or profitability evidence.
+
+### PR #93 — GM-ISB-001 source inspection
+
+- PR #93 remains open/Draft and mainline integration is not cleared. Its strategy branch contains `src/akhand_arth/gm_isb.py`, `src/akhand_arth/backtest.py` and `tests/test_gm_isb.py`; main contains canonical `market_data_circuit_breaker.py`, `protective_checkpoint.py` and `execution_state_snapshot.py`.
+- Source inspection confirms GM-ISB uses completed-bar inputs, time-aligns higher-timeframe bars to the signal timestamp, blocks missing required confirmations, and uses next-open backtest fills with estimated costs and planned-risk sizing.
+- Mainline SQLite safety modules use explicit connection-close context managers and fail-closed snapshot validation. Keep these canonical implementations; do not copy the PR #93 duplicate versions over them.
+- PR #93 still requires deliberate reconciliation of strategy/backtest/docs/tests and dependencies. Its prior branch CI success does not resolve the merge conflict or establish paper validation.
+- No cherry-pick, retarget, force-push or merge was attempted.
+
+### Remaining warnings and blockers
+
+- Python 3.13 ResourceWarnings for unclosed SQLite connections remain in the PR #95 merge-candidate test logs. The exact warning source is not established by this run; no warning suppression was added.
+- Starlette/httpx TestClient deprecation remains visible in the #1874 Python logs. PR #90 is a separate dependency branch; this checkpoint does not claim the dependency stack has been integrated.
+- PR #93 strategy integration remains blocked by divergent history and duplicate SQLite safety paths.
+- PR #87 is stacked on the research-pipeline host branch; green branch CI must not be represented as mainline integration or as resolution of the base PR's separate failure.
+- Live exchange data entitlement, external model-provider runtime connectivity, end-to-end human approval audit integration and paper validation remain unverified/outstanding.
+
+### Next engineering sequence
+
+1. Trace the remaining SQLite ResourceWarnings to the owning test/provider and add a narrow connection-lifecycle regression without suppressing warnings.
+2. Reconcile GM-ISB strategy/backtest files against main in a separate main-based branch, preserving the canonical SQLite safety modules.
+3. Revalidate the research-pipeline stacked dependency chain and exact heads.
+4. Complete integrated provenance/conflict handling, independent Risk Guardian veto and fail-closed human YES/NO audit lifecycle.
+5. Validate market-data freshness/licensing, completed-bar strategy behavior, realistic costs, walk-forward/OOS and paper-only lifecycle.
+
+### Safety invariants reaffirmed
+
+- ₹20,00,000 simulated paper capital only.
+- Planned risk ceiling 0.5% per trade including estimated costs; not a guarantee against gaps, slippage, outages or execution failures.
+- Missing, stale or unauthorized data fails closed.
+- Every paper proposal requires explicit human YES/NO.
+- Preserve independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
+- No live trading, broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+- The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
