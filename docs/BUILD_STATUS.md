@@ -381,3 +381,33 @@ This checkpoint is based on a fresh connected GitHub read on this run. It supers
 - Missing, stale or unauthorized data must fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
 - No live trading, broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
 - The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
+
+
+## Fresh connected-GitHub checkpoint — 2026-12-22 17:43 IST
+
+This update records completed workflow evidence fetched for commit `68c1aa4499cc455b4f6f88cabd965cefa065f05c`. The workflow-run lookup was performed against that exact commit and separated by push and pull_request event.
+
+### Exact-commit CI evidence
+
+- Push Run #1882 (ID `51043112256`): completed successfully; jobs `test (3.11)`, `test (3.13)`, and `crewai` all succeeded.
+- Pull-request Run #1883 (ID `51043121036`): completed successfully; jobs `test (3.11)`, `test (3.13)`, and `crewai` all succeeded.
+- Python 3.11: Ruff passed; pytest passed with 280 passed, 1 skipped, 90.25% coverage, and 1 warning.
+- Python 3.13: Ruff passed; pytest passed with 280 passed, 1 skipped, 90.25% coverage, and 6 warnings.
+- CrewAI adapter job: `pytest tests/test_crewai_adapter.py -rs` completed successfully.
+- Push run: https://github.com/15mj66-vir/Cir/actions/runs/51043112256
+- PR run: https://github.com/15mj66-vir/Cir/actions/runs/51043121036
+
+### Warnings and evidence boundaries
+
+- Python 3.13 still reports six warnings; Python 3.11 reports one. Do not suppress warning categories wholesale. The Node.js 20 deprecation notice is emitted during Actions cleanup and should be handled as workflow-action maintenance, separately from Python test warnings.
+- These results establish CI for the exact commit queried. They do not establish mainline integration, paper validation, licensed live-feed entitlement, profitability, or end-to-end broker connectivity.
+- PR #93 remains a separate integration blocker. Its divergent strategy branch must not replace canonical SQLite safety modules already present on main. Continue with a clean main-based selective port and focused tests; do not retarget, force-push or merge PR #93.
+- No PR was merged, retargeted, force-pushed or closed in this run.
+
+### Safety invariants reaffirmed
+
+- ₹20,00,000 simulated paper capital only; planned risk ceiling 0.5% per trade including estimated costs, not a realized-loss guarantee.
+- Missing, stale or unauthorized data fails closed.
+- Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
+- No live trading, broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+- The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
