@@ -126,3 +126,14 @@ The blob SHAs differ for all five files. Do not retarget or merge PR #93 automat
 - Current GitHub PR metadata reports PR #95 open/draft and `mergeable=true`. This corrects the earlier observation of `mergeable=false` for its prior head.
 - PR #95 remains unmerged. Its next commit must receive its own exact-head CI evidence; prior success does not validate later commits.
 - PR #93 remains independently non-mergeable: compare `main` at `834c564aa7eb2eef394357f808e52e5f7d4abe38` with head `fe635c4cab7a1c4afcd0fcacf0025882591ab0df` reports diverged, 32 commits ahead and 2 behind, merge base `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`. Do not merge or retarget automatically.
+
+
+## PR #95 latest merge-candidate CI — 2026-12-22
+
+- Pull-request workflow Run #1865 (ID 50961040706) checked out the synthetic merge commit `522f6bb`, which merges PR #95 head `21bf8ac7ce5d69647c7a43a86a46f8f46cf00f0e` into main `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- All three jobs completed successfully: Python 3.11, Python 3.13, and CrewAI adapter.
+- Python 3.11: Ruff passed; pytest reported 280 passed, 1 skipped, 90.25% coverage, and 1 warning.
+- Python 3.13: Ruff passed; pytest reported 280 passed, 1 skipped, 90.25% coverage, and 6 warnings. ResourceWarnings for unclosed SQLite connections remain; do not mark warning cleanup complete.
+- CrewAI adapter: 1 passed; dependency deprecation warnings remain.
+- GitHub Actions also emitted Node.js 20 deprecation notices for actions/checkout@v4 and actions/setup-python@v5. These are runner/action maintenance items, separate from Python test warnings.
+- This validates the PR #95 merge candidate at the stated synthetic merge commit only. PR #95 remains Draft/open/unmerged; no approval to merge is implied. A new commit requires a new exact-head CI run.
