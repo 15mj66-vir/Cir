@@ -147,3 +147,13 @@ The blob SHAs differ for all five files. Do not retarget or merge PR #93 automat
 - PR #95 remains Draft/open and unmerged. No merge was performed or authorized.
 - PR #93 remains diverged from main: 32 commits ahead, 2 behind, merge base `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`; the five overlapping SQLite/ledger files still require deliberate reconciliation.
 - Current main's `docs/BUILD_STATUS.md` is still the older version; PR #95 is the branch carrying this reconciled ledger. Do not treat branch-only documentation as merged mainline state.
+
+
+## PR #95 latest exact-head push CI — 2026-12-22
+
+- Current PR #95 branch head observed for this run: `aa55243f331531bf7004eabe6cac4f2c52861d4f`.
+- Push workflow Run #1868 (ID 50979449325) for that exact commit completed with conclusion `success`.
+- All three jobs completed successfully: Python 3.11 Ruff + pytest with the 90% coverage gate, Python 3.13 Ruff + pytest with the 90% coverage gate, and the CrewAI adapter test.
+- The job-step API confirms Ruff and pytest steps completed successfully in both Python jobs; CrewAI adapter test step completed successfully. Detailed pytest counts, coverage percentages and warning counts were not exposed in the returned job summary, so they are intentionally not inferred.
+- PR #95 remains Draft/open and unmerged. This is push-branch CI evidence, not merge approval or paper validation.
+- The PR #95 branch is five commits ahead of main and zero commits behind at the comparison checkpoint; only `docs/BUILD_STATUS.md` differs in that branch comparison. Main remains unchanged.
