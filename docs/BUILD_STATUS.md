@@ -75,3 +75,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## GM-ISB-001 selective mainline integration — 2026-12-22
+
+- A clean integration branch was created from main commit `834c564aa7eb2eef394357f808e52e5f7d4abe38`: `chatgpt/gm-isb-mainline-selective-port-2026-12-22`.
+- Selectively porting GM-ISB strategy/backtest/tests/documentation/configuration from the existing PR #93 source branch. The three duplicate SQLite safety modules and their duplicate test are intentionally excluded; canonical mainline safety code remains untouched.
+- Backtest extension adds configurable planned risk fraction (default 0.5%) and timezone-aware session/time-boundary exits.
+- Strategy correction: higher-timeframe evaluation now reads only explicitly required confirmation series. Optional series cannot veto a signal or be accessed. Missing required series still fails closed at construction.
+- Regression tests include configurable lower risk and intraday session close, alongside the GM-ISB strategy tests.
+- Exact-head CI is pending. No local test execution is claimed. Integration on this clean branch is source-level only until CI passes.
+- Paper validation, representative licensed-data OOS validation and profitability are outstanding.
+- Safety: ₹20,00,000 simulated paper capital; planned risk capped at 0.5% including estimated costs, not a realized-loss guarantee; no live trading or broker order route; every eventual paper proposal still requires human YES/NO, independent Risk Guardian veto, kill switch and audit trail.
