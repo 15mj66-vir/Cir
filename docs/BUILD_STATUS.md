@@ -225,7 +225,7 @@ This checkpoint supersedes earlier PR #95 head and CI snapshots where they diffe
 
 - Repository: `15mj66-vir/Cir`; default branch: `main`.
 - Main remains at `834c564aa7eb2eef394357f808e52e5f7d4abe38` at this checkpoint; no main-branch write was made.
-- PR #95 branch `chatgpt/reconcile-build-ledger-2026-12-22-r20` compares as 8 commits ahead and 0 behind main. Only `docs/BUILD_STATUS.md` is changed in the branch comparison.
+- Immediately before this checkpoint commit, PR #95 branch `chatgpt/reconcile-build-ledger-2026-12-22-r20` compared as 8 commits ahead and 0 behind main. After adding this checkpoint commit, the branch compares as 9 commits ahead and 0 behind main. Only `docs/BUILD_STATUS.md` is changed in the branch comparison.
 - PR #95 remains open and Draft. No PR was merged, retargeted, closed or force-pushed.
 - The main-branch copy of `docs/BUILD_STATUS.md` remains stale and still includes old PR #86 state. The correction is confined to the open PR #95 branch until separately approved and merged.
 
@@ -279,3 +279,6 @@ This checkpoint supersedes earlier PR #95 head and CI snapshots where they diffe
 - Preserve independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
 - No live trading, broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
 - The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
+
+
+- Follow-up after this ledger update: commit `fb1664602e6bbb838aca7dfbede1e3244aa91d0f` is now the branch head. A fresh lookup for both push and pull_request workflow runs returned no run yet; CI status for this new commit is therefore pending/unknown, not green. Branch comparison after this commit: 9 ahead, 0 behind main.
