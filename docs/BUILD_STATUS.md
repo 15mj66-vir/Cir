@@ -78,3 +78,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Independent Risk Guardian veto, margin/liquidity checks, kill switch and audit trail remain mandatory.
 - No live order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
 - Free/delayed/public data must not be represented as licensed live/tick/order-book data.
+
+
+## GM-ISB finite-parameter hardening — 2026-12-23
+
+- Source commit 918ac85ab6443365b339c60354e5f25ecd0b272b adds finite-number validation for capital, planned risk fraction, volume multiplier, ATR trailing multiplier and stop buffer. Negative stop buffer is rejected.
+- Test commit 5ab0df1e7d3ab6d96a9ac350a70a349843fe94a3 adds parameterized NaN, infinity and negative-stop-buffer regressions.
+- Motivation: comparison-only validation can allow NaN values through because ordered comparisons with NaN are false. The new validation fails closed before sizing or signal evaluation.
+- These two commits are newer than the successful exact-head CI runs #1911/#1912 on bcc3de6879aaf7c4748b0651ead0dc1c2c222559. Validation for the new head is pending; do not claim these new tests passed until exact-head CI completes.
+- Previous successful exact-head runs: Push #1911 (51133673621) and PR #1912 (51133690928), all three jobs successful, including both Python coverage-gated test jobs and CrewAI adapter.
+- No PR merged; no live trading or broker orders.
