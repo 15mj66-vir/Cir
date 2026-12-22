@@ -117,3 +117,12 @@ The blob SHAs differ for all five files. Do not retarget or merge PR #93 automat
 - PR #95 head `a853bab8d332e9d234479732f8c511250dd0e211` was validated by workflow run #1860 (ID 50943016252).
 - Python 3.11, Python 3.13 and CrewAI jobs all completed successfully.
 - PR #95 remains Draft/open; no merge performed.
+
+
+## PR #95 latest exact-head validation — 2026-12-22
+
+- PR #95 head `3f85acc2ff939fa3f18a7592bca2b7e0d9e867e3` is validated by pull_request workflow Run #1863 (ID 50953105094); the matching push run is #1862 (ID 50953099655).
+- Run #1863 completed successfully: Python 3.11 Ruff + pytest, Python 3.13 Ruff + pytest, and CrewAI adapter job all passed.
+- Current GitHub PR metadata reports PR #95 open/draft and `mergeable=true`. This corrects the earlier observation of `mergeable=false` for its prior head.
+- PR #95 remains unmerged. Its next commit must receive its own exact-head CI evidence; prior success does not validate later commits.
+- PR #93 remains independently non-mergeable: compare `main` at `834c564aa7eb2eef394357f808e52e5f7d4abe38` with head `fe635c4cab7a1c4afcd0fcacf0025882591ab0df` reports diverged, 32 commits ahead and 2 behind, merge base `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`. Do not merge or retarget automatically.
