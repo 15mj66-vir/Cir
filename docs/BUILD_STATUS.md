@@ -137,3 +137,13 @@ The blob SHAs differ for all five files. Do not retarget or merge PR #93 automat
 - CrewAI adapter: 1 passed; dependency deprecation warnings remain.
 - GitHub Actions also emitted Node.js 20 deprecation notices for actions/checkout@v4 and actions/setup-python@v5. These are runner/action maintenance items, separate from Python test warnings.
 - This validates the PR #95 merge candidate at the stated synthetic merge commit only. PR #95 remains Draft/open/unmerged; no approval to merge is implied. A new commit requires a new exact-head CI run.
+
+
+## PR #95 exact-head CI update — 2026-12-22
+
+- PR #95 head commit `286ffbeab985658b912ab92c10a60a76c1d5ac00` was validated by push workflow Run #1866 (ID 50970870073); all three jobs completed successfully: Python 3.11, Python 3.13, and CrewAI adapter.
+- The matching pull_request workflow Run #1867 (ID 50970875206) also completed successfully across all three jobs. This validates the merge-candidate workflow at the run's associated synthetic merge ref; do not describe it as a merge or approval.
+- Both runs executed Ruff and pytest with the 90% coverage gate on Python 3.11/3.13; CrewAI adapter test passed. Detailed pytest counts/coverage were not present in the returned job summary, so they are not restated here.
+- PR #95 remains Draft/open and unmerged. No merge was performed or authorized.
+- PR #93 remains diverged from main: 32 commits ahead, 2 behind, merge base `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`; the five overlapping SQLite/ledger files still require deliberate reconciliation.
+- Current main's `docs/BUILD_STATUS.md` is still the older version; PR #95 is the branch carrying this reconciled ledger. Do not treat branch-only documentation as merged mainline state.
