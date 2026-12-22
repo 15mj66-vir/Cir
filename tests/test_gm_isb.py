@@ -250,3 +250,20 @@ def test_cli_runs_paper_backtest_without_live_order_route(tmp_path, capsys):
     assert output["paper_capital"] == 2_000_000
     assert output["planned_risk_fraction"] == 0.005
     assert output["summary"]["trades"] == 0
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"capital": float("nan")},
+        {"capital": float("inf")},
+        {"risk_fraction": float("nan")},
+        {"volume_multiple": float("inf")},
+        {"atr_trail_multiple": float("nan")},
+        {"stop_atr_buffer": float("inf")},
+        {"stop_atr_buffer": -0.01},
+    ],
+)
+def test_config_rejects_non_finite_or_negative_risk_parameters(changes):
+    with pytest.raises(ValueError):
+        GMISBConfig(**changes)
