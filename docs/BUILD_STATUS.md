@@ -103,3 +103,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - The production connection-close correction in `src/akhand_arth/sqlite_task_queue.py` had a successful Python CI run at commit `2f9197b45336f2dbb689ecacdaf8cda716fa1269` (Run #1850). The later test and usage-budget commits were blocked by the missing test import before pytest ran; no warning-reduction claim is made for those later commits until exact-head CI completes.
 - Next validation: Ruff + full pytest on Python 3.11/3.13, then inspect ResourceWarning count and remaining source locations. SQLite's connection context manager commits/rolls back but does not close; explicit closure remains required.
 - Safety: research and paper-only; no broker orders, live trading, credentials, billing, or PR merges.
+
+
+## 2026-12-22 — SQLite connection cleanup exact-head validation
+
+- Push workflow Run #1856 (run ID 50922568707) completed successfully for the PR #87 head commit `540ae8aa18977f9361c85a89ccd0e5b3f92b4388`.
+- Python 3.11: Ruff passed; pytest passed with 428 passed, 1 skipped, 93.97% coverage, and 1 warning.
+- Python 3.13: Ruff passed; pytest passed with 428 passed, 1 skipped, 93.97% coverage, and 11 warnings. The warning summary includes the remaining Starlette/httpx deprecation and ten SQLite ResourceWarnings; cleanup is materially improved versus the earlier 605-warning run, but not complete.
+- CrewAI adapter: 1 passed; 12 dependency deprecation warnings in that job. These are third-party CrewAI deprecations, not proof of provider connectivity.
+- The test import correction for `contextlib.closing` is included in this exact-head run. No warning filters or weakened assertions were used.
+- Remaining SQLite warnings include unclosed connections surfaced through Pydantic/AnyIO test paths and must be traced to the owning application/provider lifecycle before further changes.
+- This is branch CI evidence only. PR #87 remains Draft/open and stacked on PR #78; mainline integration and paper validation remain outstanding. No PR merge, live data, or broker execution is implied.
