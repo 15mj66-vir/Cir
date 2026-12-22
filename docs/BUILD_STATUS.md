@@ -411,3 +411,48 @@ This update records completed workflow evidence fetched for commit `68c1aa4499cc
 - Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
 - No live trading, broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
 - The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
+
+
+## Fresh connected-GitHub checkpoint — 2026-12-22 18:46 IST
+
+This checkpoint was gathered from the connected GitHub repository and Actions APIs. It supersedes earlier snapshots for the exact PR heads and workflow runs listed below.
+
+### PR #95 exact-head CI
+
+- PR #95 remains open, Draft, unmerged and currently mergeable.
+- Head: `c851048802a6d3cbe5ab3701e602c1a08ff47444`; branch: `chatgpt/reconcile-build-ledger-2026-12-22-r20`; base: `main`.
+- Push workflow Run #1884 (ID `51054669757`) completed successfully for the exact head. Jobs `test (3.11)`, `test (3.13)`, and `crewai` all succeeded. Ruff and pytest steps passed in both Python jobs; the CrewAI adapter pytest step passed.
+- Pull-request workflow Run #1885 (ID `51054682366`) completed successfully; Python 3.11, Python 3.13 and CrewAI jobs all succeeded. This PR event validates its associated merge ref; it is distinct from push-head validation.
+- Detailed pytest counts, coverage percentages and warning totals were not exposed in the returned job-step summary, so they are not inferred here.
+- Push: https://github.com/15mj66-vir/Cir/actions/runs/51054669757
+- Pull request: https://github.com/15mj66-vir/Cir/actions/runs/51054682366
+
+### PR #91 SQLite connection-close follow-up
+
+- PR #91 remains open and Draft; head `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`.
+- Exact-head push Run #1791 (ID `50844524572`) completed successfully across Python 3.11, Python 3.13 and CrewAI.
+- Source inspection of `src/akhand_arth/sqlite_task_queue.py` at that head confirms `contextlib.closing` is imported and used for the connection in `_initialize()`. The PR description records the corresponding conversion of short-lived connection contexts in queue methods and tests.
+- This validates the PR branch only. PR #91 is not merged or integrated into main.
+- Compare against current main reports PR #91's branch is heavily stacked/diverged (247 ahead, 7 behind, merge base `125092d616d89099cc13c6a9c88b035b65da6d7c`). Do not retarget, force-push or merge it automatically. A clean main-based selective port is required if this connection fix is to be integrated.
+
+### Current mainline divergence checks
+
+- Current main checkpoint used for comparisons: `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- PR #93 head `fe635c4cab7a1c4afcd0fcacf0025882591ab0df`: diverged, 32 commits ahead and 2 behind; merge base `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`. Compared files include GM-ISB strategy/backtest/docs/config plus duplicate SQLite safety modules. Preserve canonical mainline SQLite implementations; selective port only.
+- PR #94 head `1a5e438407676f87fdf6f836683cf935d3d8d1fc`: diverged, 35 commits ahead and 2 behind, same merge base. Its passing branch CI does not make it mainline-integrated. Inspect stacked dependency chain before any promotion.
+- PR #95 comparison against main: 13 commits ahead, 0 behind; only `docs/BUILD_STATUS.md` is changed in its branch diff. Main remains unchanged.
+
+### Next bounded engineering priorities
+
+1. Prepare a clean main-based integration branch for GM-ISB by selectively porting strategy/backtest code and tests, excluding duplicate SQLite safety modules; run focused tests and full CI.
+2. Separately determine whether the provider-gateway SQLite ResourceWarning has a source-level close defect. PR #91 fixes task-queue connection contexts but does not prove that the distinct provider-gateway warning is resolved.
+3. Reconcile PR #94's required-timeframe isolation change with the current mainline and its stacked base, without retargeting the existing PR.
+4. Continue end-to-end validation of specialist provenance, independent Risk Guardian veto and immutable human YES/NO audit lifecycle.
+
+### Evidence and safety boundaries
+
+- Successful CI is not full host integration, paper validation, licensed live-data entitlement, profitability or broker compliance approval.
+- ₹20,00,000 simulated paper capital only; planned risk ceiling 0.5% per trade including estimated costs, not a realized-loss guarantee.
+- Missing, stale or unauthorized data fails closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
+- No live trading, broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing, PR merge, retargeting or force-push without separate explicit authorization.
+- The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
