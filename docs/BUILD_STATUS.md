@@ -113,3 +113,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Python 3.13 ResourceWarnings for unclosed SQLite connections remain. The logs identify the warning class but do not yet establish a single owning connection or complete allocation traceback; do not suppress or patch speculatively.
 - CI is branch evidence only. PR #96 remains open/draft and unmerged; paper validation, representative licensed-data OOS validation and profitability remain outstanding.
 - Research Guardian PR #87 remains stacked and must be revalidated at its current exact head before integration.
+
+
+## Exact-head CI refresh — 2026-12-23 03:51 IST
+
+- Rechecked the latest PR #96 branch checkpoint 8de9384dba120d7b8651e058cf77e9ecfdf3bc8e against GitHub Actions by commit SHA.
+- Push run #1921 (ID 51172298315) completed successfully; all three jobs passed: Python 3.11, Python 3.13, and CrewAI adapter.
+- Pull Request run #1922 (ID 51172311322) completed successfully; all three jobs passed: Python 3.11, Python 3.13, and CrewAI adapter.
+- Both Python jobs completed Ruff and the pytest command with the configured 90% coverage gate. The run/job metadata fetched in this check does not expose exact test counts or coverage percentages; no values are inferred.
+- This resolves the prior pending-CI note for documentation commit 8de9384...; it does not add new runtime validation beyond the already validated GM-ISB source head.
+- PR #96 remains open/draft and unmerged. Paper validation, licensed-data OOS validation and profitability remain outstanding.
+- PR #78 and #87 remain stacked research-hardening work; their current exact-head state must be checked independently before integration.
+- No live trading, broker orders, publishing, paid subscriptions or credential/account changes were performed.
