@@ -265,6 +265,7 @@ class ResearchDepartmentPipeline:
                     "risk_request": payload.get("risk_request"),
                     "market_artifact_created_at": market_artifact.created_at.isoformat(),
                 },
+                clock=self._clock,
             ),
         )
         return {

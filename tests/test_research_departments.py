@@ -342,6 +342,36 @@ def test_risk_guardian_vetoes_opposite_trade_direction():
     )
 
 
+def test_risk_guardian_vetoes_bullish_evidence_paired_with_sell():
+    now = datetime.now(UTC)
+    market = market_intelligence_handler(
+        "market-task", make_payload(now), clock=lambda: now
+    )
+    quant = quant_research_handler("quant-task", {"market_finding": market})
+    result = risk_guardian_handler(
+        "risk-task",
+        {
+            "market_finding": market,
+            "quant_finding": quant,
+            "risk_request": {
+                "capital": 2_000_000,
+                "risk_fraction": 0.005,
+                "entry_price": 100,
+                "stop_price": 98,
+                "side": "sell",
+                "quantity_multiplier": 1,
+                "estimated_round_trip_cost": 100,
+            },
+        },
+        clock=lambda: now,
+    )
+    assert market["stance"] == "bullish"
+    assert result["decision"] == "veto"
+    assert any(
+        "bullish market evidence cannot authorize SELL" in reason
+        for reason in result["reasons"]
+    )
+
 def test_research_handlers_are_registered_for_department_dispatcher():
     handlers = research_handler_registry()
     assert set(handlers) == {
