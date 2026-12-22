@@ -100,3 +100,16 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - CI is branch evidence only. GM-ISB remains unmerged, not paper-validated, and has no profitability claim.
 - PR #78 (Research Guardian hardening) remains open/draft and stacked on PR #70's host branch; its current head has no pull_request workflow run returned. Its push-run history includes a failed run #1765, so do not mark the current PR head CI-verified without a matching successful exact-head run.
 - Outstanding: diagnose provider-gateway/SQLite ResourceWarning from the actual warning traceback before changing code; verify Research Guardian hardening; complete end-to-end proposal/Risk Guardian integration; paper and licensed-data OOS validation.
+
+
+## Exact-head CI refresh — 2026-12-23 02:47 IST
+
+- Verified PR #96 branch head `add07b3beeb05366da050aae026d51bb5a9406e4` from the actual Actions checkout logs for Push run #1919 (ID 51159519088) and Pull Request run #1920 (ID 51159530858).
+- Both runs completed successfully with all three jobs successful: Python 3.11, Python 3.13, and CrewAI adapter.
+- Python 3.11 in both runs: Ruff PASS; pytest PASS; 307 passed, 1 skipped; total coverage 90.14%; 1 warning.
+- Python 3.13 in both runs: Ruff PASS; pytest PASS; 307 passed, 1 skipped; total coverage 90.14%; 6 warnings.
+- CrewAI adapter in both runs: 1 passed; 12 dependency deprecation warnings.
+- The 90% coverage gate is met on this exact head. The finite-number/negative-stop-buffer regression tests are included.
+- Python 3.13 ResourceWarnings for unclosed SQLite connections remain. The logs identify the warning class but do not yet establish a single owning connection or complete allocation traceback; do not suppress or patch speculatively.
+- CI is branch evidence only. PR #96 remains open/draft and unmerged; paper validation, representative licensed-data OOS validation and profitability remain outstanding.
+- Research Guardian PR #87 remains stacked and must be revalidated at its current exact head before integration.
