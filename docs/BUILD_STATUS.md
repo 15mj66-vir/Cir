@@ -114,3 +114,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - The test import correction for `contextlib.closing` is included in this exact-head run. No warning filters or weakened assertions were used.
 - Remaining SQLite warnings include unclosed connections surfaced through Pydantic/AnyIO test paths and must be traced to the owning application/provider lifecycle before further changes.
 - This is branch CI evidence only. PR #87 remains Draft/open and stacked on PR #78; mainline integration and paper validation remain outstanding. No PR merge, live data, or broker execution is implied.
+
+
+## 2026-12-22 — repository status reconciliation
+
+- Fresh GitHub PR inspection confirms PR #86 is CLOSED and MERGED into `main` at 2026-12-21T17:31:51Z; merge commit `f683dd58e4dd3c6046ecfd0959d8e958c8caf51b`. Earlier entries in this ledger describing PR #86 as draft/open are historical and superseded by this status.
+- PR #91 remains Draft/open, based on `chatgpt/starlette-httpx2-testclient-r17`; it is not mainline-integrated.
+- PR #93 remains Draft/open against `main` and GitHub currently reports `mergeable=false`; do not merge or retarget automatically. Inspect the exact merge conflict before any integration attempt.
+- PR #87 remains Draft/open, stacked on `chatgpt/research-guardian-hardening`; its latest head is `68f876867822d17c40e809256d2ab69eb06b9433`. The preceding source/test head `540ae8aa18977f9361c85a89ccd0e5b3f92b4388` has successful push CI Run #1856, but this subsequent documentation-only commit has no workflow run returned yet.
