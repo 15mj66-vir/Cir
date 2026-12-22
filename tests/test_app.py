@@ -306,3 +306,17 @@ def test_min_rr_setting_lower_limit_only():
         st_.MIN_RR=1.5;assert st_.rr_ok('straddle')   # 1.91
         st_.MIN_RR=2.0;assert not st_.rr_ok('straddle') and st_.rr_ok('wide_strangle')   # 6.68: no upper limit
     finally: st_.MIN_RR=old
+
+def big(q=19900,px=100,stop=98): S.x("INSERT INTO trades(proposal_id,symbol,strategy,mode,status,qty,bought,buy_value,atr,stop,init_stop,inst,last,opened) VALUES(0,'BIG','pullback_ema20','paper','open',?,?,?,2,?,?,?,?,?)",q,q,q*100,stop,stop,json.dumps(dict(kind='EQ',key='NSE_EQ:1',tick=.05,lot=1,name='BIG')),px,time.time())
+def test_total_cap_cuts_quantity():
+    big(18500); r=E.room('paper'); assert E.total('paper')==1850000 and r==150000 and E.room('manual')==2e6
+    E.decide(prop(qty=1900),True); tick(); t=tr(); assert t['symbol']=='TITAN' and t['bought']==int((2e6-18500*99.9)/100.1) and E.total('paper')<=2e6*1.001
+def test_total_cap_refuses_then_frees():
+    big(20000); i=prop(qty=1000)
+    with pytest.raises(Refuse,match='100%'): E.decide(i,True)
+    assert not S.q("SELECT * FROM trades WHERE symbol='TITAN'")
+    S.x("UPDATE trades SET status='closed',pnl=0 WHERE symbol='BIG'"); E.decide(i,True); tick(); assert tr()['bought']==1000
+def test_total_cap_never_blocks_exit():
+    big(30000,100,99.95); assert E.room('paper')==0; tick(); t=tr(); assert t['symbol']=='BIG' and t['status']=='closed' and E.room('paper')==2e6
+def test_option_counts_max_loss():
+    o=dict(kind='OPT',ml=50.,lot=65,legs=[]); assert E.held(dict(inst=json.dumps(o),bought=130,sold=0,qty=130,last=9,buy_value=1,init_stop=1,atr=1))==6500

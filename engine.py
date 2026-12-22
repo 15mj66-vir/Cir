@@ -5,7 +5,7 @@ import learn, market as mk, quant, radar, strategies as st
 import trailing, intraday, livefeed, scanner, hub
 from dhan import Dhan, DhanError, Unknown, FINAL
 
-RISK, DAY_LOSS, MAX_POS, MAX_OPEN_RISK, MAX_NOTIONAL = 0.005, 0.015, 10, 0.05, 0.20
+RISK, DAY_LOSS, MAX_POS, MAX_OPEN_RISK, MAX_NOTIONAL, MAX_TOTAL = 0.005, 0.015, 10, 0.05, 0.20, 1.0
 MODES = ("paper", "manual", "live")
 TRY_WAIT = float(os.environ.get("MM_ORDER_WAIT", "6"))
 
@@ -86,6 +86,13 @@ class Engine:
         self.s.set("lasteq_" + mode, e); return e - b["e"]
     def limit_hit(self, mode): return self.day_pnl(mode) <= -DAY_LOSS * self.capital()
     def risk_of(self, t): return max(0, (self.avg(t) or t["init_stop"]) - t["stop"]) * (t["bought"] - t["sold"] or t["qty"])
+
+    def held(self, t):
+        """Money in one position: market value for shares, the most it can lose for options (premium, or width less credit)."""
+        inst = json.loads(t["inst"]); q = t["bought"] - t["sold"] or t["qty"]
+        return q * (inst["ml"] if inst["kind"] == "OPT" else t["last"] or self.avg(t) or t["init_stop"] + 2.5 * (t["atr"] or 0))
+    def total(self, mode): return sum(self.held(t) for t in self.open_trades(mode))
+    def room(self, mode): return max(0, MAX_TOTAL * self.capital() - self.total(mode))
 
     def stop_for(self, sym, c, atr, t):
         """First stop: just under the recent demand zone. The 0.5% rule limits the loss of total capital and only sets the quantity."""
@@ -303,6 +310,7 @@ class Engine:
         op = self.open_trades(m)
         if len(op) >= MAX_POS: raise Refuse("10 सौदे पहले से खुले हैं")
         inst = json.loads(p["inst"])
+        if self.room(m) < inst["lot"] * (inst["ml"] if inst["kind"] == "OPT" else p["ref"]): raise Refuse("कुल पोज़ीशन पूँजी के 100% तक पहुँच गई; कोई सौदा बंद होने पर ही नया")
         if any(t["symbol"] == p["symbol"] and (inst["kind"] == "EQ" or t["strategy"] == p["strategy"]) for t in op): raise Refuse("इसका सौदा पहले से खुला है")
         if inst["kind"] == "OPT":
             if m != "paper" and any(json.loads(t["inst"])["kind"] == "OPT" for t in op): raise Refuse("एक index option सौदा पहले से खुला है")
@@ -390,8 +398,9 @@ class Engine:
             if abs(c - p["ref"]) > .15 * inst["ml"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव बदल गया। खरीद नहीं हुई।"); return
             d = c - p["ref"]; ml = inst["ml"] + d; sf = inst.get("sf", .5); stop = round(c - sf * ml, 2); take = None if p["take"] is None else round(p["take"] + d, 2)
             per = sf * ml * inst["lot"] + 2 * cost(inst, "BUY", px, inst["lot"]); qty = min(p["qty"], int(RISK * self.factor(p["strategy"]) * self.capital() // per) * inst["lot"])
+        qty = min(qty, int(self.room(m) / (c if inst["kind"] == "EQ" else ml)) // inst["lot"] * inst["lot"])   # total positions stay within 100% of capital
         if qty >= 1 and self.rr(inst, p["strategy"], c, stop, qty) < st.MIN_RR: self.s.update("proposals", p["id"], status="blocked", note=f"Risk-reward 1:{st.MIN_RR:g} से कम है, इसलिए सौदा नहीं"); return
-        if qty < 1: self.s.update("proposals", p["id"], status="blocked", note="जोखिम सीमा में एक भी शेयर/lot नहीं आता"); return
+        if qty < 1: self.s.update("proposals", p["id"], status="blocked", note="जोखिम या कुल पोज़ीशन की सीमा में एक भी शेयर/lot नहीं आता"); return
         if m == "live" and c * qty * 1.003 > (self.dhan.funds() if self.dhan else 0):
             f = self.dhan.funds(); qty = int(f / (c * 1.003)) // inst["lot"] * inst["lot"]
             if qty < 1: self.s.update("proposals", p["id"], status="blocked", note="Dhan में पैसा कम है"); self.alert(f"{name}: Dhan में पैसा कम है।"); return
