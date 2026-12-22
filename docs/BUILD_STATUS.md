@@ -282,3 +282,60 @@ This checkpoint supersedes earlier PR #95 head and CI snapshots where they diffe
 
 
 - Follow-up after this ledger update: commit `fb1664602e6bbb838aca7dfbede1e3244aa91d0f` is now the branch head. A fresh lookup for both push and pull_request workflow runs returned no run yet; CI status for this new commit is therefore pending/unknown, not green. Branch comparison after this commit: 9 ahead, 0 behind main.
+
+
+## Fresh connected-GitHub checkpoint — 2026-12-22 15:45 IST
+
+This section supersedes earlier PR-head, branch-count and workflow snapshots above where they differ. The current state was fetched directly from GitHub immediately before this update.
+
+### Repository and PR state
+
+- Repository: `15mj66-vir/Cir`; default branch: `main`.
+- Main/base SHA observed through PR #95 metadata: `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- PR #95 is open, Draft, unmerged, and currently reported `mergeable=true`.
+- PR #95 head branch: `chatgpt/reconcile-build-ledger-2026-12-22-r20`.
+- PR #95 exact head at this checkpoint: `91b588cbfe475efce521cce7990d8b8c823d188b`.
+- PR #86 and PR #92 are confirmed closed/merged. This corrects the stale main-branch ledger text, which still calls PR #86 a draft/open PR.
+- No merge, retarget, force-push, publishing or main-branch write was performed.
+
+### PR #95 exact-head CI evidence
+
+For head `91b588cbfe475efce521cce7990d8b8c823d188b`:
+
+- Push workflow Run #1878, ID `51020557168`: completed successfully.
+- Pull-request workflow Run #1879, ID `51020567176`: completed successfully.
+- Both runs have three successful jobs: Python 3.11, Python 3.13, and CrewAI adapter.
+- In both runs, Ruff and pytest/coverage steps passed for Python 3.11 and Python 3.13; the CrewAI adapter pytest step passed.
+- Detailed pytest counts, coverage percentages and warning totals were not exposed in the returned job-step summary; do not infer them.
+- Run links:
+  - https://github.com/15mj66-vir/Cir/actions/runs/51020557168
+  - https://github.com/15mj66-vir/Cir/actions/runs/51020567176
+- This validates the exact PR branch head and its PR workflow. It does not establish mainline integration, full-host integration, paper validation, live-data entitlement or profitability.
+
+### PR #93 GM-ISB-001 current divergence
+
+- PR #93 remains open, Draft, unmerged, and GitHub reports `mergeable=false`.
+- Head: `fe635c4cab7a1c4afcd0fcacf0025882591ab0df`; base branch: `main`.
+- Current main `834c564aa7eb2eef394357f808e52e5f7d4abe38` compared with the PR head reports `diverged`, 32 commits ahead and 2 behind; merge base `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`.
+- Full compare reports 11 changed paths: `docs/BUILD_STATUS.md`, `docs/GM_ISB_001.md`, `pyproject.toml`, `src/akhand_arth/backtest.py`, `src/akhand_arth/execution_state_snapshot.py`, `src/akhand_arth/gm_isb.py`, `src/akhand_arth/market_data_circuit_breaker.py`, `src/akhand_arth/protective_checkpoint.py`, `tests/test_backtest.py`, `tests/test_gm_isb.py`, and `tests/test_sqlite_execution_state_provider.py`.
+- The SQLite safety modules and ledger are overlapping paths, but the full integration scope also includes backtest, strategy, tests, docs and dependency metadata. The prior five-file note refers only to the overlapping canonical-safety subset.
+- PR #93 push runs #1840 (ID `50867302061`) and #1841 (ID `50879514605`) are recorded as successful on the stated head. This branch CI does not clear the divergence.
+- Do not retarget, force-push, merge or overwrite PR #93. A separate main-based reconciliation branch is required to preserve canonical SQLite safety code and selectively port GM-ISB strategy/backtest/tests.
+
+### Evidence classification and next increment
+
+- PR #95: documentation branch CI verified at exact head; not merged.
+- PR #93: strategy branch CI verified; mainline integration blocked.
+- PR #86/#92: merged into main.
+- Paper validation, licensed live/tick/order-book data entitlement, external model-provider runtime connectivity, and full end-to-end human-approval audit integration remain unverified/outstanding.
+- Next highest-priority increment: create a separate clean branch from current main and selectively port only GM-ISB strategy/backtest/config/tests/docs, excluding the three duplicate SQLite modules and reconciling the SQLite provider test against mainline APIs. Run focused GM-ISB and backtest tests, then full Ruff + pytest on Python 3.11/3.13 and CrewAI CI. Do not merge without explicit user approval.
+
+### Safety invariants reaffirmed
+
+- ₹20,00,000 simulated paper capital only.
+- Planned maximum risk 0.5% per trade including estimated costs; not a guarantee against gaps, slippage, outages or execution failure.
+- Missing, stale or unauthorized market data fails closed.
+- Every paper proposal requires explicit human YES/NO and independent Risk Guardian veto.
+- Preserve kill switch, margin/liquidity checks and audit logs.
+- No live trading, broker orders, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+- The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
