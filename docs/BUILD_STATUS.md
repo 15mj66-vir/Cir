@@ -500,3 +500,31 @@ This update was gathered from the connected GitHub repository, PR metadata, work
 - Missing, stale or unauthorized data fails closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
 - No live trading, broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing, PR merge, retargeting or force-push without separate explicit authorization.
 - The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
+
+
+## Fresh connected-GitHub checkpoint — 2026-12-22 20:44 IST
+
+This checkpoint uses the connected GitHub repository and Actions APIs. It records only evidence returned for the exact commit and PR comparison below.
+
+### PR #95 ledger branch and CI
+
+- Ledger branch: `chatgpt/reconcile-build-ledger-2026-12-22-r20`.
+- Commit `1be6e6db4c510788761b9378ee6c66724b96b833` is 15 commits ahead of `main`, 0 behind; the comparison contains only `docs/BUILD_STATUS.md` as a changed path (519 changed lines in the comparison summary).
+- Push workflow Run #1888 (ID `51080418908`) completed successfully. Jobs: `test (3.11)`, `test (3.13)`, and `crewai` all succeeded; both Python jobs completed Ruff and pytest steps successfully, and the CrewAI adapter pytest step succeeded.
+- Pull-request workflow Run #1889 (ID `51080428852`) completed successfully with the same three successful jobs and successful Ruff/pytest/CrewAI steps.
+- Detailed pytest counts, coverage percentages and warning totals were not present in the returned job-step summary. They are intentionally not inferred.
+- Push: https://github.com/15mj66-vir/Cir/actions/runs/51080418908
+- Pull request: https://github.com/15mj66-vir/Cir/actions/runs/51080428852
+
+### GM-ISB-001 integration comparison refreshed
+
+- PR #93 head `fe635c4cab7a1c4afcd0fcacf0025882591ab0df` compared with main `834c564aa7eb2eef394357f808e52e5f7d4abe38` remains `diverged`: 32 ahead, 2 behind; merge base `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`.
+- The comparison returns 11 changed paths. The three added SQLite safety modules on PR #93 duplicate canonical mainline files and must not be blindly ported. Strategy/backtest/tests/config/docs require a selective, main-based integration branch and focused/full CI.
+- Source inspection confirms PR #93's `gm_isb.py` includes multi-timeframe confirmation alignment and a configurable planned risk fraction capped at 0.5%. The mainline `backtest.py` lacks the PR's risk-fraction and session-exit extensions. These are candidates for a selective port, not yet integrated or validated on main.
+
+### Evidence boundaries and next action
+
+- The two successful runs validate commit `1be6e6d...` workflows only; they do not validate subsequent commits, GM-ISB mainline integration, paper execution, profitability, licensed data entitlement or broker compliance.
+- Next engineering increment remains a clean main-based selective port of GM-ISB strategy/backtest/tests while retaining the canonical SQLite safety implementation. Do not retarget, force-push or merge PR #93.
+- PRs remain Draft/open unless GitHub evidence says otherwise; no merge was performed in this run.
+- Safety remains unchanged: ₹20,00,000 simulated paper capital only; planned per-trade risk up to 0.5% including estimated costs (not a realized-loss guarantee); stale/missing/unauthorized data fails closed; explicit human YES/NO and independent Risk Guardian veto required for every paper proposal; kill switch, margin/liquidity checks and audit logs retained; no live trading or broker orders.
