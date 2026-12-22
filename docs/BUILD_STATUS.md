@@ -456,3 +456,47 @@ This checkpoint was gathered from the connected GitHub repository and Actions AP
 - Missing, stale or unauthorized data fails closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
 - No live trading, broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing, PR merge, retargeting or force-push without separate explicit authorization.
 - The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
+
+
+## Fresh connected-GitHub checkpoint — 2026-12-22 19:48 IST
+
+This update was gathered from the connected GitHub repository, PR metadata, workflow-run APIs and job logs. It supersedes earlier PR #95 head and CI snapshots for the exact refs below.
+
+### Repository and PR #95
+
+- Repository: `15mj66-vir/Cir`; default branch: `main`.
+- Latest default-branch commit observed: `834c564aa7eb2eef394357f808e52e5f7d4abe38` (PR #92 merge commit).
+- PR #95 is open, Draft, unmerged and GitHub currently reports `mergeable=true`.
+- PR #95 head: `2fbaacde7ce096b9aa1f71784e8d42fa8abfec73`; branch: `chatgpt/reconcile-build-ledger-2026-12-22-r20`; base: `main`.
+- PR #95 currently changes only `docs/BUILD_STATUS.md`; this ledger remains branch-only and is not yet present on main.
+
+### Exact-head CI for PR #95
+
+- Push workflow Run #1886 (ID `51067322560`) completed successfully for head `2fbaacde7ce096b9aa1f71784e8d42fa8abfec73`.
+- Pull-request workflow Run #1887 (ID `51067334137`) completed successfully; it is recorded separately from push validation.
+- Both runs had three successful jobs: `test (3.11)`, `test (3.13)`, and `crewai`.
+- Push job logs show Python 3.11: Ruff passed; pytest `280 passed, 1 skipped`, 90.25% coverage, 1 warning. Python 3.13: Ruff passed; pytest `280 passed, 1 skipped`, 90.25% coverage, 6 warnings. CrewAI adapter job passed its dedicated pytest step.
+- The Python 3.11 warning is the Starlette/httpx TestClient deprecation. Python 3.13 has six warnings; inspect/classify them from the full log before claiming warning cleanup. Node.js action deprecation notices remain separate workflow-maintenance items.
+- Run links: https://github.com/15mj66-vir/Cir/actions/runs/51067322560 and https://github.com/15mj66-vir/Cir/actions/runs/51067334137.
+- These runs validate this exact PR #95 head and its associated PR workflow only. They do not establish paper validation, profitability, live-feed entitlement or merge authorization.
+
+### GM-ISB-001 PR #93 integration status
+
+- PR #93 remains open and Draft. Current head: `fe635c4cab7a1c4afcd0fcacf0025882591ab0df`.
+- Current main is `834c564aa7eb2eef394357f808e52e5f7d4abe38`. GitHub compare reports `diverged`, 32 commits ahead, 2 behind, merge base `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`.
+- The complete comparison currently returns 11 changed paths: `docs/BUILD_STATUS.md`, `docs/GM_ISB_001.md`, `pyproject.toml`, `src/akhand_arth/backtest.py`, `src/akhand_arth/execution_state_snapshot.py`, `src/akhand_arth/gm_isb.py`, `src/akhand_arth/market_data_circuit_breaker.py`, `src/akhand_arth/protective_checkpoint.py`, `tests/test_backtest.py`, `tests/test_gm_isb.py`, and `tests/test_sqlite_execution_state_provider.py`.
+- Preserve the three canonical SQLite safety modules and their mainline tests. A safe integration requires a clean main-based branch and selective port of GM-ISB strategy/backtest/docs/config/tests, followed by focused tests and full CI. Do not retarget, force-push or merge PR #93 automatically.
+
+### Next bounded work
+
+1. Build the clean main-based GM-ISB selective-port branch without duplicate SQLite safety files; test it before opening a Draft PR.
+2. Separately trace provider-gateway SQLite connection lifecycle; PR #91's task-queue fix does not prove that the provider-gateway ResourceWarning is fixed.
+3. Reconcile PR #94's required-timeframe isolation against main and inspect its stacked dependency before promotion.
+4. Continue provenance/conflict classification, independent Risk Guardian veto and immutable human YES/NO audit integration.
+
+### Safety and evidence boundary
+
+- ₹20,00,000 simulated paper capital only; planned maximum risk 0.5% per trade including estimated costs, not a realized-loss guarantee.
+- Missing, stale or unauthorized data fails closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
+- No live trading, broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing, PR merge, retargeting or force-push without separate explicit authorization.
+- The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
