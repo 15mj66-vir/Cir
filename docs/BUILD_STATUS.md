@@ -175,3 +175,43 @@ Validation discipline:
 - A successful branch CI validates only that exact head and its tested environment.
 - Do not claim full-system integration, licensed live-data validation, paper-trading validation, profitability, or live execution authorization from CI alone.
 - Keep all PRs Draft/open; no merge was performed in this run.
+
+## Fresh connected-GitHub checkpoint — 2026-12-22 13:42 IST
+
+This section supersedes earlier PR #95 head/status snapshots in this document. It is based on a fresh read of repository metadata, the open-PR collection, the current main commit, and exact workflow/job records.
+
+### Repository and branch state
+
+- Repository: `15mj66-vir/Cir`; default branch: `main`.
+- Current main commit: `834c564aa7eb2eef394357f808e52e5f7d4abe38` (PR #92 merge commit); repository `pushed_at`: 2026-12-22 07:17:52Z.
+- PR #95 is open, Draft, unmerged, and currently `mergeable=true` / `mergeable_state=clean`.
+- PR #95 head: `d10931dde5cd9409c02cee6fdb57c43dbfda1b91`; branch: `chatgpt/reconcile-build-ledger-2026-12-22-r20`; base: `main` at `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- PR #95 changed file: `docs/BUILD_STATUS.md`. Its current blob SHA at this update was `340173cb32c2e6b6b4392aaac72ed7fe6288b8be`.
+- The connected GitHub open-PR collection currently returns PR #95 as the newest open PR. Other relevant open/draft branches include #87, #88, #89, #90, #91, #93 and #94; the repository has many older open/draft PRs and their existence must not be conflated with integration into main.
+
+### Exact-head CI for PR #95
+
+Both workflows for the exact current head `d10931dde5cd9409c02cee6fdb57c43dbfda1b91` completed successfully:
+
+- Push workflow Run #1869, ID `50998695483`: conclusion `success`.
+- Pull-request workflow Run #1870, ID `50998700675`: conclusion `success`.
+- Each run had three successful jobs: `test (3.11)`, `test (3.13)`, and `crewai`.
+- Both Python jobs completed `ruff check src tests` and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90` successfully. CrewAI job completed `pytest tests/test_crewai_adapter.py -rs` successfully.
+- Detailed pytest counts, exact coverage percentages and warning counts were not returned in the job-step metadata; do not infer or restate them.
+- Run links: https://github.com/15mj66-vir/Cir/actions/runs/50998695483 and https://github.com/15mj66-vir/Cir/actions/runs/50998700675.
+- This validates the exact PR #95 head and its PR workflow. It is not a merge, mainline integration, paper validation, or profitability evidence.
+
+### GM-ISB-001 PR #93 current integration blocker
+
+- PR #93 remains open, Draft, unmerged, and GitHub reports `mergeable=false`, `mergeable_state=dirty`.
+- Head: `fe635c4cab7a1c4afcd0fcacf0025882591ab0df`; base ref is `main` but its recorded base SHA is stale at `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`.
+- Comparing current main `834c564aa7eb2eef394357f808e52e5f7d4abe38` with PR #93 head reports `diverged`, 32 commits ahead, 2 behind, merge base `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`.
+- The comparison reports changed paths including `docs/BUILD_STATUS.md`, `docs/GM_ISB_001.md`, `pyproject.toml`, `src/akhand_arth/backtest.py`, the three SQLite safety modules, `src/akhand_arth/gm_isb.py`, and associated tests. The earlier five-path overlap note describes the SQLite/ledger conflict subset, not the complete PR diff.
+- Do not retarget, force-push, merge, or overwrite PR #93. Reconcile strategy-specific changes against canonical mainline SQLite modules in a separate reviewed increment and rerun CI.
+
+### Evidence boundaries and next work
+
+- PR #87 is open/Draft, head `3f7f00408b72993d55a958e4e10ccf86abed08ea`, base branch `chatgpt/research-guardian-hardening`; its green CI does not by itself resolve the stacked PR #78 host-pipeline failure or establish mainline integration.
+- PR #94 is open/Draft, head `1a5e438407676f87fdf6f836683cf935d3d8d1fc`, stacked on PR #93's head; branch CI is not proof that the combined stack is integrated.
+- Next priority: inspect exact PR #93 strategy-specific diffs and tests, design a clean mainline-based integration branch without carrying stale duplicate SQLite modules, then validate that branch. In parallel, triage the open dependency stack (#78/#87/#88/#89/#90/#91) using exact-head CI evidence.
+- No PR was merged, retargeted, closed, or force-pushed in this checkpoint. No live trading, broker orders, credentials, billing, account changes, or publishing occurred.
