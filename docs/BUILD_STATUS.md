@@ -87,3 +87,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI is pending. No local test execution is claimed. Integration on this clean branch is source-level only until CI passes.
 - Paper validation, representative licensed-data OOS validation and profitability are outstanding.
 - Safety: ₹20,00,000 simulated paper capital; planned risk capped at 0.5% including estimated costs, not a realized-loss guarantee; no live trading or broker order route; every eventual paper proposal still requires human YES/NO, independent Risk Guardian veto, kill switch and audit trail.
+
+
+### GM-ISB-001 CI failure and coverage remediation — 2026-12-22
+
+- Exact-head Push run #1907 (ID 51121890275) and PR run #1908 (ID 51121904614) checked out GM-ISB head `88dc5c4861243e04525a4811cc7fe3b6db28ff5d`.
+- Ruff passed in Python 3.11 and 3.13; CrewAI adapter job passed in both workflows.
+- Both Python pytest jobs executed 295 passed and 1 skipped, but failed the repository's 90% coverage gate: total coverage 89.13%. This is a real CI failure, not a flaky workflow.
+- Coverage report identifies `src/akhand_arth/gm_isb.py` at 66% (59 statements missed), primarily config validation, helper branches and CLI paths. No coverage threshold was lowered and no tests were weakened.
+- Added focused regression coverage in `tests/test_gm_isb.py` for numeric configuration validation, EMA/trend warm-up and direction, relative-strength branches, bounded completed-bar alignment, flat-market no-signal behavior, and CLI paper-backtest output.
+- Test additions committed as `df7312541ae52daad82d5f49b0d9e53ffdc748bc`. Exact-head CI for this remediation commit is pending; do not claim the coverage gate is restored until both Python jobs pass.
+- Python 3.13 logs also retain SQLite `ResourceWarning: unclosed database` messages from `tests/test_provider_gateway.py::test_gateway_concurrency_limit_is_bounded`. This is separately tracked and not masked.
+- Safety remains unchanged: ₹20,00,000 simulated paper capital, planned per-trade risk <=0.5% including estimated costs, no live trading or broker orders, mandatory human YES/NO, independent risk veto and kill switch.
