@@ -528,3 +528,30 @@ This checkpoint uses the connected GitHub repository and Actions APIs. It record
 - Next engineering increment remains a clean main-based selective port of GM-ISB strategy/backtest/tests while retaining the canonical SQLite safety implementation. Do not retarget, force-push or merge PR #93.
 - PRs remain Draft/open unless GitHub evidence says otherwise; no merge was performed in this run.
 - Safety remains unchanged: ₹20,00,000 simulated paper capital only; planned per-trade risk up to 0.5% including estimated costs (not a realized-loss guarantee); stale/missing/unauthorized data fails closed; explicit human YES/NO and independent Risk Guardian veto required for every paper proposal; kill switch, margin/liquidity checks and audit logs retained; no live trading or broker orders.
+
+
+## Fresh connected-GitHub checkpoint — 2026-12-22 21:41 IST
+
+### PR #95 latest checkpoint validation
+
+- Ledger branch: `chatgpt/reconcile-build-ledger-2026-12-22-r20`.
+- Commit `0ac820f71ebf4e6b835f09014cb718854acda9ef` was checked through the connected GitHub commit and Actions APIs.
+- Push workflow Run #1890 (ID `51093134585`) completed successfully. All three jobs passed: `test (3.11)`, `test (3.13)`, and `crewai`. Both Python jobs passed Ruff and the pytest coverage gate; CrewAI adapter pytest passed.
+- Pull-request workflow Run #1891 (ID `51093154979`) completed successfully with the same three jobs and steps passing.
+- These are the current exact commit's workflow results; no test counts or coverage percentage are inferred because the retrieved job summary exposed step conclusions, not pytest terminal totals.
+- Push: https://github.com/15mj66-vir/Cir/actions/runs/51093134585
+- Pull request: https://github.com/15mj66-vir/Cir/actions/runs/51093154979
+
+### Source checkpoint and integration boundary
+
+- The fetched mainline `src/akhand_arth/backtest.py` still uses the existing `BacktestConfig` fields `capital`, `costs`, `lot_size`, and `trail_atr`; the GM-ISB branch's `GMISBConfig` includes `capital=2_000_000` and a validated `risk_fraction <= 0.005`.
+- GM-ISB strategy source is available on `chatgpt/gm-isb-001-executable`; it uses completed OHLCV bars and time-aligns higher-timeframe history to the signal timestamp. Its own module documentation correctly states that the “institutional” label does not identify institutional participants and volume is only a proxy.
+- The mainline backtest still does not expose the GM-ISB risk-fraction and session-exit extensions described by PR #93. Those changes remain candidates for a selective integration; no integration or paper validation is claimed.
+- PR #93 must not be blindly merged or have its SQLite modules copied over canonical mainline safety modules. A clean main-based selective integration with focused tests is still required.
+
+### Evidence boundaries and next action
+
+- CI verified: exact source commit `0ac820f...` workflows #1890 and #1891.
+- Not established by these runs: mainline integration of GM-ISB, paper execution, profitability, licensed live/tick/order-book entitlement, broker readiness or regulatory approval.
+- Next: create a clean main-based GM-ISB integration increment, port only strategy/backtest/tests/config/docs that are needed, retain canonical SQLite safety modules, then run focused tests and full CI. Keep all PRs Draft/open and do not merge without explicit approval.
+- Safety remains unchanged: ₹20,00,000 simulated paper capital only; planned risk no greater than 0.5% per trade including estimated costs (not a realized-loss guarantee); missing/stale/unauthorized data fails closed; each paper proposal requires explicit human YES/NO and independent Risk Guardian veto; preserve kill switch, margin/liquidity checks and audit logs; no live trading or broker orders.
