@@ -139,3 +139,18 @@ def test_volume_window_controls_breakout_volume_baseline():
 def test_invalid_volume_window_is_rejected():
     with pytest.raises(ValueError, match="volume_window"):
         GMISBConfig(volume_window=0)
+
+
+def test_optional_confirmation_series_is_never_read():
+    main = make_bars(100, drift=0.003)
+    weekly = make_bars(80, drift=0.003, start=main[0].time - timedelta(days=70))
+
+    class UnreadableSeries:
+        def __iter__(self):
+            raise AssertionError("optional confirmation series must not be read")
+
+    strategy = gm_isb_strategy(
+        GMISBConfig(required_confirmations=("weekly",), score_threshold=0),
+        {"weekly": weekly, "optional": UnreadableSeries()},
+    )
+    strategy.rule(main[-60:])
