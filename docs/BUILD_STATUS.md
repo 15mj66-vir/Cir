@@ -86,3 +86,34 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Preserve independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
 - No live order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
 - Never imply SEBI/broker approval or live/tick/order-book entitlement without evidence.
+
+
+## Legacy foundation PR audit — 2026-12-22
+
+The older foundational PRs remain open and must not be described as integrated merely because their code exists on branches:
+
+- PR #2 (Phase 1 multi-agent foundation): open/draft, head `57b2ca14cd0042ea5a95821f1eef56337f9bef06`, GitHub reports mergeable=false; latest observed push run #11 (ID 50520962579) succeeded. Base compatibility is still unresolved.
+- PR #5 (Phase 2 market microstructure foundation): open/draft, head `aada3bae8197364085c6d425bc6af24d1e983ad4`, mergeable=false; latest observed run #56 (ID 50523272583) failed.
+- PR #6 (Phase 3 governed coordination foundation): open/draft, head `a035a1f065e4dd2095a5915d46aa68d91c38be86`, mergeable=false; latest observed run #146 (ID 50525086470) failed.
+- PR #73 (619-tool / 20-department registry): open/draft, head `6a728b9c433a251c3e9aca96ffc7d4fa120c3f02`, mergeable=false; latest observed run #1698 (ID 50618370560) failed (Python 3.11 and 3.13 jobs failed; CrewAI passed). Full 619-row manifest and manual mappings remain outstanding.
+- PR #78 (Research pipeline host API): open/draft, head `f848369b04ef97e7a42d25fa356a1a31b877d93a`, latest observed run #1765 (ID 50733902784) failed. PR #87 is stacked on this base; PR #87's green head CI does not resolve PR #78's failure or integrate the stack into main.
+- PR #81, #82, #83 and #85 are also open/draft with failed latest observed workflow runs. They require individual triage before being treated as stable foundations.
+
+## GM-ISB-001 mainline conflict diagnosis
+
+PR #93 is 32 commits ahead and 2 commits behind current main. The merge base is `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`; current main is `834c564aa7eb2eef394357f808e52e5f7d4abe38`. GitHub reports `mergeable=false`.
+
+A path-level comparison found five overlapping, non-identical files between PR #93 and the two mainline commits merged through PR #92:
+- `src/akhand_arth/execution_state_snapshot.py`
+- `src/akhand_arth/market_data_circuit_breaker.py`
+- `src/akhand_arth/protective_checkpoint.py`
+- `tests/test_sqlite_execution_state_provider.py`
+- `docs/BUILD_STATUS.md`
+
+The blob SHAs differ for all five files. Do not retarget or merge PR #93 automatically. Reconcile GM-ISB-specific behavior/tests with the canonical mainline SQLite safety modules and retain the mainline ledger. PR #93 exact-head CI runs #1840 and #1841 passed, but that does not resolve these conflicts.
+
+## PR #95 documentation validation
+
+- PR #95 head `a853bab8d332e9d234479732f8c511250dd0e211` was validated by workflow run #1860 (ID 50943016252).
+- Python 3.11, Python 3.13 and CrewAI jobs all completed successfully.
+- PR #95 remains Draft/open; no merge performed.
