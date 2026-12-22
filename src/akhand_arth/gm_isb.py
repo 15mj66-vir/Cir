@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,12 +40,23 @@ class GMISBConfig:
     style: str = "all"
 
     def __post_init__(self) -> None:
+        numeric_values = (
+            self.capital,
+            self.risk_fraction,
+            self.volume_multiple,
+            self.atr_trail_multiple,
+            self.stop_atr_buffer,
+        )
+        if not all(math.isfinite(value) for value in numeric_values):
+            raise ValueError("capital, risk and strategy multipliers must be finite")
         if self.capital <= 0 or not 0 < self.risk_fraction <= 0.005:
             raise ValueError("capital must be positive and planned risk cannot exceed 0.5%")
         if not 0 <= self.score_threshold <= 100:
             raise ValueError("score_threshold must be between 0 and 100")
         if self.volume_multiple <= 0 or self.atr_trail_multiple <= 0:
             raise ValueError("volume and trailing ATR multipliers must be positive")
+        if self.stop_atr_buffer < 0:
+            raise ValueError("stop_atr_buffer cannot be negative")
         if self.style not in {"all", "intraday", "swing", "positional"}:
             raise ValueError("style must be all, intraday, swing or positional")
         if self.breakout_window < 1 or self.volume_window < 1:
