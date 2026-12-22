@@ -138,10 +138,10 @@ class Engine:
                     q = self.size(inst, c, stop, RISK * self.capital() * (self.factor(name) or 1))
                     if q < 1 or time.time() > exp or not st.rr_ok(name) or self.rr(inst, name, c, stop, q) < st.MIN_RR: continue
                     if self.s.one("SELECT 1 FROM proposals WHERE symbol=? AND signal_date=? AND strategy<>?", sym, day.isoformat(), name): continue  # one card per stock; best-tested rule first
-                    ok = True
+                    stopped = self.hub.world.bad(sym); ok = not stopped
                     cur = self.s.x("""INSERT OR IGNORE INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst,note)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", sym, name, day.isoformat(), c, a, stop, q, self.loss(inst, c, stop, q), r["why"],
-                        "new" if ok else "blocked", time.time(), exp, json.dumps(inst), None if ok else "बाज़ार तेज़ गिरावट में है, नई खरीद बंद")
+                        "new" if ok else "blocked", time.time(), exp, json.dumps(inst), None if ok else "खरीद रोकी: " + stopped[:110])
                     if cur.rowcount and ok: new += 1
             vix = B.get("^INDIAVIX")
             self.s.set("market", dict(day=day.isoformat(), nifty=round(nifty.close[-1], 2), regime=reg, vix=round(vix.close[-1], 2) if vix else None,

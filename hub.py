@@ -8,7 +8,7 @@ class Hub:
     def __init__(self, E):
         self.E = E; self.world, self.every, self.desk = wd.World(E), ev.Every(E), op.Desk(E); self.H = {}; self.tac = {}; self.lq = {}; self.th = {}; self._bk = 0; self.on = False; n = lambda f: f
         # name, work, seconds while NSE is open, seconds otherwise, thread
-        self.T = [("दुनिया के भाव", self.world.quotes, 300, 300, 0), ("GIFT Nifty", self.world.giftnifty, 90, 120, 0), ("दुनिया के chart", self.world.daily, 7200, 5400, 0), ("भारत का अनुमान", self.world.forecast, 600, 300, 0), ("ख़बरें", self.world.read_news, 600, 900, 0), ("FII/DII", self.world.flows, 7200, 3600, 0), ("Results की तारीखें", self.world.calendar, 21600, 21600, 0),
+        self.T = [("दुनिया के भाव", self.world.quotes, 300, 300, 0), ("GIFT Nifty", self.world.giftnifty, 90, 120, 0), ("दुनिया के chart", self.world.daily, 7200, 5400, 0), ("भारत का अनुमान", self.world.forecast, 600, 300, 0), ("ख़बरें", self.world.read_news, 600, 900, 0), ("FII/DII", self.world.flows, 7200, 3600, 0), ("Results की तारीखें", self.world.calendar, 21600, 21600, 0), ("USFDA की सूचना", self.world.usfda, 1800, 3600, 0),
             ("Option का बंद भाव", self.eod, 14400, 3600, 0), ("Paper परीक्षण खाता", self.book, 120, 300, 0), ("सभी शेयर", self.shares, 3600, 1800, 1)]
         for t in self.T: self.H[t[0]] = dict(ok=None, bad=0, next=0, err=None, fixed=0, told=False)
     def eod(self):

@@ -74,3 +74,20 @@ def test_new_pages_need_login_and_answer(monkeypatch):
     c = TestClient(A.app)
     for u in ("hub/world", "hub/shares", "hub/futures", "hub/doctor", "find?q=tata", "ta?s=NIFTY", "chain?s=NIFTY"): assert c.get("/api/" + u).status_code == 401, u
     assert c.post("/api/strategy", json={}, headers={"X-MM": "1"}).status_code == 401; assert H.find("tata st")[0]["s"] == "TATASTEEL.NS"; json.dumps(H.world.view()); json.dumps(H.every.view())
+def test_event_guard(monkeypatch):
+    """A result due or a USFDA objection stops a new purchase; it never touches an open trade."""
+    w = H.world; n = dt.datetime(2026, 12, 22, 10, 0, tzinfo=mk.IST); clock[0] = n
+    try:
+        w.events = [dict(s="TCS", d="2026-12-23", n="TCS", what="Financial Results"), dict(s="INFY", d="2026-12-28", n="Infosys", what="Financial Results"), dict(s="WIPRO", d="2026-12-23", n="Wipro", what="Ex-date: Dividend")]
+        assert "अगले सत्र" in w.bad("TCS") and not w.bad("INFY") and not w.bad("WIPRO")
+        assert wd.fda_bad("Dadra facility receives Warning Letter from US FDA") and wd.fda_bad("the USFDA issued seven observations through the form 483")
+        assert not wd.fda_bad("US FDA audit completed with zero observations") and not wd.fda_bad("Closure of US FDA Inspection with Zero 483 Observations") and not wd.fda_bad("USFDA approval for tablets") and not wd.fda_bad("Form 483 closed; EIR received from USFDA")
+        A_ = [dict(an_dt="21-Dec-2026 17:00:00", desc="Updates", attchmntText="Unit I received a Warning Letter from US FDA")]
+        monkeypatch.setattr(wd, "nse", lambda p, **k: A_ if k["symbol"] == "LUPIN" else [])
+        w.usfda(); assert "USFDA" in w.bad("LUPIN") and not w.bad("CIPLA") and len(S.get("fda")) == 1; w.usfda(); assert len(S.get("fda")) == 1
+        assert w.event("LUPIN", dt.datetime(2027, 2, 10, 10, 0, tzinfo=mk.IST)) is None
+        def down(*a, **k): raise OSError
+        monkeypatch.setattr(wd, "nse", down)
+        with pytest.raises(RuntimeError): w.usfda()
+        assert "USFDA" in w.bad("LUPIN")   # an outage never clears a known objection
+    finally: w.events = None; S.set("fda", [])

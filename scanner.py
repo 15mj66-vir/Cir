@@ -232,7 +232,7 @@ class Scanner:
         """A real break of a level that passed both conditions becomes a trade card. Stronger probability gets more of the 0.5% risk."""
         E = self.E; s = x["sym"]; u = UNI[s]; day = n.date().isoformat(); bad = E.hub.world.bad(s)
         if bad:
-            if x.get("bad") != bad: x["bad"] = bad; x["why"] = "ताज़ी बुरी ख़बर: " + bad[:90]; E.s.log(f"{u['name']}: शर्तें पास थीं, पर बुरी ख़बर से खरीद रोकी", "learn")
+            if x.get("bad") != bad: x["bad"] = bad; ev = E.hub.world.event(s); x["why"] = ev or "ताज़ी बुरी ख़बर: " + bad[:90]; E.s.log(f"{u['name']}: शर्तें पास थीं, पर खरीद रोकी: {ev or 'बुरी ख़बर'}", "learn")
             return
         if E.s.one("SELECT 1 FROM proposals WHERE strategy='scan_break' AND symbol=? AND signal_date=?", s, day) or E.s.one("SELECT COUNT(*) c FROM proposals WHERE strategy='scan_break' AND signal_date=? AND status<>'blocked'", day)["c"] >= PER_DAY: return
         inst = dict(kind="EQ", key=self.key(s), tick=u["tick"], lot=1, name=u["name"], scan=dict(level=x["level"], wall=x["wall"], p=x["p"], hit=x["hit"], lose=x["lose"], ev=x["ev"], tier=x["tier"] * self.trust(), range=x["range"], atr=x["atr"])); stop = math.floor(x["stop"] / u["tick"]) * u["tick"]
@@ -343,6 +343,8 @@ class Scanner:
         if b["c"][-1] - v["px"] > 1.5 * b["A"]: w.append("आज बहुत बड़ी लाल candle")
         sc = json.loads(t["inst"]).get("scan")
         if sc and v["px"] < sc["level"]: w.append("टूटे स्तर के अंदर लौट आया")
+        ev = self.E.hub.world.event(t["symbol"])
+        if ev: w.append(ev)
         return "सावधान: " + ", ".join(w) if w else None
     def chain(self):
         """Option chain read as one picture: walls, PCR, max pain, gamma, Greeks at the money. Needs Dhan data."""
