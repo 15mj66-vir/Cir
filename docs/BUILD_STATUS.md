@@ -339,3 +339,45 @@ For head `91b588cbfe475efce521cce7990d8b8c823d188b`:
 - Preserve kill switch, margin/liquidity checks and audit logs.
 - No live trading, broker orders, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
 - The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
+
+
+## Fresh connected-GitHub checkpoint — 2026-12-22 16:43 IST
+
+This checkpoint is based on a fresh connected GitHub read on this run. It supersedes prior statements about PR #95's latest head and workflow status where they differ.
+
+### Repository and pull-request state
+
+- Repository: `15mj66-vir/Cir`; default branch: `main`.
+- Current main SHA: `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- Latest repository commit listing still places that SHA at the tip of `main`; no main-branch write was made.
+- PR #95 is open, Draft, unmerged, and GitHub currently reports `mergeable=true`, `mergeable_state=clean`.
+- PR #95 head is `a8f130eca6b064ad0c20c22a6170a750369d46a1` on `chatgpt/reconcile-build-ledger-2026-12-22-r20`; base SHA is `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- PR #93 is open, Draft, unmerged, and GitHub reports `mergeable=false`, `mergeable_state=dirty`; head `fe635c4cab7a1c4afcd0fcacf0025882591ab0df`, recorded base SHA `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`.
+- No PR was merged, retargeted, force-pushed or closed.
+
+### Latest PR #95 workflow evidence
+
+- GitHub Actions PR workflow Run #1881, ID `51031720478`, is associated with exact PR head `a8f130eca6b064ad0c20c22a6170a750369d46a1`.
+- Run conclusion: `success`; all three jobs completed successfully: `test (3.11)`, `test (3.13)`, and `crewai`.
+- Both Python jobs completed dependency installation, `ruff check src tests`, and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90` successfully.
+- CrewAI job completed `pytest tests/test_crewai_adapter.py -rs` successfully.
+- The fetched job-step response did not expose pytest counts, exact coverage percentages or warning totals; none are inferred here.
+- Run link: https://github.com/15mj66-vir/Cir/actions/runs/51031720478
+- This is CI evidence for the exact PR head and its PR workflow. It is not merge approval, mainline integration, paper validation, live-data entitlement or profitability evidence.
+
+### Integration priority and blockers
+
+- PR #93 remains the mainline integration blocker. Its PR description states that it restores durable SQLite breaker/checkpoint/execution-state modules, but current main already contains canonical durable SQLite safety code from merged PR #86. Its branch also adds GM-ISB strategy/backtest code and tests. Do not merge or retarget the divergent PR automatically.
+- Next safe integration increment remains a separate branch based on current main, selectively porting GM-ISB strategy/backtest/config/tests/docs while excluding duplicate SQLite implementation files; reconcile the SQLite provider test against canonical mainline APIs. This requires source/diff inspection and focused tests before any PR is opened.
+- PR #95's latest exact head is still `a8f130e...`; earlier assistant-reported commits after that SHA are not present in the live PR metadata and must not be treated as repository commits.
+- The repository API reports last push at 2026-12-22 10:15:54Z. The current PR #95 head and latest PR workflow were independently confirmed from live GitHub metadata.
+
+### Evidence boundaries and safety
+
+- PR #95: exact-head PR CI verified; Draft/open/unmerged.
+- PR #93: branch CI evidence exists in prior ledger, but current mainline integration remains blocked.
+- No paper-trading validation, live exchange entitlement, external model-provider runtime connectivity, or end-to-end human approval audit integration is newly established by this run.
+- ₹20,00,000 remains simulated paper capital only; planned per-trade risk ceiling is 0.5% including estimated costs, not a realized-loss guarantee.
+- Missing, stale or unauthorized data must fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, kill switch, margin/liquidity checks and audit logs.
+- No live trading, broker order placement, credentials, account changes, paid subscriptions, billing changes, publishing or PR merge without separate explicit authorization.
+- The 500-agent target remains a staged logical-role registry, not 500 active foundation models or currently running agents.
