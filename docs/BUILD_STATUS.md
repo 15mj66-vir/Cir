@@ -125,3 +125,16 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - PR #96 remains open/draft and unmerged. Paper validation, licensed-data OOS validation and profitability remain outstanding.
 - PR #78 and #87 remain stacked research-hardening work; their current exact-head state must be checked independently before integration.
 - No live trading, broker orders, publishing, paid subscriptions or credential/account changes were performed.
+
+
+## Exact-head CI refresh — 2026-12-23 04:50 IST
+
+- Rechecked open PRs and the GM-ISB integration branch through the connected GitHub repository.
+- PR #96 remains open and draft. Branch `chatgpt/gm-isb-mainline-selective-port-2026-12-22` compares to `main` as 17 commits ahead and 0 behind; seven changed paths remain in scope. No merge was performed.
+- Exact-head Push run #1923 (ID 51185335409) for commit `4cacf200000d487793dce8ece629281e58b6c2e9` completed successfully. Jobs: Python 3.11 PASS, Python 3.13 PASS, CrewAI adapter PASS. Both Python jobs completed Ruff and the pytest command with the configured 90% coverage gate.
+- Exact-head Pull Request run #1924 (ID 51185343756) for the same commit completed successfully. Python 3.11, Python 3.13 and CrewAI jobs all PASS; both Python jobs completed Ruff and the 90% coverage-gated pytest command.
+- The job metadata fetched for these runs did not expose exact test counts, exact coverage percentage, or warning totals. Do not infer them. The successful pytest step establishes only that the configured 90% minimum was met.
+- These runs validate the branch checkpoint, not mainline integration, paper execution, licensed live-data behavior, or strategy profitability.
+- PR #91 still documents a targeted SQLite connection-close change; its current exact-head validation and warning reduction must be checked from its own Actions run before integration. Do not infer warning resolution from PR #96 CI.
+- Research Guardian PR #78/#87 remains separate stacked work; exact-head validation and clean mainline integration are outstanding.
+- Safety remains unchanged: ₹20,00,000 simulated paper capital only; planned risk ceiling 0.5% including estimated costs; fail closed on stale/missing/unauthorized data; explicit human YES/NO, independent Risk Guardian veto, kill switch and audit trail mandatory; no live orders or broker execution.
