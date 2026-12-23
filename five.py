@@ -28,3 +28,12 @@ def place(E):
 def even(stop, avg, first, peak, last):
     """At a gain of one full risk the stop waits at the buying price plus charges."""
     z = avg * 1.0035; return max(stop, z) if avg > first and peak - avg >= avg - first and z < last else stop
+def tell(E):
+    """Every half hour, and whenever a trade opens or closes: one line per share in the server's private log."""
+    P = E.s.q("SELECT * FROM proposals WHERE strategy=? ORDER BY id", KIND); T = {t["proposal_id"]: t for t in E.s.q("SELECT * FROM trades WHERE strategy=?", KIND)}; k = [(p["status"], (T.get(p["id"]) or {}).get("status")) for p in P]
+    if not P or getattr(E, "_five", None) == k and time.time() - E._fivet < 1800: return
+    E._five, E._fivet = k, time.time()
+    for p in P:
+        t = T.get(p["id"])
+        if not t: print(f"FIVE {p['symbol']} order {p['status']} qty~{p['qty']} ref {p['ref']} stop {p['stop']} note {p['note']}", flush=True)
+        else: print(f"FIVE {p['symbol']} {t['status']} qty {t['bought']} buy {E.avg(t):.2f} last {t['last']} stop {t['stop']} pnl {round(t['pnl'] if t['status'] == 'closed' else E.open_pnl(t))} why {t['exit_reason']}", flush=True)

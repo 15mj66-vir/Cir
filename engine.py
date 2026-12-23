@@ -834,7 +834,7 @@ class Engine:
             try:
                 n = mk.now()
                 if time.time() - slow > 300:
-                    slow = time.time(); self.keep_token(); self.live_feed(); five.place(self)
+                    slow = time.time(); self.keep_token(); self.live_feed(); five.place(self); five.tell(self)
                     if not self.server_ip or n.minute < 5: self.find_ip()
                     if self.s.get("scan_day") != mk.last_done(n).isoformat() or not self.bars or self.s.get("rules_v") != st.VERSION: self.scan()
                     with self.lock: self.trail(); learn.detect(self)

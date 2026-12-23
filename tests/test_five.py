@@ -35,3 +35,6 @@ def test_buys_at_market_price():
     setup_(); S.set("auto_paper", True); five.place(E); S.x("UPDATE proposals SET expires=?", time.time() + 999); F.px = 105.; tick(); T = S.q("SELECT * FROM trades WHERE strategy='vcp_five'")
     assert T and all(t["status"] == "open" and t["bought"] > 0 and (E.avg(t) - t["init_stop"]) * t["bought"] <= .005 * E.capital() for t in T) and not F.placed
     assert len(T) == 5
+def test_status_lines(capsys):
+    setup_(); S.set("auto_paper", True); five.place(E); E._five = None; five.tell(E); assert capsys.readouterr().out.count("order new") == 5
+    S.x("UPDATE proposals SET expires=?", time.time() + 999); tick(); five.tell(E); assert capsys.readouterr().out.count(" open qty") == 5; five.tell(E); assert not capsys.readouterr().out
