@@ -38,7 +38,7 @@ def signin(res):
 @app.middleware("http")
 async def head(r, nxt):
     x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"})
-    if r.url.path in ("/", "/app.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
+    if r.url.path in ("/", "/app.js", "/agents.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
     return x
 @app.get("/health")
 def health():
@@ -85,7 +85,33 @@ async def push(r: Request):
     same(r); user(r); j = await r.json(); e = str(j.get("endpoint", ""))
     if not e.startswith("https://") or len(json.dumps(j)) > 4000: raise HTTPException(400, "गलत पता")
     S.x("INSERT OR REPLACE INTO push VALUES(?,?)", e, json.dumps(j)); notify("सूचना चालू", "ख़रीद, बिक्री और रोक की ख़बर यहीं आएगी"); return dict(ok=True)
-FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "app.css": ("app.css", "text/css"), "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+FEED = os.environ.get("IAT_FEED", "")
+def feeder(r):
+    """The owner's screen, or his two other apps with their shared key. The key opens reading only."""
+    k = r.headers.get("x-feed", "")
+    if k and any(len(f) > 20 and hmac.compare_digest(k, f) for f in FEED.split(",")): return
+    user(r)
+def out(x): return JSONResponse(json.loads(json.dumps(x, default=float).replace("NaN", "null").replace("Infinity", "null")))
+@app.get("/api/agents/{k}")
+def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: int = 0, page: int = 0):
+    feeder(r); A, L = E.arena, E.desk.lib
+    if k == "arena": return out(A.view())
+    if k == "desk": return out(E.desk.view())
+    if k == "lib": return out(L.summary())
+    if k == "find": return out(dict(n=0, rows=[]) if L.off() else L.search(q[:80], lib[:8], dept[:40], bool(ok), max(0, min(page, 700))))
+    if k == "check": return out(A.check())
+    raise HTTPException(404, "नहीं मिला")
+@app.post("/api/agents")
+async def agents_do(r: Request):
+    same(r); user(r); j = await r.json(); a = j.get("a")
+    if a == "arena": S.set("arena_off", not j.get("v")); S.log("owner", "एजेंट मुकाबला: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "lib": S.set("lib_off", not j.get("v")); S.log("owner", "एजेंट लाइब्रेरी " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "pick":
+        try: E.desk.lib.pick(str(j.get("u", ""))[:300], bool(j.get("v")))
+        except ValueError as e: raise HTTPException(400, str(e))
+    else: raise HTTPException(400, "अनजान आदेश")
+    return dict(ok=True)
+FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "app.css": ("app.css", "text/css"), "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
 @app.get("/{p}")
 def files(p: str):
     if p not in FILES: raise HTTPException(404, "नहीं मिला")

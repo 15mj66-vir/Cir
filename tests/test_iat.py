@@ -84,3 +84,29 @@ def test_todays_loss_shrinks_the_next_trade(E):
     A = E.account(); t = dict(mkt="EQ", sym="B", side=1, entry=100., stop=95., cost=.0036, fixed=16., turn=1e9, atrp=.02, sector="X", corr=lambda p: 0); q1, _ = RK.review(t, A, []); q2, _ = RK.review(t, {**A, "day": -4500.}, []); q3, _ = RK.review(t, {**A, "day": -5000.}, []); assert q1 > q2 > 0 and q3 == 0 and q2 * 5 <= 500
 def test_wide_stop_is_refused(E):
     t = dict(mkt="EQ", sym="B", side=1, entry=100., stop=93., cost=.0036, turn=1e9, atrp=.02, sector="X", corr=lambda p: 0); assert RK.review(t, E.account(), [])[0] == 0 and RK.cap_stop(100., 93.) == 95.
+
+# ---------- agent arena ----------
+import arena as AR, library as LB
+def arena(E):
+    A = E.arena; f = E.S["feats"]["AAA"]; f["hh250"][-1] = 90.; A.feats = dict(AAA=f); A.bar = .1; E.s.set("arena_plan", dict(day="2026-12-24", for_="2026-12-28", x={k: ([dict(s="AAA", c=100., a=2., why="t")] if k in ("momentum", "break55") else []) for k in A.R})); return A
+def aq(A, p, lo=None, prev=100., age=0): A.q = dict(AAA=dict(p=p, at=EN.time.time() - age, prev=prev, hi=max(p, prev), lo=lo or p, vol=1e6, o=p))
+def test_agents_trade_their_own_accounts_within_limits(E):
+    A = arena(E); aq(A, 100.); n = D.now(); A.morning(n, A.books()); P = A.P(); assert {p["agent"] for p in P} == {"momentum", "break55"} and not E.open() and E.account()["eq"] == EN.START
+    for p in P: assert 0 < p["q"] * (p["e"] - p["stop"]) <= AR.RISK * AR.START and p["q"] * p["e"] <= AR.CAP * AR.START
+    A.morning(n, A.books()); assert len(A.P()) == 2; A.chief(n, A.books()); assert sum(p["agent"] == "chief" for p in A.P()) == 1
+def test_arena_stop_climbs_and_books_reconcile(E):
+    A = arena(E); aq(A, 100.); A.morning(D.now(), A.books()); s0 = A.P()[0]["stop"]; aq(A, 118.); A.protect(True, False); p = A.P()[0]; assert p["stop"] > p["e"] > s0; aq(A, 110.); A.protect(True, False); assert A.P()[0]["stop"] == p["stop"]
+    aq(A, p["stop"] - 1); A.protect(True, False); C = A.P("CLOSED"); assert not A.P() and all(c["pnl"] > 0 for c in C); B = A.books(); assert all(abs(B[k]["eq"] - AR.START - sum(c["pnl"] for c in C if c["agent"] == k)) < .01 for k in B)
+def test_arena_day_limit_and_old_price(E):
+    A = arena(E); aq(A, 100., age=2000); A.morning(D.now(), A.books()); assert not A.P(); aq(A, 100.); B = A.books(); B["momentum"]["day"] = -30001.; A.morning(D.now(), B); assert {p["agent"] for p in A.P()} == {"break55"}
+def test_trade_with_less_than_one_risk_of_room_is_refused(E):
+    A = arena(E); w = A.buy("ml", "EQ", "AAA", "AAA", 100., 95., 2., "t", A.books(), top=103.); assert "1R" in w and not A.P(); assert A.buy("ml", "EQ", "AAA", "AAA", 100., 95., 2., "t", A.books(), top=112.) is None
+def test_spread_loss_is_bounded(E, monkeypatch):
+    A = arena(E); A.fo = dict(L=dict(NIFTY=65)); e = dt.date(2027, 1, 5); S = 25500.; K = [S + 50 * i for i in range(-20, 21)]; px = lambda k: max(2., 180 * np.exp(-(k - S) / 260))
+    monkeypatch.setattr(A, "chain", lambda s, x=None: dict(C={(k, c): dict(bid=px(k) * .99, ask=px(k) * 1.01) for k in K for c in (1, -1)}, S=S, e=e)); w = A.spread("opt", "NIFTY", 1, "t", A.books()); assert w is None; p = A.P()[0]; g = (p["legs"][1][2] - p["legs"][0][2] - p["e"]) * 65; assert p["ml"] <= 10000 and g >= 2 * p["ml"] * .95
+def test_library_judges_and_never_runs(tmp_path):
+    s = {}; b = LB.Library(str(tmp_path), s.get, s.__setitem__, lambda *a: None); assert len(b.A["verse"]) == 5080; r = LB.judge(dict(l="crew", n="x/y", d="trading agent, guaranteed profit", u="https://github.com/x/y", c="MIT", s=9999, t="2026-12-20")); assert r["q"] == 0 and not r["ok"]; g = LB.judge(dict(l="crew", n="x/z", d="stock backtest agent", u="https://github.com/x/z", c="MIT", s=900, t="2026-12-20"), dt.date(2026, 12, 24)); assert g["ok"] and "Backtesting" in g["p"]
+    u = b.search("trading", ok=True)["rows"][0]["u"]; b.pick(u, True); assert u in s["lib_ok"]; src = open(LB.__file__).read(); assert not any(w in src for w in ("subprocess", "exec(", "eval(", "importlib", "os.system"))
+def test_a2a_needs_agreement_and_respects_veto(E):
+    A = arena(E); E.clock.go(minutes=20); aq(A, 100.); x = dict(s="AAA", k="momentum", n="M", all=["M"], px=100., st=95., a=2., vr=2., rs=90, sc=9., sp=5., room=None, line=[1, 2]); A.hot = [x]; A.a2a(D.now(), A.books()); T = E.s.get("arena_a2a"); assert T[0]["st"] == "completed" and [p["agent"] for p in A.P()] == ["a2a"]
+    A.hot = [{**x, "k": "nr7", "room": .5}]; A.a2a(D.now(), A.books()); assert E.s.get("arena_a2a")[0]["st"] == "rejected" and len(A.P()) == 1

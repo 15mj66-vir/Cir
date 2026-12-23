@@ -1,7 +1,7 @@
 """The autonomous loop: data > scan > committee > Risk Guardian > paper order > monitoring > exit > audit > learning. It runs on the server day and night; no screen has to be open."""
 import datetime as dt, json, math, threading, time, traceback
 import numpy as np
-import agents as AG, data as D, quant as Q, rank, risk as RK
+import agents as AG, arena as AR, desk as DK, data as D, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
 import opt
@@ -16,9 +16,10 @@ class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
         self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
+        self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")
         D.HOL.update(self.s.get("holidays") or [])
-        if live: threading.Thread(target=self.run, daemon=True, name="engine").start()
+        if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start()
     # ---------- account ----------
     def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False), **(self.s.get("cfg") or {})}
     def setc(self, **k): self.s.set("cfg", {**self.cfg(), **k})
@@ -87,7 +88,7 @@ class Engine:
             if a <= d <= b and ("result" in w.lower() or "financial" in w.lower()): return f"{d:%d-%m} को नतीजे: अभी नई ख़रीद नहीं"
         return None
     def nightly(self):
-        cuts = self.H.update(D.last_done())
+        cuts = self.H.update(D.last_done()); self.arena.split(cuts)
         for p in self.open():
             f = cuts.get(p["sym"]) if p["mkt"] == "EQ" else None
             if f: self.split(p, f)
@@ -110,6 +111,7 @@ class Engine:
         with self.lock:
             for p in self.s.pos("MAIN", "OPEN"):
                 if p["mkt"] == "EQ": self.manage(p, *self._eqbars(p["sym"]))
+        self.arena.evening(S, self.H)
         self.shadow(S); self.s.log("scan", f"{self.H.days[-1]:%d-%m-%Y} का स्कैन: {S['uni']} शेयर, {len(last)} संकेत, {sum(r['pass'] for r in rows)} ML से पास, बाज़ार की मज़बूती {S['breadth'][-1] * 100:.0f}%")
     def _eqbars(self, s): ix, o, h, l, c, v = self.H.bars(s); return [self.H.days[i] for i in ix], Q.features(o, h, l, c, v)
     def split(self, p, f):
@@ -123,6 +125,7 @@ class Engine:
             for d in ds: last = fx.get(d, last); x.append(last)
             x = np.array(x) * D.COM[y][1]; k = [i for i, d in enumerate(ds) if d < cut]; f = Q.features(*(a[k] * x[k] for a in (o, h, l, c)), np.maximum(v[k], 1)); out[y] = ([ds[i] for i in k], f)
         self.comf = out
+        self.arena.commodity_bars(out)
         with self.lock:
             for p in self.s.pos("MAIN", "OPEN"):
                 if p["mkt"] == "COM" and p["sym"] in out: self.manage(p, *out[p["sym"]])
