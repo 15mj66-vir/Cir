@@ -35,3 +35,9 @@ def test_owner_order_cuts_only_losing_paper_trades(monkeypatch):
     E.cut_losers(); assert g(a) == "open"
     monkeypatch.setenv("MM_CUT_LOSERS", "x1"); E.cut_losers(); assert g(a) == "closed" and g(b) == "open" and g(c) == "open" and not F.placed
     d = row("paper", I("NSE_EQ:1"), strategy="bos", qty=10, bought=10, buy_value=1050.); E.cut_losers(); assert g(d) == "open"   # one order, one time
+def test_no_trade_against_the_market(monkeypatch):
+    S.set("mode", "paper"); p = S.one("SELECT * FROM proposals WHERE id=?", prop()); R = lambda k: monkeypatch.setattr(E, "radar", dict(live=True, trend=dict(k=k)))
+    R(-1)
+    with pytest.raises(Refuse, match="नीचे जा रहा है"): E.guard(p, "paper")
+    R(1); E.guard(p, "paper"); R(0); E.guard(p, "paper")
+    O = dict(kind="OPT"); assert E.side("squeeze_put", O) == -1 and E.side("thrust_call", O) == 1 and E.side("iron_fly", O) == 0 and E.side("noise_break", dict(O, intra=True, up=False)) == -1

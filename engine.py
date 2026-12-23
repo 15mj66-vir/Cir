@@ -193,6 +193,12 @@ class Engine:
         else: t = st.RULES[k]["test"]; win, avg, why = t.get("win"), -.02, "तेज़ exit के साथ 1,852 सौदों की जाँच में औसत घाटा"
         return dict(win=win, avg=round(avg, 2), ok=why is None, why=why)
     @staticmethod
+    def side(k, inst):
+        """+1: earns when the market rises, -1: when it falls, 0: neither (time value or a big move either way)."""
+        if inst["kind"] == "EQ": return 1
+        if inst.get("intra"): return 0 if k == "expiry_fly" else 1 if inst.get("up") else -1
+        d = st.MAP[k]["dirn"]; return -1 if "गिरावट" in d else 1 if "तेज़ी" in d else 0
+    @staticmethod
     def edge(k): t = st.OPTIONS[k]["test"]; w = (t.get("win") or 0) / 100; return w * (t.get("rr") or 0) - (1 - w)   # average tested result per rupee risked
     def data_ok(self): return self.dhan_ok() and bool((self.s.get("dhan_info") or {}).get("data"))
     def expiries(self, u):
@@ -328,6 +334,8 @@ class Engine:
         if not f["ok"] and self.s.get("forecast_gate", True): raise Refuse("नुकसान का अनुमान, इसलिए सौदा नहीं: " + f["why"])
         if self.s.get("safe"): raise Refuse("ऐप ने गड़बड़ पकड़ी है; ठीक होने तक नई खरीद बंद")
         if self.factor(p["strategy"]) == 0: raise Refuse("यह रणनीति सुधार के लिए रोकी गई है")
+        r = self.radar or {}; k = (r.get("trend") or {}).get("k", 0) if r.get("live") else 0; w = self.side(p["strategy"], json.loads(p["inst"]))
+        if k * w < 0: raise Refuse("NIFTY अभी " + ("ऊपर जा रहा है, इसलिए नीचे का सौदा नहीं" if k > 0 else "नीचे जा रहा है, इसलिए ऊपर का सौदा नहीं"))
         if not learn.allowed(self.s, p["strategy"], (self.s.get("market") or {}).get("regime")): raise Refuse("इस बाज़ार हालत में यह रणनीति नुकसान दे चुकी है, अभी बंद है")
         if not st.rr_ok(p["strategy"]) or self.rr(json.loads(p["inst"]), p["strategy"], p["ref"], p["stop"], p["qty"]) < st.MIN_RR: raise Refuse(f"Risk-reward 1:{st.MIN_RR:g} से कम है, इसलिए सौदा नहीं")
         if p["strategy"] in st.OPTIONS and p["strategy"] not in st.ACTIVE: raise Refuse("यह रणनीति अब बंद है")
