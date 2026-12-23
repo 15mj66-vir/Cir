@@ -86,6 +86,19 @@ def view(t):
     r.update(est="MODEL:" in t["inst"], caution=E.sc.caution(t) if t["status"] != "closed" else None, scan=i.get("scan"), zone=E.zone.get(t["id"]), name=i["name"], kind=i["kind"], legs=i.get("legs"), greeks=i.get("greeks"), lots=t["qty"] // i["lot"], avg=E.avg(t), sname=(st.RULES.get(t["strategy"]) or st.OPTIONS[t["strategy"]])["name"])
     if t["status"] != "closed": r["pnl"] = E.open_pnl(t)
     return r
+def by_strategy():
+    """Paper result of every strategy, all trades counted: closed and still open, after costs."""
+    R = {}
+    def row(k, name, group): return R.setdefault(k, dict(name=name, group=group, n=0, wins=0, closed=0., open=0., live=0))
+    for t in S.q("SELECT * FROM trades WHERE mode='paper' AND status<>'failed'"):
+        k = t["strategy"]; r = row(k, (st.RULES.get(k) or st.OPTIONS.get(k) or dict(name=k))["name"], "शेयर" if k in st.RULES else "Option")
+        if t["status"] == "closed": r["n"] += 1; r["wins"] += t["pnl"] > 0; r["closed"] += t["pnl"]
+        elif t["bought"]: r["live"] += 1; r["open"] += E.open_pnl(t)
+    lab = S.get("lab") or dict(open=[], done=[])
+    for p in lab["done"]: r = row("lab " + p["kind"], p["kind"], "परीक्षण खाता"); r["n"] += 1; r["wins"] += p["pnl"] > 0; r["closed"] += p["pnl"]
+    for p in lab["open"]: r = row("lab " + p["kind"], p["kind"], "परीक्षण खाता"); r["live"] += 1; r["open"] += (p["px"] - p["e"]) / p["R"] * p["risk"] if p["R"] else 0
+    return sorted((dict(r, closed=round(r["closed"]), open=round(r["open"]), pnl=round(r["closed"] + r["open"])) for r in R.values()), key=lambda r: -r["pnl"])
+def paper_on(): return E.mode() == "paper" and bool(S.get("auto_paper", True)) and not S.get("kill")
 def advise_now(n):
     try:
         m = S.get("market"); it = [k for k in st.INTRA if "expiry" not in k or mk.expiry("NIFTY", 0, E.exp_dates("NIFTY")) == n.date()]
@@ -105,7 +118,7 @@ def state(req: Request):
         stats[md] = dict(n=len(x), win=round(100 * sum(v > 0 for v in x) / len(x)) if x else None, pf=round(w / l, 2) if l else None, pnl=sum(x), q=quant.stats(x[::-1], E.capital()), equity=E.equity(md), day=E.day_pnl(md))
     d = S.get("dhan_info") or {}
     return dict(now=n.timestamp(), clock=n.strftime("%H:%M"), open=mk.is_open(n), mode=m, live_on=bool(S.get("live_on")), kill=bool(S.get("kill")), auto_live=bool(S.get("auto_live")), auto_paper=bool(S.get("auto_paper", True)), intra_on=[v["name"] for k, v in st.INTRA.items() if "expiry" not in k or mk.expiry("NIFTY", 0, E.exp_dates("NIFTY")) == n.date()], expiry={u: mk.expiry(u, 0, E.exp_dates(u)).isoformat() for u in ("NIFTY", "SENSEX")}, model=not E.data_ok(), capital=E.capital(),
-        limit_hit=E.limit_hit(m), total=round(E.total(m)), beat=E.beat, scanning=E.scanning, errors=E.err, radar=E.radar, market=S.get("market"), opt_on=[st.OPTIONS[k]["name"] for k in st.wanted(S.get("market"))] if (S.get("market") or {}).get("vix_rank") is not None else [], proposals=P, trades=[view(t) for t in E.open_trades()], closed=[view(t) for t in closed[:40]], stats=stats,
+        limit_hit=E.limit_hit(m), total=round(E.total(m)), beat=E.beat, scanning=E.scanning, errors=E.err, radar=E.radar, market=S.get("market"), opt_on=[st.OPTIONS[k]["name"] for k in st.wanted(S.get("market"))] if (S.get("market") or {}).get("vix_rank") is not None else [], by=by_strategy(), running=paper_on(), proposals=P, trades=[view(t) for t in E.open_trades()], closed=[view(t) for t in closed[:40]], stats=stats,
         dhan=dict(set=bool(E.dhan), ok=E.dhan_ok(), client=("••" + E.dhan.cid[-4:]) if E.dhan else None, **{k: d.get(k) for k in ("exp", "funds", "data", "ips", "error", "data_error", "ips_error", "ddpi", "segments")}), ip=E.server_ip, checks=E.live_checks(), live=E.feed.status(), board=E.feed.board(), min_rr=st.MIN_RR, advice=advise_now(n),
         phases=[dict(key=k, name=v, opts=[dict(name=st.OPTIONS[o]["name"], dirn=st.MAP[o]["dirn"], greeks=st.MAP[o]["greeks"]) for o in st.MAP if o in st.ACTIVE and k in st.MAP[o]["phases"]]) for k, v in st.PHASE.items()],
 rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(k), group="EQ", trial=v["trial"], base=v["base"], when=v["when_text"]) for k, v in st.RULES.items()] + [dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(k), group=st.group(k), dirn=st.MAP[k]["dirn"], greeks=st.MAP[k]["greeks"], und=v["und"], trial=v["trial"]) for k, v in st.OPTIONS.items() if k in st.ACTIVE], rejected=st.REJECTED, safe=bool(S.get("safe")), checks_run=S.get("checks"), factors=[dict(name=learn.name(k), f=v["f"], why=v["why"]) for k, v in S.get("factors", {}).items() if v.get("why")],
@@ -212,6 +225,23 @@ async def man(i: int, req: Request):
     try: q, p = int(d["qty"]), float(d["price"])
     except Exception: raise HTTPException(400, "भाव और संख्या सही भरें")
     import anyio; return await anyio.to_thread.run_sync(lambda: do(E.manual, i, "BUY" if d.get("side") == "BUY" else "SELL", q, p))
+@app.post("/api/paper/{what}")
+def paper_(what: str, req: Request):
+    """The owner's START / STOP / close-everything buttons. Paper money only: refuses in any other mode."""
+    user(req)
+    if what not in ("start", "stop", "close"): raise HTTPException(404, "नहीं मिला")
+    if E.mode() != "paper": raise HTTPException(409, "ऐप अभी Paper में नहीं है")
+    if what == "start":
+        S.set("auto_paper", True); S.set("kill", False); S.log("START: Paper में सब अपने-आप चालू", "trade")
+        return dict(ok=1, msg="चालू हो गया। अब ऐप खुद रणनीति चुनेगा, सौदा लेगा और काटेगा।" + ("" if mk.is_open() else " बाज़ार खुलते ही काम शुरू होगा।"))
+    if what == "close" and not mk.is_open(): raise HTTPException(409, "बाज़ार बंद है (9:15 से 3:30)")
+    S.set("kill", True); S.log("STOP: नए Paper सौदे रोके; खुले सौदों के stop चलते रहेंगे", "trade")
+    if what == "stop": return dict(ok=1, msg="रुक गया। नया सौदा नहीं लेगा, खुले सौदों को ऐप ही संभालेगा।")
+    done = left = 0
+    for t in E.open_trades("paper"):
+        try: E.exit_now(t["id"]); done += 1
+        except Refuse: left += 1
+    return dict(ok=1, msg=f"{done} सौदे बिके, ऐप रुका है" + (f"। {left} का ताज़ा भाव नहीं मिला, फिर दबाएँ" if left else ""))
 @app.post("/api/set")
 async def set_(req: Request):
     user(req); d = await req.json(); k, v = d.get("k"), d.get("v")
