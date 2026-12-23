@@ -20,7 +20,7 @@ class Watch:
             i = json.loads(t["inst"]); a = E.avg(t)
             if not t["bought"]: continue
             R = st.RULES.get(t["strategy"]) or st.OPTIONS[t["strategy"]]; q = t["bought"] - t["sold"]; last = t["last"] if t["last"] is not None else a
-            out.append(dict(id=f"t{t['id']}", name=i["name"], why=R["name"], book="मुख्य", qty=q, lots=q // i["lot"] if i["kind"] == "OPT" else None, avg=a, last=last, stop=t["stop"], init=t["init_stop"], take=t["take"], pnl=round(E.open_pnl(t)), at=t["opened"], seen=t["last_at"], est="MODEL:" in t["inst"], legs=[l["label"] for l in i.get("legs") or []]))
+            out.append(dict(id=f"t{t['id']}", name=i["name"], why=R["name"], book="मुख्य", qty=q, lots=q // i["lot"] if i["kind"] == "OPT" else None, avg=a, last=last, stop=t["stop"], init=t["init_stop"], keep=round(E.kept(t, i)), take=t["take"], pnl=round(E.open_pnl(t)), at=t["opened"], seen=t["last_at"], est="MODEL:" in t["inst"], legs=[l["label"] for l in i.get("legs") or []]))
         h = E.hub.H.get("Paper परीक्षण खाता") or {}
         for p in lab["open"]:
             out.append(dict(id=f"l{p['s']}{p['d']}", name=p["n"], why=f"{p['kind']}: {p['why']}", book="परीक्षण", qty=round(p["risk"] / p["R"]) if p["R"] else 0, lots=None, avg=p["e"], last=p["px"], stop=p["stop"], init=p["s0"], take=None, pnl=round((p["px"] - p["e"]) / p["R"] * p["risk"]), at=None, day=p["d"], seen=h.get("ok"), est=False, legs=[]))

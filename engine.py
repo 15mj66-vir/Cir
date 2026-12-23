@@ -545,7 +545,7 @@ class Engine:
         return tick(s, inst["tick"], False)
     def trending(self, t, inst):
         """Paper: does this trade have a trend level to follow? Then a pullback above that level is left alone and no part-profit lock applies."""
-        return t.get("mode") == "paper" and (inst["kind"] == "EQ" or bool(inst.get("zone") or st.OPTIONS[t["strategy"]]["index"]))
+        return t.get("mode") == "paper" and inst["kind"] == "EQ"   # options keep at least half of their best profit instead
     def restart_trail(self):
         """Once: stops that an older rule had pulled close to the price go back to the trend level (never below the loss cut)."""
         if self.s.get("trend_rule") == 1 or self.mode() != "paper": return
@@ -574,6 +574,7 @@ class Engine:
             s = self.bars.get(t["symbol"]); a = s.ind["atr"][-1] if s and s.ind["atr"][-1] == s.ind["atr"][-1] else t["atr"]
             new = tick(trailing.zone_stop(old, z.get("level"), a, c), inst["tick"], False)
             if (z.get("choch") or 0) > new and z["choch"] < c: new = tick(z["choch"], inst["tick"], False)
+            if t["mode"] == "paper": new = max(new, tick(trailing.peak_stop(self.avg(t), t["init_stop"], a, t["peak"] or c, c) or 0, inst["tick"], False))
         else: new = round(trailing.premium_stop(old, self.avg(t), t["peak"], inst["ml"], *st.OPTIONS[t["strategy"]]["trail"]), 2)
         new = max(new, tick(self.locked(t, inst, c), inst["tick"], False))
         if new <= old: return
@@ -584,7 +585,7 @@ class Engine:
         if c <= t["stop"] and t["stop"] > t["init_stop"] and t["stop"] <= self.cut_at(t, inst): return "नुकसान शुरू होते ही काटा"
         ch = (self.zone.get(t["id"]) or {}).get("choch")
         if c <= t["stop"] and ch and abs(t["stop"] - ch) <= 2 * inst["tick"]: return "Trend टूटा (CHoCH)"
-        if c <= t["stop"]: return "Trailing stop" if t["stop"] > t["init_stop"] else "Stop-loss"
+        if c <= t["stop"]: return "मुनाफ़ा ऊपर से घटा: trailing stop" if t["mode"] == "paper" and t["stop"] > self.avg(t) else "Trailing stop" if t["stop"] > t["init_stop"] else "Stop-loss"
         if inst.get("scan") and t["bars"] <= 2 and n.time() >= dt.time(15, 10) and c < inst["scan"]["level"] - .25 * inst["scan"]["atr"]: return "Breakout फेल: भाव वापस अंदर आया"
         if inst["kind"] == "EQ":
             return "समय पूरा" if t["bars"] >= st.RULES[t["strategy"]]["hold"] and n.time() >= dt.time(15, 10) else None

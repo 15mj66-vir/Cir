@@ -35,9 +35,12 @@ def lock_stop(stop, avg, first, peak, last, fee, start):
     return max(stop, new) if avg > first and g >= start * (avg - first) and new < last else stop
 CUT, CUT_PAPER = .25, .05   # owner's rule, 23 Dec 2026: leave as soon as a loss begins. Shares: this many daily ATRs under the buying price; options: this share of the first risk.
 def cut_stop(avg, first, atr, share, k=CUT): return max(first, avg - k * (atr if share else avg - first)) if avg > first else first
-# Owner's permanent rule, 23 Dec 2026: a pullback inside a running trend never ends a trade. The stop trails under each newer confirmed swing low
+# Owner's permanent rule, 23 Dec 2026: a pullback inside a running trend never ends a trade while it stays inside TRAIL. The stop also trails under each newer confirmed swing low
 # (shares: hourly; options: the index zone) and the trade ends only when the price breaks it. 297 breakouts, 2025-26: average win 0.57 R against
 # 0.24 R when selling at the first dip; profit factor 1.08 against 0.96. A trade that starts by losing is still cut at once.
+TRAIL = .35   # shares, in daily ATRs under the best price: the stop climbs with every new high; a fall larger than this from the top ends the trade.
+# Same 297 breakouts: profit factor 1.17 (both halves above 1) against 1.08 with swing lows alone; 0.75-1 ATR was worse, so this number is not certain.
+def peak_stop(avg, first, atr, peak, last): s = peak - TRAIL * (atr or 0); return s if atr and avg > first and avg < s < last else None
 def structure(bars, opened, last, k=2):
     """Share structure since entry: the highest hourly swing low confirmed by 2 candles. The trade ends when the price loses it (CHoCH)."""
     x = [b[3] for b in bars]; i0 = next((i for i, b in enumerate(bars) if b[0] >= opened), len(bars))
