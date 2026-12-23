@@ -327,6 +327,7 @@ def test_demand_zone_is_recent():
     assert f(12,11,112)==99      # the zone before entry
     assert f(20,11,117)==99      # newer low not confirmed yet
     assert f(21,11,119)==108     # confirmed five candles later: stop follows
+    assert f(21,18,119)==108     # formed before entry, confirmed after it: used too
     assert f(21,11,107)==99      # price already below it: not used
 def test_profit_lock_share():
     E.decide(prop(),True);tick();t=tr();a=E.avg(t);r=a-t['init_stop'];F.px=a+.4*r;tick();assert tr()['stop']==t['init_stop']

@@ -27,7 +27,7 @@ def demand(bars, opened, entry, last, k=5):
     A swing is confirmed 5 hourly candles later. Zones the price has already lost are skipped; the caller never lowers a stop."""
     x = [b[3] for b in bars]; i0 = next((i for i, b in enumerate(bars) if b[0] >= opened), len(bars)); ok = lambda c: x[c] == min(x[c-k:c+k+1]) and x[c] < last
     new = [x[c] for c in range(max(k, i0), len(x) - k) if ok(c)]
-    old = next((x[c] for c in range(min(i0, len(x)) - 1 - k, max(k, i0 - 250) - 1, -1) if ok(c) and x[c] < entry), None)
+    old = next((x[c] for c in range(min(i0, len(x) - k) - 1, max(k, i0 - 250) - 1, -1) if ok(c) and x[c] < entry), None)
     return max([*new, *([old] if old is not None else [])], default=None)
 def lock_stop(stop, avg, first, peak, last, fee, start):
     """Profit lock: once the best price has earned `start` times the first risk, at least half of that best profit (and all charges) is kept."""
