@@ -6,6 +6,7 @@ import trailing, intraday, livefeed, scanner, hub
 from dhan import Dhan, DhanError, Unknown, FINAL
 
 RISK, DAY_LOSS, MAX_POS, MAX_OPEN_RISK, MAX_NOTIONAL, MAX_TOTAL = 0.005, 0.015, 10, 0.05, 0.20, 1.0
+PAPER_OPT, PAPER_OPT_RISK = 5, 0.025   # paper only: a separate place for option trades
 MODES = ("paper", "manual", "live")
 TRY_WAIT = float(os.environ.get("MM_ORDER_WAIT", "6"))
 
@@ -308,14 +309,17 @@ class Engine:
         if m != "paper" and "MODEL:" in p["inst"]: raise Refuse("यह सौदा अनुमानित भाव पर बना है; असली सौदे के लिए Dhan जोड़ें")
         if self.limit_hit(m): raise Refuse("आज का 1.5% नुकसान पूरा हो गया; नई खरीद कल")
         op = self.open_trades(m)
-        if len(op) >= MAX_POS: raise Refuse("10 सौदे पहले से खुले हैं")
-        inst = json.loads(p["inst"])
+        inst = json.loads(p["inst"]); same, most, cap = op, MAX_POS, MAX_OPEN_RISK
+        if m == "paper":   # shares held for weeks must not take the place of today's option trades
+            same = [t for t in op if (json.loads(t["inst"])["kind"] == "OPT") == (inst["kind"] == "OPT")]
+            if inst["kind"] == "OPT": most, cap = PAPER_OPT, PAPER_OPT_RISK
+        if len(same) >= most: raise Refuse(f"{most} {'option ' if most == PAPER_OPT else ''}सौदे पहले से खुले हैं")
         if self.room(m) < inst["lot"] * (inst["ml"] if inst["kind"] == "OPT" else p["ref"]): raise Refuse("कुल पोज़ीशन पूँजी के 100% तक पहुँच गई; कोई सौदा बंद होने पर ही नया")
         if any(t["symbol"] == p["symbol"] and (inst["kind"] == "EQ" or t["strategy"] == p["strategy"]) for t in op): raise Refuse("इसका सौदा पहले से खुला है")
         if inst["kind"] == "OPT":
             if m != "paper" and any(json.loads(t["inst"])["kind"] == "OPT" for t in op): raise Refuse("एक index option सौदा पहले से खुला है")
             if len(inst["legs"]) > 1 and m != "paper": raise Refuse("कई हिस्सों वाला option सौदा अभी सिर्फ़ Paper में चलेगा")
-        if sum(self.risk_of(t) for t in op) + p["risk"] > MAX_OPEN_RISK * self.capital(): raise Refuse("कुल खुला जोखिम 5% से ऊपर जाएगा")
+        if sum(self.risk_of(t) for t in same) + p["risk"] > cap * self.capital(): raise Refuse(f"कुल खुला जोखिम {100 * cap:g}% से ऊपर जाएगा")
         if (st.RULES.get(p["strategy"]) or st.OPTIONS[p["strategy"]])["trial"] and m != "paper": raise Refuse("यह रणनीति अभी परीक्षण में है, सिर्फ़ Paper में चलेगी")
         if m == "live":
             if not self.s.get("live_on"): raise Refuse("असली ट्रेडिंग चालू नहीं है")
@@ -365,7 +369,7 @@ class Engine:
         with self.lock:
             n = mk.now(); self.beat = time.time()
             for p in self.s.q("SELECT * FROM proposals WHERE status IN('new','approved') AND expires<?", time.time()):
-                self.s.update("proposals", p["id"], status="expired", note="समय निकल गया")
+                self.s.update("proposals", p["id"], status="expired", note=p["note"] or "समय निकल गया")
             if not mk.is_open(n): return
             T = self.open_trades(); P = self.s.q("SELECT * FROM proposals WHERE status IN('approved','new')")
             self.refresh([(x["symbol"], json.loads(x["inst"])) for x in T + P])

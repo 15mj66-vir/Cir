@@ -19,3 +19,15 @@ def test_watch(monkeypatch):
     finally: A.S.x("DELETE FROM trades WHERE id IN(?,?)", a, b); A.S.set("lab", old)
 def test_words():
     f = watch.state_of; assert f(112, 100, 101, 80, False)[1] == "good" and "stop के बहुत पास" in f(83, 100, 80, 80, False)[0] and f(95, 100, 80, 80, False)[1] == "bad" and f(95, 100, 80, 80, True)[1] == "wait"
+
+def test_option_has_its_own_place_in_paper():
+    E = A.E; name = next(iter(A.st.INTRA)); eq = dict(kind="EQ", name="X", key="NSE_EQ:1", lot=1, tick=.05); rule = next(iter(A.st.RULES)); A.S.set("mode", "paper"); keep = [t["id"] for t in E.open_trades("paper")]
+    ids = [row("paper", eq, strategy=rule, symbol=f"S{i}", qty=1, bought=1, buy_value=100.) for i in range(10)]
+    op = dict(kind="OPT", name="N", key="k", lot=65, legs=[dict(g=1, key="k", label="x")], ml=100., mp=300., sf=.3); p = dict(strategy=name, symbol="NIFTY", inst=json.dumps(op), ref=100., stop=70., qty=65, risk=2000)
+    old = E.rr; E.rr = lambda *a: 3
+    try:
+        E.guard(p, "paper")
+        with pytest.raises(A.Refuse, match="10 सौदे"): E.guard(dict(p, strategy=rule, symbol="NEW", inst=json.dumps(eq)), "paper")
+        ids += [row("paper", op, strategy="x", symbol=f"O{i}", stop=99.) for i in range(5)]
+        with pytest.raises(A.Refuse, match="5 option"): E.guard(p, "paper")
+    finally: E.rr = old; A.S.x(f"DELETE FROM trades WHERE id IN({','.join(map(str, ids))})")
