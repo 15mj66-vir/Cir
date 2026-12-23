@@ -176,7 +176,28 @@ class Scanner:
     def merge(self):
         """The engine trails stops from its own daily bars; add the scanner's stocks to them."""
         for t in self.E.open_trades():
-            if t["strategy"] == "scan_break" and t["symbol"] in self.B: self.E.bars[t["symbol"]] = self.B[t["symbol"]]["ser"]
+            if t["strategy"] != "scan_break": continue
+            x = self.B[t["symbol"]]["ser"] if t["symbol"] in self.B else self.series(t["symbol"])
+            if x: self.E.bars[t["symbol"]] = x
+    def series(self, s):
+        """Daily bars of a share outside F&O that was bought from the all-NSE list."""
+        C = self.__dict__.setdefault("_sr", {}); k = (s, mk.last_done())
+        if k not in C:
+            try: x = chart(s, k[1]); base(x); C[k] = x
+            except Exception: return None
+        return C[k]
+    def wide(self, n):
+        """Every NSE share outside F&O that passed the evening check and is breaking its level now: [(setup, price)]."""
+        V = self.E.hub.every
+        if V.day != mk.last_done(n).isoformat(): return []
+        T = {r["s"][:-3]: r for r in V.takes() if r["s"].endswith(".NS") and r["s"][:-3] not in UNI}; T = dict(list(T.items())[:80]); out = []
+        for s, z in (self.quotes(list(T)) if T else {}).items():
+            r, px = T[s], z[-1][1]; V.live[r["s"]] = round(px, 2)
+            if n.timestamp() - z[-1][0] > 1500 or dt.datetime.fromtimestamp(z[-1][0], mk.IST).date() != n.date() or abs(px / r["px"] - 1) > .2: continue
+            if not 0 < (px - r["lv"]) / r["atr"] <= .5: continue   # not broken yet, or already too far away
+            o, e = r["odds"], r["lv"] * 1.0005; import every
+            out.append((dict(sym=s, d=1, level=r["lv"], stop=r["stop"], atr=r["atr"], room=r["room"], wall=None if r["room"] >= 99 else round(e + r["room"] * (e - r["stop"]), 2), p=o["p2"] / 100, hit={2: o["p2"], 3: o["p3"]}, lose=None, ev=o["avg"], tier=.5, range="All-time" if r["g"].startswith("ath") else "महीने", u=dict(name=r["n"], id=every.ALL[r["s"]][2], tick=.05)), px))
+        return out
     def takes(self):
         """Strong setups, best probability first, one per stock."""
         out = {}
@@ -216,7 +237,11 @@ class Scanner:
                 if x["take"] and x["state"] == "टूट गया" and mk.entry_ok(n): go.append((x, px))
         want = [s for s in self.rows if s in UNI]; self.cover = sum(s in self.live and n.timestamp() - self.live[s]["at"] < 1500 for s in want) / max(len(want), 1) if op else None; self.manage(n); self.index_talk(n)
         go = [g for g in go if g[0] in self.rows[g[0]["sym"]]["sets"]]   # the manager may just have dropped a stock
-        for x, px in () if self.hold else sorted(go, key=lambda g: -g[0]["p"]): self.propose(x, px, n)   # strongest first: it gets the first slot and the most money
+        if op and mk.entry_ok(n) and not self.hold and time.time() - getattr(self, "_wd", 0) > 110:
+            self._wd = time.time()
+            try: go += self.wide(n)
+            except Exception as e: self.E.s.log(f"पूरे NSE की जाँच इस बार नहीं हुई ({type(e).__name__})", "warn")
+        for x, px in () if self.hold else sorted(go, key=lambda g: (-g[0]["ev"], -g[0]["p"])): self.propose(x, px, n)   # best measured result per rupee risked first: it gets the first slot
         self.live_at = time.time(); self.speak(sorted(hot, key=lambda h: (not h[0]["take"], -h[0]["p"])), n)
     def key(self, s): return "NSE_EQ:" + UNI[s]["id"]
     def speak(self, hot, n):
@@ -230,19 +255,19 @@ class Scanner:
         self.E.s.set("scan_said", T)
     def propose(self, x, px, n):
         """A real break of a level that passed both conditions becomes a trade card. Stronger probability gets more of the 0.5% risk."""
-        E = self.E; s = x["sym"]; u = UNI[s]; day = n.date().isoformat(); bad = E.hub.world.bad(s)
+        E = self.E; s = x["sym"]; u = x.get("u") or UNI[s]; day = n.date().isoformat(); bad = E.hub.world.bad(s)
         if bad:
             if x.get("bad") != bad: x["bad"] = bad; ev = E.hub.world.event(s); x["why"] = ev or "ताज़ी बुरी ख़बर: " + bad[:90]; E.s.log(f"{u['name']}: शर्तें पास थीं, पर खरीद रोकी: {ev or 'बुरी ख़बर'}", "learn")
             return
         if E.s.one("SELECT 1 FROM proposals WHERE strategy='scan_break' AND symbol=? AND signal_date=?", s, day) or E.s.one("SELECT COUNT(*) c FROM proposals WHERE strategy='scan_break' AND signal_date=? AND status<>'blocked'", day)["c"] >= PER_DAY: return
-        inst = dict(kind="EQ", key=self.key(s), tick=u["tick"], lot=1, name=u["name"], scan=dict(level=x["level"], wall=x["wall"], p=x["p"], hit=x["hit"], lose=x["lose"], ev=x["ev"], tier=x["tier"] * self.trust(), range=x["range"], atr=x["atr"])); stop = math.floor(x["stop"] / u["tick"]) * u["tick"]
+        inst = dict(kind="EQ", key="NSE_EQ:" + u["id"], tick=u["tick"], lot=1, name=u["name"], scan=dict(all="u" in x, level=x["level"], wall=x["wall"], p=x["p"], hit=x["hit"], lose=x["lose"], ev=x["ev"], tier=x["tier"] * self.trust(), range=x["range"], atr=x["atr"])); stop = math.floor(x["stop"] / u["tick"]) * u["tick"]
         q = E.size(inst, px, stop, .005 * E.capital() * x["tier"] * self.trust() * (E.factor("scan_break") or 0)); rr = E.rr(inst, "scan_break", px, stop, max(q, 1))
         if q < 1 or rr < max(2.0, st.MIN_RR): return
         exp = min(time.time() + 1200, dt.datetime.combine(n.date(), dt.time(15, 14), mk.IST).timestamp())
         E.s.x("""INSERT OR IGNORE INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst) VALUES(?,?,?,?,?,?,?,?,?,'new',?,?,?)""", s, "scan_break", day, px, x["atr"], round(stop, 2), q, E.loss(inst, px, stop, q),
               f"{x['range']} की ऊँचाई ₹{x['level']:,.2f} टूटी। 1:2 तक रास्ता खाली है। ऐसे मौकों में {x['hit'][2]}% बार 1:2, {x['hit'][3]}% बार 1:3 मिला। पैसा: सीमा का {round(100 * x['tier'])}%।", time.time(), exp, json.dumps(inst))
-        b = self.B.get(s)
-        if b: E.bars[s] = b["ser"]
+        b = self.B[s]["ser"] if s in self.B else self.series(s)
+        if b: E.bars[s] = b
 
     # ---------- the manager: watches the watcher ----------
     def trust(self): return (self.E.s.get("scan_trust") or {}).get("f", 1)   # 1, 0.5 or 0: learning can only lower the risk
@@ -330,7 +355,7 @@ class Scanner:
         for x in L: x["exp"] = round(x["win"] / 100 * x["rr"] - 1 + x["win"] / 100, 2) if x["rr"] and x["win"] else None
         L.sort(key=lambda x: -(x["exp"] or -9)); mood = "Sideways" if ph in ("still", "choppy") else "ऊपर" if ph in ("up_fast", "up_slow") else "नीचे" if ph else "पता नहीं"
         short = f"इस हालत की रणनीति: {L[0]['name']} ({L[0]['kind']})।" if L else "इस हालत में कोई जाँची हुई रणनीति नहीं, इसलिए रुकना।"
-        sell = next((x for x in L if x["kind"].startswith("Selling")), None); side = f"इसमें {sell['name']} ({sell['kind']}) की शर्त देखी जा रही है।" if sell else "आज sideways की कोई जाँची हुई selling रणनीति चालू नहीं; range टूटने का इंतज़ार।"
+        sell = next((x for x in L if x["kind"].startswith("Selling") or "Butterfly" in x["name"]), None); side = f"इसमें {sell['name']} ({sell['kind']}) की शर्त देखी जा रही है।" if sell else "आज sideways की कोई जाँची हुई selling रणनीति चालू नहीं; range टूटने का इंतज़ार।"
         return dict(side=side, mood=mood, phase=st.PHASE.get(ph), expiry=ex, opts=L[:6], stocks=[dict(name=self.names[x["sym"]], level=x["level"], p=x["hit"][2]) for x in T[:5]], short=short, say=f"बाज़ार की हालत: {st.PHASE.get(ph, 'पता नहीं')}। {short} " + (f"शेयरों में {len(T)} मज़बूत setup, सबसे ऊपर {self.names[T[0]['sym']]}, {T[0]['level']:,.1f} के ऊपर।" if T else "शेयरों में अभी कोई setup शर्तें पास नहीं करता।"))
 
     # ---------- screen ----------

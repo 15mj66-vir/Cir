@@ -78,7 +78,8 @@ class Hub:
         return dict(parts=L, fixes=(self.E.s.get("fixes") or [])[::-1][:25], db=getattr(self, "db", None), errors=self.E.err, trust=self.E.s.get("scan_trust"), lessons=len(self.E.s.get("lessons") or {}))
     # ---------- Paper test book: world markets and shares outside F&O ----------
     def book(self):
-        B = self.E.s.get("lab") or dict(open=[], done=[]); n = mk.now(); day = n.date().isoformat(); held = {p["s"] for p in B["open"]}; T = [r for r in self.every.takes()[:60]] if mk.entry_ok(n) else []; watch = {r["s"] for r in T} | {p["s"] for p in B["open"] if p["s"] in ev.ALL and mk.is_open(n)}; Q = wd.spark(sorted(watch)) if watch else {}; Q.update(self.world.q); self.every.live = {s: round(q["px"], 2) for s, q in Q.items() if s in ev.ALL}; fresh = lambda q: q and time.time() - q["at"] < 1500
+        B = self.E.s.get("lab") or dict(open=[], done=[]); n = mk.now(); day = n.date().isoformat(); held = {p["s"] for p in B["open"]}; T = [r for r in self.every.takes()[:60] if r["s"].endswith(".BO")] if mk.entry_ok(n) else []   # NSE shares trade in the main Paper account (scanner.wide)
+        watch = {r["s"] for r in T} | {p["s"] for p in B["open"] if p["s"] in ev.ALL and mk.is_open(n)}; Q = wd.spark(sorted(watch)) if watch else {}; Q.update(self.world.q); self.every.live = {s: round(q["px"], 2) for s, q in Q.items() if s in ev.ALL}; fresh = lambda q: q and time.time() - q["at"] < 1500
         for p in list(B["open"]):
             q = Q.get(p["s"]); 
             if p["kind"] != "Champion" and p.get("td") != day and self.trail(p): p["td"] = day

@@ -163,8 +163,15 @@ class Engine:
     def scan_options(self):
         """Once a day after 9:30, if the VIX rule is on and Dhan is connected, price today's contract."""
         m = self.s.get("market") or {}; today = mk.now().date()
-        if self.s.get("opt_day") == today.isoformat() or not (self.data_ok() or self.mode() == "paper") or m.get("vix_rank") is None or m.get("day") != mk.last_done().isoformat(): return
+        again = self.s.get("opt_day") == today.isoformat() and self.mode() == "paper" and mk.now().time() < dt.time(15, 0) and time.time() - self.s.get("opt_at", 0) > 3600 and sum(json.loads(t["inst"])["kind"] == "OPT" for t in self.open_trades("paper")) < PAPER_OPT
+        if self.s.get("opt_day") == today.isoformat() and not again or not (self.data_ok() or self.mode() == "paper") or m.get("vix_rank") is None or m.get("day") != mk.last_done().isoformat(): return
         want = [(k, u) for k in st.wanted(m) if self.factor(k) and learn.allowed(self.s, k, m.get("regime")) for u in st.OPTIONS[k]['und']]
+        self.s.set("opt_at", time.time())   # paper: a chance missed earlier today (no free place, or time ran out) is priced again every hour
+        if again:
+            for name, u in want: self.s.x("DELETE FROM proposals WHERE strategy=? AND symbol=? AND signal_date=? AND status IN('expired','blocked')", name, u, today.isoformat())
+            want = [w for w in want if (st.OPTIONS[w[0]]["test"].get("second") or {}).get("pf", 0) >= 1]   # later in the day only what also earned in the newer half of its test
+        ph = m.get("phase"); quiet = ph in ("still", "choppy")
+        want.sort(key=lambda w: (ph not in st.MAP[w[0]]["phases"], quiet and "Theta" not in st.MAP[w[0]]["greeks"], -self.edge(w[0])))   # made for today's market first (sideways: what earns from time), then the best tested result
         for name, u in want:
             try: self.propose_option(name, u, m)
             except (DhanError, KeyError, StopIteration, ValueError, TypeError) as e:
@@ -172,6 +179,8 @@ class Engine:
             self.tick()   # stops keep being watched between two strategies
         self.err.pop("opt", None); self.s.set("opt_day", today.isoformat())
 
+    @staticmethod
+    def edge(k): t = st.OPTIONS[k]["test"]; w = (t.get("win") or 0) / 100; return w * (t.get("rr") or 0) - (1 - w)   # average tested result per rupee risked
     def data_ok(self): return self.dhan_ok() and bool((self.s.get("dhan_info") or {}).get("data"))
     def expiries(self, u):
         if self.data_ok(): return sorted(e[:10] for e in self.dhan.expiries(st.INDEX[u]["und"]))

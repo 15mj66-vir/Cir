@@ -91,7 +91,9 @@ def by_strategy():
     R = {}
     def row(k, name, group): return R.setdefault(k, dict(name=name, group=group, n=0, wins=0, closed=0., open=0., live=0))
     for t in S.q("SELECT * FROM trades WHERE mode='paper' AND status<>'failed'"):
-        k = t["strategy"]; r = row(k, (st.RULES.get(k) or st.OPTIONS.get(k) or dict(name=k))["name"], "शेयर" if k in st.RULES else "Option")
+        k = t["strategy"]
+        if k == "scan_break" and (json.loads(t["inst"]).get("scan") or {}).get("all"): r = row("scan_all", "पूरे NSE का Breakout", "शेयर")
+        else: r = row(k, (st.RULES.get(k) or st.OPTIONS.get(k) or dict(name=k))["name"], "शेयर" if k in st.RULES else "Option")
         if t["status"] == "closed": r["n"] += 1; r["wins"] += t["pnl"] > 0; r["closed"] += t["pnl"]
         elif t["bought"]: r["live"] += 1; r["open"] += E.open_pnl(t)
     lab = S.get("lab") or dict(open=[], done=[])
@@ -118,7 +120,7 @@ def state(req: Request):
         stats[md] = dict(n=len(x), win=round(100 * sum(v > 0 for v in x) / len(x)) if x else None, pf=round(w / l, 2) if l else None, pnl=sum(x), q=quant.stats(x[::-1], E.capital()), equity=E.equity(md), day=E.day_pnl(md))
     d = S.get("dhan_info") or {}
     return dict(now=n.timestamp(), clock=n.strftime("%H:%M"), open=mk.is_open(n), mode=m, live_on=bool(S.get("live_on")), kill=bool(S.get("kill")), auto_live=bool(S.get("auto_live")), auto_paper=bool(S.get("auto_paper", True)), intra_on=[v["name"] for k, v in st.INTRA.items() if "expiry" not in k or mk.expiry("NIFTY", 0, E.exp_dates("NIFTY")) == n.date()], expiry={u: mk.expiry(u, 0, E.exp_dates(u)).isoformat() for u in ("NIFTY", "SENSEX")}, model=not E.data_ok(), capital=E.capital(),
-        limit_hit=E.limit_hit(m), total=round(E.total(m)), beat=E.beat, scanning=E.scanning, errors=E.err, radar=E.radar, market=S.get("market"), opt_on=[st.OPTIONS[k]["name"] for k in st.wanted(S.get("market"))] if (S.get("market") or {}).get("vix_rank") is not None else [], by=by_strategy(), running=paper_on(), proposals=P, trades=[view(t) for t in E.open_trades()], closed=[view(t) for t in closed[:40]], stats=stats,
+        limit_hit=E.limit_hit(m), total=round(E.total(m)), beat=E.beat, scanning=E.scanning, errors=E.err, radar=E.radar, market=S.get("market"), opt_on=[st.OPTIONS[k]["name"] for k in st.wanted(S.get("market"))] if (S.get("market") or {}).get("vix_rank") is not None else [], by=by_strategy(), running=paper_on(), lines=W.path(W.rows()) if m == "paper" else [], clock_s=n.strftime("%H:%M:%S"), proposals=P, trades=[view(t) for t in E.open_trades()], closed=[view(t) for t in closed[:40]], stats=stats,
         dhan=dict(set=bool(E.dhan), ok=E.dhan_ok(), client=("••" + E.dhan.cid[-4:]) if E.dhan else None, **{k: d.get(k) for k in ("exp", "funds", "data", "ips", "error", "data_error", "ips_error", "ddpi", "segments")}), ip=E.server_ip, checks=E.live_checks(), live=E.feed.status(), board=E.feed.board(), min_rr=st.MIN_RR, advice=advise_now(n),
         phases=[dict(key=k, name=v, opts=[dict(name=st.OPTIONS[o]["name"], dirn=st.MAP[o]["dirn"], greeks=st.MAP[o]["greeks"]) for o in st.MAP if o in st.ACTIVE and k in st.MAP[o]["phases"]]) for k, v in st.PHASE.items()],
 rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(k), group="EQ", trial=v["trial"], base=v["base"], when=v["when_text"]) for k, v in st.RULES.items()] + [dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(k), group=st.group(k), dirn=st.MAP[k]["dirn"], greeks=st.MAP[k]["greeks"], und=v["und"], trial=v["trial"]) for k, v in st.OPTIONS.items() if k in st.ACTIVE], rejected=st.REJECTED, safe=bool(S.get("safe")), checks_run=S.get("checks"), factors=[dict(name=learn.name(k), f=v["f"], why=v["why"]) for k, v in S.get("factors", {}).items() if v.get("why")],

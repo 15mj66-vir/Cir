@@ -42,10 +42,14 @@ class Watch:
             except Exception as e: self.E.err["watch"] = f"Live screen: {type(e).__name__}"
             time.sleep(10 if mk.is_open() else 60)
     def start(self): threading.Thread(target=self.loop, daemon=True, name="watch").start()
-    def view(self):
-        E = self.E; n = mk.now(); day = n.date().isoformat(); t0 = dt.datetime.combine(n.date(), dt.time(), mk.IST).timestamp(); paper = E.mode() == "paper"; O = self.rows()
+    def path(self, O):
+        """Adds the drawn path and the last five minutes' direction to each open trade."""
         for r in O:
             L = self.H.get(r["id"], []); r["path"] = [p[1] for p in L][-120:]; old = [p[1] for p in L if p[0] <= time.time() - 300]; b = old[-1] if old else r["avg"]; r["dir"] = 1 if r["last"] > b else -1 if r["last"] < b else 0
+        return O
+    def view(self):
+        E = self.E; n = mk.now(); day = n.date().isoformat(); t0 = dt.datetime.combine(n.date(), dt.time(), mk.IST).timestamp(); paper = E.mode() == "paper"; O = self.rows()
+        self.path(O)
         D = [dict(name=json.loads(t["inst"])["name"], pnl=round(t["pnl"]), why=t["exit_reason"], at=t["closed"], book="मुख्य") for t in E.s.q("SELECT * FROM trades WHERE mode='paper' AND status='closed' ORDER BY closed DESC LIMIT 30")]
         lab = E.s.get("lab") or dict(open=[], done=[]); D += [dict(name=p["n"], pnl=p["pnl"], why=p["why"], day=p["xd"], book="परीक्षण") for p in lab["done"][-20:]]
         today = [d for d in D if (d.get("at") or 0) >= t0 or d.get("day") == day]
