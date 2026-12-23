@@ -87,6 +87,7 @@ def test_parser_rejects_wrong_packet_length(raw):
         parse_full_packet(raw)
 
 
+
 def test_parser_rejects_inconsistent_header_length():
     raw = bytearray(make_packet())
     raw[1:3] = struct.pack("<H", 161)

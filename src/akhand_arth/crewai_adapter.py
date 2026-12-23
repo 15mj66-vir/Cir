@@ -3,7 +3,6 @@
 The LLM gets no tools, so it can only return text. Its output is validated and advisory.
 For free local inference pass `llm="ollama/<model>"` with Ollama running on the same host.
 """
-
 from __future__ import annotations
 
 import json

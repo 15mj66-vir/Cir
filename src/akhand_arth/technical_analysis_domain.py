@@ -2,7 +2,6 @@
 
 Outputs are analytical features, not trade instructions or execution signals.
 """
-
 from __future__ import annotations
 
 from datetime import datetime, timedelta

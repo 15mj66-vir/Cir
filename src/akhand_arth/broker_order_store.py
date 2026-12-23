@@ -4,7 +4,6 @@ The outbox deliberately never retries an ambiguous submit automatically:
 after a timeout, the broker may have accepted the order. Reconcile by
 idempotency key/client order ID before any resubmission.
 """
-
 from __future__ import annotations
 
 import json
@@ -96,13 +95,8 @@ class SQLiteBrokerOrderStore:
                     """INSERT INTO broker_order_outbox
                     (client_order_id, idempotency_key, payload_json, state, created_at, updated_at)
                     VALUES (?, ?, ?, 'pending', ?, ?)""",
-                    (
-                        order.client_order_id,
-                        order.idempotency_key,
-                        payload,
-                        now.isoformat(),
-                        now.isoformat(),
-                    ),
+                    (order.client_order_id, order.idempotency_key, payload,
+                     now.isoformat(), now.isoformat()),
                 )
         except sqlite3.IntegrityError as exc:
             raise OrderTransportStoreError(
@@ -132,11 +126,8 @@ class SQLiteBrokerOrderStore:
         if not broker_order_id.strip():
             raise OrderTransportStoreError("broker order ID is required")
         return self._transition(
-            client_order_id,
-            expected="claimed",
-            state="submitted",
-            now=now,
-            broker_order_id=broker_order_id,
+            client_order_id, expected="claimed", state="submitted",
+            now=now, broker_order_id=broker_order_id,
         )
 
     def mark_unknown(self, client_order_id: str, *, reason: str, now: datetime) -> OutboxRecord:
@@ -145,22 +136,13 @@ class SQLiteBrokerOrderStore:
         if not reason.strip():
             raise OrderTransportStoreError("unknown outcome reason is required")
         return self._transition(
-            client_order_id,
-            expected="claimed",
-            state="unknown",
-            now=now,
-            last_error=reason,
+            client_order_id, expected="claimed", state="unknown",
+            now=now, last_error=reason,
         )
 
     def _transition(
-        self,
-        client_order_id: str,
-        *,
-        expected: str,
-        state: str,
-        now: datetime,
-        broker_order_id: str | None = None,
-        last_error: str | None = None,
+        self, client_order_id: str, *, expected: str, state: str, now: datetime,
+        broker_order_id: str | None = None, last_error: str | None = None,
     ) -> OutboxRecord:
         with self._connect() as db:
             cursor = db.execute(
@@ -168,7 +150,8 @@ class SQLiteBrokerOrderStore:
                 SET state=?, updated_at=?, broker_order_id=COALESCE(?, broker_order_id),
                     last_error=?
                 WHERE client_order_id=? AND state=?""",
-                (state, now.isoformat(), broker_order_id, last_error, client_order_id, expected),
+                (state, now.isoformat(), broker_order_id, last_error,
+                 client_order_id, expected),
             )
             if cursor.rowcount != 1:
                 raise OrderTransportStoreError("invalid or repeated outbox state transition")
@@ -193,12 +176,8 @@ class SQLiteBrokerOrderStore:
         )
 
     def receive_event(
-        self,
-        *,
-        event_id: str,
-        client_order_id: str,
-        payload: dict,
-        received_at: datetime,
+        self, *, event_id: str, client_order_id: str,
+        payload: dict, received_at: datetime,
     ) -> InboxResult:
         self._aware(received_at)
         if not event_id.strip() or not client_order_id.strip():

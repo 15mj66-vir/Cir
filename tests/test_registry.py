@@ -9,9 +9,7 @@ from akhand_arth.agent_registry import AgentDefinition, build_initial_registry, 
 def test_initial_registry_contains_three_specialists():
     registry = build_initial_registry()
     assert {a.agent_id for a in registry.list_enabled()} == {
-        "market-intelligence",
-        "microstructure",
-        "risk-review",
+        "market-intelligence", "microstructure", "risk-review"
     }
 
 
@@ -47,6 +45,7 @@ def test_catalogue_rejects_dangerous_permissions(tmp_path, permission):
     path.write_text(json.dumps(data))
     with pytest.raises(ValueError):
         load_catalogue(path)
+
 
 
 def test_catalogue_rejects_disabled_role_definition(tmp_path):

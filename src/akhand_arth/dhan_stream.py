@@ -1,5 +1,4 @@
 """Bridge Dhan WebSocket snapshots through data-quality gates into department events."""
-
 from __future__ import annotations
 
 import hashlib
@@ -72,7 +71,9 @@ class DhanStreamPump:
             entitled=snapshot.metadata.entitled,
         )
         if snapshot != canonical:
-            raise ValueError("Dhan packet and normalized snapshot identity/content do not match")
+            raise ValueError(
+                "Dhan packet and normalized snapshot identity/content do not match"
+            )
 
         quality = check_events(
             [snapshot],

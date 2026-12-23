@@ -102,21 +102,14 @@ def test_fail_retries_then_stops_at_attempt_limit(tmp_path):
     store = make_store(tmp_path)
     store.enqueue(make_envelope())
     first = store.claim_next(now=NOW)
-    assert (
-        store.fail("task-001", "temporary", max_attempts=2, lease_token=first.lease_token, now=NOW)
-        is TaskStatus.QUEUED
-    )
+    assert store.fail(
+        "task-001", "temporary", max_attempts=2, lease_token=first.lease_token, now=NOW
+    ) is TaskStatus.QUEUED
     second = store.claim_next(now=NOW + timedelta(seconds=1))
-    assert (
-        store.fail(
-            "task-001",
-            "again",
-            max_attempts=2,
-            lease_token=second.lease_token,
-            now=NOW + timedelta(seconds=1),
-        )
-        is TaskStatus.FAILED
-    )
+    assert store.fail(
+        "task-001", "again", max_attempts=2, lease_token=second.lease_token,
+        now=NOW + timedelta(seconds=1)
+    ) is TaskStatus.FAILED
     assert store.get("task-001")["status"] == "failed"
     store.close()
 
@@ -156,18 +149,10 @@ def test_stale_worker_cannot_complete_after_lease_is_reclaimed(tmp_path):
     first = store.claim_next(now=NOW, lease_seconds=5)
     second = store.claim_next(now=NOW + timedelta(seconds=6), lease_seconds=5)
     with pytest.raises(ValueError, match="not currently leased"):
-        store.complete(
-            "task-001",
-            {"stale": True},
-            lease_token=first.lease_token,
-            now=NOW + timedelta(seconds=6),
-        )
-    store.complete(
-        "task-001",
-        {"current": True},
-        lease_token=second.lease_token,
-        now=NOW + timedelta(seconds=6),
-    )
+        store.complete("task-001", {"stale": True}, lease_token=first.lease_token,
+                       now=NOW + timedelta(seconds=6))
+    store.complete("task-001", {"current": True}, lease_token=second.lease_token,
+                   now=NOW + timedelta(seconds=6))
     assert store.get("task-001")["result"] == {"current": True}
     store.close()
 
@@ -178,25 +163,16 @@ def test_stale_worker_cannot_fail_reclaimed_task(tmp_path):
     first = store.claim_next(now=NOW, lease_seconds=5)
     second = store.claim_next(now=NOW + timedelta(seconds=6), lease_seconds=5)
     with pytest.raises(ValueError, match="stale"):
-        store.fail(
-            "task-001",
-            "late failure",
-            lease_token=first.lease_token,
-            now=NOW + timedelta(seconds=6),
-        )
+        store.fail("task-001", "late failure", lease_token=first.lease_token,
+                       now=NOW + timedelta(seconds=6))
     assert store.get("task-001")["status"] == "running"
-    assert (
-        store.fail(
-            "task-001",
-            "current failure",
-            lease_token=second.lease_token,
-            max_attempts=2,
-            now=NOW + timedelta(seconds=6),
-        )
-        is TaskStatus.FAILED
-    )
+    assert store.fail(
+        "task-001", "current failure", lease_token=second.lease_token, max_attempts=2,
+        now=NOW + timedelta(seconds=6)
+    ) is TaskStatus.FAILED
     assert store.get("task-001")["status"] == "failed"
     store.close()
+
 
 
 def test_lease_is_capped_at_task_expiry(tmp_path):
@@ -207,6 +183,7 @@ def test_lease_is_capped_at_task_expiry(tmp_path):
     assert lease is not None
     assert store.get("task-001")["lease_until"] == expiry.isoformat()
     store.close()
+
 
 
 def test_renew_lease_extends_deadline_without_changing_fencing_token(tmp_path):
@@ -286,6 +263,7 @@ def test_renew_lease_rejects_expired_lease_and_invalid_duration(tmp_path):
     store.close()
 
 
+
 def test_claim_next_can_be_scoped_to_operational_department_ids(tmp_path):
     store = SqliteDepartmentTaskStore(tmp_path / "scoped.db")
     try:
@@ -301,21 +279,20 @@ def test_claim_next_can_be_scoped_to_operational_department_ids(tmp_path):
     finally:
         store.close()
 
-
 def test_worker_heartbeat_is_persisted_and_updated(tmp_path):
     store = make_store(tmp_path)
     departments = frozenset({"core-research"})
-    store.record_worker_heartbeat("worker-a", departments, status="running", now=NOW)
+    store.record_worker_heartbeat(
+        "worker-a", departments, status="running", now=NOW
+    )
     first = store.get_worker_heartbeats()
-    assert first == [
-        {
-            "worker_id": "worker-a",
-            "department_ids": ["core-research"],
-            "status": "running",
-            "last_heartbeat_at": NOW.isoformat(),
-            "last_error": None,
-        }
-    ]
+    assert first == [{
+        "worker_id": "worker-a",
+        "department_ids": ["core-research"],
+        "status": "running",
+        "last_heartbeat_at": NOW.isoformat(),
+        "last_error": None,
+    }]
 
     later = NOW + timedelta(seconds=10)
     store.record_worker_heartbeat(
@@ -349,3 +326,4 @@ def test_worker_heartbeat_rejects_invalid_values(tmp_path, kwargs):
     with pytest.raises(ValueError):
         store.record_worker_heartbeat(**values)
     store.close()
+

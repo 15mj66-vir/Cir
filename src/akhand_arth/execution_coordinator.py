@@ -1,5 +1,4 @@
 """Serialized in-process coordinator for guarded paper submissions."""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -164,8 +163,7 @@ class PaperExecutionCoordinator:
                 if not decision.allowed:
                     if self._audit_store is not None:
                         self._audit_store.append(
-                            occurred_at=checked_at,
-                            event_type="execution_denied",
+                            occurred_at=checked_at, event_type="execution_denied",
                             proposal_id=proposal.proposal_id,
                             payload={**audit_context, "reasons": list(decision.reasons)},
                         )
@@ -175,28 +173,22 @@ class PaperExecutionCoordinator:
                 if kill_state is not KillSwitchState.ARMED:
                     if self._audit_store is not None:
                         self._audit_store.append(
-                            occurred_at=checked_at,
-                            event_type="execution_denied",
+                            occurred_at=checked_at, event_type="execution_denied",
                             proposal_id=proposal.proposal_id,
                             payload={**audit_context, "reasons": ["kill switch is not armed"]},
                         )
                     raise ExecutionCoordinatorDenied("kill switch is not armed")
                 if self._audit_store is not None:
                     self._audit_store.append(
-                        occurred_at=checked_at,
-                        event_type="execution_authorized",
-                        proposal_id=proposal.proposal_id,
-                        payload=audit_context,
+                        occurred_at=checked_at, event_type="execution_authorized",
+                        proposal_id=proposal.proposal_id, payload=audit_context,
                     )
                 if lease is not None:
                     lease = self._execution_lease.renew(
                         lease=lease, now=checked_at, ttl=self._lease_ttl
                     )
                 fill = self.engine.submit(
-                    proposal,
-                    approval,
-                    checked_at,
-                    risk_budget,
+                    proposal, approval, checked_at, risk_budget,
                     lease_owner_id=lease.owner_id if lease else None,
                     fencing_token=lease.fencing_token if lease else None,
                     audit_context=(
@@ -210,8 +202,7 @@ class PaperExecutionCoordinator:
                             "simulated": True,
                             "execution_mode": proposal.execution_mode,
                         }
-                        if self._audit_store is not None
-                        else None
+                        if self._audit_store is not None else None
                     ),
                 )
                 return fill

@@ -1,5 +1,4 @@
 """Immutable SQLite-backed research artifacts with content fingerprints."""
-
 from __future__ import annotations
 
 import hashlib
@@ -107,7 +106,9 @@ class ResearchArtifactStore:
             db.commit()
         return True
 
-    def get(self, artifact_id: str, *, department_id: str | None = None) -> ResearchArtifact | None:
+    def get(
+        self, artifact_id: str, *, department_id: str | None = None
+    ) -> ResearchArtifact | None:
         with closing(self._connect()) as db:
             if department_id is None:
                 row = db.execute(
@@ -145,5 +146,7 @@ class ResearchArtifactStore:
                     "ORDER BY created_at, artifact_id",
                     (correlation_id, department_id),
                 ).fetchall()
-        artifacts = [self.get(row["artifact_id"], department_id=department_id) for row in rows]
+        artifacts = [
+            self.get(row["artifact_id"], department_id=department_id) for row in rows
+        ]
         return [item for item in artifacts if item is not None]

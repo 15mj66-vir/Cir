@@ -26,9 +26,8 @@ def test_degraded_cycle_and_long_gap_rearm_recovery(tmp_path):
     degraded = checkpoint.record(checked_at=NOW + timedelta(seconds=2), outcome="DEGRADED")
     assert degraded.recovery_required
     assert degraded.consecutive_healthy_cycles == 0
-    gap = checkpoint.record(
-        checked_at=NOW + timedelta(seconds=20), outcome="OK", max_gap=timedelta(seconds=5)
-    )
+    gap = checkpoint.record(checked_at=NOW + timedelta(seconds=20), outcome="OK",
+                             max_gap=timedelta(seconds=5))
     assert gap.recovery_required
     assert gap.consecutive_healthy_cycles == 1
 
@@ -39,6 +38,5 @@ def test_checkpoint_rejects_time_reversal_and_invalid_policy(tmp_path):
     with pytest.raises(ProtectiveCheckpointError, match="backwards"):
         checkpoint.record(checked_at=NOW - timedelta(seconds=1), outcome="OK")
     with pytest.raises(ProtectiveCheckpointError, match="policy"):
-        checkpoint.record(
-            checked_at=NOW + timedelta(seconds=1), outcome="OK", recovery_cycles_required=0
-        )
+        checkpoint.record(checked_at=NOW + timedelta(seconds=1), outcome="OK",
+                          recovery_cycles_required=0)

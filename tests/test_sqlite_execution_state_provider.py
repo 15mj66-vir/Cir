@@ -39,7 +39,9 @@ def test_provider_observes_durable_breaker_trip(tmp_path):
     breaker_store.save(BreakerSnapshot(BreakerState.CLOSED, "healthy", NOW))
     checkpoint_store.record(checked_at=NOW, outcome="OK")
     checkpoint_store.record(checked_at=NOW + timedelta(seconds=1), outcome="OK")
-    breaker_store.save(BreakerSnapshot(BreakerState.OPEN, "feed down", NOW + timedelta(seconds=2)))
+    breaker_store.save(
+        BreakerSnapshot(BreakerState.OPEN, "feed down", NOW + timedelta(seconds=2))
+    )
     state = SQLiteExecutionStateProvider(
         breaker_store=breaker_store,
         checkpoint_store=checkpoint_store,

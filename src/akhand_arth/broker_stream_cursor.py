@@ -1,5 +1,4 @@
 """Durable broker stream sequence cursor with fail-closed gap detection."""
-
 from __future__ import annotations
 
 import sqlite3
@@ -67,7 +66,8 @@ class SQLiteBrokerStreamCursorStore:
                     f"{kind}: expected sequence {expected}, received {sequence}"
                 )
             db.execute(
-                "UPDATE broker_stream_cursor SET last_sequence=?, updated_at=? WHERE stream_id=?",
+                "UPDATE broker_stream_cursor SET last_sequence=?, updated_at=? "
+                "WHERE stream_id=?",
                 (sequence, observed_at.isoformat(), stream_id),
             )
         return BrokerStreamCursor(stream_id, sequence, observed_at)
@@ -75,7 +75,8 @@ class SQLiteBrokerStreamCursorStore:
     def get(self, stream_id: str) -> BrokerStreamCursor:
         with sqlite3.connect(self.database_path, timeout=10) as db:
             row = db.execute(
-                "SELECT last_sequence, updated_at FROM broker_stream_cursor WHERE stream_id=?",
+                "SELECT last_sequence, updated_at FROM broker_stream_cursor "
+                "WHERE stream_id=?",
                 (stream_id,),
             ).fetchone()
         if row is None:

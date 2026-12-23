@@ -1,5 +1,4 @@
 """Validated department ownership registry for the Akhand Arth tool catalogue."""
-
 from __future__ import annotations
 
 from collections import Counter
@@ -60,11 +59,9 @@ class ToolRegistry:
         if department_id is not None and department_id not in self.departments:
             raise KeyError(department_id)
         tools = list(self.tools.values())
-        return (
-            tools
-            if department_id is None
-            else [tool for tool in tools if tool.department_id == department_id]
-        )
+        return tools if department_id is None else [
+            tool for tool in tools if tool.department_id == department_id
+        ]
 
     def summary(self) -> dict[str, Any]:
         counts = Counter(tool.department_id for tool in self.tools.values())

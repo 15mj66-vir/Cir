@@ -17,13 +17,11 @@ def fixtures():
     tool_number = 1
     for department in departments:
         for _ in range(department["expected_tools"]):
-            tools.append(
-                {
-                    "tool_id": f"T-{tool_number:03d}",
-                    "name": f"Tool {tool_number}",
-                    "department_id": department["id"],
-                }
-            )
+            tools.append({
+                "tool_id": f"T-{tool_number:03d}",
+                "name": f"Tool {tool_number}",
+                "department_id": department["id"],
+            })
             tool_number += 1
     return departments, tools
 

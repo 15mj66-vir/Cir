@@ -4,7 +4,6 @@ All time derivatives are with respect to calendar time elapsed (not time-to-
 expiry). Volatility is an annualized decimal. Higher-order finite differences
 are numerical estimates and should be checked against bump-size convergence.
 """
-
 from __future__ import annotations
 
 import math
@@ -28,13 +27,8 @@ class AdvancedGreeks:
 
 
 def _price(
-    kind: OptionKind,
-    spot: float,
-    strike: float,
-    time_years: float,
-    rate: float,
-    volatility: float,
-    dividend_yield: float,
+    kind: OptionKind, spot: float, strike: float, time_years: float,
+    rate: float, volatility: float, dividend_yield: float,
 ) -> float:
     return black_scholes_greeks(
         kind, spot, strike, time_years, rate, volatility, dividend_yield
@@ -61,9 +55,9 @@ def advanced_greeks(
     Speed = dGamma/dSpot; Zomma = dGamma/dVol; Ultima = dVolga/dVol.
     Dual delta/gamma are derivatives of option value with respect to strike.
     """
-    if not all(
-        math.isfinite(x) for x in (spot, strike, time_years, rate, volatility, dividend_yield)
-    ):
+    if not all(math.isfinite(x) for x in (
+        spot, strike, time_years, rate, volatility, dividend_yield
+    )):
         raise ValueError("all inputs must be finite")
     if spot <= 0 or strike <= 0 or time_years <= 0 or volatility <= 0:
         raise ValueError("spot, strike, time and volatility must be positive")
@@ -79,7 +73,9 @@ def advanced_greeks(
     if strike - dk <= 0 or spot - 2 * ds <= 0:
         raise ValueError("spot/strike too small for central-difference bumps")
 
-    base = black_scholes_greeks(kind, spot, strike, time_years, rate, volatility, dividend_yield)
+    base = black_scholes_greeks(
+        kind, spot, strike, time_years, rate, volatility, dividend_yield
+    )
     s_up = black_scholes_greeks(
         kind, spot + ds, strike, time_years, rate, volatility, dividend_yield
     )
@@ -116,24 +112,22 @@ def advanced_greeks(
     zomma = (v_up.gamma - v_dn.gamma) / (2 * dv)
 
     # Third derivative of option value with respect to volatility.
-    ultima = (v_up2.price - 2 * v_up.price + 2 * v_dn.price - v_dn2.price) / (2 * dv**3)
+    ultima = (
+        v_up2.price - 2 * v_up.price + 2 * v_dn.price - v_dn2.price
+    ) / (2 * dv**3)
 
-    k_up = _price(kind, spot, strike + dk, time_years, rate, volatility, dividend_yield)
-    k_dn = _price(kind, spot, strike - dk, time_years, rate, volatility, dividend_yield)
+    k_up = _price(
+        kind, spot, strike + dk, time_years, rate, volatility, dividend_yield
+    )
+    k_dn = _price(
+        kind, spot, strike - dk, time_years, rate, volatility, dividend_yield
+    )
     dual_delta = (k_up - k_dn) / (2 * dk)
     dual_gamma = (k_up - 2 * base.price + k_dn) / (dk**2)
 
     result = AdvancedGreeks(
-        vanna,
-        volga,
-        charm,
-        veta,
-        color,
-        speed,
-        zomma,
-        ultima,
-        dual_delta,
-        dual_gamma,
+        vanna, volga, charm, veta, color, speed, zomma, ultima,
+        dual_delta, dual_gamma,
     )
     if not all(math.isfinite(getattr(result, item.name)) for item in fields(result)):
         raise ArithmeticError("non-finite higher-order Greek; check inputs and bump sizes")
@@ -150,15 +144,11 @@ def advanced_greek_bump_sensitivity(
     dividend_yield: float = 0.0,
 ) -> dict[str, dict[str, float]]:
     """Compare default and half-sized bumps as a numerical stability diagnostic."""
-    standard = advanced_greeks(kind, spot, strike, time_years, rate, volatility, dividend_yield)
+    standard = advanced_greeks(
+        kind, spot, strike, time_years, rate, volatility, dividend_yield
+    )
     tighter = advanced_greeks(
-        kind,
-        spot,
-        strike,
-        time_years,
-        rate,
-        volatility,
-        dividend_yield,
+        kind, spot, strike, time_years, rate, volatility, dividend_yield,
         spot_bump=max(spot * 5e-5, 5e-5),
         vol_bump=5e-4,
         time_bump=min(5e-5, time_years / 5),

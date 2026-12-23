@@ -105,6 +105,7 @@ def test_access_controller_rejects_duplicate_principals_and_unknown_departments(
         DepartmentAccessController(DEFAULT_DEPARTMENT_REGISTRY, (unknown,))
 
 
+
 def test_default_data_principals_are_limited_to_declared_department_inputs():
     access = default_department_access_controller(DEFAULT_DEPARTMENT_REGISTRY)
     access.authorize_input(
@@ -139,7 +140,10 @@ def test_data_principal_cannot_access_disabled_department():
         ),
     )
     with pytest.raises(PermissionError, match="disabled"):
-        access.authorize_input("department-data-options", "options-intelligence", "options.chain")
+        access.authorize_input(
+            "department-data-options", "options-intelligence", "options.chain"
+        )
+
 
 
 def test_default_data_principals_are_limited_to_declared_department_outputs():

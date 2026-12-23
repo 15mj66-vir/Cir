@@ -27,30 +27,16 @@ def test_operands_by_hand():
     assert Operand(constant=5).value(bars) == 5
 
 
-@pytest.mark.parametrize(
-    "bad",
-    [
-        {"stop_percent": 2},
-        {"target": 5},
-        {"risk": 0.02},
-        {"long": []},
-        {"atr_mult": 0},
-    ],
-)
+@pytest.mark.parametrize("bad", [
+    {"stop_percent": 2}, {"target": 5}, {"risk": 0.02}, {"long": []}, {"atr_mult": 0},
+])
 def test_fixed_percent_rules_and_empty_specs_are_rejected(bad):
     with pytest.raises(ValidationError):
         spec(**bad)
 
 
-@pytest.mark.parametrize(
-    "bad",
-    [
-        {},
-        {"field": "close", "constant": 1},
-        {"field": "close", "length": 5},
-        {"constant": float("nan")},
-    ],
-)
+@pytest.mark.parametrize("bad", [{}, {"field": "close", "constant": 1},
+                                 {"field": "close", "length": 5}, {"constant": float("nan")}])
 def test_bad_operands(bad):
     with pytest.raises(ValidationError):
         Operand(**bad)
@@ -76,23 +62,9 @@ def test_example_has_no_look_ahead(costs):
 
 def test_command_line_accepts_a_spec(tmp_path, capsys):
     path = tmp_path / "bars.csv"
-    rows = [
-        f"{b.time.isoformat()},{b.open},{b.high},{b.low},{b.close},{b.volume}"
-        for b in synthetic.bars(600)
-    ]
+    rows = [f"{b.time.isoformat()},{b.open},{b.high},{b.low},{b.close},{b.volume}"
+            for b in synthetic.bars(600)]
     path.write_text("time,open,high,low,close,volume\n" + "\n".join(rows))
-    main(
-        [
-            "backtest",
-            "--bars",
-            str(path),
-            "--costs",
-            str(EXAMPLE.parent / "costs.example.json"),
-            "--spec",
-            str(EXAMPLE),
-            "--walk-forward",
-            "300",
-            "100",
-        ]
-    )
+    main(["backtest", "--bars", str(path), "--costs", str(EXAMPLE.parent / "costs.example.json"),
+          "--spec", str(EXAMPLE), "--walk-forward", "300", "100"])
     assert "20-bar breakout" in capsys.readouterr().out

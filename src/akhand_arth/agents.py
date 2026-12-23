@@ -3,7 +3,6 @@
 Task context keys: `bars` (list of Bar), `flow` (FlowFeatures), `risk_request`
 (RiskRequest), `data_problems` (list of str). JSON forms of these are accepted too.
 """
-
 from __future__ import annotations
 
 from pydantic import TypeAdapter

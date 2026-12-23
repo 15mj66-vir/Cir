@@ -104,10 +104,12 @@ def test_department_api_reads_only_authorized_department(client):
     http, _ = client
     queue = client[1]
     queue.enqueue(envelope())
-    assert (
-        http.get("/v1/departments/quant-research/tasks/task-1", headers=auth()).status_code == 403
-    )
-    assert http.get(f"/v1/departments/{DEPARTMENT}/tasks/task-1", headers=auth()).status_code == 200
+    assert http.get(
+        "/v1/departments/quant-research/tasks/task-1", headers=auth()
+    ).status_code == 403
+    assert http.get(
+        f"/v1/departments/{DEPARTMENT}/tasks/task-1", headers=auth()
+    ).status_code == 200
 
 
 def test_department_api_acknowledges_exact_lease(client):
@@ -122,13 +124,14 @@ def test_department_api_acknowledges_exact_lease(client):
         headers=auth(),
         json={"lease_seconds": 30},
     ).json()
-    ack = http.post(f"/v1/departments/{DEPARTMENT}/acknowledge", headers=auth(), json=lease)
+    ack = http.post(
+        f"/v1/departments/{DEPARTMENT}/acknowledge", headers=auth(), json=lease
+    )
     assert ack.status_code == 200
     assert ack.json() == {"acknowledged": True}
-    assert (
-        http.get(f"/v1/departments/{DEPARTMENT}/tasks/task-1", headers=auth()).json()["status"]
-        == "succeeded"
-    )
+    assert http.get(
+        f"/v1/departments/{DEPARTMENT}/tasks/task-1", headers=auth()
+    ).json()["status"] == "succeeded"
 
 
 def test_department_api_rejects_stale_or_forged_lease(client):
@@ -144,7 +147,9 @@ def test_department_api_rejects_stale_or_forged_lease(client):
         json={"lease_seconds": 30},
     ).json()
     lease["lease_token"] = "forged-lease-token-123456"
-    response = http.post(f"/v1/departments/{DEPARTMENT}/acknowledge", headers=auth(), json=lease)
+    response = http.post(
+        f"/v1/departments/{DEPARTMENT}/acknowledge", headers=auth(), json=lease
+    )
     assert response.status_code == 409
 
 
@@ -173,5 +178,7 @@ def test_department_api_rejects_expired_task_enqueue(client):
     data = expired.model_dump(mode="json")
     data["created_at"] = (datetime.now(UTC) - timedelta(minutes=2)).isoformat()
     data["expires_at"] = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
-    response = http.post(f"/v1/departments/{DEPARTMENT}/tasks", headers=auth(), json=data)
+    response = http.post(
+        f"/v1/departments/{DEPARTMENT}/tasks", headers=auth(), json=data
+    )
     assert response.status_code == 409

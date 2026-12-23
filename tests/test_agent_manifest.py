@@ -65,6 +65,7 @@ def test_canonical_manifest_validation_rejects_duplicate_ids():
         validate_manifest_catalogue([manifest, manifest], expected_count=2)
 
 
+
 @pytest.mark.parametrize(
     "field, message",
     [("name", "duplicate agent names"), ("role", "duplicate agent roles")],
@@ -115,6 +116,7 @@ def test_manifest_rejects_paper_order_for_non_simulator_role():
     manifest["permissions"]["paper_order"] = True
     with pytest.raises(ValidationError, match="paper_order may be true only"):
         AgentManifest.model_validate(manifest)
+
 
 
 def test_definition_only_role_is_never_dispatchable():

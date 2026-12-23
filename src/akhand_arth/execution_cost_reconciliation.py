@@ -1,5 +1,4 @@
 """Broker execution cost and slippage reconciliation from actual fills."""
-
 from __future__ import annotations
 
 import math
@@ -66,7 +65,9 @@ def reconcile_execution_costs(
         raise ExecutionCostError("actual fills exceed requested quantity")
     notional = sum(fill.quantity * fill.price for fill in fills)
     average = notional / filled
-    signed_slippage = average - reference_price if side == "buy" else reference_price - average
+    signed_slippage = (
+        average - reference_price if side == "buy" else reference_price - average
+    )
     slippage_bps = signed_slippage / reference_price * 10_000
     return ExecutionCostReport(
         requested_quantity=requested_quantity,

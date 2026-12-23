@@ -105,7 +105,9 @@ def test_task_expiry_is_applied_when_reading_status(tmp_path):
 
 def test_counts_cover_empty_and_populated_states(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "tasks.sqlite")
-    assert queue.counts() == {"queued": 0, "leased": 0, "succeeded": 0, "failed": 0, "expired": 0}
+    assert queue.counts() == {
+        "queued": 0, "leased": 0, "succeeded": 0, "failed": 0, "expired": 0
+    }
     queue.enqueue(envelope())
     assert queue.counts()["queued"] == 1
 
@@ -134,6 +136,7 @@ def test_invalid_department_scope_is_rejected_on_claim(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "tasks.sqlite")
     with pytest.raises(ValueError, match="department_id"):
         queue.claim("worker-1", department_id="")
+
 
 
 def test_audit_trail_records_lifecycle_without_payloads_or_secrets(tmp_path):
@@ -176,6 +179,7 @@ def test_audit_trail_survives_queue_reopen_and_tracks_retry(tmp_path):
     assert all("private diagnostic text" not in str(event) for event in events)
 
 
+
 def test_expired_lease_is_audited_and_requeued_after_queue_reopen(tmp_path):
     now = datetime.now(UTC)
     clock_value = [now]
@@ -212,6 +216,7 @@ def test_task_deadline_expiry_is_audited(tmp_path):
     assert events[0]["event_type"] == "task_expired"
 
 
+
 def test_dead_letters_are_terminal_bounded_and_department_scoped(tmp_path):
     queue = SQLiteTaskQueue(tmp_path / "dead-letters.sqlite", max_attempts=2)
     queue.enqueue(envelope("failed-market", department_id="market-intelligence"))
@@ -233,6 +238,7 @@ def test_dead_letters_are_terminal_bounded_and_department_scoped(tmp_path):
         queue.dead_letters(limit=0)
 
 
+
 def test_crashed_worker_exhaustion_moves_task_to_dead_letter_after_restart(tmp_path):
     now = datetime.now(UTC)
     clock_value = [now]
@@ -242,7 +248,9 @@ def test_crashed_worker_exhaustion_moves_task_to_dead_letter_after_restart(tmp_p
         max_attempts=1,
         clock=lambda: clock_value[0],
     )
-    first_process.enqueue(envelope(created_at=now, expires_at=now + timedelta(minutes=5)))
+    first_process.enqueue(
+        envelope(created_at=now, expires_at=now + timedelta(minutes=5))
+    )
     lease = first_process.claim("worker-that-crashed", lease_seconds=1)
     assert lease is not None
 
@@ -258,7 +266,8 @@ def test_crashed_worker_exhaustion_moves_task_to_dead_letter_after_restart(tmp_p
     assert dead_letters[0].status is TaskStatus.FAILED
     assert dead_letters[0].attempts == 1
     event_types = [
-        event["event_type"] for event in reversed(restarted_process.audit_events(task_id="task-1"))
+        event["event_type"]
+        for event in reversed(restarted_process.audit_events(task_id="task-1"))
     ]
     assert event_types == [
         "task_enqueued",
@@ -266,6 +275,7 @@ def test_crashed_worker_exhaustion_moves_task_to_dead_letter_after_restart(tmp_p
         "lease_expired",
         "task_dead_lettered",
     ]
+
 
 
 def test_concurrent_duplicate_enqueue_and_claim_are_idempotent(tmp_path):
@@ -298,7 +308,6 @@ def test_concurrent_duplicate_enqueue_and_claim_are_idempotent(tmp_path):
     assert winners[0].task_id == "concurrent-task"
     assert queues[0].counts()["leased"] == 1
 
-
 def test_heartbeat_cannot_extend_past_task_deadline_or_resurrect_lease(tmp_path):
     now = datetime.now(UTC)
     clock_value = [now]
@@ -321,7 +330,6 @@ def test_heartbeat_cannot_extend_past_task_deadline_or_resurrect_lease(tmp_path)
     with pytest.raises(LeaseError, match="invalid, expired"):
         queue.heartbeat(lease, lease_seconds=30)
     assert queue.get(task.task_id).status is TaskStatus.EXPIRED
-
 
 def test_enqueue_rolls_back_task_when_audit_insert_fails(tmp_path):
     database = tmp_path / "enqueue-audit-rollback.sqlite"
@@ -350,7 +358,6 @@ def test_enqueue_rolls_back_task_when_audit_insert_fails(tmp_path):
     assert queue.get(task.task_id).status is TaskStatus.QUEUED
     events = queue.audit_events(task_id=task.task_id)
     assert [event["event_type"] for event in events] == ["task_enqueued"]
-
 
 def test_acknowledgement_rolls_back_when_audit_persistence_fails(tmp_path):
     database = tmp_path / "ack-audit-rollback.sqlite"
@@ -390,7 +397,6 @@ def test_acknowledgement_rolls_back_when_audit_persistence_fails(tmp_path):
         event["event_type"] for event in reversed(queue.audit_events(task_id=task.task_id))
     ] == ["task_enqueued", "lease_claimed", "task_acknowledged"]
 
-
 def test_crashed_worker_cannot_acknowledge_after_lease_recovery_and_reclaim(tmp_path):
     now = datetime.now(UTC)
     clock_value = [now]
@@ -422,7 +428,8 @@ def test_crashed_worker_cannot_acknowledge_after_lease_recovery_and_reclaim(tmp_
     queue.acknowledge(recovered)
     assert queue.get("stale-worker-task").status is TaskStatus.SUCCEEDED
     events = [
-        event["event_type"] for event in reversed(queue.audit_events(task_id="stale-worker-task"))
+        event["event_type"]
+        for event in reversed(queue.audit_events(task_id="stale-worker-task"))
     ]
     assert events == [
         "task_enqueued",
@@ -431,7 +438,6 @@ def test_crashed_worker_cannot_acknowledge_after_lease_recovery_and_reclaim(tmp_
         "lease_claimed",
         "task_acknowledged",
     ]
-
 
 def test_claim_rolls_back_lease_when_audit_persistence_fails(tmp_path):
     database = tmp_path / "claim-audit-rollback.sqlite"
@@ -467,7 +473,6 @@ def test_claim_rolls_back_lease_when_audit_persistence_fails(tmp_path):
     assert lease.attempt == 1
     assert queue.get(task.task_id).status is TaskStatus.LEASED
 
-
 def test_many_concurrent_workers_claim_distinct_tasks_exactly_once(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
@@ -494,7 +499,6 @@ def test_many_concurrent_workers_claim_distinct_tasks_exactly_once(tmp_path):
     assert set(claimed_ids) == {f"parallel-task-{index:02d}" for index in range(worker_count)}
     assert queues[0].counts()["leased"] == worker_count
     assert queues[0].counts()["queued"] == 0
-
 
 def test_capacity_pressure_evicts_oldest_terminal_and_preserves_active_tasks(tmp_path):
     now = datetime.now(UTC)
@@ -525,7 +529,8 @@ def test_capacity_pressure_evicts_oldest_terminal_and_preserves_active_tasks(tmp
     assert queue.get("active-task").status is TaskStatus.QUEUED
     assert queue.get("replacement-task").status is TaskStatus.QUEUED
     historical_events = [
-        event["event_type"] for event in reversed(queue.audit_events(task_id="terminal-oldest"))
+        event["event_type"]
+        for event in reversed(queue.audit_events(task_id="terminal-oldest"))
     ]
     assert historical_events == ["task_enqueued", "lease_claimed", "task_acknowledged"]
 
@@ -558,7 +563,6 @@ def test_full_active_queue_rejects_enqueue_without_mutating_existing_tasks(tmp_p
     assert queue.get("must-not-enter") is None
     assert queue.counts()["leased"] == 2
     assert queue.audit_events(task_id="must-not-enter") == []
-
 
 def test_failed_enqueue_rolls_back_terminal_eviction_and_audit(tmp_path):
     database = tmp_path / "capacity-eviction-rollback.sqlite"
@@ -596,7 +600,6 @@ def test_failed_enqueue_rolls_back_terminal_eviction_and_audit(tmp_path):
     assert queue.enqueue(envelope("replacement-fails")) is True
     assert queue.get("keep-terminal") is None
     assert queue.get("replacement-fails").status is TaskStatus.QUEUED
-
 
 def test_lease_expiry_sweep_rolls_back_when_audit_write_fails(tmp_path):
     now = datetime.now(UTC)
@@ -661,6 +664,7 @@ def test_lease_expiry_sweep_rolls_back_when_audit_write_fails(tmp_path):
     ]
 
 
+
 def test_retry_exhaustion_is_listed_as_department_scoped_dead_letter(tmp_path):
     now = datetime.now(UTC)
     queue = SQLiteTaskQueue(
@@ -702,7 +706,8 @@ def test_retry_exhaustion_is_listed_as_department_scoped_dead_letter(tmp_path):
     assert queue.claim("market-worker-3", department_id="market-intelligence") is None
 
     event_types = [
-        event["event_type"] for event in reversed(queue.audit_events(task_id="market-dead-letter"))
+        event["event_type"]
+        for event in reversed(queue.audit_events(task_id="market-dead-letter"))
     ]
     assert event_types == [
         "task_enqueued",
@@ -752,6 +757,7 @@ def test_expired_tasks_are_not_retried_or_exposed_as_dead_letters(tmp_path):
         "lease_claimed",
         "task_expired",
     ]
+
 
 
 def test_repeated_worker_crashes_dead_letter_on_final_lease_expiry(tmp_path):

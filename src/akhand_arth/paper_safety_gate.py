@@ -1,5 +1,4 @@
 """Final paper-execution gate combining feed health, breaker, approval and risk checks."""
-
 from __future__ import annotations
 
 import sqlite3
@@ -44,29 +43,16 @@ class SQLiteSafetyAudit:
         return connection
 
     def record(
-        self,
-        *,
-        proposal: TradeProposal,
-        outcome: str,
-        reason: str,
-        feed_status: str,
-        breaker_state: str,
-        occurred_at: datetime,
+        self, *, proposal: TradeProposal, outcome: str, reason: str,
+        feed_status: str, breaker_state: str, occurred_at: datetime,
     ) -> None:
         with self._connect() as connection:
             connection.execute(
                 """INSERT INTO safety_audit
                 (proposal_id, proposal_hash, outcome, reason, feed_status,
                  breaker_state, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    proposal.proposal_id,
-                    proposal.digest,
-                    outcome,
-                    reason,
-                    feed_status,
-                    breaker_state,
-                    occurred_at.isoformat(),
-                ),
+                (proposal.proposal_id, proposal.digest, outcome, reason,
+                 feed_status, breaker_state, occurred_at.isoformat()),
             )
 
     def list_events(self) -> list[dict[str, str]]:
@@ -82,11 +68,8 @@ class PaperSafetyGate:
     """A fail-closed pre-submit check; live execution is not supported."""
 
     def __init__(
-        self,
-        *,
-        engine: PaperExecutionEngine,
-        breaker: MarketDataCircuitBreaker,
-        audit: SQLiteSafetyAudit,
+        self, *, engine: PaperExecutionEngine,
+        breaker: MarketDataCircuitBreaker, audit: SQLiteSafetyAudit,
         max_health_age: timedelta = timedelta(seconds=2),
     ):
         if max_health_age.total_seconds() <= 0:
@@ -97,12 +80,8 @@ class PaperSafetyGate:
         self.max_health_age = max_health_age
 
     def submit(
-        self,
-        proposal: TradeProposal,
-        approval: ApprovalRecord,
-        now: datetime,
-        risk_budget: RiskBudget,
-        health: FeedHealth,
+        self, proposal: TradeProposal, approval: ApprovalRecord,
+        now: datetime, risk_budget: RiskBudget, health: FeedHealth,
     ) -> PaperFill:
         if now.tzinfo is None or now.utcoffset() is None:
             raise PaperSafetyGateError("now must be timezone-aware")
@@ -123,20 +102,12 @@ class PaperSafetyGate:
         except Exception as exc:
             reason = str(exc)
             self.audit.record(
-                proposal=proposal,
-                outcome="BLOCKED",
-                reason=reason,
-                feed_status=feed_status,
-                breaker_state=breaker_state,
-                occurred_at=now,
+                proposal=proposal, outcome="BLOCKED", reason=reason,
+                feed_status=feed_status, breaker_state=breaker_state, occurred_at=now,
             )
             raise
         self.audit.record(
-            proposal=proposal,
-            outcome="PAPER_SUBMITTED",
-            reason=reason,
-            feed_status=feed_status,
-            breaker_state=breaker_state,
-            occurred_at=now,
+            proposal=proposal, outcome="PAPER_SUBMITTED", reason=reason,
+            feed_status=feed_status, breaker_state=breaker_state, occurred_at=now,
         )
         return fill

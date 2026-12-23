@@ -1,5 +1,4 @@
 """Fail-closed recovery gate for paper execution after process restart."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

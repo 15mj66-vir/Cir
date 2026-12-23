@@ -107,14 +107,10 @@ def test_unsuccessful_api_status_fails_closed():
 
 
 def test_missing_or_one_sided_depth_fails_closed():
-    source = feed(
-        transport=FakeTransport(
-            {
-                "status": "success",
-                "data": {"NSE_FNO": {"49081": {"depth": {"buy": [], "sell": []}}}},
-            }
-        )
-    )
+    source = feed(transport=FakeTransport({
+        "status": "success",
+        "data": {"NSE_FNO": {"49081": {"depth": {"buy": [], "sell": []}}}},
+    }))
     with pytest.raises(DhanFeedError, match="one-sided"):
         list(source.events("NIFTY-DEC-FUT", NOW))
 
@@ -124,9 +120,11 @@ def test_invalid_segment_or_venue_mapping_is_rejected():
         DhanInstrumentRef("49081", "MCX_COMM", Venue.NSE)
 
 
+
 def test_dhan_feed_rejects_naive_since_timestamp():
     with pytest.raises(DhanFeedError, match="timezone-aware"):
         list(feed().events("NIFTY-DEC-FUT", datetime(2026, 12, 20, 9, 15)))
+
 
 
 def test_dhan_feed_filters_snapshot_older_than_requested_time():
@@ -208,7 +206,9 @@ def test_dhan_feed_rejects_unsafe_configuration(kwargs):
     params = {
         "client_id": "client-test",
         "access_token": "secret-test-token",
-        "instruments": {"NIFTY-DEC-FUT": DhanInstrumentRef("49081", "NSE_FNO", Venue.NSE)},
+        "instruments": {
+            "NIFTY-DEC-FUT": DhanInstrumentRef("49081", "NSE_FNO", Venue.NSE)
+        },
         "transport": FakeTransport(),
         "clock": lambda: NOW.timestamp(),
     }

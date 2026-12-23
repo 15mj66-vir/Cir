@@ -1,5 +1,4 @@
 """Deterministic replay helpers for recorded market events."""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator

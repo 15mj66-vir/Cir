@@ -13,7 +13,9 @@ from akhand_arth.department_registry import DEFAULT_DEPARTMENT_REGISTRY
 NOW = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
 DEPARTMENT = "order-flow-microstructure"
 PRINCIPAL = f"department-data-{DEPARTMENT}"
-CREDENTIALS = WorkloadCredentialManager({"test-key": b"o" * 32}, "test-key", clock=lambda: NOW)
+CREDENTIALS = WorkloadCredentialManager(
+    {"test-key": b"o" * 32}, "test-key", clock=lambda: NOW
+)
 
 
 def adapter(sink, *, max_payload_bytes=262_144):

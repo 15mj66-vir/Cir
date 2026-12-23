@@ -17,23 +17,15 @@ NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 def healthy():
     return assess_feed_health(
-        feed_name="nse",
-        last_message_at=NOW,
-        last_sequence=10,
-        checked_at=NOW,
+        feed_name="nse", last_message_at=NOW, last_sequence=10, checked_at=NOW,
     )
 
 
 def build_service(tmp_path, *, health_provider=None, marks=None, clock=lambda: NOW):
     lifecycle = PaperOrderLifecycle()
     order = lifecycle.place(
-        proposal_id="p",
-        instrument="NIFTY-FUT",
-        side="buy",
-        quantity=2,
-        stop_price=99,
-        target_price=105,
-        at=NOW,
+        proposal_id="p", instrument="NIFTY-FUT", side="buy", quantity=2,
+        stop_price=99, target_price=105, at=NOW,
     )
     lifecycle.fill(order.order_id, quantity=2, price=100, at=NOW)
     monitor = PaperProtectiveMonitor(
@@ -42,15 +34,11 @@ def build_service(tmp_path, *, health_provider=None, marks=None, clock=lambda: N
     )
     breaker = MarketDataCircuitBreaker(started_at=NOW)
     service = PaperProtectiveService(
-        monitor=monitor,
-        breaker=breaker,
-        mark_provider=lambda: (
-            marks
-            if marks is not None
-            else [ProtectiveMark(order.order_id, 100, NOW, NOW, "test-feed")]
-        ),
-        health_provider=health_provider or healthy,
-        clock=clock,
+        monitor=monitor, breaker=breaker,
+        mark_provider=lambda: marks if marks is not None else [
+            ProtectiveMark(order.order_id, 100, NOW, NOW, "test-feed")
+        ],
+        health_provider=health_provider or healthy, clock=clock,
     )
     return service, breaker, order
 
@@ -67,12 +55,9 @@ def test_run_cycle_checks_positions_and_reports_ok(tmp_path):
 def test_unhealthy_or_stale_feed_blocks_mark_processing(tmp_path):
     def degraded():
         return assess_feed_health(
-            feed_name="nse",
-            last_message_at=NOW - timedelta(seconds=3),
-            last_sequence=9,
-            checked_at=NOW,
+            feed_name="nse", last_message_at=NOW - timedelta(seconds=3),
+            last_sequence=9, checked_at=NOW,
         )
-
     service, breaker, order = build_service(tmp_path, health_provider=degraded)
     result = service.run_cycle()
     assert result.outcome == "BLOCKED"
@@ -81,15 +66,11 @@ def test_unhealthy_or_stale_feed_blocks_mark_processing(tmp_path):
 
     def old_health():
         return assess_feed_health(
-            feed_name="nse",
-            last_message_at=NOW - timedelta(seconds=1),
-            last_sequence=10,
-            checked_at=NOW - timedelta(seconds=5),
+            feed_name="nse", last_message_at=NOW - timedelta(seconds=1),
+            last_sequence=10, checked_at=NOW - timedelta(seconds=5),
         )
-
     service2, breaker2, _ = build_service(
-        tmp_path,
-        health_provider=old_health,
+        tmp_path, health_provider=old_health,
     )
     assert service2.run_cycle().outcome == "BLOCKED"
     assert breaker2.snapshot.state is BreakerState.OPEN
@@ -118,8 +99,7 @@ def test_run_forever_stops_on_external_event(tmp_path):
 
 def test_bad_clock_is_rejected(tmp_path):
     service, _, _ = build_service(
-        tmp_path,
-        clock=lambda: datetime(2026, 12, 20, 12, 0),
+        tmp_path, clock=lambda: datetime(2026, 12, 20, 12, 0),
     )
     try:
         service.run_cycle()
@@ -144,56 +124,36 @@ def test_provider_exception_trips_breaker_and_reports_error(tmp_path):
 
 def test_restart_recovery_validates_feed_before_processing_positions(tmp_path):
     lifecycle = PaperOrderLifecycle()
-    order = lifecycle.place(
-        proposal_id="recovery",
-        instrument="NIFTY-FUT",
-        side="buy",
-        quantity=2,
-        stop_price=99,
-        target_price=105,
-        at=NOW,
-    )
+    order = lifecycle.place(proposal_id='recovery', instrument='NIFTY-FUT', side='buy',
+        quantity=2, stop_price=99, target_price=105, at=NOW)
     lifecycle.fill(order.order_id, quantity=2, price=100, at=NOW)
-    monitor = PaperProtectiveMonitor(
-        lifecycle=lifecycle, audit=SQLiteProtectiveAudit(tmp_path / "audit.sqlite3")
-    )
-    checkpoint_path = tmp_path / "checkpoint.sqlite3"
+    monitor = PaperProtectiveMonitor(lifecycle=lifecycle,
+        audit=SQLiteProtectiveAudit(tmp_path / 'audit.sqlite3'))
+    checkpoint_path = tmp_path / 'checkpoint.sqlite3'
     checkpoint = SQLiteProtectiveCheckpoint(checkpoint_path)
     breaker = MarketDataCircuitBreaker(started_at=NOW)
     marks_called = []
-    service = PaperProtectiveService(
-        monitor=monitor,
-        breaker=breaker,
-        mark_provider=lambda: (
-            marks_called.append(True) or [ProtectiveMark(order.order_id, 100, NOW, NOW, "feed")]
-        ),
-        health_provider=healthy,
-        clock=lambda: NOW,
-        checkpoint=checkpoint,
-    )
+    service = PaperProtectiveService(monitor=monitor, breaker=breaker,
+        mark_provider=lambda: marks_called.append(True) or [
+            ProtectiveMark(order.order_id, 100, NOW, NOW, 'feed')],
+        health_provider=healthy, clock=lambda: NOW, checkpoint=checkpoint)
     first = service.run_cycle()
-    assert first.outcome == "RECOVERING"
+    assert first.outcome == 'RECOVERING'
     assert marks_called == []
     assert order.open_quantity == 2
-    second_service = PaperProtectiveService(
-        monitor=monitor,
-        breaker=breaker,
-        mark_provider=lambda: (
-            marks_called.append(True) or [ProtectiveMark(order.order_id, 100, NOW, NOW, "feed")]
-        ),
-        health_provider=healthy,
-        clock=lambda: NOW + timedelta(seconds=1),
-        checkpoint=SQLiteProtectiveCheckpoint(checkpoint_path),
-    )
+    second_service = PaperProtectiveService(monitor=monitor, breaker=breaker,
+        mark_provider=lambda: marks_called.append(True) or [
+            ProtectiveMark(order.order_id, 100, NOW, NOW, 'feed')],
+        health_provider=healthy, clock=lambda: NOW + timedelta(seconds=1),
+        checkpoint=SQLiteProtectiveCheckpoint(checkpoint_path))
     second = second_service.run_cycle()
-    assert second.outcome == "OK"
+    assert second.outcome == 'OK'
     assert marks_called == [True]
     assert order.open_quantity == 2
 
 
 def test_failed_recovery_consistency_gate_blocks_mark_provider(tmp_path):
     from akhand_arth.recovery_consistency import RecoveryConsistencyReport
-
     service, breaker, order = build_service(tmp_path)
     checkpoint = SQLiteProtectiveCheckpoint(tmp_path / "checkpoint.sqlite3")
     checkpoint.record(checked_at=NOW, outcome="OK")
@@ -201,11 +161,8 @@ def test_failed_recovery_consistency_gate_blocks_mark_provider(tmp_path):
     service.clock = lambda: NOW + timedelta(seconds=1)
     service.checkpoint = checkpoint
     service.recovery_check = lambda: RecoveryConsistencyReport(
-        ready=False,
-        order_count=1,
-        open_position_count=1,
-        audit_event_count=0,
-        issues=("snapshot/event mismatch",),
+        ready=False, order_count=1, open_position_count=1,
+        audit_event_count=0, issues=("snapshot/event mismatch",),
     )
     called = []
     service.mark_provider = lambda: called.append(True) or []

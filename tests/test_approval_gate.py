@@ -45,7 +45,9 @@ def allowed_risk():
 def test_yes_decision_is_bound_to_exact_paper_proposal():
     gate = PaperApprovalGate(clock=lambda: NOW)
     item = proposal()
-    record = gate.decide(item, ApprovalDecision.YES, approver="human-operator", risk=allowed_risk())
+    record = gate.decide(
+        item, ApprovalDecision.YES, approver="human-operator", risk=allowed_risk()
+    )
     assert gate.is_approved_for_paper(item, record)
     changed = proposal(entry_price=101.0)
     assert not gate.is_approved_for_paper(changed, record)
@@ -58,7 +60,9 @@ def test_no_decision_is_recorded_but_never_authorizes_paper_execution():
         item,
         ApprovalDecision.NO,
         approver="human-operator",
-        risk=RiskDecision(allowed=False, max_planned_loss=10_000, estimated_loss=0, quantity=0),
+        risk=RiskDecision(
+            allowed=False, max_planned_loss=10_000, estimated_loss=0, quantity=0
+        ),
     )
     assert not gate.is_approved_for_paper(item, record)
     assert gate.get_decision(item.proposal_id) == record
@@ -71,7 +75,9 @@ def test_yes_is_denied_when_risk_engine_rejects():
             proposal(),
             ApprovalDecision.YES,
             approver="human-operator",
-            risk=RiskDecision(allowed=False, max_planned_loss=10_000, estimated_loss=0, quantity=0),
+            risk=RiskDecision(
+                allowed=False, max_planned_loss=10_000, estimated_loss=0, quantity=0
+            ),
         )
 
 
@@ -89,9 +95,13 @@ def test_yes_is_denied_when_lot_quantity_does_not_match_risk_result():
 def test_proposal_decision_is_single_use_and_cannot_be_replayed():
     gate = PaperApprovalGate(clock=lambda: NOW)
     item = proposal()
-    gate.decide(item, ApprovalDecision.NO, approver="human-operator", risk=allowed_risk())
+    gate.decide(
+        item, ApprovalDecision.NO, approver="human-operator", risk=allowed_risk()
+    )
     with pytest.raises(ApprovalGateError, match="final decision"):
-        gate.decide(item, ApprovalDecision.YES, approver="human-operator", risk=allowed_risk())
+        gate.decide(
+            item, ApprovalDecision.YES, approver="human-operator", risk=allowed_risk()
+        )
 
 
 def test_expired_proposal_is_rejected():
@@ -142,6 +152,8 @@ def test_expired_approval_no_longer_valid_for_paper():
     current = [NOW]
     gate = PaperApprovalGate(clock=lambda: current[0])
     item = proposal()
-    record = gate.decide(item, ApprovalDecision.YES, approver="human-operator", risk=allowed_risk())
+    record = gate.decide(
+        item, ApprovalDecision.YES, approver="human-operator", risk=allowed_risk()
+    )
     current[0] = NOW + timedelta(minutes=3)
     assert not gate.is_approved_for_paper(item, record)

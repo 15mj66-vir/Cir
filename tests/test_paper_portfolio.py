@@ -14,13 +14,9 @@ NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 def filled_order(engine, *, side="buy", proposal_id="p1"):
     order = engine.place(
-        proposal_id=proposal_id,
-        instrument="NIFTY-FUT",
-        side=side,
-        quantity=5,
-        stop_price=99 if side == "buy" else 101,
-        target_price=105 if side == "buy" else 95,
-        at=NOW,
+        proposal_id=proposal_id, instrument="NIFTY-FUT", side=side,
+        quantity=5, stop_price=99 if side == "buy" else 101,
+        target_price=105 if side == "buy" else 95, at=NOW,
     )
     engine.fill(order.order_id, quantity=5, price=100, at=NOW)
     return order
@@ -28,14 +24,9 @@ def filled_order(engine, *, side="buy", proposal_id="p1"):
 
 def mark(order, **overrides):
     values = dict(
-        order_id=order.order_id,
-        mark_price=102,
-        observed_at=NOW,
-        source="test-feed",
-        currency="INR",
-        contract_multiplier=25,
-        estimated_entry_cost_per_unit=1,
-        estimated_exit_cost_per_unit=1,
+        order_id=order.order_id, mark_price=102, observed_at=NOW,
+        source="test-feed", currency="INR", contract_multiplier=25,
+        estimated_entry_cost_per_unit=1, estimated_exit_cost_per_unit=1,
     )
     values.update(overrides)
     return PositionMark(**values)
@@ -67,8 +58,7 @@ def test_realized_pnl_and_costs_after_stop_trigger():
     order = filled_order(engine)
     engine.mark_price(order.order_id, price=98, at=NOW + timedelta(seconds=1))
     valuation = value_paper_portfolio(
-        [order],
-        [mark(order, observed_at=NOW + timedelta(seconds=1))],
+        [order], [mark(order, observed_at=NOW + timedelta(seconds=1))],
         as_of=NOW + timedelta(seconds=1),
     )
     row = valuation.positions[0]
@@ -83,9 +73,7 @@ def test_missing_or_stale_mark_makes_report_incomplete_without_fake_pnl():
     order = filled_order(engine)
     missing = value_paper_portfolio([order], [], as_of=NOW)
     stale = value_paper_portfolio(
-        [order],
-        [mark(order, observed_at=NOW - timedelta(minutes=1))],
-        as_of=NOW,
+        [order], [mark(order, observed_at=NOW - timedelta(minutes=1))], as_of=NOW,
     )
     assert missing.complete is False and missing.missing_order_ids == (order.order_id,)
     assert stale.complete is False and stale.stale_order_ids == (order.order_id,)

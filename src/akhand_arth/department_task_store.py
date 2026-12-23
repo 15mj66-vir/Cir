@@ -3,7 +3,6 @@
 SQLite serializes claims with BEGIN IMMEDIATE. This is a single-database queue,
 not a distributed message broker; workers must still use bounded leases.
 """
-
 from __future__ import annotations
 
 import json
@@ -28,6 +27,7 @@ def _serialized(method: Callable[..., Any]) -> Callable[..., Any]:
     return wrapped
 
 
+
 _CLAIM_SQL_HEAD = """
     SELECT task_id, envelope_json, attempts, expires_at FROM department_tasks
     WHERE expires_at > ? AND (
@@ -35,7 +35,6 @@ _CLAIM_SQL_HEAD = """
         (status = 'running' AND lease_until <= ?)
     )"""
 _CLAIM_SQL_TAIL = " ORDER BY created_at, task_id LIMIT 1"
-
 
 class DepartmentTaskLease(Contract):
     envelope: RoutedTaskEnvelope
@@ -117,7 +116,6 @@ class SqliteDepartmentTaskStore:
     def _load_json(value: str) -> Any:
         def reject_constant(constant: str) -> None:
             raise ValueError(f"invalid JSON numeric constant: {constant}")
-
         return json.loads(value, parse_constant=reject_constant)
 
     @_serialized
@@ -202,14 +200,10 @@ class SqliteDepartmentTaskStore:
                 return None
             task_id, body, attempts, expires_at = row
             lease_token = attempts + 1
-            lease_until = (
-                min(
-                    current + timedelta(seconds=lease_seconds),
-                    datetime.fromisoformat(expires_at),
-                )
-                .astimezone(UTC)
-                .isoformat()
-            )
+            lease_until = min(
+                current + timedelta(seconds=lease_seconds),
+                datetime.fromisoformat(expires_at),
+            ).astimezone(UTC).isoformat()
             self._db.execute(
                 """
                 UPDATE department_tasks
@@ -436,11 +430,17 @@ class SqliteDepartmentTaskStore:
                 "SELECT attempts, status FROM department_tasks WHERE task_id = ?",
                 (task_id,),
             ).fetchone()
-            if row is None or row[1] != TaskStatus.RUNNING.value or row[0] != lease_token:
+            if (
+                row is None
+                or row[1] != TaskStatus.RUNNING.value
+                or row[0] != lease_token
+            ):
                 raise ValueError("task lease is stale or not currently active")
             attempts = row[0]
             next_status = (
-                TaskStatus.QUEUED if retry and attempts < max_attempts else TaskStatus.FAILED
+                TaskStatus.QUEUED
+                if retry and attempts < max_attempts
+                else TaskStatus.FAILED
             )
             cursor = self._db.execute(
                 """
@@ -471,17 +471,8 @@ class SqliteDepartmentTaskStore:
         if row is None:
             return None
         keys = (
-            "task_id",
-            "correlation_id",
-            "department_id",
-            "schema_version",
-            "status",
-            "attempts",
-            "lease_until",
-            "result_json",
-            "last_error",
-            "created_at",
-            "expires_at",
+            "task_id", "correlation_id", "department_id", "schema_version", "status",
+            "attempts", "lease_until", "result_json", "last_error", "created_at", "expires_at",
         )
         item = dict(zip(keys, row, strict=True))
         if item["result_json"] is not None:

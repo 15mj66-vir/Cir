@@ -3,7 +3,6 @@
 A spec has long and/or short conditions, all of which must hold on a closed bar. The stop is
 always an ATR multiple: fixed-percent stops, targets and risk settings are not accepted.
 """
-
 from __future__ import annotations
 
 from collections.abc import Sequence

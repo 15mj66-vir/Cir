@@ -4,7 +4,6 @@ Inputs must be supplied by validated market/broker adapters. This module does
 not estimate margin or guarantee realized loss limits under gaps, slippage,
 assignment or liquidity failure.
 """
-
 from __future__ import annotations
 
 import math
@@ -74,11 +73,8 @@ def stress_pnl(
 ) -> float:
     """Combine supplied scenario components into a conservative net P&L."""
     values = (
-        base_pnl,
-        underlying_shock_pnl,
-        volatility_shock_pnl,
-        liquidity_slippage_cost,
-        additional_costs,
+        base_pnl, underlying_shock_pnl, volatility_shock_pnl,
+        liquidity_slippage_cost, additional_costs,
     )
     if not all(math.isfinite(value) for value in values):
         raise ValueError("stress inputs must be finite")

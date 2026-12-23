@@ -79,19 +79,17 @@ def test_preview_ledger_allows_exactly_one_concurrent_decision(tmp_path):
     def decide(pair):
         ledger, decision = pair
         try:
-            return ledger.decide(preview.preview_id, preview.preview_hash, decision, now)[
-                "decision"
-            ]
+            return ledger.decide(
+                preview.preview_id, preview.preview_hash, decision, now
+            )["decision"]
         except PreviewLedgerError as exc:
             return exc.code
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        outcomes = list(
-            pool.map(
-                decide,
-                [(store, ApprovalDecision.YES), (second_connection, ApprovalDecision.NO)],
-            )
-        )
+        outcomes = list(pool.map(
+            decide,
+            [(store, ApprovalDecision.YES), (second_connection, ApprovalDecision.NO)],
+        ))
     assert outcomes.count("already_decided") == 1
     assert outcomes.count("yes") + outcomes.count("no") == 1
     store.close()
@@ -104,17 +102,13 @@ def test_preview_ledger_rejects_expired_and_wrong_hash(tmp_path):
     store.save_preview(preview)
     with pytest.raises(PreviewLedgerError) as wrong:
         store.decide(
-            preview.preview_id,
-            "b" * 64,
-            ApprovalDecision.YES,
+            preview.preview_id, "b" * 64, ApprovalDecision.YES,
             datetime(2026, 12, 20, 10, 1, tzinfo=UTC),
         )
     assert wrong.value.code == "hash_mismatch"
     with pytest.raises(PreviewLedgerError) as expired:
         store.decide(
-            preview.preview_id,
-            preview.preview_hash,
-            ApprovalDecision.YES,
+            preview.preview_id, preview.preview_hash, ApprovalDecision.YES,
             preview.expires_at,
         )
     assert expired.value.code == "expired"

@@ -52,7 +52,9 @@ def test_acknowledgement_and_partial_fill_are_reconciled():
 
 def test_duplicate_event_is_idempotent():
     current = apply_broker_event(order(), event())
-    repeated = apply_broker_event(current.record, event(), seen_event_ids=frozenset({"evt-1"}))
+    repeated = apply_broker_event(
+        current.record, event(), seen_event_ids=frozenset({"evt-1"})
+    )
     assert repeated.accepted and repeated.duplicate
     assert repeated.record == current.record
 
@@ -71,10 +73,8 @@ def test_filled_requires_exact_requested_quantity():
     [
         (event(status=Status.PARTIALLY_FILLED, filled=0), "partial-fill status"),
         (event(status=Status.FILLED, filled=101, price=100), "fills above requested"),
-        (
-            event(status=Status.ACKNOWLEDGED, filled=0, event_at=NOW - timedelta(seconds=1)),
-            "timestamp moved backwards",
-        ),
+        (event(status=Status.ACKNOWLEDGED, filled=0, event_at=NOW - timedelta(seconds=1)),
+         "timestamp moved backwards"),
     ],
 )
 def test_contradictory_broker_observations_fail_closed(bad_event, reason):
@@ -99,12 +99,9 @@ def test_timeout_is_unknown_and_requires_reconciliation_not_retry():
     timed_out = mark_observation_timeout(order())
     assert timed_out.status is Status.UNKNOWN
     assert timed_out.reconciliation_required is True
-    assert (
-        mark_observation_timeout(
-            order(status=Status.FILLED, cumulative_filled_units=100, average_fill_price=100)
-        ).status
-        is Status.FILLED
-    )
+    assert mark_observation_timeout(
+        order(status=Status.FILLED, cumulative_filled_units=100, average_fill_price=100)
+    ).status is Status.FILLED
 
 
 def test_cancel_request_is_not_cancel_confirmation():

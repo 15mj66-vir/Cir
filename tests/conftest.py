@@ -23,57 +23,28 @@ def clock():
 
 @pytest.fixture
 def costs():
-    return CostSchedule(
-        source="test",
-        as_of=date(2026, 1, 1),
-        brokerage_per_order=20,
-        buy_tax_rate=0.0001,
-        sell_tax_rate=0.0005,
-        exchange_rate=0.00005,
-        gst_rate=0.18,
-        slippage_rate=0.0005,
-    )
+    return CostSchedule(source="test", as_of=date(2026, 1, 1), brokerage_per_order=20,
+                        buy_tax_rate=0.0001, sell_tax_rate=0.0005, exchange_rate=0.00005,
+                        gst_rate=0.18, slippage_rate=0.0005)
 
 
 @pytest.fixture
 def free():
-    return CostSchedule(
-        source="test",
-        as_of=date(2026, 1, 1),
-        brokerage_per_order=0,
-        buy_tax_rate=0,
-        sell_tax_rate=0,
-        exchange_rate=0,
-        gst_rate=0,
-        slippage_rate=0,
-    )
+    return CostSchedule(source="test", as_of=date(2026, 1, 1), brokerage_per_order=0,
+                        buy_tax_rate=0, sell_tax_rate=0, exchange_rate=0, gst_rate=0,
+                        slippage_rate=0)
 
 
 @pytest.fixture
 def make():
     def build(pid="p1", decision=ApprovalDecision.YES, at=NOW, **changes):
-        values = {
-            "proposal_id": pid,
-            "instrument": "X",
-            "side": Side.BUY,
-            "entry_price": 100,
-            "stop_price": 95,
-            "lots": 10,
-            "lot_size": 50,
-            "estimated_loss": 2700,
-            "strategy": "s",
-            "strategy_version": "1",
-            "expires_at": NOW + timedelta(minutes=10),
-        } | changes
+        values = {"proposal_id": pid, "instrument": "X", "side": Side.BUY, "entry_price": 100,
+                  "stop_price": 95, "lots": 10, "lot_size": 50, "estimated_loss": 2700,
+                  "strategy": "s", "strategy_version": "1",
+                  "expires_at": NOW + timedelta(minutes=10)} | changes
         p = TradeProposal(**values)
-        return p, ApprovalRecord(
-            proposal_id=pid,
-            proposal_hash=p.digest,
-            decision=decision,
-            approver="owner",
-            approved_at=at,
-        )
-
+        return p, ApprovalRecord(proposal_id=pid, proposal_hash=p.digest, decision=decision,
+                                 approver="owner", approved_at=at)
     return build
 
 

@@ -4,7 +4,6 @@ This policy layer is independent of HTTP credential authentication. The API
 must bind authenticated credentials to one of these principal IDs before
 exposing it to untrusted callers.
 """
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -81,7 +80,9 @@ class DepartmentAccessController:
         except ValueError as exc:
             raise PermissionError(str(exc)) from exc
         if input_scope not in spec.input_scopes:
-            raise PermissionError(f"input scope is not declared for department: {input_scope}")
+            raise PermissionError(
+                f"input scope is not declared for department: {input_scope}"
+            )
         required = f"{DATA_READ_PREFIX}{input_scope}"
         if required not in principal.scopes:
             raise PermissionError(f"principal lacks scope: {required}")
@@ -103,7 +104,9 @@ class DepartmentAccessController:
         except ValueError as exc:
             raise PermissionError(str(exc)) from exc
         if output_scope not in spec.output_scopes:
-            raise PermissionError(f"output scope is not declared for department: {output_scope}")
+            raise PermissionError(
+                f"output scope is not declared for department: {output_scope}"
+            )
         required = f"data.write:{output_scope}"
         if required not in principal.scopes:
             raise PermissionError(f"principal lacks scope: {required}")

@@ -3,7 +3,6 @@
 All inputs are supplied financial data. This module does not fetch filings,
 validate accounting restatements, or infer fair value from missing inputs.
 """
-
 from __future__ import annotations
 
 from datetime import date
@@ -111,7 +110,9 @@ def assess_fundamentals(request: FundamentalAnalysisRequest) -> FundamentalAnaly
         else None
     )
     cash_conversion = (
-        latest.operating_cash_flow / latest.net_income if latest.net_income > 0 else None
+        latest.operating_cash_flow / latest.net_income
+        if latest.net_income > 0
+        else None
     )
     free_cash_flow = latest.operating_cash_flow - latest.capital_expenditure
     fcf_margin = free_cash_flow / latest.revenue * 100 if latest.revenue else None

@@ -4,7 +4,6 @@ This is a model-based research component. Inputs must carry a source and
 timezone-aware observation timestamp. It is not a broker margin calculator,
 execution engine, or guarantee of realized portfolio risk.
 """
-
 from __future__ import annotations
 
 import math
@@ -82,22 +81,9 @@ def aggregate_portfolio_greeks(
     rows: list[PositionGreeks] = []
     sources: set[str] = set()
     fields = (
-        "price",
-        "delta",
-        "gamma",
-        "theta",
-        "vega",
-        "rho",
-        "vanna",
-        "volga",
-        "charm",
-        "veta",
-        "color",
-        "speed",
-        "zomma",
-        "ultima",
-        "dual_delta",
-        "dual_gamma",
+        "price", "delta", "gamma", "theta", "vega", "rho",
+        "vanna", "volga", "charm", "veta", "color", "speed",
+        "zomma", "ultima", "dual_delta", "dual_gamma",
     )
 
     for position in positions:
@@ -107,46 +93,21 @@ def aggregate_portfolio_greeks(
         if age > max_quote_age:
             raise ValueError(f"stale market data for {position.instrument_id}")
         base = black_scholes_greeks(
-            position.kind,
-            position.spot,
-            position.strike,
-            position.time_years,
-            position.rate,
-            position.volatility,
-            position.dividend_yield,
+            position.kind, position.spot, position.strike, position.time_years,
+            position.rate, position.volatility, position.dividend_yield,
         )
         higher = advanced_greeks(
-            position.kind,
-            position.spot,
-            position.strike,
-            position.time_years,
-            position.rate,
-            position.volatility,
-            position.dividend_yield,
+            position.kind, position.spot, position.strike, position.time_years,
+            position.rate, position.volatility, position.dividend_yield,
         )
         scale = position.signed_quantity * position.multiplier
         values = {
-            "price": base.price,
-            "delta": base.delta,
-            "gamma": base.gamma,
-            "theta": base.theta,
-            "vega": base.vega,
-            "rho": base.rho,
-            **{
-                name: getattr(higher, name)
-                for name in (
-                    "vanna",
-                    "volga",
-                    "charm",
-                    "veta",
-                    "color",
-                    "speed",
-                    "zomma",
-                    "ultima",
-                    "dual_delta",
-                    "dual_gamma",
-                )
-            },
+            "price": base.price, "delta": base.delta, "gamma": base.gamma,
+            "theta": base.theta, "vega": base.vega, "rho": base.rho,
+            **{name: getattr(higher, name) for name in (
+                "vanna", "volga", "charm", "veta", "color", "speed",
+                "zomma", "ultima", "dual_delta", "dual_gamma",
+            )},
         }
         scaled = {name: value * scale for name, value in values.items()}
         if not all(math.isfinite(value) for value in scaled.values()):
@@ -154,16 +115,10 @@ def aggregate_portfolio_greeks(
         for name in fields:
             net[name] = net.get(name, 0.0) + scaled[name]
             gross[name] = gross.get(name, 0.0) + abs(scaled[name])
-        rows.append(
-            PositionGreeks(
-                position.instrument_id,
-                position.signed_quantity,
-                position.multiplier,
-                base,
-                higher,
-                scaled,
-            )
-        )
+        rows.append(PositionGreeks(
+            position.instrument_id, position.signed_quantity,
+            position.multiplier, base, higher, scaled,
+        ))
         sources.add(position.market_data_source)
 
     return PortfolioGreekReport(
@@ -184,7 +139,9 @@ def portfolio_scenario_pnl(
     """Full-reprice scenario P&L against model marks, not a Greek approximation."""
     if not positions:
         raise ValueError("at least one position is required")
-    if not all(math.isfinite(x) for x in (spot_shock_fraction, volatility_shock, elapsed_days)):
+    if not all(math.isfinite(x) for x in (
+        spot_shock_fraction, volatility_shock, elapsed_days
+    )):
         raise ValueError("scenario shocks must be finite")
     total = 0.0
     for position in positions:
@@ -194,22 +151,15 @@ def portfolio_scenario_pnl(
         if shocked_spot <= 0 or shocked_vol <= 0 or shocked_time <= 0:
             raise ValueError("scenario produces invalid spot, volatility, or expiry")
         base_price = black_scholes_greeks(
-            position.kind,
-            position.spot,
-            position.strike,
-            position.time_years,
-            position.rate,
-            position.volatility,
-            position.dividend_yield,
+            position.kind, position.spot, position.strike, position.time_years,
+            position.rate, position.volatility, position.dividend_yield,
         ).price
         shocked_price = black_scholes_greeks(
-            position.kind,
-            shocked_spot,
-            position.strike,
-            shocked_time,
-            position.rate,
-            shocked_vol,
-            position.dividend_yield,
+            position.kind, shocked_spot, position.strike, shocked_time,
+            position.rate, shocked_vol, position.dividend_yield,
         ).price
-        total += (shocked_price - base_price) * position.signed_quantity * position.multiplier
+        total += (
+            (shocked_price - base_price)
+            * position.signed_quantity * position.multiplier
+        )
     return total

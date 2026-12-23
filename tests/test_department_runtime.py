@@ -34,13 +34,17 @@ def test_runtime_bootstrap_requires_all_security_environment(monkeypatch, tmp_pa
 
 
 @pytest.mark.parametrize("key_hex", ["not-hex", "aa"])
-def test_runtime_bootstrap_rejects_invalid_or_short_verifier_key(monkeypatch, tmp_path, key_hex):
+def test_runtime_bootstrap_rejects_invalid_or_short_verifier_key(
+    monkeypatch, tmp_path, key_hex
+):
     set_runtime_env(monkeypatch, token=None, key_hex=key_hex)
     with pytest.raises(RuntimeError, match="hexadecimal|at least 32 bytes"):
         load_department_output_runtime(tmp_path)
 
 
-def test_runtime_bootstrap_accepts_only_externally_signed_core_principal(monkeypatch, tmp_path):
+def test_runtime_bootstrap_accepts_only_externally_signed_core_principal(
+    monkeypatch, tmp_path
+):
     token = set_runtime_env(monkeypatch, token=None)
     adapter, configured = load_department_output_runtime(tmp_path)
 
@@ -57,7 +61,9 @@ def test_runtime_bootstrap_accepts_only_externally_signed_core_principal(monkeyp
     assert prepared.principal_id == "department-data-core-research"
 
 
-def test_runtime_bootstrap_rejects_credential_for_another_department(monkeypatch, tmp_path):
+def test_runtime_bootstrap_rejects_credential_for_another_department(
+    monkeypatch, tmp_path
+):
     set_runtime_env(
         monkeypatch,
         token=None,

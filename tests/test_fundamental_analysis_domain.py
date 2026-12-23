@@ -91,7 +91,9 @@ def test_fundamental_analysis_handles_loss_making_issuer_without_invalid_multipl
 
 def test_fundamental_analysis_handles_zero_equity_and_current_liabilities():
     latest = period(2025, total_equity=0, current_liabilities=0)
-    result = assess_fundamentals(request(periods=[period(2024), latest], market_cap=None))
+    result = assess_fundamentals(
+        request(periods=[period(2024), latest], market_cap=None)
+    )
     assert result.return_on_equity_pct is None
     assert result.debt_to_equity is None
     assert result.current_ratio is None

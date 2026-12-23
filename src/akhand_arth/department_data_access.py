@@ -4,7 +4,6 @@ The adapter only accepts event types covered by an explicitly declared input
 scope and a provider entitlement grant accepted by an injected verifier.
 No verifier is configured by default, so unverified data is rejected.
 """
-
 from __future__ import annotations
 
 import hashlib

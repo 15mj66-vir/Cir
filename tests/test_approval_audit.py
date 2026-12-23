@@ -32,7 +32,9 @@ def test_approval_gate_writes_hash_chained_persistent_audit(tmp_path):
         units=100,
     )
 
-    record = gate.decide(proposal, ApprovalDecision.YES, approver="operator-1", risk=risk)
+    record = gate.decide(
+        proposal, ApprovalDecision.YES, approver="operator-1", risk=risk
+    )
 
     assert gate.is_approved_for_paper(proposal, record)
     assert audit.verify()

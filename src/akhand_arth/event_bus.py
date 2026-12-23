@@ -3,7 +3,6 @@
 This is deliberately an in-process prototype, not a durable distributed broker.
 Persisted delivery, cross-process ordering and replay require an external queue.
 """
-
 from __future__ import annotations
 
 import hashlib
@@ -154,7 +153,9 @@ class InMemoryEventBus:
                 succeeded = True
                 delivered.append(subscriber_id)
             except Exception as exc:
-                failures.append(DeliveryFailure(subscriber_id, f"{type(exc).__name__}: {exc}"))
+                failures.append(
+                    DeliveryFailure(subscriber_id, f"{type(exc).__name__}: {exc}")
+                )
             finally:
                 with self._lock:
                     in_flight = self._inflight.get(event.event_id)

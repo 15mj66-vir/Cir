@@ -1,5 +1,4 @@
 """Command line: akhand-arth demo | benchmark | backtest."""
-
 from __future__ import annotations
 
 import argparse
@@ -38,38 +37,27 @@ GRID = [{"atr_mult": x} for x in (1.5, 2.0, 3.0)]
 def demo(ask=input) -> int:
     """One full synthetic trade: data, agents, risk, your Yes/No, paper fill, stop, audit."""
     costs = CostSchedule(
-        source="DEMO VALUES, NOT REAL CHARGES",
-        as_of=utc_now().date(),
-        brokerage_per_order=20,
-        buy_tax_rate=0.0001,
-        sell_tax_rate=0.0005,
-        exchange_rate=0.00005,
-        gst_rate=0.18,
+        source="DEMO VALUES, NOT REAL CHARGES", as_of=utc_now().date(), brokerage_per_order=20,
+        buy_tax_rate=0.0001, sell_tax_rate=0.0005, exchange_rate=0.00005, gst_rate=0.18,
         slippage_rate=0.0002,
     )
     capital, now = 2_000_000.0, utc_now()
     books, trades = synthetic.order_flow(pressure=0.5, end=now, instrument="DEMO")
-    quality = check_events([*books, *trades], now, timedelta(seconds=5), frozenset({"synthetic"}))
+    quality = check_events(
+        [*books, *trades], now, timedelta(seconds=5), frozenset({"synthetic"})
+    )
     flow = compute_features(books, trades)
     entry, stop = books[-1].asks[0].price, round(books[-1].asks[0].price - 2, 2)
     request = RiskRequest(
-        capital=capital,
-        entry_price=entry,
-        stop_price=stop,
-        side=Side.BUY,
-        quantity_multiplier=50,
+        capital=capital, entry_price=entry, stop_price=stop, side=Side.BUY, quantity_multiplier=50,
         estimated_round_trip_cost=costs.fixed_round_trip,
         estimated_cost_per_unit=costs.planned_per_unit(entry, stop),
     )
     review = AdvisoryOrchestrator(initial_cohort()).review(
         AgentTask(
-            task_id="demo",
-            objective="Is a long reasonable?",
-            instrument="DEMO",
+            task_id="demo", objective="Is a long reasonable?", instrument="DEMO",
             context={
-                "bars": synthetic.bars(60, 3, 0.006),
-                "flow": flow,
-                "risk_request": request,
+                "bars": synthetic.bars(60, 3, 0.006), "flow": flow, "risk_request": request,
                 "data_problems": quality.reasons,
             },
         )
@@ -83,17 +71,9 @@ def demo(ask=input) -> int:
         print("Denied:", risk.reasons)
         return 1
     proposal = TradeProposal(
-        proposal_id="demo-1",
-        instrument="DEMO",
-        side=Side.BUY,
-        entry_price=entry,
-        stop_price=stop,
-        lots=risk.quantity,
-        lot_size=50,
-        estimated_loss=risk.estimated_loss,
-        strategy="demo",
-        strategy_version="1",
-        expires_at=now + timedelta(minutes=5),
+        proposal_id="demo-1", instrument="DEMO", side=Side.BUY, entry_price=entry, stop_price=stop,
+        lots=risk.quantity, lot_size=50, estimated_loss=risk.estimated_loss, strategy="demo",
+        strategy_version="1", expires_at=now + timedelta(minutes=5),
     )
     print(f"  BUY {risk.units:.0f} DEMO at {entry}, stop {stop}")
     print(f"  planned loss {risk.estimated_loss:.0f} of {risk.max_planned_loss:.0f} allowed")
@@ -101,9 +81,7 @@ def demo(ask=input) -> int:
     limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=1, max_daily_loss=10_000)
     broker = PaperBroker(capital, costs, limits)
     approval = ApprovalRecord(
-        proposal_id="demo-1",
-        proposal_hash=proposal.digest,
-        approver="demo user",
+        proposal_id="demo-1", proposal_hash=proposal.digest, approver="demo user",
         decision=ApprovalDecision.YES if yes else ApprovalDecision.NO,
     )
     try:

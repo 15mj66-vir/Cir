@@ -4,7 +4,6 @@ A strategy signal is only a candidate. It becomes eligible for proposal creation
 only when its exact stop/side/lot risk request matches the upstream market gate.
 This module never approves or submits an order.
 """
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -40,7 +39,6 @@ def validate_signal_candidate(
     risk_request: RiskRequest,
 ) -> SignalValidationResult:
     """Validate a signal against eligible market context and its exact risk request."""
-
     def reject(*reasons: str) -> SignalValidationResult:
         return SignalValidationResult(
             False, strategy.name, strategy.version, None, None, None, None, tuple(reasons)

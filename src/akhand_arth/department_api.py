@@ -3,7 +3,6 @@
 The router is opt-in: the host must inject a configured authorizer and queue.
 It never starts workers or invokes trading execution.
 """
-
 from __future__ import annotations
 
 from datetime import datetime
@@ -41,7 +40,9 @@ class ClaimIn(Contract):
     lease_seconds: float = Field(default=30, gt=0, le=300)
 
 
-def create_department_router(queue: SQLiteTaskQueue, authorizer: DepartmentAuthorizer) -> APIRouter:
+def create_department_router(
+    queue: SQLiteTaskQueue, authorizer: DepartmentAuthorizer
+) -> APIRouter:
     """Create an opt-in router; department identity is bound to the bearer token."""
     router = APIRouter(prefix="/v1/departments", tags=["department-tasks"])
     bearer = HTTPBearer(auto_error=False)
@@ -154,7 +155,9 @@ def create_department_router(queue: SQLiteTaskQueue, authorizer: DepartmentAutho
         if queue.get(body.task_id, department_id=worker.department_id) is None:
             raise HTTPException(404, "task not found")
         try:
-            queue.reject(make_lease(worker.worker_id, body), body.reason, retryable=body.retryable)
+            queue.reject(
+                make_lease(worker.worker_id, body), body.reason, retryable=body.retryable
+            )
         except LeaseError as exc:
             raise HTTPException(409, "lease is invalid or expired") from exc
         return {"rejected": True}

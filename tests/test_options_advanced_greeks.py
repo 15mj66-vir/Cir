@@ -19,8 +19,12 @@ def test_vanna_matches_independent_spot_derivative_of_vega():
     spot, strike, time_years, rate, volatility = 100, 105, 0.75, 0.03, 0.22
     result = advanced_greeks("call", spot, strike, time_years, rate, volatility)
     bump = spot * 1e-4
-    up = black_scholes_greeks("call", spot + bump, strike, time_years, rate, volatility).vega
-    down = black_scholes_greeks("call", spot - bump, strike, time_years, rate, volatility).vega
+    up = black_scholes_greeks(
+        "call", spot + bump, strike, time_years, rate, volatility
+    ).vega
+    down = black_scholes_greeks(
+        "call", spot - bump, strike, time_years, rate, volatility
+    ).vega
     assert result.vanna == pytest.approx((up - down) / (2 * bump), rel=2e-5)
 
 

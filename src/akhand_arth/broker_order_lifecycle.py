@@ -3,7 +3,6 @@
 This module models exchange/broker acknowledgements and partial fills. It does
 not connect to a broker or submit live orders.
 """
-
 from __future__ import annotations
 
 import math
@@ -45,10 +44,9 @@ class NormalizedOrder:
     reject_reason: str | None = None
 
     def __post_init__(self) -> None:
-        if any(
-            not value.strip()
-            for value in (self.client_order_id, self.idempotency_key, self.instrument_id)
-        ):
+        if any(not value.strip() for value in (
+            self.client_order_id, self.idempotency_key, self.instrument_id
+        )):
             raise ValueError("order identifiers are required")
         if self.side not in {"buy", "sell"} or self.quantity <= 0:
             raise ValueError("valid side and positive quantity are required")
@@ -86,41 +84,30 @@ _ALLOWED = {
     OrderStatus.CREATED: {OrderStatus.SUBMITTING, OrderStatus.REJECTED},
     OrderStatus.SUBMITTING: {OrderStatus.ACKNOWLEDGED, OrderStatus.REJECTED, OrderStatus.UNKNOWN},
     OrderStatus.ACKNOWLEDGED: {
-        OrderStatus.PARTIALLY_FILLED,
-        OrderStatus.FILLED,
-        OrderStatus.CANCEL_PENDING,
-        OrderStatus.CANCELLED,
-        OrderStatus.REJECTED,
-        OrderStatus.EXPIRED,
-        OrderStatus.UNKNOWN,
+        OrderStatus.PARTIALLY_FILLED, OrderStatus.FILLED,
+        OrderStatus.CANCEL_PENDING, OrderStatus.CANCELLED, OrderStatus.REJECTED,
+        OrderStatus.EXPIRED, OrderStatus.UNKNOWN,
     },
     OrderStatus.PARTIALLY_FILLED: {
-        OrderStatus.PARTIALLY_FILLED,
-        OrderStatus.FILLED,
-        OrderStatus.CANCEL_PENDING,
-        OrderStatus.CANCELLED,
-        OrderStatus.EXPIRED,
+        OrderStatus.PARTIALLY_FILLED, OrderStatus.FILLED,
+        OrderStatus.CANCEL_PENDING, OrderStatus.CANCELLED, OrderStatus.EXPIRED,
         OrderStatus.UNKNOWN,
     },
     OrderStatus.CANCEL_PENDING: {
-        OrderStatus.PARTIALLY_FILLED,
-        OrderStatus.FILLED,
-        OrderStatus.CANCELLED,
-        OrderStatus.UNKNOWN,
+        OrderStatus.PARTIALLY_FILLED, OrderStatus.FILLED,
+        OrderStatus.CANCELLED, OrderStatus.UNKNOWN,
     },
     OrderStatus.UNKNOWN: {
-        OrderStatus.ACKNOWLEDGED,
-        OrderStatus.PARTIALLY_FILLED,
-        OrderStatus.FILLED,
-        OrderStatus.CANCEL_PENDING,
-        OrderStatus.CANCELLED,
-        OrderStatus.REJECTED,
+        OrderStatus.ACKNOWLEDGED, OrderStatus.PARTIALLY_FILLED, OrderStatus.FILLED,
+        OrderStatus.CANCEL_PENDING, OrderStatus.CANCELLED, OrderStatus.REJECTED,
         OrderStatus.EXPIRED,
     },
 }
 
 
-def apply_broker_order_event(order: NormalizedOrder, event: BrokerOrderEvent) -> NormalizedOrder:
+def apply_broker_order_event(
+    order: NormalizedOrder, event: BrokerOrderEvent
+) -> NormalizedOrder:
     """Apply one monotonic broker event; duplicate/stale/contradictory events fail closed."""
     if event.client_order_id != order.client_order_id:
         raise BrokerOrderError("broker event client_order_id mismatch")
@@ -152,10 +139,8 @@ def apply_broker_order_event(order: NormalizedOrder, event: BrokerOrderEvent) ->
         raise BrokerOrderError("filled quantity requires an average fill price")
     if price is not None and (not math.isfinite(price) or price <= 0):
         raise BrokerOrderError("average fill price must be positive and finite")
-    if (
-        event.broker_order_id
-        and order.broker_order_id
-        and (event.broker_order_id != order.broker_order_id)
+    if event.broker_order_id and order.broker_order_id and (
+        event.broker_order_id != order.broker_order_id
     ):
         raise BrokerOrderError("broker order id changed during lifecycle")
     if order.status is OrderStatus.CANCEL_PENDING and event.status is OrderStatus.CANCELLED:

@@ -1,5 +1,4 @@
 """Market quote provenance, freshness and instrument-consistency validation."""
-
 from __future__ import annotations
 
 import math
@@ -45,8 +44,7 @@ def validate_market_quote(
 ) -> ValidatedQuote:
     """Fail closed on mismatched identity, invalid book, stale/future timestamps or prices."""
     for label, timestamp in (
-        ("as_of", as_of),
-        ("observed_at", quote.observed_at),
+        ("as_of", as_of), ("observed_at", quote.observed_at),
         ("received_at", quote.received_at),
     ):
         if timestamp.tzinfo is None or timestamp.utcoffset() is None:
@@ -79,8 +77,6 @@ def validate_market_quote(
     if not math.isclose(tick_ratio, round(tick_ratio), rel_tol=0.0, abs_tol=1e-8):
         raise MarketDataValidationError("last price is not aligned to instrument tick size")
     return ValidatedQuote(
-        quote=quote,
-        age=age,
-        spread=quote.ask - quote.bid,
+        quote=quote, age=age, spread=quote.ask - quote.bid,
         mid=(quote.ask + quote.bid) / 2.0,
     )

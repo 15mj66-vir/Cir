@@ -12,7 +12,6 @@ from akhand_arth.broker_order_lifecycle import (
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
-
 def order():
     return NormalizedOrder(
         client_order_id="client-001",

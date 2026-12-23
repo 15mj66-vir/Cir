@@ -1,5 +1,4 @@
 """Transaction costs. Rates change, so they are always supplied with a source and date."""
-
 from __future__ import annotations
 
 from datetime import date

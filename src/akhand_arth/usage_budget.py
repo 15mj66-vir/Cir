@@ -4,7 +4,6 @@ Prices and caps are deployment-supplied configuration, not vendor price claims.
 The in-memory ledger is suitable for tests and single-process paper environments;
 production multi-worker deployments must replace it with an atomic durable ledger.
 """
-
 from __future__ import annotations
 
 from contextlib import closing
@@ -107,7 +106,9 @@ class UsageBudget:
             if reservation_id in self._reservations:
                 raise ProviderError("duplicate usage reservation")
             spent = sum(
-                charge.charged_usd for charge in self._charges if charge.usage_date_utc == today
+                charge.charged_usd
+                for charge in self._charges
+                if charge.usage_date_utc == today
             )
             held = sum(
                 item.reserved_usd
@@ -166,7 +167,9 @@ class UsageBudget:
                 actual_cost = max(actual_cost, reservation.reserved_usd)
             today = self._today()
             spent = sum(
-                charge.charged_usd for charge in self._charges if charge.usage_date_utc == today
+                charge.charged_usd
+                for charge in self._charges
+                if charge.usage_date_utc == today
             )
             held = sum(
                 item.reserved_usd
@@ -176,7 +179,8 @@ class UsageBudget:
             provider_spent = sum(
                 charge.charged_usd
                 for charge in self._charges
-                if charge.usage_date_utc == today and charge.provider == reservation.provider
+                if charge.usage_date_utc == today
+                and charge.provider == reservation.provider
             )
             provider_held = sum(
                 item.reserved_usd
@@ -310,7 +314,9 @@ class SQLiteUsageBudget(UsageBudget):
         price = self._prices.get((provider, model))
         if price is None:
             raise ProviderError(f"no configured price for {provider.value}/{model}")
-        estimated_input = max(1, (len(task.system_prompt) + len(task.user_prompt) + 3) // 4)
+        estimated_input = max(
+            1, (len(task.system_prompt) + len(task.user_prompt) + 3) // 4
+        )
         reserve_cost = self._cost(price, estimated_input, task.max_output_tokens)
         today = self._today()
         with closing(self._connect()) as connection:
@@ -324,17 +330,20 @@ class SQLiteUsageBudget(UsageBudget):
                 raise ProviderError("duplicate usage reservation")
             spent = _decimal_sum(
                 connection,
-                "SELECT charged_usd FROM usage_charges WHERE usage_date_utc = ?",
+                "SELECT charged_usd "
+                "FROM usage_charges WHERE usage_date_utc = ?",
                 (today.isoformat(),),
             )
             held = _decimal_sum(
                 connection,
-                "SELECT reserved_usd FROM usage_reservations WHERE usage_date_utc = ?",
+                "SELECT reserved_usd "
+                "FROM usage_reservations WHERE usage_date_utc = ?",
                 (today.isoformat(),),
             )
             provider_spent = _decimal_sum(
                 connection,
-                "SELECT charged_usd FROM usage_charges WHERE usage_date_utc = ? AND provider = ?",
+                "SELECT charged_usd "
+                "FROM usage_charges WHERE usage_date_utc = ? AND provider = ?",
                 (today.isoformat(), provider.value),
             )
             provider_held = _decimal_sum(
@@ -349,10 +358,15 @@ class SQLiteUsageBudget(UsageBudget):
                 raise ProviderError("daily total AI usage budget would be exceeded")
             if (
                 provider_cap is not None
-                and provider_spent + provider_held + reserve_cost > provider_cap
+                and provider_spent
+                + provider_held
+                + reserve_cost
+                > provider_cap
             ):
                 connection.rollback()
-                raise ProviderError(f"daily provider budget would be exceeded: {provider.value}")
+                raise ProviderError(
+                    f"daily provider budget would be exceeded: {provider.value}"
+                )
             connection.execute(
                 """
                 INSERT INTO usage_reservations
@@ -417,7 +431,8 @@ class SQLiteUsageBudget(UsageBudget):
             today = self._today()
             spent = _decimal_sum(
                 connection,
-                "SELECT charged_usd FROM usage_charges WHERE usage_date_utc = ?",
+                "SELECT charged_usd "
+                "FROM usage_charges WHERE usage_date_utc = ?",
                 (today.isoformat(),),
             )
             held = _decimal_sum(
@@ -428,7 +443,8 @@ class SQLiteUsageBudget(UsageBudget):
             )
             provider_spent = _decimal_sum(
                 connection,
-                "SELECT charged_usd FROM usage_charges WHERE usage_date_utc = ? AND provider = ?",
+                "SELECT charged_usd "
+                "FROM usage_charges WHERE usage_date_utc = ? AND provider = ?",
                 (today.isoformat(), provider.value),
             )
             provider_held = _decimal_sum(
@@ -441,7 +457,12 @@ class SQLiteUsageBudget(UsageBudget):
             provider_cap = self._provider_caps.get(provider)
             exceeded = spent + held + actual_cost > self._total_cap
             if provider_cap is not None:
-                exceeded = exceeded or (provider_spent + provider_held + actual_cost > provider_cap)
+                exceeded = exceeded or (
+                    provider_spent
+                    + provider_held
+                    + actual_cost
+                    > provider_cap
+                )
             connection.execute(
                 """
                 INSERT INTO usage_charges
@@ -488,7 +509,8 @@ class SQLiteUsageBudget(UsageBudget):
             if provider is None:
                 row = _decimal_sum(
                     connection,
-                    "SELECT charged_usd FROM usage_charges WHERE usage_date_utc = ?",
+                    "SELECT charged_usd "
+                    "FROM usage_charges WHERE usage_date_utc = ?",
                     (self._today().isoformat(),),
                 )
             else:
@@ -502,5 +524,7 @@ class SQLiteUsageBudget(UsageBudget):
 
     def outstanding_reservations(self) -> int:
         with closing(self._connect()) as connection:
-            row = connection.execute("SELECT COUNT(*) FROM usage_reservations").fetchone()
+            row = connection.execute(
+                "SELECT COUNT(*) FROM usage_reservations"
+            ).fetchone()
         return int(row[0])

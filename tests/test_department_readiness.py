@@ -101,12 +101,13 @@ def test_evidence_rejects_unknown_runtime_state():
 
 def test_unenabled_department_cannot_become_operational():
     spec = next(
-        item
-        for item in DEFAULT_DEPARTMENT_REGISTRY.departments
+        item for item in DEFAULT_DEPARTMENT_REGISTRY.departments
         if item.department_id == "core-research"
     )
     from dataclasses import replace
 
-    result = evaluate_department_readiness(replace(spec, enabled=False), evidence(), now=NOW)
+    result = evaluate_department_readiness(
+        replace(spec, enabled=False), evidence(), now=NOW
+    )
     assert result.status == "intake_disabled"
     assert "not enabled" in result.blockers[0]

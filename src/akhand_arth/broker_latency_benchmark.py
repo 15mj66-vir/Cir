@@ -3,7 +3,6 @@
 This module never places, modifies, or cancels orders. Configure only documented
 read-only endpoints or broker-approved UAT health/read endpoints.
 """
-
 from __future__ import annotations
 
 import math

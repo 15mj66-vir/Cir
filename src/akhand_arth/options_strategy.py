@@ -3,7 +3,6 @@
 Leg/position alignment is explicit; this module does not produce orders or
 claim that model marks are executable.
 """
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -80,7 +79,9 @@ def analyze_option_strategy(
     if upper <= breakeven_lower:
         raise ValueError("breakeven_upper must exceed breakeven_lower")
 
-    greek_report = aggregate_portfolio_greeks(position_tuple, as_of, max_quote_age=max_quote_age)
+    greek_report = aggregate_portfolio_greeks(
+        position_tuple, as_of, max_quote_age=max_quote_age
+    )
     scenario_results: dict[str, float] = {}
     for shock in scenario_shocks:
         if not shock.name.strip() or shock.name in scenario_results:
@@ -95,7 +96,11 @@ def analyze_option_strategy(
     return OptionStrategyAnalysis(
         strategy_name=strategy_name,
         payoff=tuple(payoff_curve(leg_tuple, underlying_prices)),
-        breakevens=tuple(breakeven_estimates(leg_tuple, breakeven_lower, upper)),
+        breakevens=tuple(
+            breakeven_estimates(
+                leg_tuple, breakeven_lower, upper
+            )
+        ),
         portfolio_greeks=greek_report,
         scenario_pnl=scenario_results,
     )

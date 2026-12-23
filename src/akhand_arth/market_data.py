@@ -2,7 +2,6 @@
 
 These contracts do not imply a live or licensed exchange feed is connected.
 """
-
 from __future__ import annotations
 
 from datetime import UTC, datetime

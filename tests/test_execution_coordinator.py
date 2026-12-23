@@ -23,39 +23,24 @@ NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 def proposal(proposal_id="coord-001"):
     return TradeProposal(
-        proposal_id=proposal_id,
-        instrument="NIFTY-FUT",
-        side=Side.BUY,
-        entry_price=25000,
-        stop_price=24900,
-        lots=1,
-        lot_size=25,
-        estimated_loss=2500,
-        strategy="test",
-        strategy_version="1",
-        expires_at=NOW + timedelta(minutes=2),
-        execution_mode="paper",
+        proposal_id=proposal_id, instrument="NIFTY-FUT", side=Side.BUY,
+        entry_price=25000, stop_price=24900, lots=1, lot_size=25,
+        estimated_loss=2500, strategy="test", strategy_version="1",
+        expires_at=NOW + timedelta(minutes=2), execution_mode="paper",
     )
 
 
 def approval(item):
     return ApprovalRecord(
-        proposal_id=item.proposal_id,
-        proposal_hash=item.digest,
-        decision=ApprovalDecision.YES,
-        approver="operator",
-        approved_at=NOW,
+        proposal_id=item.proposal_id, proposal_hash=item.digest,
+        decision=ApprovalDecision.YES, approver="operator", approved_at=NOW,
     )
 
 
 def risk():
     return RiskDecision(
-        allowed=True,
-        max_planned_loss=9000,
-        estimated_loss=2500,
-        quantity=1,
-        units=25,
-        reasons=[],
+        allowed=True, max_planned_loss=9000, estimated_loss=2500,
+        quantity=1, units=25, reasons=[],
     )
 
 
@@ -71,11 +56,8 @@ def test_coordinator_samples_controls_and_submits(tmp_path):
     engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
     service = coordinator(engine)
     fill = service.submit(
-        proposal=proposal(),
-        approval=approval(proposal()),
-        risk=risk(),
-        checked_at=NOW + timedelta(seconds=1),
-        risk_budget=RiskBudget(2_000_000),
+        proposal=proposal(), approval=approval(proposal()), risk=risk(),
+        checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
     )
     assert fill.simulated
     assert len(engine.ledger.list_fills()) == 1
@@ -88,11 +70,8 @@ def test_coordinator_blocks_open_breaker_before_any_fill(tmp_path):
     item = proposal()
     with pytest.raises(ExecutionCoordinatorDenied, match="breaker is OPEN"):
         service.submit(
-            proposal=item,
-            approval=approval(item),
-            risk=risk(),
-            checked_at=NOW + timedelta(seconds=1),
-            risk_budget=RiskBudget(2_000_000),
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
         )
     assert engine.ledger.list_fills() == []
 
@@ -103,11 +82,8 @@ def test_coordinator_blocks_if_recovery_not_ready(tmp_path):
     item = proposal()
     with pytest.raises(ExecutionCoordinatorDenied, match="recovery consistency"):
         service.submit(
-            proposal=item,
-            approval=approval(item),
-            risk=risk(),
-            checked_at=NOW + timedelta(seconds=1),
-            risk_budget=RiskBudget(2_000_000),
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
         )
     assert engine.ledger.list_fills() == []
 
@@ -116,15 +92,11 @@ def test_coordinator_serializes_duplicate_submissions(tmp_path):
     engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
     service = coordinator(engine)
     item = proposal()
-
     def submit():
         try:
             service.submit(
-                proposal=item,
-                approval=approval(item),
-                risk=risk(),
-                checked_at=NOW + timedelta(seconds=1),
-                risk_budget=RiskBudget(2_000_000),
+                proposal=item, approval=approval(item), risk=risk(),
+                checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
             )
             return "filled"
         except Exception:
@@ -144,11 +116,8 @@ def test_coordinator_rechecks_persisted_kill_switch(tmp_path):
     item = proposal()
     with pytest.raises(ExecutionCoordinatorDenied, match="kill switch"):
         service.submit(
-            proposal=item,
-            approval=approval(item),
-            risk=risk(),
-            checked_at=NOW + timedelta(seconds=1),
-            risk_budget=RiskBudget(2_000_000),
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW + timedelta(seconds=1), risk_budget=RiskBudget(2_000_000),
         )
     assert ledger.list_fills() == []
 
@@ -169,9 +138,7 @@ def test_versioned_snapshot_provider_allows_fresh_state(tmp_path):
         ),
     )
     fill = service.submit(
-        proposal=item,
-        approval=approval(item),
-        risk=risk(),
+        proposal=item, approval=approval(item), risk=risk(),
         checked_at=NOW + timedelta(milliseconds=500),
         risk_budget=RiskBudget(2_000_000),
     )
@@ -195,9 +162,7 @@ def test_versioned_snapshot_provider_blocks_stale_state(tmp_path):
     )
     with pytest.raises(ExecutionCoordinatorDenied, match="snapshot is stale"):
         service.submit(
-            proposal=item,
-            approval=approval(item),
-            risk=risk(),
+            proposal=item, approval=approval(item), risk=risk(),
             checked_at=NOW,
             risk_budget=RiskBudget(2_000_000),
         )
@@ -230,9 +195,7 @@ def test_coordinator_can_use_durable_sqlite_state_provider(tmp_path):
         state_snapshot_provider=provider,
     )
     fill = service.submit(
-        proposal=item,
-        approval=approval(item),
-        risk=risk(),
+        proposal=item, approval=approval(item), risk=risk(),
         checked_at=NOW + timedelta(seconds=1),
         risk_budget=RiskBudget(2_000_000),
     )
@@ -258,9 +221,7 @@ def test_coordinator_uses_durable_lease_and_fencing(tmp_path):
         lease_ttl=timedelta(seconds=5),
     )
     fill = service.submit(
-        proposal=item,
-        approval=approval(item),
-        risk=risk(),
+        proposal=item, approval=approval(item), risk=risk(),
         checked_at=NOW + timedelta(seconds=1),
         risk_budget=RiskBudget(2_000_000),
     )
@@ -284,24 +245,22 @@ def test_coordinator_requires_durable_ledger_for_lease(tmp_path):
 def test_versioned_snapshot_provider_blocks_regressing_versions(tmp_path):
     from akhand_arth.execution_state_snapshot import ExecutionStateSnapshot
 
-    snapshots = iter(
-        [
-            ExecutionStateSnapshot(
-                breaker_state=BreakerState.CLOSED,
-                breaker_version=5,
-                recovery_ready=True,
-                recovery_version=8,
-                observed_at=NOW,
-            ),
-            ExecutionStateSnapshot(
-                breaker_state=BreakerState.CLOSED,
-                breaker_version=4,
-                recovery_ready=True,
-                recovery_version=8,
-                observed_at=NOW + timedelta(seconds=1),
-            ),
-        ]
-    )
+    snapshots = iter([
+        ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=5,
+            recovery_ready=True,
+            recovery_version=8,
+            observed_at=NOW,
+        ),
+        ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=4,
+            recovery_ready=True,
+            recovery_version=8,
+            observed_at=NOW + timedelta(seconds=1),
+        ),
+    ])
     engine = PaperExecutionEngine(ledger=SQLitePaperLedger(tmp_path / "ledger.db"))
     service = PaperExecutionCoordinator(
         engine=engine,
@@ -309,18 +268,14 @@ def test_versioned_snapshot_provider_blocks_regressing_versions(tmp_path):
     )
     first = proposal("versioned-first")
     service.submit(
-        proposal=first,
-        approval=approval(first),
-        risk=risk(),
+        proposal=first, approval=approval(first), risk=risk(),
         checked_at=NOW + timedelta(milliseconds=500),
         risk_budget=RiskBudget(2_000_000),
     )
     second = proposal("versioned-regression")
     with pytest.raises(ExecutionCoordinatorDenied, match="version regressed"):
         service.submit(
-            proposal=second,
-            approval=approval(second),
-            risk=risk(),
+            proposal=second, approval=approval(second), risk=risk(),
             checked_at=NOW + timedelta(seconds=1, milliseconds=500),
             risk_budget=RiskBudget(2_000_000),
         )
@@ -344,9 +299,7 @@ def test_versioned_snapshot_provider_blocks_future_state(tmp_path):
     )
     with pytest.raises(ExecutionCoordinatorDenied, match="snapshot is from the future"):
         service.submit(
-            proposal=item,
-            approval=approval(item),
-            risk=risk(),
+            proposal=item, approval=approval(item), risk=risk(),
             checked_at=NOW,
             risk_budget=RiskBudget(2_000_000),
         )
@@ -373,9 +326,7 @@ def test_durable_lease_is_released_after_guard_denial(tmp_path):
     item = proposal("denied-then-retry")
     with pytest.raises(ExecutionCoordinatorDenied, match="breaker is OPEN"):
         blocked.submit(
-            proposal=item,
-            approval=approval(item),
-            risk=risk(),
+            proposal=item, approval=approval(item), risk=risk(),
             checked_at=NOW + timedelta(seconds=1),
             risk_budget=RiskBudget(2_000_000),
         )
@@ -390,9 +341,7 @@ def test_durable_lease_is_released_after_guard_denial(tmp_path):
         lease_ttl=timedelta(seconds=5),
     )
     fill = allowed.submit(
-        proposal=item,
-        approval=approval(item),
-        risk=risk(),
+        proposal=item, approval=approval(item), risk=risk(),
         checked_at=NOW + timedelta(seconds=1),
         risk_budget=RiskBudget(2_000_000),
     )
@@ -530,24 +479,22 @@ def test_lease_is_released_when_snapshot_provider_raises(tmp_path):
 def test_invalid_future_snapshot_does_not_poison_version_baseline(tmp_path):
     from akhand_arth.execution_state_snapshot import ExecutionStateSnapshot
 
-    snapshots = iter(
-        [
-            ExecutionStateSnapshot(
-                breaker_state=BreakerState.CLOSED,
-                breaker_version=999,
-                recovery_ready=True,
-                recovery_version=999,
-                observed_at=NOW + timedelta(hours=1),
-            ),
-            ExecutionStateSnapshot(
-                breaker_state=BreakerState.CLOSED,
-                breaker_version=1,
-                recovery_ready=True,
-                recovery_version=1,
-                observed_at=NOW + timedelta(seconds=1),
-            ),
-        ]
-    )
+    snapshots = iter([
+        ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=999,
+            recovery_ready=True,
+            recovery_version=999,
+            observed_at=NOW + timedelta(hours=1),
+        ),
+        ExecutionStateSnapshot(
+            breaker_state=BreakerState.CLOSED,
+            breaker_version=1,
+            recovery_ready=True,
+            recovery_version=1,
+            observed_at=NOW + timedelta(seconds=1),
+        ),
+    ])
     ledger = SQLitePaperLedger(tmp_path / "snapshot-recovery.db")
     service = PaperExecutionCoordinator(
         engine=PaperExecutionEngine(ledger=ledger),
@@ -556,16 +503,11 @@ def test_invalid_future_snapshot_does_not_poison_version_baseline(tmp_path):
     item = proposal("future-snapshot-recovery")
     with pytest.raises(ExecutionCoordinatorDenied, match="snapshot is from the future"):
         service.submit(
-            proposal=item,
-            approval=approval(item),
-            risk=risk(),
-            checked_at=NOW,
-            risk_budget=RiskBudget(2_000_000),
+            proposal=item, approval=approval(item), risk=risk(),
+            checked_at=NOW, risk_budget=RiskBudget(2_000_000),
         )
     fill = service.submit(
-        proposal=item,
-        approval=approval(item),
-        risk=risk(),
+        proposal=item, approval=approval(item), risk=risk(),
         checked_at=NOW + timedelta(seconds=2),
         risk_budget=RiskBudget(2_000_000),
     )
@@ -576,39 +518,18 @@ def test_invalid_future_snapshot_does_not_poison_version_baseline(tmp_path):
 @pytest.mark.parametrize(
     ("risk_decision", "expected"),
     [
-        (
-            RiskDecision(
-                allowed=False,
-                max_planned_loss=9000,
-                estimated_loss=2500,
-                quantity=1,
-                units=25,
-                reasons=["independent risk veto"],
-            ),
-            "independent risk veto",
-        ),
-        (
-            RiskDecision(
-                allowed=True,
-                max_planned_loss=9000,
-                estimated_loss=2500,
-                quantity=2,
-                units=50,
-                reasons=[],
-            ),
-            "quantity does not match",
-        ),
-        (
-            RiskDecision(
-                allowed=True,
-                max_planned_loss=2000,
-                estimated_loss=2500,
-                quantity=1,
-                units=25,
-                reasons=[],
-            ),
-            "maximum",
-        ),
+        (RiskDecision(
+            allowed=False, max_planned_loss=9000, estimated_loss=2500,
+            quantity=1, units=25, reasons=["independent risk veto"],
+        ), "independent risk veto"),
+        (RiskDecision(
+            allowed=True, max_planned_loss=9000, estimated_loss=2500,
+            quantity=2, units=50, reasons=[],
+        ), "quantity does not match"),
+        (RiskDecision(
+            allowed=True, max_planned_loss=2000, estimated_loss=2500,
+            quantity=1, units=25, reasons=[],
+        ), "maximum"),
     ],
 )
 def test_coordinator_fail_closed_risk_variants_leave_ledger_empty(
@@ -673,9 +594,7 @@ def test_coordinator_audits_authorization_and_paper_fill(tmp_path):
         audit_store=audit,
     )
     fill = service.submit(
-        proposal=item,
-        approval=approval(item),
-        risk=risk(),
+        proposal=item, approval=approval(item), risk=risk(),
         checked_at=NOW + timedelta(seconds=1),
         risk_budget=RiskBudget(2_000_000),
     )
@@ -683,8 +602,7 @@ def test_coordinator_audits_authorization_and_paper_fill(tmp_path):
     assert audit.verify()
     events = audit.list_events()
     assert [event["event_type"] for event in events] == [
-        "execution_authorized",
-        "paper_fill_recorded",
+        "execution_authorized", "paper_fill_recorded"
     ]
     assert events[0]["payload"]["proposal_hash"] == item.digest
     assert events[0]["payload"]["approver"] == "operator"
@@ -699,12 +617,8 @@ def test_coordinator_audits_risk_guard_denial_without_fill(tmp_path):
     ledger = SQLitePaperLedger(database)
     item = proposal("audited-denial")
     denied_risk = RiskDecision(
-        allowed=False,
-        max_planned_loss=0,
-        estimated_loss=2500,
-        quantity=0,
-        units=0,
-        reasons=["independent risk veto"],
+        allowed=False, max_planned_loss=0, estimated_loss=2500,
+        quantity=0, units=0, reasons=["independent risk veto"],
     )
     service = PaperExecutionCoordinator(
         engine=PaperExecutionEngine(ledger=ledger),
@@ -714,9 +628,7 @@ def test_coordinator_audits_risk_guard_denial_without_fill(tmp_path):
     )
     with pytest.raises(ExecutionCoordinatorDenied, match="independent risk veto"):
         service.submit(
-            proposal=item,
-            approval=approval(item),
-            risk=denied_risk,
+            proposal=item, approval=approval(item), risk=denied_risk,
             checked_at=NOW + timedelta(seconds=1),
             risk_budget=RiskBudget(2_000_000),
         )
@@ -745,9 +657,7 @@ def test_audit_store_failure_fails_closed_before_paper_fill(tmp_path):
     )
     with pytest.raises(OSError, match="audit database unavailable"):
         service.submit(
-            proposal=item,
-            approval=approval(item),
-            risk=risk(),
+            proposal=item, approval=approval(item), risk=risk(),
             checked_at=NOW + timedelta(seconds=1),
             risk_budget=RiskBudget(2_000_000),
         )
@@ -781,9 +691,7 @@ def test_fill_and_fill_audit_event_roll_back_together(tmp_path):
     )
     with pytest.raises(PaperExecutionError, match="ledger integrity failure"):
         service.submit(
-            proposal=item,
-            approval=approval(item),
-            risk=risk(),
+            proposal=item, approval=approval(item), risk=risk(),
             checked_at=NOW + timedelta(seconds=1),
             risk_budget=RiskBudget(2_000_000),
         )
@@ -791,6 +699,7 @@ def test_fill_and_fill_audit_event_roll_back_together(tmp_path):
     events = audit.list_events()
     assert [event["event_type"] for event in events] == ["execution_authorized"]
     assert audit.verify()
+
 
 
 def test_audit_requires_durable_file_backed_ledger(tmp_path):

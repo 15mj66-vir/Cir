@@ -2,7 +2,6 @@
 
 This is a research calculator, not a strategy selector or trade signal.
 """
-
 from __future__ import annotations
 
 from math import isfinite, sqrt
@@ -27,7 +26,10 @@ class QuantResearchRequest(Contract):
         if self.benchmark_prices is not None:
             if len(self.benchmark_prices) != len(self.prices):
                 raise ValueError("benchmark and asset price histories must have equal length")
-            if any(not isfinite(value) or value <= 0 for value in self.benchmark_prices):
+            if any(
+                not isfinite(value) or value <= 0
+                for value in self.benchmark_prices
+            ):
                 raise ValueError("benchmark prices must be finite and strictly positive")
         return self
 
@@ -78,7 +80,11 @@ def assess_quant_research(request: QuantResearchRequest) -> QuantResearchAssessm
     annualized_volatility = volatility * sqrt(request.periods_per_year)
     per_period_rf = (1.0 + request.annual_risk_free_rate) ** (1.0 / request.periods_per_year) - 1.0
     excess = [value - per_period_rf for value in returns]
-    sharpe = fmean(excess) / volatility * sqrt(request.periods_per_year) if volatility > 0 else None
+    sharpe = (
+        fmean(excess) / volatility * sqrt(request.periods_per_year)
+        if volatility > 0
+        else None
+    )
     downside = [min(value - per_period_rf, 0.0) for value in returns]
     downside_deviation = sqrt(fmean(value * value for value in downside))
     sortino = (
@@ -115,10 +121,8 @@ def assess_quant_research(request: QuantResearchRequest) -> QuantResearchAssessm
             ) / (count - 1)
             beta = covariance / benchmark_variance
             alpha = (
-                (average - per_period_rf - beta * (benchmark_mean - per_period_rf))
-                * request.periods_per_year
-                * 100
-            )
+                average - per_period_rf - beta * (benchmark_mean - per_period_rf)
+            ) * request.periods_per_year * 100
         else:
             warnings.append(
                 "benchmark beta and alpha unavailable because benchmark variance is zero"

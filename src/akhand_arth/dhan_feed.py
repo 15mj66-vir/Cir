@@ -5,7 +5,6 @@ The REST snapshot timestamp is the local receive time: Dhan's quote response doe
 provide a distinct exchange event timestamp for each depth level. Use the WebSocket
 a separate WebSocket adapter for event streaming; no WebSocket adapter is implemented in this PR.
 """
-
 from __future__ import annotations
 
 import json
@@ -140,7 +139,8 @@ class DhanRestQuoteFeed:
 
     def __repr__(self) -> str:
         return (
-            f"DhanRestQuoteFeed(source_id={self.source_id!r}, instruments={len(self._instruments)})"
+            f"DhanRestQuoteFeed(source_id={self.source_id!r}, "
+            f"instruments={len(self._instruments)})"
         )
 
     def _throttle(self) -> None:

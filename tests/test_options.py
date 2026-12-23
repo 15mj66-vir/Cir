@@ -61,28 +61,16 @@ def leg(kind, side, price, strike=0, units=1):
 B, S = Side.BUY, Side.SELL
 
 
-@pytest.mark.parametrize(
-    "legs,profit,loss,breakevens",
-    [
-        ([leg("call", B, 5, 100)], None, -5, (105,)),
-        ([leg("call", S, 5, 100)], 5, None, (105,)),
-        ([leg("put", B, 5, 100)], 95, -5, (95,)),
-        ([leg("call", B, 5, 100), leg("call", S, 2, 110)], 7, -3, (103,)),
-        ([leg("call", S, 5, 100), leg("put", S, 5, 100)], 10, None, (90, 110)),
-        (
-            [
-                leg("put", B, 1, 90),
-                leg("put", S, 3, 95),
-                leg("call", S, 3, 105),
-                leg("call", B, 1, 110),
-            ],
-            4,
-            -1,
-            (91, 109),
-        ),
-        ([leg("future", B, 100)], None, -100, (100,)),
-    ],
-)
+@pytest.mark.parametrize("legs,profit,loss,breakevens", [
+    ([leg("call", B, 5, 100)], None, -5, (105,)),
+    ([leg("call", S, 5, 100)], 5, None, (105,)),
+    ([leg("put", B, 5, 100)], 95, -5, (95,)),
+    ([leg("call", B, 5, 100), leg("call", S, 2, 110)], 7, -3, (103,)),
+    ([leg("call", S, 5, 100), leg("put", S, 5, 100)], 10, None, (90, 110)),
+    ([leg("put", B, 1, 90), leg("put", S, 3, 95), leg("call", S, 3, 105),
+      leg("call", B, 1, 110)], 4, -1, (91, 109)),
+    ([leg("future", B, 100)], None, -100, (100,)),
+])
 def test_payoffs(legs, profit, loss, breakevens):
     p = analyse_payoff(legs)
     assert (p.max_profit, p.max_loss) == (profit, loss)

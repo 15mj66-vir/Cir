@@ -4,7 +4,6 @@ This module does not create a signal, proposal, approval, or broker order. It on
 checks whether the supplied data and independently supplied risk request are fit
 for further human-reviewed research.
 """
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -42,7 +41,8 @@ def _bar_window_problem(bars: list[Bar], now: datetime) -> str | None:
     if any(bar.time > now for bar in bars):
         return "bar window contains a future-dated bar"
     unordered = any(
-        current.time <= previous.time for previous, current in zip(bars, bars[1:], strict=False)
+        current.time <= previous.time
+        for previous, current in zip(bars, bars[1:], strict=False)
     )
     if unordered:
         return "bar window timestamps must be strictly increasing"
@@ -68,37 +68,21 @@ def evaluate_market_pipeline(
     events, quality = router.snapshot(venue, instrument_id, since, now)
     if not quality.eligible:
         return MarketPipelineResult(
-            False,
-            False,
-            tuple(quality.reasons),
-            None,
-            Regime.UNKNOWN,
-            None,
+            False, False, tuple(quality.reasons), None, Regime.UNKNOWN, None,
             ("market data failed the fail-closed quality gate",),
         )
 
     bar_problem = _bar_window_problem(bars, now)
     if bar_problem is not None:
         return MarketPipelineResult(
-            True,
-            False,
-            (),
-            None,
-            Regime.UNKNOWN,
-            None,
-            (bar_problem,),
+            True, False, (), None, Regime.UNKNOWN, None, (bar_problem,),
         )
 
     books = [event for event in events if isinstance(event, DepthSnapshot)]
     trades = [event for event in events if isinstance(event, TradeEvent)]
     if len(books) < 2:
         return MarketPipelineResult(
-            True,
-            False,
-            (),
-            None,
-            Regime.UNKNOWN,
-            None,
+            True, False, (), None, Regime.UNKNOWN, None,
             ("at least two depth snapshots are required",),
         )
 
@@ -106,35 +90,19 @@ def evaluate_market_pipeline(
         flow = compute_features(books, trades)
     except (ValueError, ZeroDivisionError) as exc:
         return MarketPipelineResult(
-            True,
-            False,
-            (),
-            None,
-            Regime.UNKNOWN,
-            None,
+            True, False, (), None, Regime.UNKNOWN, None,
             (f"microstructure calculation failed: {type(exc).__name__}",),
         )
 
     regime = classify_regime(bars)
     if regime is Regime.UNKNOWN:
         return MarketPipelineResult(
-            True,
-            False,
-            (),
-            flow,
-            regime,
-            None,
+            True, False, (), flow, regime, None,
             ("completed bars are insufficient to classify market regime",),
         )
 
     decision = evaluate_risk(risk_request)
     reasons = tuple(decision.reasons)
     return MarketPipelineResult(
-        True,
-        decision.allowed,
-        (),
-        flow,
-        regime,
-        decision,
-        reasons,
+        True, decision.allowed, (), flow, regime, decision, reasons,
     )

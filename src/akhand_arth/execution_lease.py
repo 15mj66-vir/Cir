@@ -1,5 +1,4 @@
 """SQLite-backed execution lease with monotonic fencing tokens."""
-
 from __future__ import annotations
 
 import sqlite3
@@ -36,12 +35,16 @@ class SQLiteExecutionLease:
                     expires_at TEXT
                 )"""
             )
-            db.execute("INSERT OR IGNORE INTO execution_lease VALUES (1,NULL,0,NULL)")
+            db.execute(
+                "INSERT OR IGNORE INTO execution_lease VALUES (1,NULL,0,NULL)"
+            )
 
     def _connect(self):
         return sqlite3.connect(self.database_path, timeout=15)
 
-    def acquire(self, *, owner_id: str, now: datetime, ttl: timedelta) -> ExecutionLease:
+    def acquire(
+        self, *, owner_id: str, now: datetime, ttl: timedelta
+    ) -> ExecutionLease:
         if not owner_id.strip():
             raise ValueError("owner_id is required")
         if now.tzinfo is None or now.utcoffset() is None:
@@ -52,10 +55,15 @@ class SQLiteExecutionLease:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT owner_id,fencing_token,expires_at FROM execution_lease WHERE singleton_id=1"
+                "SELECT owner_id,fencing_token,expires_at FROM execution_lease "
+                "WHERE singleton_id=1"
             ).fetchone()
             current_expiry = datetime.fromisoformat(row[2]) if row[2] else None
-            if row[0] is not None and current_expiry is not None and current_expiry > now:
+            if (
+                row[0] is not None
+                and current_expiry is not None
+                and current_expiry > now
+            ):
                 raise ExecutionLeaseDenied("another coordinator holds the execution lease")
             token = row[1] + 1
             db.execute(
@@ -65,7 +73,10 @@ class SQLiteExecutionLease:
             )
         return ExecutionLease(owner_id, token, expires_at)
 
-    def renew(self, *, lease: ExecutionLease, now: datetime, ttl: timedelta) -> ExecutionLease:
+
+    def renew(
+        self, *, lease: ExecutionLease, now: datetime, ttl: timedelta
+    ) -> ExecutionLease:
         """Extend a still-live lease without changing its fencing token."""
         if now.tzinfo is None or now.utcoffset() is None:
             raise ValueError("lease renewal time must be timezone-aware")
@@ -75,7 +86,8 @@ class SQLiteExecutionLease:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT owner_id,fencing_token,expires_at FROM execution_lease WHERE singleton_id=1"
+                "SELECT owner_id,fencing_token,expires_at FROM execution_lease "
+                "WHERE singleton_id=1"
             ).fetchone()
             current_expiry = datetime.fromisoformat(row[2]) if row and row[2] else None
             if (
@@ -97,7 +109,8 @@ class SQLiteExecutionLease:
         """Return persisted owner/token/expiry for diagnostics and restart recovery."""
         with self._connect() as db:
             row = db.execute(
-                "SELECT owner_id,fencing_token,expires_at FROM execution_lease WHERE singleton_id=1"
+                "SELECT owner_id,fencing_token,expires_at FROM execution_lease "
+                "WHERE singleton_id=1"
             ).fetchone()
         if row is None or row[0] is None or row[2] is None:
             return None
@@ -123,7 +136,8 @@ class SQLiteExecutionLease:
         now: datetime,
     ) -> None:
         row = db.execute(
-            "SELECT owner_id,fencing_token,expires_at FROM execution_lease WHERE singleton_id=1"
+            "SELECT owner_id,fencing_token,expires_at FROM execution_lease "
+            "WHERE singleton_id=1"
         ).fetchone()
         expiry = datetime.fromisoformat(row[2]) if row and row[2] else None
         if (

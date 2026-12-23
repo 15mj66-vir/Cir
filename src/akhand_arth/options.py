@@ -1,5 +1,4 @@
 """European option pricing, Greeks, implied volatility and multi-leg payoff."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

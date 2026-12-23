@@ -1,5 +1,4 @@
 """Deterministic coordination of specialist findings; never an execution interface."""
-
 from dataclasses import dataclass
 
 from .contracts import AgentFinding

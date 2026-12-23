@@ -14,10 +14,8 @@ def always(side=Side.BUY, distance=2.0):
 
 
 def flat(n, price=100.0):
-    return [
-        Bar(time=b.time, open=price, high=price + 1, low=price - 1, close=price, volume=1)
-        for b in synthetic.bars(n)
-    ]
+    return [Bar(time=b.time, open=price, high=price + 1, low=price - 1, close=price, volume=1)
+            for b in synthetic.bars(n)]
 
 
 def test_next_open_fill_and_planned_stop_loss(free):
@@ -57,11 +55,8 @@ def test_no_look_ahead(costs, name):
 def test_random_walk_shows_no_free_money(costs):
     config = BacktestConfig(capital=2e6, costs=costs)
     for name, factory in library().items():
-        r = [
-            t.r_multiple
-            for seed in range(6)
-            for t in run_backtest(synthetic.bars(1500, seed), factory(), config).trades
-        ]
+        r = [t.r_multiple for seed in range(6)
+             for t in run_backtest(synthetic.bars(1500, seed), factory(), config).trades]
         assert len(r) > 30, name
         assert sum(r) / len(r) < 0.25, name
 

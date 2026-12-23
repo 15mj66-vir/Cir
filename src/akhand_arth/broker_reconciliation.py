@@ -3,7 +3,6 @@
 This module records/reduces broker observations only. It does not submit, cancel,
 or modify broker orders. Unknown or contradictory states fail closed.
 """
-
 from __future__ import annotations
 
 from enum import StrEnum
@@ -111,56 +110,42 @@ def apply_broker_event(
         return ReconciliationResult(accepted=True, duplicate=True, record=record)
     if record.broker_order_id and record.broker_order_id != event.broker_order_id:
         return ReconciliationResult(
-            accepted=False,
-            requires_kill_switch=True,
-            reason="broker order ID mismatch",
-            record=record,
+            accepted=False, requires_kill_switch=True,
+            reason="broker order ID mismatch", record=record
         )
     if record.status in TERMINAL:
         return ReconciliationResult(
-            accepted=False,
-            requires_kill_switch=True,
-            reason="event received after terminal order state",
-            record=record,
+            accepted=False, requires_kill_switch=True,
+            reason="event received after terminal order state", record=record
         )
     if event.cumulative_filled_units < record.cumulative_filled_units:
         return ReconciliationResult(
-            accepted=False,
-            requires_kill_switch=True,
-            reason="cumulative fill quantity moved backwards",
-            record=record,
+            accepted=False, requires_kill_switch=True,
+            reason="cumulative fill quantity moved backwards", record=record
         )
     if event.cumulative_filled_units > record.requested_units:
         return ReconciliationResult(
-            accepted=False,
-            requires_kill_switch=True,
-            reason="broker reports fills above requested quantity",
-            record=record,
+            accepted=False, requires_kill_switch=True,
+            reason="broker reports fills above requested quantity", record=record
         )
     if record.last_event_at and event.event_at < record.last_event_at:
         return ReconciliationResult(
-            accepted=False,
-            requires_kill_switch=True,
-            reason="broker event timestamp moved backwards",
-            record=record,
+            accepted=False, requires_kill_switch=True,
+            reason="broker event timestamp moved backwards", record=record
         )
     if event.status is ReconciledOrderStatus.FILLED and (
         event.cumulative_filled_units != record.requested_units
     ):
         return ReconciliationResult(
-            accepted=False,
-            requires_kill_switch=True,
-            reason="filled status does not match requested quantity",
-            record=record,
+            accepted=False, requires_kill_switch=True,
+            reason="filled status does not match requested quantity", record=record
         )
     if event.status is ReconciledOrderStatus.PARTIALLY_FILLED and not (
         0 < event.cumulative_filled_units < record.requested_units
     ):
         return ReconciliationResult(
-            accepted=False,
-            requires_kill_switch=True,
-            reason="partial-fill status has invalid cumulative quantity",
-            record=record,
+            accepted=False, requires_kill_switch=True,
+            reason="partial-fill status has invalid cumulative quantity", record=record
         )
     if record.status is ReconciledOrderStatus.CANCEL_PENDING and event.status not in {
         ReconciledOrderStatus.CANCEL_PENDING,
@@ -170,10 +155,8 @@ def apply_broker_event(
         ReconciledOrderStatus.UNKNOWN,
     }:
         return ReconciliationResult(
-            accepted=False,
-            requires_kill_switch=True,
-            reason="contradictory event after cancel request",
-            record=record,
+            accepted=False, requires_kill_switch=True,
+            reason="contradictory event after cancel request", record=record
         )
     updated = record.model_copy(
         update={

@@ -1,5 +1,4 @@
 """Typed contracts shared by agents and deterministic control services."""
-
 from __future__ import annotations
 
 import hashlib

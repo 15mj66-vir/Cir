@@ -32,7 +32,9 @@ def test_sqlite_bus_persists_event_and_backfills_late_subscriber(tmp_path):
 
     second = SqliteEventBus(database, clock=lambda: NOW)
     received = []
-    replayed = second.subscribe(event.event_type, "technical-analysis", received.append)
+    replayed = second.subscribe(
+        event.event_type, "technical-analysis", received.append
+    )
     assert replayed[0].event_id == event.event_id
     assert replayed[0].delivered_to == ("technical-analysis",)
     assert received[0].payload["instrument_id"] == "NSE:RELIANCE"
@@ -145,6 +147,7 @@ def test_corrupt_persisted_envelope_is_dead_lettered(tmp_path):
     assert recovered.pending_count() == 0
 
 
+
 def test_valid_but_tampered_persisted_payload_fails_fingerprint_check(tmp_path):
     database = tmp_path / "events.sqlite3"
     bus = SqliteEventBus(database, clock=lambda: NOW)
@@ -164,7 +167,6 @@ def test_valid_but_tampered_persisted_payload_fails_fingerprint_check(tmp_path):
 
 def test_subscriber_ids_are_unique_per_event_type(tmp_path):
     bus = SqliteEventBus(tmp_path / "events.sqlite3", clock=lambda: NOW)
-
     def callback(_):
         return None
 

@@ -39,7 +39,9 @@ def make_client(tmp_path):
         permissions=frozenset({DepartmentPermission.READ}),
     )
     app = FastAPI()
-    app.include_router(create_research_artifact_router(store, DepartmentAuthorizer([credential])))
+    app.include_router(
+        create_research_artifact_router(store, DepartmentAuthorizer([credential]))
+    )
     return TestClient(app), store
 
 
@@ -49,7 +51,9 @@ def auth(token=TOKEN):
 
 def test_artifact_api_reads_only_own_department_artifact(tmp_path):
     client, _ = make_client(tmp_path)
-    response = client.get(f"/v1/departments/{MARKET}/artifacts/market-1", headers=auth())
+    response = client.get(
+        f"/v1/departments/{MARKET}/artifacts/market-1", headers=auth()
+    )
     assert response.status_code == 200
     assert response.json()["artifact_id"] == "market-1"
     assert response.json()["payload"]["stance"] == "neutral"
@@ -57,13 +61,17 @@ def test_artifact_api_reads_only_own_department_artifact(tmp_path):
 
 def test_artifact_api_hides_cross_department_artifact_as_not_found(tmp_path):
     client, _ = make_client(tmp_path)
-    response = client.get(f"/v1/departments/{MARKET}/artifacts/quant-1", headers=auth())
+    response = client.get(
+        f"/v1/departments/{MARKET}/artifacts/quant-1", headers=auth()
+    )
     assert response.status_code == 404
 
 
 def test_artifact_api_requires_read_permission_for_department(tmp_path):
     client, _ = make_client(tmp_path)
-    response = client.get(f"/v1/departments/{QUANT}/artifacts/quant-1", headers=auth())
+    response = client.get(
+        f"/v1/departments/{QUANT}/artifacts/quant-1", headers=auth()
+    )
     assert response.status_code == 403
 
 
@@ -93,6 +101,7 @@ def test_artifact_api_rejects_invalid_bearer_token(tmp_path):
         headers=auth("x" * 40),
     )
     assert response.status_code == 403
+
 
 
 def test_host_api_mounts_department_artifact_reads(tmp_path, costs):
@@ -135,10 +144,7 @@ def test_host_api_mounts_department_artifact_reads(tmp_path, costs):
 
     assert response.status_code == 200
     assert response.json()["artifact_id"] == "host-market-1"
-    assert (
-        client.get(
-            f"/v1/departments/{MARKET}/artifacts/host-market-1",
-            headers=auth(owner_token),
-        ).status_code
-        == 403
-    )
+    assert client.get(
+        f"/v1/departments/{MARKET}/artifacts/host-market-1",
+        headers=auth(owner_token),
+    ).status_code == 403

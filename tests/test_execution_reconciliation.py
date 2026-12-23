@@ -17,7 +17,6 @@ from akhand_arth.paper_execution import PaperExecutionEngine, SQLitePaperLedger
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
-
 def make_proposal():
     return TradeProposal(
         proposal_id="reconcile-001",
@@ -83,7 +82,10 @@ def test_reconciliation_detects_ledger_fill_without_audit_event(tmp_path):
     database = tmp_path / "missing-audit.sqlite3"
     ledger, audit = submit_audited_fill(database)
     with sqlite3.connect(database) as db:
-        db.execute("DELETE FROM execution_audit_events WHERE event_type='paper_fill_recorded'")
+        db.execute(
+            "DELETE FROM execution_audit_events "
+            "WHERE event_type='paper_fill_recorded'"
+        )
     report = reconcile_paper_execution(ledger=ledger, audit=audit)
     assert not report.consistent
     assert any("has no audit event" in issue for issue in report.issues)

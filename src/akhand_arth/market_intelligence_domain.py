@@ -3,7 +3,6 @@
 This module produces research-only market context. It cannot create, approve,
 or submit an order.
 """
-
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -30,7 +29,11 @@ class MarketBreadth(Contract):
 
     @property
     def net_ratio(self) -> float:
-        return (self.advancers - self.decliners) / self.total if self.total else 0.0
+        return (
+            (self.advancers - self.decliners) / self.total
+            if self.total
+            else 0.0
+        )
 
 
 class SectorRelativeStrength(Contract):

@@ -3,7 +3,6 @@
 Use a file-backed database on a local durable volume. SQLite serializes writers;
 this is a small single-host backend, not a multi-host distributed broker.
 """
-
 from __future__ import annotations
 
 import hashlib
@@ -88,7 +87,9 @@ class SQLiteTaskQueue:
                 )
                 """
             )
-            columns = {row["name"] for row in db.execute("PRAGMA table_info(department_tasks)")}
+            columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(department_tasks)")
+            }
             if "department_id" not in columns:
                 db.execute("ALTER TABLE department_tasks ADD COLUMN department_id TEXT")
                 rows = db.execute(
@@ -140,15 +141,11 @@ class SQLiteTaskQueue:
     def _fingerprint(envelope: DepartmentTaskEnvelope) -> tuple[str, str, str]:
         body = envelope.model_dump_json()
         canonical = json.dumps(
-            envelope.model_dump(mode="json"),
-            sort_keys=True,
-            separators=(",", ":"),
+            envelope.model_dump(mode="json"), sort_keys=True, separators=(",", ":"),
             allow_nan=False,
         )
-        return (
-            body,
-            hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
-            json.dumps(envelope.payload, sort_keys=True, separators=(",", ":"), allow_nan=False),
+        return body, hashlib.sha256(canonical.encode("utf-8")).hexdigest(), json.dumps(
+            envelope.payload, sort_keys=True, separators=(",", ":"), allow_nan=False
         )
 
     def _sweep(self, db: sqlite3.Connection, now: datetime) -> None:
@@ -160,13 +157,9 @@ class SQLiteTaskQueue:
         ).fetchall()
         for row in expired:
             self._audit(
-                db,
-                task_id=row["task_id"],
-                department_id=row["department_id"],
-                event_type="task_expired",
-                worker_id=row["worker_id"],
-                attempt=row["attempts"],
-                occurred_at=now,
+                db, task_id=row["task_id"], department_id=row["department_id"],
+                event_type="task_expired", worker_id=row["worker_id"],
+                attempt=row["attempts"], occurred_at=now,
             )
         abandoned = db.execute(
             "SELECT task_id, department_id, worker_id, attempts "
@@ -176,23 +169,15 @@ class SQLiteTaskQueue:
         ).fetchall()
         for row in abandoned:
             self._audit(
-                db,
-                task_id=row["task_id"],
-                department_id=row["department_id"],
-                event_type="lease_expired",
-                worker_id=row["worker_id"],
-                attempt=row["attempts"],
-                occurred_at=now,
+                db, task_id=row["task_id"], department_id=row["department_id"],
+                event_type="lease_expired", worker_id=row["worker_id"],
+                attempt=row["attempts"], occurred_at=now,
             )
             if row["attempts"] >= self._max_attempts:
                 self._audit(
-                    db,
-                    task_id=row["task_id"],
-                    department_id=row["department_id"],
-                    event_type="task_dead_lettered",
-                    worker_id=row["worker_id"],
-                    attempt=row["attempts"],
-                    occurred_at=now,
+                    db, task_id=row["task_id"], department_id=row["department_id"],
+                    event_type="task_dead_lettered", worker_id=row["worker_id"],
+                    attempt=row["attempts"], occurred_at=now,
                 )
         db.execute(
             """
@@ -212,14 +197,11 @@ class SQLiteTaskQueue:
              WHERE status = ? AND lease_until <= ? AND expires_at > ?
             """,
             (
-                self._max_attempts,
-                TaskStatus.FAILED.value,
-                TaskStatus.QUEUED.value,
-                TaskStatus.LEASED.value,
-                stamp,
-                stamp,
+                self._max_attempts, TaskStatus.FAILED.value, TaskStatus.QUEUED.value,
+                TaskStatus.LEASED.value, stamp, stamp,
             ),
         )
+
 
     def _audit(
         self,
@@ -240,11 +222,7 @@ class SQLiteTaskQueue:
             VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
-                task_id,
-                department_id,
-                event_type,
-                worker_id,
-                attempt,
+                task_id, department_id, event_type, worker_id, attempt,
                 self._dt(occurred_at or self._now()),
             ),
         )
@@ -319,22 +297,14 @@ class SQLiteTaskQueue:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    envelope.task_id,
-                    envelope.department_id,
-                    body,
-                    fingerprint,
-                    payload,
-                    TaskStatus.QUEUED.value,
-                    self._dt(envelope.created_at),
+                    envelope.task_id, envelope.department_id, body, fingerprint, payload,
+                    TaskStatus.QUEUED.value, self._dt(envelope.created_at),
                     self._dt(envelope.expires_at),
                 ),
             )
             self._audit(
-                db,
-                task_id=envelope.task_id,
-                department_id=envelope.department_id,
-                event_type="task_enqueued",
-                occurred_at=now,
+                db, task_id=envelope.task_id, department_id=envelope.department_id,
+                event_type="task_enqueued", occurred_at=now,
             )
             db.commit()
             return True
@@ -378,47 +348,35 @@ class SQLiteTaskQueue:
                  WHERE task_id = ? AND status = ?
                 """,
                 (
-                    TaskStatus.LEASED.value,
-                    worker_id,
-                    token,
-                    self._dt(lease_until),
-                    row["task_id"],
-                    TaskStatus.QUEUED.value,
+                    TaskStatus.LEASED.value, worker_id, token, self._dt(lease_until),
+                    row["task_id"], TaskStatus.QUEUED.value,
                 ),
             )
             if updated.rowcount != 1:
                 db.rollback()
                 return None
             self._audit(
-                db,
-                task_id=row["task_id"],
-                department_id=row["department_id"],
-                event_type="lease_claimed",
-                worker_id=worker_id,
-                attempt=row["attempts"] + 1,
-                occurred_at=now,
+                db, task_id=row["task_id"], department_id=row["department_id"],
+                event_type="lease_claimed", worker_id=worker_id,
+                attempt=row["attempts"] + 1, occurred_at=now,
             )
             db.commit()
             return TaskLease(
-                task_id=row["task_id"],
-                worker_id=worker_id,
-                lease_token=token,
-                payload=json.loads(row["payload_json"]),
-                attempt=row["attempts"] + 1,
-                lease_until=lease_until,
-                expires_at=deadline,
+                task_id=row["task_id"], worker_id=worker_id, lease_token=token,
+                payload=json.loads(row["payload_json"]), attempt=row["attempts"] + 1,
+                lease_until=lease_until, expires_at=deadline,
             )
 
     def _leased_row(
         self, db: sqlite3.Connection, task_id: str, worker_id: str, token: str, now: datetime
     ) -> sqlite3.Row:
         self._sweep(db, now)
-        row = db.execute("SELECT * FROM department_tasks WHERE task_id = ?", (task_id,)).fetchone()
+        row = db.execute(
+            "SELECT * FROM department_tasks WHERE task_id = ?", (task_id,)
+        ).fetchone()
         if (
-            row is None
-            or row["status"] != TaskStatus.LEASED.value
-            or row["worker_id"] != worker_id
-            or row["lease_token"] != token
+            row is None or row["status"] != TaskStatus.LEASED.value
+            or row["worker_id"] != worker_id or row["lease_token"] != token
             or self._parse(row["lease_until"]) <= now
         ):
             raise LeaseError("lease is invalid, expired, or owned by another worker")
@@ -437,13 +395,9 @@ class SQLiteTaskQueue:
                 (self._dt(until), lease.task_id),
             )
             self._audit(
-                db,
-                task_id=lease.task_id,
-                department_id=row["department_id"],
-                event_type="lease_heartbeat",
-                worker_id=lease.worker_id,
-                attempt=row["attempts"],
-                occurred_at=now,
+                db, task_id=lease.task_id, department_id=row["department_id"],
+                event_type="lease_heartbeat", worker_id=lease.worker_id,
+                attempt=row["attempts"], occurred_at=now,
             )
             db.commit()
             return until
@@ -452,7 +406,9 @@ class SQLiteTaskQueue:
         now = self._now()
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = self._leased_row(db, lease.task_id, lease.worker_id, lease.lease_token, now)
+            row = self._leased_row(
+                db, lease.task_id, lease.worker_id, lease.lease_token, now
+            )
             db.execute(
                 """
                 UPDATE department_tasks SET status = ?, worker_id = NULL,
@@ -462,13 +418,9 @@ class SQLiteTaskQueue:
                 (TaskStatus.SUCCEEDED.value, lease.task_id),
             )
             self._audit(
-                db,
-                task_id=lease.task_id,
-                department_id=row["department_id"],
-                event_type="task_acknowledged",
-                worker_id=lease.worker_id,
-                attempt=row["attempts"],
-                occurred_at=now,
+                db, task_id=lease.task_id, department_id=row["department_id"],
+                event_type="task_acknowledged", worker_id=lease.worker_id,
+                attempt=row["attempts"], occurred_at=now,
             )
             db.commit()
 
@@ -493,15 +445,12 @@ class SQLiteTaskQueue:
                 (status.value, reason[:500], lease.task_id),
             )
             self._audit(
-                db,
-                task_id=lease.task_id,
-                department_id=row["department_id"],
+                db, task_id=lease.task_id, department_id=row["department_id"],
                 event_type=(
-                    "task_requeued" if status is TaskStatus.QUEUED else "task_dead_lettered"
+                    "task_requeued" if status is TaskStatus.QUEUED
+                    else "task_dead_lettered"
                 ),
-                worker_id=lease.worker_id,
-                attempt=row["attempts"],
-                occurred_at=now,
+                worker_id=lease.worker_id, attempt=row["attempts"], occurred_at=now,
             )
             db.commit()
 
@@ -525,7 +474,9 @@ class SQLiteTaskQueue:
             return None
         return DepartmentTaskEnvelope.model_validate_json(row["envelope_json"])
 
-    def get(self, task_id: str, *, department_id: str | None = None) -> TaskSnapshot | None:
+    def get(
+        self, task_id: str, *, department_id: str | None = None
+    ) -> TaskSnapshot | None:
         now = self._now()
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -543,14 +494,10 @@ class SQLiteTaskQueue:
         if row is None:
             return None
         return TaskSnapshot(
-            task_id=row["task_id"],
-            status=TaskStatus(row["status"]),
-            attempts=row["attempts"],
-            created_at=self._parse(row["created_at"]),
-            expires_at=self._parse(row["expires_at"]),
-            worker_id=row["worker_id"],
-            lease_until=self._parse(row["lease_until"]),
-            last_error=row["last_error"],
+            task_id=row["task_id"], status=TaskStatus(row["status"]),
+            attempts=row["attempts"], created_at=self._parse(row["created_at"]),
+            expires_at=self._parse(row["expires_at"]), worker_id=row["worker_id"],
+            lease_until=self._parse(row["lease_until"]), last_error=row["last_error"],
         )
 
     def dead_letters(
@@ -562,7 +509,9 @@ class SQLiteTaskQueue:
         """List terminal failed tasks with bounded, department-scoped metadata."""
         if not 1 <= limit <= 1000:
             raise ValueError("limit must be between 1 and 1000")
-        if department_id is not None and (not department_id or len(department_id) > 80):
+        if department_id is not None and (
+            not department_id or len(department_id) > 80
+        ):
             raise ValueError("department_id must contain 1 to 80 characters")
         now = self._now()
         with self._connect() as db:
@@ -612,7 +561,9 @@ class SQLiteTaskQueue:
             department = row["department_id"]
             if department is None:
                 continue
-            counts = result.setdefault(department, {status.value: 0 for status in TaskStatus})
+            counts = result.setdefault(
+                department, {status.value: 0 for status in TaskStatus}
+            )
             counts[row["status"]] = row["n"]
         return result
 

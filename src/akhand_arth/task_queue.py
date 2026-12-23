@@ -3,7 +3,6 @@
 This is a single-process foundation for department workers, not a durable queue.
 Use a transactional database or external broker before multi-process deployment.
 """
-
 from __future__ import annotations
 
 import hashlib
@@ -104,7 +103,9 @@ class InMemoryTaskQueue:
     @staticmethod
     def _fingerprint(payload: dict[str, Any]) -> str:
         try:
-            body = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            body = json.dumps(
+                payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+            )
         except (TypeError, ValueError) as exc:
             raise ValueError("task payload must be finite JSON data") from exc
         return hashlib.sha256(body.encode("utf-8")).hexdigest()
@@ -117,7 +118,8 @@ class InMemoryTaskQueue:
     def _make_room(self) -> None:
         while len(self._records) >= self._max_tasks:
             evictable = next(
-                (task_id for task_id, record in self._records.items() if record.status in TERMINAL),
+                (task_id for task_id, record in self._records.items()
+                 if record.status in TERMINAL),
                 None,
             )
             if evictable is None:
@@ -145,7 +147,9 @@ class InMemoryTaskQueue:
                     record.status = TaskStatus.QUEUED
                     record.last_error = "worker lease expired; task re-queued"
 
-    def enqueue(self, task_id: str, payload: dict[str, Any], expires_at: datetime) -> bool:
+    def enqueue(
+        self, task_id: str, payload: dict[str, Any], expires_at: datetime
+    ) -> bool:
         if not task_id or len(task_id) > 128:
             raise ValueError("task_id must contain 1 to 128 characters")
         if not isinstance(payload, dict):
@@ -182,7 +186,8 @@ class InMemoryTaskQueue:
         with self._lock:
             self._sweep(now)
             record = next(
-                (item for item in self._records.values() if item.status is TaskStatus.QUEUED),
+                (item for item in self._records.values()
+                 if item.status is TaskStatus.QUEUED),
                 None,
             )
             if record is None:
@@ -218,13 +223,17 @@ class InMemoryTaskQueue:
             raise LeaseError("lease is invalid, expired, or owned by another worker")
         return record
 
-    def heartbeat(self, lease: TaskLease, lease_seconds: float = 30.0) -> datetime:
+    def heartbeat(
+        self, lease: TaskLease, lease_seconds: float = 30.0
+    ) -> datetime:
         if lease_seconds <= 0:
             raise ValueError("lease_seconds must be positive")
         now = self._clock()
         with self._lock:
             record = self._leased(lease.task_id, lease.worker_id, lease.lease_token)
-            record.lease_until = min(now + timedelta(seconds=lease_seconds), record.expires_at)
+            record.lease_until = min(
+                now + timedelta(seconds=lease_seconds), record.expires_at
+            )
             return record.lease_until
 
     def acknowledge(self, lease: TaskLease) -> None:

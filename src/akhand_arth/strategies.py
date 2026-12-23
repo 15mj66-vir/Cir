@@ -2,7 +2,6 @@
 
 "Institutional confirmation" is only a volume proxy here: bars cannot identify who traded.
 """
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence

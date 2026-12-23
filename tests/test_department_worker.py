@@ -66,7 +66,9 @@ def test_worker_leaves_enabled_but_unimplemented_department_pending(tmp_path):
     store.enqueue(make_envelope(department_id="market-intelligence"))
     # Only core-research has a registered orchestrator. The other catalogue
     # departments remain queued and are not claimed by this worker.
-    worker = DepartmentTaskWorker(store, make_router(), poll_seconds=0.1, max_attempts=1)
+    worker = DepartmentTaskWorker(
+        store, make_router(), poll_seconds=0.1, max_attempts=1
+    )
 
     # No orchestrator is registered for this task's department. It must not be
     # claimed or counted as a failed attempt while that department is being built.
@@ -126,6 +128,7 @@ def test_worker_rejects_unbounded_configuration(tmp_path, kwargs):
     with pytest.raises(ValueError):
         DepartmentTaskWorker(store, make_router(), **kwargs)
     store.close()
+
 
 
 def test_worker_atomically_persists_scoped_output_with_task_completion(tmp_path):
@@ -195,9 +198,8 @@ def test_stale_lease_cannot_commit_department_output(tmp_path):
             lease_token=lease.lease_token,
             now=NOW + timedelta(seconds=2),
         )
-    assert (
-        store.get_department_output("core-research", "cross-review.advisory", "worker-task-001")
-        is None
-    )
+    assert store.get_department_output(
+        "core-research", "cross-review.advisory", "worker-task-001"
+    ) is None
     assert store.get("worker-task-001")["status"] == "running"
     store.close()

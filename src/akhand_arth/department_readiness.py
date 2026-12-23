@@ -3,7 +3,6 @@
 Registry enablement means a department may accept and retain tasks. It does not
 mean that a specialist service is deployed or operational.
 """
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -43,10 +42,13 @@ class DepartmentReadinessEvidence:
     def __post_init__(self) -> None:
         if self.implementation_state not in {"catalogued", "in_progress", "implemented"}:
             raise ValueError("invalid implementation_state")
-        if self.runtime_health not in {"unknown", "starting", "healthy", "degraded", "unavailable"}:
+        if self.runtime_health not in {
+            "unknown", "starting", "healthy", "degraded", "unavailable"
+        }:
             raise ValueError("invalid runtime_health")
         if self.last_heartbeat_at is not None and (
-            self.last_heartbeat_at.tzinfo is None or self.last_heartbeat_at.utcoffset() is None
+            self.last_heartbeat_at.tzinfo is None
+            or self.last_heartbeat_at.utcoffset() is None
         ):
             raise ValueError("last_heartbeat_at must be timezone-aware")
 
