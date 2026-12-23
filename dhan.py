@@ -9,16 +9,17 @@ class Unknown(DhanError): pass
 FINAL = {"TRADED", "REJECTED", "CANCELLED", "EXPIRED"}
 
 class Dhan:
-    def __init__(self, client_id, token, base="https://api.dhan.co/v2"):
-        self.cid, self.token, self.base = client_id, token, base
+    def __init__(self, client_id, token, base="https://api.dhan.co/v2", proxy=None):
+        """proxy: a server with a fixed IP address. Orders go through it, because Dhan accepts orders only from a registered IP."""
+        self.cid, self.token, self.base = client_id, token, base; self.px = dict(http=proxy, https=proxy) if proxy else None
         self.s = requests.Session(); self._q = 0.0; self._l = threading.Lock()
 
     def call(self, method, path, body=None, timeout=8):
         h = {"access-token": self.token, "client-id": self.cid, "dhanClientId": self.cid,
              "Content-Type": "application/json", "Accept": "application/json"}
         try:
-            r = self.s.request(method, self.base + path, headers=h, json=body, timeout=timeout)
-        except requests.ConnectTimeout as e: raise DhanError("Dhan से जुड़ नहीं पाया") from e
+            r = self.s.request(method, self.base + path, headers=h, json=body, timeout=timeout, proxies=self.px if path.startswith("/orders") else None)
+        except (requests.ConnectTimeout, requests.exceptions.ProxyError) as e: raise DhanError("Dhan से जुड़ नहीं पाया") from e
         except requests.RequestException as e: raise Unknown("Dhan का जवाब नहीं आया") from e
         try: j = r.json() if r.text else {}
         except ValueError: j = {}
@@ -74,11 +75,12 @@ class Dhan:
         """5-minute index candles: [(epoch, open, high, low, close)]."""
         j = self.call("POST", "/charts/intraday", dict(securityId=str(sec), exchangeSegment="IDX_I", instrument="INDEX", interval="5", oi=False, fromDate=start, toDate=end))
         j = j.get("data", j); return list(zip(j["timestamp"], j["open"], j["high"], j["low"], j["close"]))
-    def place(self, side, key, qty, price, cid):
+    def place(self, side, key, qty, price, cid, trigger=None):
+        """A limit order; with `trigger` a stop-loss order that waits at the exchange until that price trades."""
         seg, sec = key.split(":")
         j = self.call("POST", "/orders", dict(dhanClientId=self.cid, correlationId=cid, transactionType=side, exchangeSegment=seg,
-            productType="CNC" if seg == "NSE_EQ" else "MARGIN", orderType="LIMIT", validity="DAY", securityId=sec, quantity=int(qty), disclosedQuantity=0,
-            price=float(price), triggerPrice=0, afterMarketOrder=False))
+            productType="CNC" if seg == "NSE_EQ" else "MARGIN", orderType="STOP_LOSS" if trigger else "LIMIT", validity="DAY", securityId=sec, quantity=int(qty), disclosedQuantity=0,
+            price=float(price), triggerPrice=float(trigger or 0), afterMarketOrder=False))
         if not j.get("orderId"): raise Unknown("order id नहीं मिला")
         return j
     @staticmethod

@@ -10,3 +10,7 @@ Parts around the engine: `scanner.py` (F&O shares, tested breakouts), `every.py`
 Event guard (23 Dec 2026): `world.py` blocks a new share purchase when that company's result is due today or next session, or for 20 sessions after a USFDA observation, warning letter or import alert in its exchange filings. Exits and trailing stops are never affected.
 
 Live screen (23 Dec 2026): `/watch` (watch.py) shows open and closed paper trades, their path, stop and condition, without a login. It needs the key in MM_WATCH (after # in the link), is read-only and never shows live or manual trades or broker data.
+
+VCP and the market rule (23 Dec 2026): `pivot.py` (vcp.py is the strict variant) reads every NSE share after the close (trend template, contractions, volume, pivot, stop) and buys the pivot break with paper money in the test book. No share is bought in the main account, in any mode, unless more than 50% of NSE shares are above their 50-day average (`Pivot.why`, checked in `Engine.guard`). Test on 2,485 shares, 2010-2026, is in pivot_test.json.
+
+Real-money safety (23 Dec 2026): every live single-leg position also gets a stop-loss order at the exchange, a little under the app's stop (`Engine.protect`); the app cancels it before it sells. Orders can leave through a fixed-IP proxy (`MM_DHAN_PROXY`). A hung engine ends the process after 15 minutes in market hours so the host restarts it. NSE's holiday list is loaded twice a day.

@@ -124,7 +124,7 @@ def state(req: Request):
     d = S.get("dhan_info") or {}
     return dict(now=n.timestamp(), clock=n.strftime("%H:%M"), open=mk.is_open(n), mode=m, live_on=bool(S.get("live_on")), kill=bool(S.get("kill")), auto_live=bool(S.get("auto_live")), auto_paper=bool(S.get("auto_paper", True)), intra_on=[v["name"] for k, v in st.INTRA.items() if "expiry" not in k or mk.expiry("NIFTY", 0, E.exp_dates("NIFTY")) == n.date()], expiry={u: mk.expiry(u, 0, E.exp_dates(u)).isoformat() for u in ("NIFTY", "SENSEX")}, model=not E.data_ok(), capital=E.capital(),
         limit_hit=E.limit_hit(m), total=round(E.total(m)), beat=E.beat, scanning=E.scanning, errors=E.err, radar=E.radar, market=S.get("market"), opt_on=[st.OPTIONS[k]["name"] for k in st.wanted(S.get("market"))] if (S.get("market") or {}).get("vix_rank") is not None else [], gate=[dict(name=v["name"], way=way(k), **E.forecast(k)) for k, v in st.OPTIONS.items()] + [dict(name="पूरे NSE का Breakout (low से मुड़े शेयर)", win=32, avg=.08, ok=True, why=None), dict(name="F&O शेयर का Breakout", **E.forecast("scan_break")), dict(name="रोज़ के शेयर वाले नियम", **E.forecast("bos"))], comm=E.hub.comm(), vcp=E.hub.vcp.view(), mcx=dict(open=E.hub.mcx_open(n), close=E.hub.mcx_close(n.date()).strftime("%H:%M")), by=by_strategy(), running=paper_on(), lines=W.path(W.rows()) if m == "paper" else [], clock_s=n.strftime("%H:%M:%S"), proposals=P, trades=[view(t) for t in E.open_trades()], closed=[view(t) for t in closed[:40]], stats=stats,
-        dhan=dict(set=bool(E.dhan), ok=E.dhan_ok(), client=("••" + E.dhan.cid[-4:]) if E.dhan else None, **{k: d.get(k) for k in ("exp", "funds", "data", "ips", "error", "data_error", "ips_error", "ddpi", "segments")}), ip=E.server_ip, checks=E.live_checks(), live=E.feed.status(), board=E.feed.board(), min_rr=st.MIN_RR, advice=advise_now(n),
+        dhan=dict(set=bool(E.dhan), ok=E.dhan_ok(), client=("••" + E.dhan.cid[-4:]) if E.dhan else None, **{k: d.get(k) for k in ("exp", "funds", "data", "ips", "error", "data_error", "ips_error", "ddpi", "segments")}), ip=E.server_ip, checks=E.live_checks(), record=E.record(), live=E.feed.status(), board=E.feed.board(), min_rr=st.MIN_RR, advice=advise_now(n),
         phases=[dict(key=k, name=v, opts=[dict(name=st.OPTIONS[o]["name"], dirn=st.MAP[o]["dirn"], greeks=st.MAP[o]["greeks"]) for o in st.MAP if o in st.ACTIVE and k in st.MAP[o]["phases"]]) for k, v in st.PHASE.items()],
 rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(k), group="EQ", trial=v["trial"], base=v["base"], when=v["when_text"]) for k, v in st.RULES.items()] + [dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(k), group=st.group(k), dirn=st.MAP[k]["dirn"], greeks=st.MAP[k]["greeks"], und=v["und"], trial=v["trial"]) for k, v in st.OPTIONS.items() if k in st.ACTIVE], rejected=st.REJECTED, safe=bool(S.get("safe")), checks_run=S.get("checks"), factors=[dict(name=learn.name(k), f=v["f"], why=v["why"]) for k, v in S.get("factors", {}).items() if v.get("why")],
         blocked=[dict(name=learn.name(k.split("|")[0]), when=learn.REG.get(k.split("|")[1]), until=v["until"]) for k, v in S.get("blocked", {}).items() if v["until"] > n.date().isoformat()], conditions=S.get("conditions", {}), lessons=sorted(S.get("lessons", {}).values(), key=lambda v: -v["at"])[:40],
@@ -132,11 +132,11 @@ rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(
 
 # ---------- world, all shares, options, technical analysis, repair ----------
 def hub_view(k):
-    H = E.hub; return dict(world=H.world.view, shares=lambda: dict(H.every.view(), lab=H.lab()), futures=H.desk.futures, doctor=H.health, champ=H.champ.view)[k]()
+    H = E.hub; return dict(world=H.world.view, shares=lambda: dict(H.every.view(), lab=H.lab()), futures=H.desk.futures, doctor=H.health, champ=H.champ.view, pivot=H.pivot.view)[k]()
 @app.get("/api/hub/{k}")
 def hub_(k: str, req: Request):
     user(req, False)
-    if k not in ("world", "shares", "futures", "doctor", "champ"): raise HTTPException(404, "नहीं मिला")
+    if k not in ("world", "shares", "futures", "doctor", "champ", "pivot"): raise HTTPException(404, "नहीं मिला")
     return hub_view(k)
 @app.get("/api/find")
 def find_(req: Request, q: str = ""): user(req, False); return E.hub.find(q[:40]) if len(q.strip()) > 1 else []

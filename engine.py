@@ -38,7 +38,7 @@ class Engine:
         self.s.log(text, level); self.notify("Money Making", text)
     def load_dhan(self):
         c, t = self.s.get("dhan_client"), self.s.secret_get("dhan_token")
-        self.dhan = Dhan(c, t, os.environ.get("MM_DHAN", "https://api.dhan.co/v2")) if c and t else None
+        self.dhan = Dhan(c, t, os.environ.get("MM_DHAN", "https://api.dhan.co/v2"), os.environ.get("MM_DHAN_PROXY")) if c and t else None
     def dhan_ok(self):
         i = self.s.get("dhan_info") or {}
         return bool(self.dhan and i.get("ok") and (i.get("exp") is None or i["exp"] > time.time()))
@@ -57,13 +57,18 @@ class Engine:
         self.s.set("dhan_info", i); return i
     def find_ip(self):
         try:
-            import requests; self.server_ip = requests.get("https://api.ipify.org", timeout=6).text.strip()
+            import requests; p = os.environ.get("MM_DHAN_PROXY"); self.server_ip = requests.get("https://api.ipify.org", timeout=6, proxies=dict(http=p, https=p) if p else None).text.strip()
         except Exception: self.server_ip = None
     def live_checks(self):
         i = self.s.get("dhan_info") or {}
         return [("Dhan token चालू है", self.dhan_ok()), ("Dhan का live data चालू है", bool(i.get("data"))),
                 ("Server का IP Dhan में दर्ज है", bool(self.server_ip and self.server_ip in (i.get("ips") or []))),
                 ("Dhan खाते में पैसा है", bool((i.get("funds") or 0) > 0))]
+
+    def record(self):
+        """Shown before real money is switched on; information, not a lock."""
+        x = [t["pnl"] for t in self.s.q("SELECT pnl FROM trades WHERE mode='paper' AND status='closed'")]; p = sum(x)
+        return [(f"Paper में 30 सौदे पूरे (अभी {len(x)})", len(x) >= 30), (f"Paper में खर्च काटकर मुनाफ़ा (अभी {'+' if p > 0 else '−'}₹{abs(p):,.0f})", p > 0), ("कोई गड़बड़ नहीं पकड़ी गई", not self.s.get("safe"))]
 
     # ---------- account ----------
     def base(self, mode=None):
@@ -333,6 +338,7 @@ class Engine:
         if json.loads(p["inst"])["kind"] == "EQ" and self.hub.vcp.strict() and not self.hub.vcp.has(p["symbol"]): raise Refuse("VCP नहीं बना, इसलिए इस शेयर में खरीद नहीं")
         f = self.forecast(p["strategy"], json.loads(p["inst"]))
         if not f["ok"] and self.s.get("forecast_gate", True): raise Refuse("नुकसान का अनुमान, इसलिए सौदा नहीं: " + f["why"])
+        if json.loads(p["inst"])["kind"] == "EQ" and self.hub.pivot.why(): raise Refuse("शेयर नहीं खरीदा: " + self.hub.pivot.why())
         if self.s.get("safe"): raise Refuse("ऐप ने गड़बड़ पकड़ी है; ठीक होने तक नई खरीद बंद")
         if self.factor(p["strategy"]) == 0: raise Refuse("यह रणनीति सुधार के लिए रोकी गई है")
         r = self.radar or {}; k = (r.get("trend") or {}).get("k", 0) if r.get("live") else 0; w = self.side(p["strategy"], json.loads(p["inst"]))
@@ -390,8 +396,8 @@ class Engine:
         for l in inst.get("legs") or [dict(key=inst["key"], g=1)]:
             q = self.quotes.get(l["key"]); n = time.time()
             if not q or n - q["got"] > 20 or not q["at"]: return None
-            lim = 120 if inst["kind"] == "EQ" and q["src"] == "Dhan" else 300 if inst["kind"] == "OPT" else 1500
-            if n - q["at"] > lim or (live and q["src"] != "Dhan"): return None
+            lim = 120 if inst["kind"] == "EQ" and q["src"].startswith("Dhan") else 300 if inst["kind"] == "OPT" else 1500
+            if n - q["at"] > lim or (live and not q["src"].startswith("Dhan")): return None
             buy = (l["g"] > 0) == (side == "BUY"); out.append((q["ask"] if buy else q["bid"]) or (None if inst["kind"] == "OPT" else q["ltp"]))
         if None in out: return None
         return out
@@ -504,6 +510,7 @@ class Engine:
         self.follow(t, inst, c)
         why = self.exit_reason(t, inst, c, n)
         if why: self.begin_exit(t, inst, px, why)
+        elif live: self.protect(t, inst, c)
 
     def settled(self, inst, t):
         """Paper only: value of an already expired option from the index close on its expiry day; the last known price if that is missing."""
@@ -653,6 +660,31 @@ class Engine:
             o = self.s.one("SELECT * FROM orders WHERE id=?", oid)
         self.s.x("UPDATE trades SET next_try=? WHERE id=? AND status IN('entering','exiting')", time.time() + (1 if self.s.one("SELECT done FROM orders WHERE id=?", oid)["done"] else 0), t["id"])
 
+    def protect(self, t, inst, c):
+        """A stop-loss order kept at the exchange, a little under the app's own stop: it sells even when this server, its internet or the token fails.
+        The app's stop acts first. work() cancels this order, and books anything it sold, before the app sells."""
+        k = f"guard{t['id']}"; g = self.s.get(k) or {}; day = mk.now().date().isoformat(); g = g if g.get("d") == day else dict(d=day, n=0, at=0)
+        if len(inst.get("legs") or [1]) > 1 or not self.dhan_ok() or not mk.is_open(): return
+        a = self.avg(t); unit = max(a - t["init_stop"], .01 * a); want = tick(max(t["stop"] - .35 * unit, 2 * inst["tick"]), inst["tick"], False)
+        o = self.s.one("SELECT * FROM orders WHERE id=? AND done=0", g["oid"]) if g.get("oid") else None
+        if o:
+            if time.time() - g["at"] < 60: return
+            g["at"] = time.time(); self.s.set(k, g)
+            if self.settle(t, o, cancel=want >= g["trig"] + .5 * unit): self.guard_done(t, g)   # the stop has climbed: replace the order on the next pass
+            return
+        if g["n"] >= 6 or time.time() - g["at"] < 5 or want >= c: return
+        left = t["bought"] - t["sold"]; low = max(inst["tick"], tick(want * (.985 if inst["kind"] == "EQ" else .9), inst["tick"], False)); cid = f"mg{t['id']}{uuid.uuid4().hex[:12]}"
+        oid = self.s.x("INSERT INTO orders(trade_id,side,cid,qty,price,status,created) VALUES(?,?,?,?,?,?,?)", t["id"], "SELL", cid, left, low, "GUARD", time.time()).lastrowid
+        g.update(oid=oid, trig=want, at=time.time(), n=g["n"] + 1); self.s.set(k, g)
+        try: r = self.dhan.place("SELL", inst["key"], left, low, cid, want); self.s.update("orders", oid, broker_id=str(r["orderId"]), status=r.get("orderStatus") or "PENDING")
+        except Unknown as e: self.s.update("orders", oid, status="UNKNOWN", error=str(e))
+        except DhanError as e: self.s.update("orders", oid, status="REJECTED", error=str(e), done=1); self.no_guard(t, inst, str(e), g)
+    def no_guard(self, t, inst, msg, g):
+        if g["n"] in (1, 6): self.alert(f"{inst['name']}: Dhan पर सुरक्षा stop नहीं लगा ({msg[:90]})। ऐप का stop चल रहा है, पर Dhan में भी खुद stop लगा दें।")
+    def guard_done(self, t, g):
+        o = self.s.one("SELECT * FROM orders WHERE id=?", g["oid"])
+        if o["status"] == "REJECTED": self.no_guard(t, json.loads(t["inst"]), o["error"] or "Dhan ने लौटा दिया", g)
+    def is_guard(self, o): return (o["cid"] or "").startswith("mg")
     def refused(self, t, side, name, msg):
         n = self.s.one("SELECT attempts FROM trades WHERE id=?", t["id"])["attempts"]
         self.s.update("trades", t["id"], note=msg[:200], next_try=time.time() + (2 if side == "BUY" else min(300, 10 * n)))
@@ -684,8 +716,10 @@ class Engine:
         with self.s.lock:
             if self.s.one("SELECT done FROM orders WHERE id=?", o["id"])["done"]: return True
             self.s.update("orders", o["id"], status=s, filled=q, avg=avg, error=err, done=1)
-            if q: self.fill(self.s.one("SELECT * FROM trades WHERE id=?", t["id"]), o["side"], q, avg)
-        if s == "REJECTED": self.refused(t, o["side"], json.loads(t["inst"])["name"], err or "Dhan ने order लौटा दिया")
+            if q:
+                if self.is_guard(o) and not t["exit_reason"]: self.s.update("trades", t["id"], exit_reason="Dhan पर लगे सुरक्षा stop से बिका")
+                self.fill(self.s.one("SELECT * FROM trades WHERE id=?", t["id"]), o["side"], q, avg)
+        if s == "REJECTED" and not self.is_guard(o): self.refused(t, o["side"], json.loads(t["inst"])["name"], err or "Dhan ने order लौटा दिया")
         return True
 
     # ---------- buttons ----------
@@ -769,7 +803,18 @@ class Engine:
                 import traceback; traceback.print_exc(); self.err["scan2"] = f"पूरे बाज़ार का scanner रुका: {type(e).__name__}"
             time.sleep(5)
 
+    def stuck(self, now=None):
+        """No heartbeat for 15 minutes in market hours: the process is hung."""
+        return bool(self.beat and mk.is_open() and (now or time.time()) - self.beat > 900)
+    def dog(self):
+        """Ends a hung process; the host starts it again and every open trade resumes from the database."""
+        while not self.stop_flag:
+            time.sleep(30)
+            if self.stuck():
+                try: self.s.log("Engine 15 मिनट से रुका था; server अपने-आप दोबारा चालू किया", "warn")
+                finally: os._exit(1)
     def run(self):
+        mk.HOLIDAYS.update(self.s.get("holidays") or []); threading.Thread(target=self.dog, daemon=True, name="dog").start()
         self.scan_th = threading.Thread(target=self.scan_loop, daemon=True, name="scanner"); self.scan_th.start(); self.hub.start()
         slow = rec = 0
         while not self.stop_flag:

@@ -4,7 +4,7 @@ import pytest
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,R)
 class Fake:
     def __init__(s): s.reset()
-    def reset(s): s.px=100.0; s.orders={}; s.fill='full'; s.reject=None; s.drop=False; s.age=0; s.n=0; s.funds=5e6; s.ip='1.2.3.4'; s.opt=100.0; s.placed=[]
+    def reset(s): s.px=100.0; s.orders={}; s.fill='full'; s.reject=None; s.drop=False; s.age=0; s.n=0; s.funds=5e6; s.ip='1.2.3.4'; s.opt=100.0; s.placed=[]; s.guards={}; s.greject=None
 F=Fake()
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(s,*a):pass
@@ -20,9 +20,12 @@ class H(http.server.BaseHTTPRequestHandler):
         if p.startswith('/orders/external/'):
             o=[o for o in F.orders.values() if o['correlationId']==p.split('/')[-1]]
             return s.out(o[0]) if o else s.out(dict(errorCode='DH-907',errorMessage='none'),404)
-        if p.startswith('/orders/'):return s.out(F.orders[p.split('/')[-1]])
+        if p.startswith('/orders/'):
+            i=p.split('/')[-1];g=F.guards.get(i)
+            if g and g['orderStatus']=='PENDING' and (F.px if g['exchangeSegment']=='NSE_EQ' else F.opt)<=g['triggerPrice']:g.update(orderStatus='TRADED',filledQty=g['quantity'],averageTradedPrice=g['triggerPrice'])
+            return s.out(g or F.orders[i])
     def do_DELETE(s):
-        o=F.orders[s.path.split('/')[-1]]
+        i=s.path.split('/')[-1];o=F.guards.get(i) or F.orders[i]
         if o['orderStatus']=='PENDING':o['orderStatus']='CANCELLED'
         s.out(o)
     def do_POST(s):
@@ -34,6 +37,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if p=='/optionchain':
             pr=lambda k,t:max(2,(k-25000 if t=='pe' else 25000-k)*.5+120)
             return s.out(dict(data=dict(last_price=25010,oc={f'{k}.000000':{t:dict(security_id=k*10+(t=='ce'),top_ask_price=pr(k,t)+.5,top_bid_price=pr(k,t)-.5) for t in('ce','pe')} for k in range(22000,28050,50)})))
+        if p=='/orders' and b['orderType']=='STOP_LOSS':   # a stop-loss order waits at the exchange
+            if F.greject:return s.out(dict(errorCode='DH-906',errorMessage=F.greject),400)
+            F.n+=1;F.guards['g%d'%F.n]=dict(b,orderId='g%d'%F.n,orderStatus='PENDING',filledQty=0,averageTradedPrice=0);return s.out(dict(orderId='g%d'%F.n,orderStatus='TRANSIT'))
         if p=='/orders':
             F.placed.append(b)
             if F.reject:return s.out(dict(errorCode='DH-906',errorMessage=F.reject),400)
@@ -350,3 +356,42 @@ def test_structure_break_exits():
     F.px=101.6;tick();t=tr();assert t['status']=='closed' and t['pnl']>0 and t['exit_reason']=='Trend टूटा (CHoCH)';E.zone={}
 def test_option_loss_cut():
     E.decide(opt_('vix_low_put'),True);tick();t=tr();a,r=E.avg(t),E.avg(t)-t['init_stop'];F.opt=a-.15*r;tick();assert tr()['exit_reason']=='नुकसान शुरू होते ही काटा'
+
+# ---------- the stop-loss order kept at the exchange ----------
+def held():
+    live();E.decide(prop(),True);tick();tick();t=tr();assert t['status']=='open' and len(F.guards)==1;return t
+def again(t):   # let the minute between two looks at the guard pass
+    k=f"guard{t['id']}";S.set(k,dict(S.get(k),at=0));tick()
+def test_guard_waits_under_the_app_stop():
+    t=held();g=list(F.guards.values())[0];assert g['transactionType']=='SELL' and g['quantity']==t['bought'] and g['price']<g['triggerPrice']<t['stop'];again(t);assert len(F.guards)==1 and tr()['status']=='open'
+def test_guard_is_cancelled_before_the_app_sells():
+    t=held();F.px=t['stop']-.05
+    for _ in range(3):S.x('UPDATE trades SET next_try=0');tick()
+    t=tr();assert t['status']=='closed' and [g['orderStatus'] for g in F.guards.values()]==['CANCELLED'] and t['sold']==t['bought']==sum(o['quantity'] for o in F.placed if o['transactionType']=='SELL')
+def test_guard_sale_is_booked_once():
+    t=held();F.px=list(F.guards.values())[0]['triggerPrice']-.1   # a crash: the exchange sold first
+    for _ in range(3):S.x('UPDATE trades SET next_try=0');tick()
+    t=tr();assert t['status']=='closed' and t['sold']==t['bought'] and not [o for o in F.placed if o['transactionType']=='SELL']
+def test_guard_sold_while_app_was_away():
+    t=held();g=list(F.guards.values())[0];g.update(orderStatus='TRADED',filledQty=g['quantity'],averageTradedPrice=g['triggerPrice']);again(t)
+    t=tr();assert t['status']=='closed' and 'सुरक्षा stop' in t['exit_reason'] and len(F.placed)==1
+def test_guard_follows_a_climbing_stop():
+    t=held();F.px=130;S.update('trades',t['id'],stop=120.,peak=130.);again(t);tick();S.set(f"guard{t['id']}",dict(S.get(f"guard{t['id']}"),at=0));tick()
+    a=[g for g in F.guards.values() if g['orderStatus']=='PENDING'];assert len(a)==1 and a[0]['triggerPrice']>110 and len(F.guards)==2
+def test_guard_refusal_keeps_the_app_stop():
+    live();F.greject='x';E.decide(prop(),True);tick();tick();t=tr();assert t['status']=='open' and any('सुरक्षा stop नहीं लगा' in a['text'] for a in S.q('SELECT * FROM audit'))
+    F.px=t['stop']-.05
+    for _ in range(3):S.x('UPDATE trades SET next_try=0');tick()
+    assert tr()['status']=='closed'
+def test_guard_new_day():
+    t=held();g=list(F.guards.values())[0];g['orderStatus']='EXPIRED';clock[0]=T0+dt.timedelta(days=1);again(t);tick();assert len(F.guards)==2 and tr()['status']=='open'
+def test_no_guard_in_paper(): S.set('auto_paper',True);prop();tick();tick();assert tr()['mode']=='paper' and not F.guards
+def test_live_feed_price_can_open_a_live_trade(monkeypatch):
+    live();monkeypatch.setattr(E.feed,'quote',lambda k,fresh=20:dict(ltp=100.,bid=None,ask=None,at=time.time(),src='Dhan live'));E.decide(prop(),True);tick();assert tr()['status']=='open' and tr()['mode']=='live'
+def test_watchdog():
+    b=E.beat;E.beat=time.time();assert not E.stuck();assert E.stuck(time.time()+901);clock[0]=T0.replace(hour=18);assert not E.stuck(time.time()+901);E.beat=b
+def test_orders_go_through_fixed_ip_only():
+    from dhan import Dhan
+    seen=[];d=Dhan('1',TOK,'http://x',proxy='http://9.9.9.9:1')
+    class R: status_code=200;text='{"orderId":"1"}';json=lambda s:dict(orderId='1')
+    d.s.request=lambda m,u,**k:(seen.append((u,k['proxies'])),R())[1];d.place('BUY','NSE_EQ:1',1,1.,'c');d.profile();assert seen[0][1] and not seen[1][1]

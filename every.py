@@ -62,7 +62,7 @@ def row(sym, X):
     return {k: v.item() if isinstance(v, np.generic) else v for k, v in r.items()}
 
 class Every:
-    def __init__(self, E): self.E, self.R, self.day, self.busy, self.done, self.at, self.live = E, {}, None, False, 0, None, {}; self.champ = self.vcp = None
+    def __init__(self, E): self.E, self.R, self.day, self.busy, self.done, self.at, self.live = E, {}, None, False, 0, None, {}; self.champ = self.vcp = self.pivot = None
     def load(self):
         x = self.E.s.get("every")
         if x: self.R, self.day, self.at = {r["s"]: r for r in x["r"]}, x["d"], x["at"]
@@ -77,8 +77,8 @@ class Every:
                     if self.champ:
                         try: self.champ.add(s, X)
                         except Exception: pass
-                    if self.vcp:
-                        try: self.vcp.add(s, X)
+                    for w in (self.vcp, self.pivot):
+                        try: w and w.add(s, X)
                         except Exception: pass
                     return row(s, X)
                 except requests.HTTPError as e:
@@ -97,7 +97,7 @@ class Every:
             for r in out.values():
                 for k in ("m1", "m3"): r[k] = None if r[k] is None else round(100 * r[k], 1)
             self.R, self.day, self.at = out, day.isoformat(), time.time(); keep = [r for r in out.values() if r["g"]]; self.E.s.set("every", dict(d=self.day, at=self.at, r=keep, n=len(out))); self.n = len(out)
-            (self.vcp and not syms) and self.vcp.finish(self.day); (self.champ and not syms) and self.champ.finish(self.day); T = self.takes(); self.E.s.log(f"सभी शेयर पढ़े: {len(out)} (NSE+BSE), {len(T)} पर शर्तें पास")
+            [w.finish(self.day) for w in (self.vcp, self.pivot) if w and not syms]; (self.champ and not syms) and self.champ.finish(self.day); T = self.takes(); self.E.s.log(f"सभी शेयर पढ़े: {len(out)} (NSE+BSE), {len(T)} पर शर्तें पास")
         finally: self.busy = False
     def takes(self): return sorted((r for r in self.R.values() if r.get("take")), key=lambda r: (-r["odds"]["avg"], -r["score"]))
     def view(self):

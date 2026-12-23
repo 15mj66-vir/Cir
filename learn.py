@@ -121,7 +121,7 @@ def detect(E):
             y = mk.yahoo_quotes([s for s, _ in eq])
             for s, k in eq:
                 q = E.quotes.get(k)
-                if q and q["src"] == "Dhan" and s in y and time.time() - y[s]["at"] < 1200 and abs(q["ltp"] / y[s]["ltp"] - 1) > .05: off.append(s)
+                if q and q["src"].startswith("Dhan") and s in y and time.time() - y[s]["at"] < 1200 and abs(q["ltp"] / y[s]["ltp"] - 1) > .05: off.append(s)
         add("Dhan और दूसरे स्रोत के भाव मेल", not off, "फ़र्क़: " + ", ".join(off) if off else "")
     add("बाज़ार की live नज़र", "look" not in E.err, E.err.get("look", ""), serious=False)
     add("Engine बिना रुके", "loop" not in E.err, E.err.get("loop", ""))
