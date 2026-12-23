@@ -26,19 +26,19 @@ def spin(e, p=None, n=1, **k):
 def buy(e): spin(e, 100., 4); P = e.s.pos("MAIN", "OPEN"); assert len(P) == 1; return P[0]
 
 def test_full_cycle_and_pnl_reconciles(E):
-    p = buy(E); assert p["have"] > 0 and p["stop"] < 100; worst = p["have"] * (p["entry"] - p["stop"]); assert worst <= .005 * EN.START
+    p = buy(E); assert p["have"] > 0 and p["stop"] < 100; worst = p["have"] * (p["entry"] - p["stop"]); assert worst <= 1000
     spin(E, p["stop"] - .5, 4, prev=100.); C = E.s.pos("MAIN", "CLOSED"); assert len(C) == 1 and not E.open()
     F = E.s.q("SELECT * FROM fills"); cash = sum(-x["side"] * x["qty"] * x["price"] - x["fee"] for x in F); assert abs(cash - C[0]["pnl"]) < .01 and abs(E.account()["eq"] - EN.START - cash) < .01 and E.mis == 0
 def test_position_size_matches_independent_calculation(E):
-    p = buy(E); e = 100 * 1.001; per = e - p["stop0"] + e * .0024; assert p["qty"] == int(min(10000 / per, .2 * 2e6 / e))
+    p = buy(E); e = 100 * 1.001; per = e - p["stop0"] + e * .0036; assert p["qty"] == int(min(984 / per, 1e5 / e)) and p["stop0"] >= e * .95 - 1e-9
 def test_veto_is_never_executed(E):
     E.event = lambda s: "कल नतीजे"; spin(E, 100., 5); assert not E.s.q("SELECT * FROM orders") and E.s.get("dec")[0]["act"] == "VETO"
 def test_no_duplicate_orders(E):
     p = buy(E); spin(E, 100., 10); assert len(E.s.q("SELECT * FROM orders")) == 1; a = E.B.place(f"E{p['id']}", p["id"], "EQ", "AAA", 1, 99, "x"); assert a["qty"] == p["qty"] and len(E.s.q("SELECT * FROM orders")) == 1
 def test_partial_fill_keeps_the_rest(E):
-    spin(E, 100., 4, vol=2e4); o = E.s.q("SELECT * FROM orders")[0]; p = E.open()[0]; assert o["status"] == "PARTIAL" and p["have"] == o["filled"] == 800 and p["status"] == "OPENING"; spin(E, 100., 3, vol=1e7); o = E.s.q("SELECT * FROM orders")[0]; assert o["status"] == "FILLED" and o["filled"] == o["qty"] == E.open()[0]["have"]
+    spin(E, 100., 4, vol=2e3); o = E.s.q("SELECT * FROM orders")[0]; p = E.open()[0]; assert o["status"] == "PARTIAL" and p["have"] == o["filled"] == 80 and p["status"] == "OPENING"; spin(E, 100., 3, vol=1e7); o = E.s.q("SELECT * FROM orders")[0]; assert o["status"] == "FILLED" and o["filled"] == o["qty"] == E.open()[0]["have"]
 def test_stop_during_partial_entry_leaves_nothing_open(E):
-    spin(E, 100., 3, vol=2e4); spin(E, 90., 4, vol=1e7); assert not E.open(); F = E.s.q("SELECT side,SUM(qty) q FROM fills GROUP BY side"); assert F[0]["q"] == F[1]["q"]
+    spin(E, 100., 3, vol=2e3); spin(E, 90., 4, vol=1e7); assert not E.open(); F = E.s.q("SELECT side,SUM(qty) q FROM fills GROUP BY side"); assert F[0]["q"] == F[1]["q"]
 def test_kill_switch_one_blocks_entries_but_keeps_exits(E):
     E.setc(paused=True); spin(E, 100., 5); assert not E.s.q("SELECT * FROM orders"); E.setc(paused=False); p = buy(E); E.setc(paused=True); spin(E, p["stop"] - 1, 4); assert not E.open()
 def test_kill_switch_two_closes_everything(E): buy(E); E.setc(emergency=True, paused=True); spin(E, 101., 4); assert not E.open() and E.s.pos("MAIN", "CLOSED")[0]["xw"].startswith("आपात")
@@ -52,8 +52,8 @@ def test_restart_restores_the_position(E, tmp_path):
     p = buy(E); f = EN.Engine(str(tmp_path), live=False); q = f.open()[0]; assert (q["have"], q["stop"], q["entry"]) == (p["have"], p["stop"], p["entry"]) and abs(f.account()["eq"] - E.account()["eq"]) < .01
 def test_reconciliation_repairs_from_fills(E): p = buy(E); h = p["have"]; p["have"] = h + 50; E.s.put(p); E.reconcile(); assert E.open()[0]["have"] == h and E.mis == 1
 def test_loss_limits_stop_new_entries(E):
-    A = E.account(); assert not RK.halts(A); assert RK.halts({**A, "day": -20001}) and RK.halts({**A, "week": -50001}) and RK.halts({**A, "dd": .051}) and not RK.halts({**A, "dd": .051, "reviewed": True})
-def test_open_risk_limit(E): p = buy(E); assert RK.open_risk(E.open()) <= RK.limits("safe", 2e6)["open"]; A = E.account(); t = dict(mkt="EQ", sym="B", side=1, entry=100., stop=95., cost=.002, turn=1e9, atrp=.02, sector="X", corr=lambda p: 0); q, _ = RK.review(t, A, [dict(p, entry=100., stop=80., qty=950, mult=1)]); assert q == 0
+    A = E.account(); assert not RK.halts(A); assert RK.halts({**A, "day": -5001}) and RK.halts({**A, "week": -30001}) and RK.halts({**A, "dd": .031}) and not RK.halts({**A, "dd": .031, "reviewed": True})
+def test_open_risk_limit(E): p = buy(E); assert RK.open_risk(E.open()) <= RK.OPEN; A = E.account(); t = dict(mkt="EQ", sym="B", side=1, entry=100., stop=95., cost=.002, turn=1e9, atrp=.02, sector="X", corr=lambda p: 0); q, _ = RK.review(t, A, [dict(p, entry=100., stop=80., qty=245, mult=1)]); assert q == 0
 def test_weak_market_buys_nothing(E): x = E.s.get("plan"); x["breadth"] = .45; E.s.set("plan", x); spin(E, 100., 5); assert not E.s.q("SELECT * FROM orders")
 def test_stop_never_moves_back():
     rng = np.random.default_rng(1)
@@ -75,6 +75,12 @@ def test_commodity_trades_in_whole_lots(E):
     n = 300; x = np.linspace(100000, 108000, n); f = Q.features(x, x * 1.006, x * .994, x, np.ones(n)); f["st"][-1] = 1; f["st"][-2] = -1; E.comf = {"GC=F": ([dt.date(2026, 12, 26)] * n, f)}; E.s.set("plan", {}); t = E.clock.t.timestamp()
     def q(p): E.Q.c.update({"GC=F": dict(p=p / 90 / D.COM["GC=F"][1], at=E.clock.t.timestamp(), prev=p / 90 / D.COM["GC=F"][1], got=0, hi=None, lo=None, vol=0), "INR=X": dict(p=90., at=E.clock.t.timestamp(), prev=90., got=0)})
     for _ in range(5): E.clock.go(seconds=20); q(108000.); E.tick()
-    p = E.s.pos("MAIN", "OPEN")[0]; assert p["mkt"] == "COM" and abs(p["have"] / .1 - round(p["have"] / .1)) < 1e-6 and p["have"] * (p["entry"] - p["stop"]) <= 10000 and p["have"] * p["entry"] * p["margin"] <= .2 * 2e6 + 1
+    p = E.s.pos("MAIN", "OPEN")[0]; assert p["mkt"] == "COM" and abs(p["have"] / .1 - round(p["have"] / .1)) < 1e-6 and p["have"] * (p["entry"] - p["stop"]) <= 1000
     for _ in range(4): E.clock.go(seconds=20); q(p["stop"] * .999); E.tick()
     assert not E.open() and E.s.pos("MAIN", "CLOSED")[0]["pnl"] < 0
+def test_a_loss_at_the_stop_stays_within_1000_rupees(E):
+    p = buy(E); spin(E, p["stop"] - .01, 4); c = E.s.pos("MAIN", "CLOSED")[0]; assert -1010 < c["pnl"] < -500
+def test_todays_loss_shrinks_the_next_trade(E):
+    A = E.account(); t = dict(mkt="EQ", sym="B", side=1, entry=100., stop=95., cost=.0036, fixed=16., turn=1e9, atrp=.02, sector="X", corr=lambda p: 0); q1, _ = RK.review(t, A, []); q2, _ = RK.review(t, {**A, "day": -4500.}, []); q3, _ = RK.review(t, {**A, "day": -5000.}, []); assert q1 > q2 > 0 and q3 == 0 and q2 * 5 <= 500
+def test_wide_stop_is_refused(E):
+    t = dict(mkt="EQ", sym="B", side=1, entry=100., stop=93., cost=.0036, turn=1e9, atrp=.02, sector="X", corr=lambda p: 0); assert RK.review(t, E.account(), [])[0] == 0 and RK.cap_stop(100., 93.) == 95.

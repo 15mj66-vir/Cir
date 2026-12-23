@@ -65,14 +65,13 @@ def logout(r: Request): same(r); user(r); S.x("DELETE FROM sess WHERE h=?", h(r.
 @app.get("/api/state")
 def state(r: Request): user(r); return JSONResponse(json.loads(json.dumps(E.state(), default=float).replace("NaN", "null")))
 @app.get("/api/model")
-def model(r: Request): user(r); return {k: M[k] for k in ("tour", "com", "opt", "bt", "profiles", "built")} | dict(push=vapid()["pub"])
+def model(r: Request): user(r); return {k: M[k] for k in ("tour", "com", "opt", "bt", "built")} | dict(push=vapid()["pub"])
 @app.post("/api/do")
 async def do(r: Request):
     same(r); user(r); j = await r.json(); a = j.get("a"); v = j.get("v")
     with E.lock:
         if a == "pause": E.setc(paused=bool(v)); S.log("owner", "Kill Switch 1: नई एंट्री " + ("रोकी" if v else "फिर चालू"))
         elif a == "emergency": E.setc(emergency=bool(v), **(dict(paused=True) if v else {})); S.log("owner", "Kill Switch 2: " + ("सब पोज़ीशन बंद करने का आदेश" if v else "हटाया गया"))
-        elif a == "profile" and v in ("safe", "mid", "fast"): E.setc(profile=v); S.log("owner", f"जोखिम स्तर बदला: {v}")
         elif a == "review": E.setc(reviewed=bool(v)); S.log("owner", "Drawdown की समीक्षा की")
         elif a == "close":
             p = next((p for p in S.pos("MAIN", "OPEN") if p["id"] == int(v)), None)

@@ -19,7 +19,7 @@ class Engine:
         D.HOL.update(self.s.get("holidays") or [])
         if live: threading.Thread(target=self.run, daemon=True, name="engine").start()
     # ---------- account ----------
-    def cfg(self): return {**dict(paused=False, emergency=False, profile="safe", reviewed=False), **(self.s.get("cfg") or {})}
+    def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False), **(self.s.get("cfg") or {})}
     def setc(self, **k): self.s.set("cfg", {**self.cfg(), **k})
     def open(self): return self.s.pos("MAIN", "OPENING") + self.s.pos("MAIN", "OPEN") + self.s.pos("MAIN", "CLOSING")
     def account(self):
@@ -97,7 +97,7 @@ class Engine:
         for r in list(best.values())[:25]:
             f = S["feats"].get(r["s"]); st = M["tour"][r["k"]]["status"]
             if f is None: continue
-            r = {**r, "sector": SECT.get(r["s"]), "name": Q.NAMES[r["k"]], "status": st, "ag": AG.equity(r, f, S, self.ctx, M), "atrp": r["a"] / r["c"], "pass": bool(r["score"] >= S["bar"] and st in ("approved", "conditional")), "line": [round(float(x), 2) for x in f["c"][-90:]]}; rows.append(r)
+            r = {**r, "st": RK.cap_stop(r["c"], r["st"]), "sector": SECT.get(r["s"]), "name": Q.NAMES[r["k"]], "status": st, "ag": AG.equity(r, f, S, self.ctx, M), "atrp": r["a"] / r["c"], "pass": bool(r["score"] >= S["bar"] and st in ("approved", "conditional")), "line": [round(float(x), 2) for x in f["c"][-90:]]}; rows.append(r)
         self.s.set("plan", dict(day=self.H.days[-1].isoformat(), for_=D.next_day(self.H.days[-1]).isoformat(), breadth=float(S["breadth"][-1]), bar=S["bar"], rows=rows, regime=self.regime, uni=S["uni"], n=len(last), secs=sorted(((k, round(v * 100)) for k, v in self.ctx["secrs"].items()), key=lambda x: -x[1])))
         with self.lock:
             for p in self.s.pos("MAIN", "OPEN"):
@@ -148,8 +148,8 @@ class Engine:
             if not q: continue
             px = q["p"] * 1.001
             if not bad and abs(q["p"] - r["c"]) > r["a"]: self.decide(k, r["s"], "छोड़ा", f"भाव संकेत से 1 ATR से ज़्यादा दूर (₹{q['p']:,.1f})", ag=r["ag"], label=r["s"]); continue
-            st = Q.first_stop(f, len(f["c"]) - 1, px) if f else r["st"]
-            t = dict(mkt="EQ", sym=r["s"], side=1, entry=px, stop=st, cost=.0024, turn=r["to"], atrp=r["atrp"], bad=bad, event=self.event(r["s"]), sector=r["sector"], corr=self.corr(r["s"]), modelbad=self.modelbad(r["k"]), scale=.5 if r["status"] == "conditional" else 1)
+            st = RK.cap_stop(px, Q.first_stop(f, len(f["c"]) - 1, px) if f else r["st"])
+            t = dict(mkt="EQ", sym=r["s"], side=1, entry=px, stop=st, cost=.0036, fixed=16., turn=r["to"], atrp=r["atrp"], bad=bad, event=self.event(r["s"]), sector=r["sector"], corr=self.corr(r["s"]), modelbad=self.modelbad(r["k"]), scale=.5 if r["status"] == "conditional" else 1)
             self.submit(k, t, r["s"], r["k"], r["name"], r["score"], r["ag"], r["a"])
     def enter_com(self, n):
         for y, (ds, f) in self.comf.items():
@@ -159,7 +159,7 @@ class Engine:
             if not q: continue
             px = q["p"] * 1.0005; a = f["atr"][i]
             if abs(px - f["c"][i]) > a: self.decide(k, y, "छोड़ा", "भाव संकेत से 1 ATR से ज़्यादा दूर", label=nm); continue
-            t = dict(mkt="COM", sym=y, side=1, entry=px, stop=Q.first_stop(f, i, px, 1, 2., 4.), cost=cost, lot=lot, margin=mar, unit=unit.split("/")[1], atrp=a / px, bad=bad, sector="Commodity", corr=lambda p: .75 if p["mkt"] == "COM" else 0, modelbad=self.modelbad("com_supertrend"))
+            t = dict(mkt="COM", sym=y, side=1, entry=px, stop=RK.cap_stop(px, Q.first_stop(f, i, px, 1, 2., 4.)), cost=cost, lot=lot, margin=mar, unit=unit.split("/")[1], atrp=a / px, bad=bad, sector="Commodity", corr=lambda p: .75 if p["mkt"] == "COM" else 0, modelbad=self.modelbad("com_supertrend"))
             if self.submit(k, t, y, "com_supertrend", "Commodity Supertrend", None, AG.commodity(y, f, i, px, M), a, nm + " · " + ct): self.s.set(f"sig:{y}:{ds[-1]}", 1)
     def submit(self, key, t, sym, strat, sname, score, ag, atr, label=None):
         A = self.account(); qty, C = RK.review(t, A, self.open()); qty = round(qty, 6); label = label or sym; no = [c for c in C if not c["ok"]]
@@ -266,7 +266,7 @@ class Engine:
             if self.H.days[r["t"]] < d0 or r["t"] >= len(self.H.days) - 1: continue
             f = S["feats"].get(r["s"]); i = r["i"]
             if f is None or i + 1 >= len(f["c"]) or abs(f["o"][i + 1] - r["c"]) > r["a"]: continue
-            e = f["o"][i + 1] * 1.001; st = Q.first_stop(f, i, e)
+            e = f["o"][i + 1] * 1.001; st = RK.cap_stop(e, Q.first_stop(f, i, e))
             if st >= f["o"][i + 1]: continue
             x, px, w, _ = Q.walk(1, f["o"], f["h"], f["l"], f["c"], f["atr"], f["e20"], f["ll10"], i + 1, e, st, .001, X["trail"], X["be"], X["slow"], X["hold"]); R = (px * .9987 - e * 1.0013) / (e - st); b = "top" if r["score"] >= S["bar"] else "mid" if r["score"] >= S["q80"] else "low"; B[b].append(R)
             if b == "top": L.append(dict(s=r["s"], k=Q.NAMES[r["k"]], d=self.H.days[r["t"]].isoformat(), R=round(R, 2), open=w == 9))
@@ -280,7 +280,7 @@ class Engine:
         return dict(strat={k: dict(n=len(v), avg=round(sum(v) / len(v), 2), win=round(100 * sum(x > 0 for x in v) / len(v))) for k, v in g.items()}, agents={k: dict(n=v[1], hit=round(100 * v[0] / v[1])) for k, v in a.items()})
     def ready(self, A):
         C = self.s.pos("MAIN", "CLOSED"); r = [p["pnl"] for p in C]; w, l = sum(x for x in r if x > 0), -sum(x for x in r if x < 0); d = (D.now().date() - dt.date.fromisoformat(self.s.get("launch"))).days
-        return [dict(n="कम से कम 30 बंद ट्रेड", ok=len(C) >= 30, w=f"{len(C)} / 30"), dict(n="Profit Factor 1.3 से ऊपर", ok=len(C) >= 30 and w > 1.3 * l, w=f"{w / l:.2f}" if l else "अभी नहीं"), dict(n="Drawdown 5% से कम", ok=A["dd"] < .05 and len(C) >= 30, w=f"{A['dd'] * 100:.1f}%"), dict(n="90 दिन लगातार चला", ok=d >= 90, w=f"{d} / 90 दिन"), dict(n="ब्रोकर API, static IP और SEBI नियम", ok=False, w="बाकी")]
+        return [dict(n="कम से कम 30 बंद ट्रेड", ok=len(C) >= 30, w=f"{len(C)} / 30"), dict(n="Profit Factor 1.3 से ऊपर", ok=len(C) >= 30 and w > 1.3 * l, w=f"{w / l:.2f}" if l else "अभी नहीं"), dict(n="Drawdown 3% से कम", ok=A["dd"] < .03 and len(C) >= 30, w=f"{A['dd'] * 100:.1f}%"), dict(n="90 दिन लगातार चला", ok=d >= 90, w=f"{d} / 90 दिन"), dict(n="ब्रोकर API, static IP और SEBI नियम", ok=False, w="बाकी")]
     # ---------- what the screen shows ----------
     def headline(self, A):
         n = D.now(); pl = self.s.get("plan") or {}; P = self.open(); H = RK.halts(A)
@@ -292,7 +292,7 @@ class Engine:
         if not ok: return "कोई मौका पास नहीं हुआ", f"{pl['n']} संकेतों में सबसे अच्छे का score {top * 100:.1f} है, ज़रूरी {pl['bar'] * 100:.1f}। ज़बरदस्ती ट्रेड नहीं।"
         return f"{len(ok)} मौके तैयार", f"{fut:%d-%m} को 9:16 से 11:00 के बीच ऐप खुद जाँचकर लेगा: " + ", ".join(r["s"] for r in ok[:4])
     def state(self):
-        A = self.account(); n = D.now(); pl = self.s.get("plan") or {}; P = [self.view(p) for p in self.open()]; C = [self.view(p) for p in self.s.pos("MAIN", "CLOSED")[::-1][:60]]; h, w = self.headline(A); L = RK.limits(A["profile"], A["eq"]); px = {}
+        A = self.account(); n = D.now(); pl = self.s.get("plan") or {}; P = [self.view(p) for p in self.open()]; C = [self.view(p) for p in self.s.pos("MAIN", "CLOSED")[::-1][:60]]; h, w = self.headline(A); L = RK.limits(); px = {}
         for k, y in (("NIFTY 50", "^NSEI"), ("India VIX", "^INDIAVIX")):
             q = self.Q.c.get(y); px[k] = dict(p=round(q["p"], 2), c=round((q["p"] / q["prev"] - 1) * 100, 2), at=q["at"]) if q else None
         com = []
@@ -301,7 +301,7 @@ class Engine:
             if q and self.Q.c.get("INR=X"): com.append(dict(n=D.COM[y][0], unit=D.COM[y][2], p=q["p"], c=round((q["p"] / q["prev"] - 1) * 100, 2), at=q["at"], bad=bad, trend=None if not f else "ऊपर" if f[1]["st"][-1] > 0 else "नीचे", sig=bool(f and f[1]["st"][-1] > 0 and f[1]["st"][-2] < 0), trade=y != "NG=F"))
         eqs = [[r["at"], r["v"]] for r in self.s.q("SELECT * FROM eq ORDER BY at")]; eqs = eqs[::max(1, len(eqs) // 200)] + [[time.time(), A["eq"]]]; rows = pl.get("rows", [])
         health = [dict(n="इंजन", ok=time.time() - self.beat < 180, w=f"{int(time.time() - self.beat)} सेकंड पहले चला"), dict(n="NSE का दैनिक डेटा", ok=bool(self.H.days) and self.H.days[-1] >= D.last_done(n), w=f"{self.H.days[-1]:%d-%m-%Y} तक" if self.H.days else "आ रहा है"), dict(n="भाव (Yahoo)", ok=time.time() - self.Q.ok_at < 1800, w="आख़िरी भाव " + (dt.datetime.fromtimestamp(self.Q.ok_at, D.IST).strftime("%H:%M") if self.Q.ok_at else "—")), dict(n="नतीजों की तारीख़ें", ok=self.evok, w=f"{len(self.ev)} कंपनियाँ"), dict(n="खाते का मिलान", ok=self.mis == 0, w="हर ऑर्डर मिला हुआ" if self.mis == 0 else "जाँच जारी")] + [dict(n=k, ok=False, w=v) for k, v in self.err.items() if k != "नतीजों की तारीख़ें"]
-        return dict(now=time.time(), open=dict(nse=D.nse_open(n), mcx=D.mcx_open(n)), head=[h, w], acc={k: v for k, v in A.items()}, lim=L, openrisk=RK.open_risk([p for p in self.open()]), halts=RK.halts(A), pos=P, closed=C, px=px, com=com, plan={**{k: pl.get(k) for k in ("day", "for_", "breadth", "bar", "regime", "uni", "n", "secs")}, "rows": rows}, dec=self.s.get("dec") or [], audit=self.s.q("SELECT at,kind,text FROM audit ORDER BY id DESC LIMIT 120"), eq=eqs, lab=[self.view(p) for p in self.s.pos("LAB", "OPEN") + self.s.pos("LAB", "CLOSED")[::-1][:20]], shadow=self.s.get("shadow"), learn=self.learn(), ready=self.ready(A), health=health, launch=self.s.get("launch"), busy=self.busy, prof={k: dict(name=RK.PROFILE[k][0], open=RK.PROFILE[k][1], **M["profiles"][k]) for k in RK.PROFILE}, orders=self.s.q("SELECT id,sym,side,qty,filled,status,value,fees,why,note,at FROM orders ORDER BY id DESC LIMIT 40"))
+        return dict(now=time.time(), open=dict(nse=D.nse_open(n), mcx=D.mcx_open(n)), head=[h, w], acc={k: v for k, v in A.items()}, lim=L, openrisk=RK.open_risk([p for p in self.open()]), halts=RK.halts(A), pos=P, closed=C, px=px, com=com, plan={**{k: pl.get(k) for k in ("day", "for_", "breadth", "bar", "regime", "uni", "n", "secs")}, "rows": rows}, dec=self.s.get("dec") or [], audit=self.s.q("SELECT at,kind,text FROM audit ORDER BY id DESC LIMIT 120"), eq=eqs, lab=[self.view(p) for p in self.s.pos("LAB", "OPEN") + self.s.pos("LAB", "CLOSED")[::-1][:20]], shadow=self.s.get("shadow"), learn=self.learn(), ready=self.ready(A), health=health, launch=self.s.get("launch"), busy=self.busy, orders=self.s.q("SELECT id,sym,side,qty,filled,status,value,fees,why,note,at FROM orders ORDER BY id DESC LIMIT 40"))
     def view(self, p):
         r0 = (p["ref"] - p["stop0"]) * (p.get("got") or p["qty"]) if "ref" in p else 0
         if "ref" in p and p["status"] != "CLOSED": p["pnl"] = (p["mark"] - p["entry"]) * p["have"] + p["booked"] - p["fees"]; p["R"] = round(p["pnl"] / r0, 2) if r0 else 0; p["lock"] = max(0, p["stop"] - p["entry"]) * p["have"]
