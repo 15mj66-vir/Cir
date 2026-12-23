@@ -8,3 +8,5 @@ Stock rules (swing / positional, weeks long) and the longer option strategies ru
 Parts around the engine: `scanner.py` (F&O shares, tested breakouts), `every.py` (all NSE/BSE shares, lifetime high and low), `ta.py` (technical analysis), `options.py` (option desk), `world.py` (world markets, India opening forecast, news), `hub.py` (timing, repair, backup, Paper test book). `champions.py` (Luk and Adhikary setups: EMA order, anchored VWAP, pullback, VCP, sector and market strength, call or call spread; Paper test book only). None of these can place a real order; only `engine.py` can, and only in Live mode switched on by the owner.
 
 Event guard (23 Dec 2026): `world.py` blocks a new share purchase when that company's result is due today or next session, or for 20 sessions after a USFDA observation, warning letter or import alert in its exchange filings. Exits and trailing stops are never affected.
+
+Live screen (23 Dec 2026): `/watch` (watch.py) shows open and closed paper trades, their path, stop and condition, without a login. It needs the key in MM_WATCH (after # in the link), is read-only and never shows live or manual trades or broker data.

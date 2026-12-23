@@ -259,7 +259,7 @@ class Engine:
         q = lots * I["lot"]; exp = min(time.time() + (300 if O.get("intra") else 1800), dt.datetime.combine(today, dt.time(15, 10), mk.IST).timestamp())
         c = self.s.x("""INSERT OR IGNORE INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst,take)
             VALUES(?,?,?,?,?,?,?,?,?,'new',?,?,?,?)""", u, name, today.isoformat() + (f" {bar}" if name == "scalp_thrust" else ""), net, 0, stop, q, round(per * lots), st.OPTIONS[name]["why"], time.time(), exp, json.dumps(inst), take)
-        if c.rowcount: self.alert(f"{inst['name']}: नया option मौका। {5 if O.get('intra') else 30} मिनट में हाँ या नहीं बताएँ।", "proposal")
+        if c.rowcount: self.alert(f"{inst['name']}: नया option मौका। " + ("Paper में ऐप खुद फ़ैसला लेगा।" if self.mode() == "paper" and self.s.get("auto_paper", True) else f"{5 if O.get('intra') else 30} मिनट में हाँ या नहीं बताएँ।"), "proposal")
 
     def look(self):
         """Refresh the live market reading; on an expiry-day squeeze break, alert once and offer the paper-only trade."""

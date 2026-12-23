@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization as ser
-import learn, advisor, market as mk, quant, strategies as st
+import learn, advisor, market as mk, quant, strategies as st, watch
 from dhan import Dhan, DhanError
 from engine import Engine, Refuse, MODES
 from store import Store
@@ -27,11 +27,11 @@ def notify(title, text):
             except Exception: pass
     threading.Thread(target=go, daemon=True).start()
 
-E = Engine(S, notify)
+E = Engine(S, notify); W = watch.Watch(E)
 
 @asynccontextmanager
 async def life(app):
-    if os.environ.get("MM_LOOP", "1") == "1": threading.Thread(target=E.run, daemon=True).start()
+    if os.environ.get("MM_LOOP", "1") == "1": threading.Thread(target=E.run, daemon=True).start(); W.start()
     yield
     E.stop_flag = True
 app = FastAPI(lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
@@ -286,5 +286,9 @@ async def push(req: Request):
 
 @app.get("/health")
 def health(): return dict(ok=True, loop_age=round(time.time() - E.beat) if E.beat else None, scan=S.get("scan_day"), safe=bool(S.get("safe")), parts={k: bool(h["ok"]) and not h["bad"] for k, h in E.hub.H.items()}, shares=[E.hub.every.done, E.hub.every.day], err=bool(E.err))
-F = {"/": "index.html", "/sw.js": "sw.js", "/manifest.json": "manifest.json", "/icon.svg": "icon.svg", "/icon.png": "icon.png"}
+@app.get("/api/watch")
+def watch_(req: Request):
+    if not watch.allowed(req.headers.get("x-watch")): raise HTTPException(403, "यह link सही नहीं है")
+    return W.view()
+F = {"/watch": "watch.html", "/": "index.html", "/sw.js": "sw.js", "/manifest.json": "manifest.json", "/icon.svg": "icon.svg", "/icon.png": "icon.png"}
 for path, f in F.items(): app.add_api_route(path, (lambda f=f: (lambda: FileResponse(os.path.join(HERE, "web", f))))(), methods=["GET"])
