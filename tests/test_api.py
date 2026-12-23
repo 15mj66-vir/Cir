@@ -1,0 +1,11 @@
+import os, sys, tempfile
+os.environ.update(IAT_DATA=tempfile.mkdtemp(), IAT_SETUP="k" * 24, IAT_LIVE="0", IAT_HTTP="1"); sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from fastapi.testclient import TestClient
+import app
+H = {"x-iat": "1"}
+def test_auth_and_controls():
+    c = TestClient(app.app); assert c.get("/api/state").status_code == 401 and c.post("/api/do", json=dict(a="pause", v=True), headers=H).status_code == 401 and c.get("/").status_code == 200 and c.get("/health").status_code == 200
+    assert c.post("/api/setup", json=dict(key="bad", pw="longenough"), headers=H).status_code == 403 and c.post("/api/setup", json=dict(key="k" * 24, pw="short"), headers=H).status_code == 400 and c.post("/api/setup", json=dict(key="k" * 24, pw="longenough"), headers=H).status_code == 200
+    s = c.get("/api/state").json(); assert s["acc"]["eq"] == 2e6; assert c.post("/api/do", json=dict(a="pause", v=True)).status_code == 403; assert c.post("/api/do", json=dict(a="pause", v=True), headers=H).status_code == 200 and c.get("/api/state").json()["halts"]
+    assert c.post("/api/setup", json=dict(key="k" * 24, pw="another-one"), headers=H).status_code == 409; d = TestClient(app.app); assert d.post("/api/login", json=dict(pw="wrong"), headers=H).status_code == 403 and d.post("/api/login", json=dict(pw="longenough"), headers=H).status_code == 200 and d.get("/api/model").status_code == 200
+    assert c.get("/engine.py").status_code == 404 and c.get("/..%2fengine.py").status_code == 404

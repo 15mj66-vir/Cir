@@ -1,0 +1,93 @@
+"""Web server: sign-in, the screen's data, the owner's controls. No route can send an order to a real broker; no such code exists in this app."""
+import base64, hashlib, hmac, json, os, secrets, threading, time
+from fastapi import FastAPI, Request, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import serialization as sz
+from engine import Engine, M
+HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.environ.get("IAT_DATA", "/data"); SETUP = os.environ.get("IAT_SETUP", "")
+def notify(t, b): threading.Thread(target=_push, args=(t, b), daemon=True).start()
+E = Engine(DATA, notify, live=os.environ.get("IAT_LIVE", "1") == "1"); S = E.s; app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None); app.add_middleware(GZipMiddleware, minimum_size=800)
+def vapid():
+    k = S.get("vapid")
+    if not k:
+        p = ec.generate_private_key(ec.SECP256R1()); raw = p.private_numbers().private_value.to_bytes(32, "big"); pub = p.public_key().public_bytes(sz.Encoding.X962, sz.PublicFormat.UncompressedPoint); b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode(); k = dict(priv=b(raw), pub=b(pub)); S.set("vapid", k)
+    return k
+def _push(t, b):
+    from pywebpush import webpush, WebPushException
+    for r in S.q("SELECT * FROM push"):
+        try: webpush(json.loads(r["j"]), json.dumps(dict(t=t, b=b), ensure_ascii=False), vapid_private_key=vapid()["priv"], vapid_claims=dict(sub="mailto:owner@example.com"), timeout=10)
+        except WebPushException as e:
+            if e.response is not None and e.response.status_code in (404, 410): S.x("DELETE FROM push WHERE e=?", r["e"])
+        except Exception: pass
+def pw(p, salt): return hashlib.scrypt(p.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1).hex()
+def h(t): return hashlib.sha256(t.encode()).hexdigest()
+FAIL = {}
+def ip(r): return r.client.host if r.client else "?"
+def limited(r):
+    a = [t for t in FAIL.get(ip(r), []) if time.time() - t < 900]; FAIL[ip(r)] = a
+    if len(a) >= 8 or sum(len(v) for v in FAIL.values()) > 60: raise HTTPException(429, "बहुत बार गलत हुआ। 15 मिनट बाद कोशिश करें।")
+def user(r):
+    t = r.cookies.get("iat")
+    if not t or not S.one("SELECT h FROM sess WHERE h=? AND exp>?", h(t), time.time()): raise HTTPException(401, "लॉगिन करें")
+def same(r):
+    if r.headers.get("x-iat") != "1": raise HTTPException(403, "गलत अनुरोध")
+def signin(res):
+    t = secrets.token_urlsafe(32); S.x("DELETE FROM sess WHERE exp<?", time.time()); S.x("INSERT INTO sess VALUES(?,?)", h(t), time.time() + 86400 * 90); res.set_cookie("iat", t, max_age=86400 * 90, httponly=True, secure=os.environ.get("IAT_HTTP") != "1", samesite="lax"); return res
+@app.middleware("http")
+async def head(r, nxt):
+    x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"})
+    if r.url.path in ("/", "/app.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
+    return x
+@app.get("/health")
+def health():
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err=list(E.err)), 200 if ok else 503)
+@app.get("/api/me")
+def me(r: Request):
+    try: user(r); a = True
+    except HTTPException: a = False
+    return dict(auth=a, new=not S.get("pw"))
+@app.post("/api/setup")
+async def setup(r: Request):
+    same(r); limited(r); j = await r.json()
+    if S.get("pw"): raise HTTPException(409, "पासवर्ड पहले से बना है")
+    if not SETUP or not hmac.compare_digest(str(j.get("key", "")), SETUP): FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(403, "यह लिंक सही नहीं है। Claude का दिया पूरा लिंक खोलें।")
+    if len(str(j.get("pw", ""))) < 8: raise HTTPException(400, "कम से कम 8 अक्षर रखें")
+    s = secrets.token_hex(16); S.set("pw", [s, pw(j["pw"], s)]); S.log("system", "मालिक का पासवर्ड बना"); return signin(JSONResponse(dict(ok=True)))
+@app.post("/api/login")
+async def login(r: Request):
+    same(r); limited(r); j = await r.json(); k = S.get("pw")
+    if not k or not hmac.compare_digest(pw(str(j.get("pw", ""))[:200], k[0]), k[1]): FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(403, "पासवर्ड सही नहीं है")
+    FAIL.pop(ip(r), None); return signin(JSONResponse(dict(ok=True)))
+@app.post("/api/logout")
+def logout(r: Request): same(r); user(r); S.x("DELETE FROM sess WHERE h=?", h(r.cookies["iat"])); x = JSONResponse(dict(ok=True)); x.delete_cookie("iat"); return x
+@app.get("/api/state")
+def state(r: Request): user(r); return JSONResponse(json.loads(json.dumps(E.state(), default=float).replace("NaN", "null")))
+@app.get("/api/model")
+def model(r: Request): user(r); return {k: M[k] for k in ("tour", "com", "opt", "bt", "profiles", "built")} | dict(push=vapid()["pub"])
+@app.post("/api/do")
+async def do(r: Request):
+    same(r); user(r); j = await r.json(); a = j.get("a"); v = j.get("v")
+    with E.lock:
+        if a == "pause": E.setc(paused=bool(v)); S.log("owner", "Kill Switch 1: नई एंट्री " + ("रोकी" if v else "फिर चालू"))
+        elif a == "emergency": E.setc(emergency=bool(v), **(dict(paused=True) if v else {})); S.log("owner", "Kill Switch 2: " + ("सब पोज़ीशन बंद करने का आदेश" if v else "हटाया गया"))
+        elif a == "profile" and v in ("safe", "mid", "fast"): E.setc(profile=v); S.log("owner", f"जोखिम स्तर बदला: {v}")
+        elif a == "review": E.setc(reviewed=bool(v)); S.log("owner", "Drawdown की समीक्षा की")
+        elif a == "close":
+            p = next((p for p in S.pos("MAIN", "OPEN") if p["id"] == int(v)), None)
+            if not p: raise HTTPException(404, "यह पोज़ीशन खुली नहीं है")
+            p["flag"] = 6; S.put(p); S.log("owner", f"{p['label']} बंद करने का आदेश")
+        else: raise HTTPException(400, "अनजान आदेश")
+    return dict(ok=True)
+@app.post("/api/push")
+async def push(r: Request):
+    same(r); user(r); j = await r.json(); e = str(j.get("endpoint", ""))
+    if not e.startswith("https://") or len(json.dumps(j)) > 4000: raise HTTPException(400, "गलत पता")
+    S.x("INSERT OR REPLACE INTO push VALUES(?,?)", e, json.dumps(j)); notify("सूचना चालू", "ख़रीद, बिक्री और रोक की ख़बर यहीं आएगी"); return dict(ok=True)
+FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "app.css": ("app.css", "text/css"), "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+@app.get("/{p}")
+def files(p: str):
+    if p not in FILES: raise HTTPException(404, "नहीं मिला")
+    return FileResponse(os.path.join(HERE, "web", FILES[p][0]), media_type=FILES[p][1])
+app.get("/")(lambda: files(""))
