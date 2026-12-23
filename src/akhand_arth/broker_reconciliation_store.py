@@ -1,4 +1,5 @@
 """Durable SQLite ledger for broker observations and idempotent reconciliation."""
+
 from __future__ import annotations
 
 import sqlite3
@@ -68,12 +69,8 @@ class SqliteBrokerReconciliationStore:
                 ).fetchone()
                 if duplicate:
                     if duplicate[0] != client_order_id:
-                        raise ValueError(
-                            "broker event ID was reused for a different client order"
-                        )
-                    result = ReconciliationResult(
-                        accepted=True, duplicate=True, record=record
-                    )
+                        raise ValueError("broker event ID was reused for a different client order")
+                    result = ReconciliationResult(accepted=True, duplicate=True, record=record)
                     self._db.execute("COMMIT")
                     return result
                 result = apply_broker_event(record, event)

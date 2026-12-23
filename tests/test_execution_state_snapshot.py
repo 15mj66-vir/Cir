@@ -23,13 +23,16 @@ def snapshot(*, breaker_version=1, recovery_version=1, observed_at=NOW):
 
 
 def test_snapshot_is_accepted_when_fresh_and_versions_are_monotonic():
-    assert validate_execution_state_snapshot(
-        snapshot(breaker_version=3, recovery_version=8),
-        checked_at=NOW + timedelta(milliseconds=500),
-        previous_breaker_version=2,
-        previous_recovery_version=8,
-        policy=SafetySnapshotPolicy(max_age=timedelta(seconds=2)),
-    ) == ()
+    assert (
+        validate_execution_state_snapshot(
+            snapshot(breaker_version=3, recovery_version=8),
+            checked_at=NOW + timedelta(milliseconds=500),
+            previous_breaker_version=2,
+            previous_recovery_version=8,
+            policy=SafetySnapshotPolicy(max_age=timedelta(seconds=2)),
+        )
+        == ()
+    )
 
 
 @pytest.mark.parametrize(

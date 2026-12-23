@@ -76,6 +76,7 @@ from .market_data import QuoteEvent
 from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
 from .microstructure import FlowFeatures
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
+from .options_backtest import OptionsBacktestConfig, run_options_backtest
 from .orchestration import AdvisoryOrchestrator, Review
 from .order_preview import OrderPreviewRequest, build_order_preview
 from .order_preview_store import PreviewLedgerError, SqliteOrderPreviewStore
@@ -89,6 +90,7 @@ from .research_pipeline import ResearchDepartmentPipeline
 from .risk import evaluate_risk
 from .sqlite_task_queue import SQLiteTaskQueue
 from .store import SqliteStore
+from .synthetic import intraday_bars
 from .technical_analysis_domain import TechnicalAnalysisRequest, assess_technical
 
 Positive = Annotated[float, Field(gt=0)]
@@ -142,6 +144,26 @@ class DecisionIn(Contract):
 class PreviewApprovalIn(Contract):
     preview_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     decision: ApprovalDecision
+
+
+class SyntheticBarsIn(Contract):
+    days: int = Field(default=60, ge=1, le=250)
+    seed: int = Field(default=1, ge=0, le=1_000_000)
+    price: float = Field(default=24_000, gt=0)
+    annual_vol: float = Field(default=0.14, gt=0, le=2)
+    minutes: Literal[1, 3, 5, 15, 25, 75] = 5
+
+
+class OptionsBacktestIn(Contract):
+    config: OptionsBacktestConfig
+    bars: tuple[Bar, ...] | None = Field(default=None, max_length=40_000)
+    synthetic: SyntheticBarsIn | None = None
+
+    @model_validator(mode="after")
+    def one_source(self) -> OptionsBacktestIn:
+        if (self.bars is None) == (self.synthetic is None):
+            raise ValueError("send either bars or synthetic, not both")
+        return self
 
 
 class QuoteIn(Contract):
@@ -628,6 +650,21 @@ def create_app(
     @app.post("/v1/options/greeks", dependencies=secure)
     def greeks(body: GreeksIn) -> Greeks:
         return black_scholes(**body.model_dump())
+
+    @app.post("/v1/backtest/options", dependencies=secure)
+    def options_backtest(body: OptionsBacktestIn) -> dict[str, Any]:
+        """Research only: results never create proposals or orders."""
+        if body.synthetic is not None:
+            source = "SYNTHETIC bars (seeded random walk)"
+            bars = intraday_bars(**body.synthetic.model_dump())
+        else:
+            source = "bars supplied by the caller"
+            bars = list(body.bars or ())
+        try:
+            result = run_options_backtest(body.config, bars)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        return result.model_dump(mode="json") | {"bar_source": source, "paper_only": True}
 
     @app.post("/v1/options/payoff", dependencies=secure)
     def payoff(body: PayoffIn) -> Payoff:

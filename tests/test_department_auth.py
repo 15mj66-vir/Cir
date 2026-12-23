@@ -19,9 +19,7 @@ def credential(
 
 def test_worker_authenticates_only_with_scoped_department_permission():
     authorizer = DepartmentAuthorizer([credential()])
-    principal = authorizer.authorize(
-        "a" * 40, "market-intelligence", DepartmentPermission.CLAIM
-    )
+    principal = authorizer.authorize("a" * 40, "market-intelligence", DepartmentPermission.CLAIM)
     assert principal.worker_id == "market-worker"
     assert principal.department_id == "market-intelligence"
 
@@ -49,9 +47,10 @@ def test_worker_can_have_multiple_explicit_department_scopes():
             )
         ]
     )
-    assert authorizer.authorize(
-        "a" * 40, "quant-research", DepartmentPermission.READ
-    ).worker_id == "market-worker"
+    assert (
+        authorizer.authorize("a" * 40, "quant-research", DepartmentPermission.READ).worker_id
+        == "market-worker"
+    )
 
 
 def test_worker_credentials_require_long_tokens_and_nonempty_scopes():
@@ -67,9 +66,7 @@ def test_authorizer_rejects_duplicate_worker_ids_and_tokens():
     with pytest.raises(ValueError, match="unique"):
         DepartmentAuthorizer([credential(), credential(worker_id="another-worker")])
     with pytest.raises(ValueError, match="tokens must be unique"):
-        DepartmentAuthorizer(
-            [credential(), credential(worker_id="another-worker", token="a" * 40)]
-        )
+        DepartmentAuthorizer([credential(), credential(worker_id="another-worker", token="a" * 40)])
 
 
 def test_authorizer_requires_explicit_credentials():

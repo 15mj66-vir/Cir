@@ -1,4 +1,5 @@
 """Event-driven backtest: signal on a closed bar, fill at the next open, ATR trailing stop."""
+
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence

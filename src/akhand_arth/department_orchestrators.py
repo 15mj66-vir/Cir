@@ -4,6 +4,7 @@ A department catalogue entry is not an implementation. This registry binds only
 real orchestrator instances to enabled department IDs and exposes that fact
 without implying deployment health or validation readiness.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -26,9 +27,7 @@ class DepartmentOrchestratorRegistry:
         for department_id, orchestrator in (orchestrators or {}).items():
             self.register(department_id, orchestrator)
 
-    def register(
-        self, department_id: str, orchestrator: AdvisoryOrchestrator
-    ) -> None:
+    def register(self, department_id: str, orchestrator: AdvisoryOrchestrator) -> None:
         """Register one implemented orchestrator for an enabled department."""
         if not isinstance(department_id, str) or not department_id.strip():
             raise ValueError("department identifier must be a non-empty string")
@@ -58,9 +57,7 @@ class DepartmentOrchestratorRegistry:
         """Return implementation registration facts, not deployment readiness."""
         return {
             spec.department_id: {
-                "enabled_for_intake": (
-                    spec.department_id in self._departments.enabled_ids
-                ),
+                "enabled_for_intake": (spec.department_id in self._departments.enabled_ids),
                 "orchestrator_registered": spec.department_id in self._orchestrators,
                 "agent_runner_count": (
                     len(self._orchestrators[spec.department_id].agent_ids)

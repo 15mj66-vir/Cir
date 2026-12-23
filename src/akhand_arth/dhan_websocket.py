@@ -3,6 +3,7 @@
 Dhan's support guidance describes this feed as event-based snapshots, not a
 tick-by-tick exchange event archive. This module never places or manages orders.
 """
+
 from __future__ import annotations
 
 import json
@@ -112,8 +113,11 @@ class DhanFullPacket:
         if self.security_id != instrument.security_id:
             raise DhanWebSocketError("packet security ID does not match instrument mapping")
         expected_segment = next(
-            (code for code, segment in _SEGMENT_CODES.items()
-             if segment == instrument.exchange_segment),
+            (
+                code
+                for code, segment in _SEGMENT_CODES.items()
+                if segment == instrument.exchange_segment
+            ),
             None,
         )
         if self.exchange_segment_code != expected_segment:
@@ -266,13 +270,17 @@ class DhanWebSocketClient:
         )
 
     def _url(self) -> str:
-        return DHAN_WS_URL + "?" + urlencode(
-            {
-                "version": "2",
-                "token": self._access_token,
-                "clientId": self._client_id,
-                "authType": "2",
-            }
+        return (
+            DHAN_WS_URL
+            + "?"
+            + urlencode(
+                {
+                    "version": "2",
+                    "token": self._access_token,
+                    "clientId": self._client_id,
+                    "authType": "2",
+                }
+            )
         )
 
     async def connect(self) -> None:

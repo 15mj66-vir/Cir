@@ -1,4 +1,5 @@
 """Paper-only order lifecycle with optional durable SQLite event ledger."""
+
 from __future__ import annotations
 
 import copy
@@ -99,10 +100,14 @@ class SQLitePaperOrderLedger:
     @staticmethod
     def _order_payload(order: PaperOrder) -> dict:
         return {
-            "order_id": order.order_id, "proposal_id": order.proposal_id,
-            "instrument": order.instrument, "side": order.side,
-            "quantity": order.quantity, "stop_price": order.stop_price,
-            "target_price": order.target_price, "status": order.status.value,
+            "order_id": order.order_id,
+            "proposal_id": order.proposal_id,
+            "instrument": order.instrument,
+            "side": order.side,
+            "quantity": order.quantity,
+            "stop_price": order.stop_price,
+            "target_price": order.target_price,
+            "status": order.status.value,
             "filled_quantity": order.filled_quantity,
             "exited_quantity": order.exited_quantity,
             "average_entry_price": order.average_entry_price,
@@ -147,8 +152,7 @@ class SQLitePaperOrderLedger:
                     stored_version = row["version"]
                     if stored_version != order.version:
                         raise OrderLifecycleError(
-                            f"stale order version: expected {order.version}, "
-                            f"found {stored_version}"
+                            f"stale order version: expected {order.version}, found {stored_version}"
                         )
                     next_version = stored_version + 1
                     snapshot_order = copy.deepcopy(order)
@@ -167,8 +171,7 @@ class SQLitePaperOrderLedger:
                     if cursor.rowcount != 1:
                         raise OrderLifecycleError("concurrent order update; reload before retrying")
                 connection.execute(
-                    "INSERT INTO paper_order_events(event_id,order_id,event_json) "
-                    "VALUES (?,?,?)",
+                    "INSERT INTO paper_order_events(event_id,order_id,event_json) VALUES (?,?,?)",
                     (
                         event.event_id,
                         order.order_id,
@@ -180,6 +183,7 @@ class SQLitePaperOrderLedger:
             raise OrderLifecycleError(
                 "duplicate proposal or event in durable paper ledger"
             ) from exc
+
     def integrity_check(self) -> dict:
         """Check snapshot/event correspondence without attempting silent repair."""
         issues: list[str] = []
@@ -226,8 +230,12 @@ class SQLitePaperOrderLedger:
         orphan_ids = set(events_by_order) - {row["order_id"] for row in order_rows}
         for order_id in sorted(orphan_ids):
             issues.append("orphan event history: " + order_id)
-        return {"ok": not issues, "order_count": len(order_rows),
-                "event_count": len(event_rows), "issues": tuple(issues)}
+        return {
+            "ok": not issues,
+            "order_count": len(order_rows),
+            "event_count": len(event_rows),
+            "issues": tuple(issues),
+        }
 
     def load_orders(self) -> list[PaperOrder]:
         with self._connect() as connection:
@@ -268,13 +276,22 @@ class PaperOrderLifecycle:
             raise OrderLifecycleError("timezone-aware timestamp required")
 
     def _event(
-        self, order: PaperOrder, event_type: str, at: datetime,
-        quantity: int, price: float | None = None, reason: str | None = None,
+        self,
+        order: PaperOrder,
+        event_type: str,
+        at: datetime,
+        quantity: int,
+        price: float | None = None,
+        reason: str | None = None,
     ) -> PaperOrderEvent:
         event = PaperOrderEvent(
-            event_id=str(uuid4()), order_id=order.order_id,
-            event_type=event_type, timestamp=at, quantity=quantity,
-            price=price, reason=reason,
+            event_id=str(uuid4()),
+            order_id=order.order_id,
+            event_type=event_type,
+            timestamp=at,
+            quantity=quantity,
+            price=price,
+            reason=reason,
         )
         if self.ledger is not None:
             order.version = self.ledger.persist(order, event)
@@ -291,8 +308,14 @@ class PaperOrderLifecycle:
         return current
 
     def place(
-        self, *, proposal_id: str, instrument: str, side: str,
-        quantity: int, stop_price: float, target_price: float | None,
+        self,
+        *,
+        proposal_id: str,
+        instrument: str,
+        side: str,
+        quantity: int,
+        stop_price: float,
+        target_price: float | None,
         at: datetime,
     ) -> PaperOrder:
         with self._lock:
@@ -309,15 +332,17 @@ class PaperOrderLifecycle:
                 raise OrderLifecycleError("target_price must be positive")
             if target_price is not None:
                 invalid_target = (
-                    target_price <= stop_price
-                    if side == "buy"
-                    else target_price >= stop_price
+                    target_price <= stop_price if side == "buy" else target_price >= stop_price
                 )
                 if invalid_target:
                     raise OrderLifecycleError("target must be beyond stop in profit direction")
             order = PaperOrder(
-                order_id=str(uuid4()), proposal_id=proposal_id, instrument=instrument,
-                side=side, quantity=quantity, stop_price=stop_price,
+                order_id=str(uuid4()),
+                proposal_id=proposal_id,
+                instrument=instrument,
+                side=side,
+                quantity=quantity,
+                stop_price=stop_price,
                 target_price=target_price,
             )
             self._event(order, "placed", at, quantity, reason="paper simulation only")
@@ -340,13 +365,11 @@ class PaperOrderLifecycle:
             new_average = (old_value + price * quantity) / new_filled_quantity
             if candidate.side == "buy":
                 invalid_bracket = price <= candidate.stop_price or (
-                    candidate.target_price is not None
-                    and price >= candidate.target_price
+                    candidate.target_price is not None and price >= candidate.target_price
                 )
             else:
                 invalid_bracket = price >= candidate.stop_price or (
-                    candidate.target_price is not None
-                    and price <= candidate.target_price
+                    candidate.target_price is not None and price <= candidate.target_price
                 )
             if invalid_bracket:
                 raise OrderLifecycleError(
@@ -403,13 +426,11 @@ class PaperOrderLifecycle:
             if order.open_quantity <= 0 or order.status not in {
                 PaperOrderStatus.FILLED,
                 PaperOrderStatus.PARTIALLY_FILLED,
-                PaperOrderStatus.CANCELLED
+                PaperOrderStatus.CANCELLED,
             }:
                 return order
             stop_hit = (
-                price <= order.stop_price
-                if order.side == "buy"
-                else price >= order.stop_price
+                price <= order.stop_price if order.side == "buy" else price >= order.stop_price
             )
             target_hit = order.target_price is not None and (
                 price >= order.target_price if order.side == "buy" else price <= order.target_price

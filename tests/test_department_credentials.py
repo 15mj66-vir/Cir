@@ -45,18 +45,14 @@ def test_token_tampering_and_wrong_audience_are_rejected():
 
 def test_expired_and_future_credentials_are_rejected():
     clock = [NOW]
-    auth = WorkloadCredentialManager(
-        {"key-1": KEY_A}, "key-1", clock=lambda: clock[0]
-    )
+    auth = WorkloadCredentialManager({"key-1": KEY_A}, "key-1", clock=lambda: clock[0])
     token = auth.issue("department-worker", lifetime=timedelta(seconds=2))
     clock[0] += timedelta(seconds=2)
     with pytest.raises(PermissionError, match="invalid"):
         auth.authenticate(token)
 
     clock[0] = NOW + timedelta(seconds=10)
-    future_auth = WorkloadCredentialManager(
-        {"key-1": KEY_A}, "key-1", clock=lambda: clock[0]
-    )
+    future_auth = WorkloadCredentialManager({"key-1": KEY_A}, "key-1", clock=lambda: clock[0])
     future_token = future_auth.issue("department-worker")
     clock[0] = NOW
     with pytest.raises(PermissionError, match="invalid"):
@@ -148,7 +144,6 @@ def test_revocation_ledger_can_be_shared_across_manager_restarts():
         restarted.authenticate(token)
 
 
-
 def test_sqlite_revocation_store_survives_manager_restart(tmp_path):
     path = tmp_path / "revocations.db"
     store = SqliteCredentialRevocationStore(path)
@@ -179,7 +174,6 @@ def test_sqlite_revocation_store_rejects_naive_revocation_time(tmp_path):
     with pytest.raises(ValueError, match="timezone-aware"):
         store.revoke("credential-1", now=datetime(2026, 12, 20, 9, 30))
     store.close()
-
 
 
 def test_sqlite_revocation_store_rejects_empty_credential_id(tmp_path):

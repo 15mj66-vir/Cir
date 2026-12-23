@@ -52,9 +52,7 @@ def test_openai_responses_adapter_maps_text_and_usage():
             "usage": {"input_tokens": 11, "output_tokens": 7},
         }
     )
-    adapter = OpenAIResponsesAdapter(
-        api_key="test-secret", model="test-model", transport=transport
-    )
+    adapter = OpenAIResponsesAdapter(api_key="test-secret", model="test-model", transport=transport)
     result = asyncio.run(adapter.generate(task()))
     assert result.provider == ProviderName.OPENAI
     assert result.text == "OpenAI result"
@@ -85,9 +83,7 @@ def test_gemini_adapter_maps_candidates_and_usage():
     transport = FakeTransport(
         {
             "responseId": "gem_123",
-            "candidates": [
-                {"content": {"parts": [{"text": "Gemini result"}]}}
-            ],
+            "candidates": [{"content": {"parts": [{"text": "Gemini result"}]}}],
             "usageMetadata": {
                 "promptTokenCount": 13,
                 "candidatesTokenCount": 6,
@@ -115,9 +111,7 @@ def test_grok_uses_its_own_responses_endpoint():
             ]
         }
     )
-    adapter = XAIResponsesAdapter(
-        api_key="test-secret", model="grok-test", transport=transport
-    )
+    adapter = XAIResponsesAdapter(api_key="test-secret", model="grok-test", transport=transport)
     result = asyncio.run(adapter.generate(task()))
     assert result.provider == ProviderName.GROK
     assert result.text == "Grok result"
@@ -137,7 +131,6 @@ def test_openai_adapter_rejects_non_text_response():
     )
     with pytest.raises(ProviderError, match="no text output"):
         asyncio.run(adapter.generate(task()))
-
 
 
 def test_perplexity_agent_adapter_maps_output_and_uses_agent_endpoint():
@@ -163,7 +156,6 @@ def test_perplexity_agent_adapter_maps_output_and_uses_agent_endpoint():
     assert result.input_tokens == 17
     assert transport.calls[0]["url"] == "https://api.perplexity.ai/v1/agent"
     assert transport.calls[0]["payload"]["instructions"] == "Be concise"
-
 
 
 def test_transport_rejects_non_allowlisted_or_non_https_endpoints():
@@ -192,7 +184,6 @@ def test_from_env_requires_server_side_credential(monkeypatch):
             env_var="OPENAI_API_KEY",
             transport=FakeTransport({}),
         )
-
 
 
 class _FakeResponse:
@@ -276,9 +267,7 @@ def test_transport_sanitizes_http_error_body(monkeypatch):
 def test_transport_sanitizes_network_failures(monkeypatch, error):
     import akhand_arth.provider_adapters as module
 
-    monkeypatch.setattr(
-        module, "build_opener", lambda *handlers: _FakeOpener(error=error)
-    )
+    monkeypatch.setattr(module, "build_opener", lambda *handlers: _FakeOpener(error=error))
     with pytest.raises(ProviderError, match="transport failed") as caught:
         UrllibJsonTransport().post(
             "https://api.openai.com/v1/responses",
@@ -309,11 +298,7 @@ def test_transport_rejects_invalid_json_or_non_object(monkeypatch, body):
 
 def test_openai_adapter_omits_empty_system_prompt():
     transport = FakeTransport(
-        {
-            "output": [
-                {"type": "message", "content": [{"type": "output_text", "text": "ok"}]}
-            ]
-        }
+        {"output": [{"type": "message", "content": [{"type": "output_text", "text": "ok"}]}]}
     )
     adapter = OpenAIResponsesAdapter(
         api_key="test-secret",
@@ -348,11 +333,7 @@ def test_gemini_adapter_ignores_malformed_candidates_and_rejects_empty_output():
 
 def test_provider_adapters_accept_missing_usage_and_optional_ids():
     transport = FakeTransport(
-        {
-            "output": [
-                {"type": "message", "content": [{"type": "output_text", "text": "ok"}]}
-            ]
-        }
+        {"output": [{"type": "message", "content": [{"type": "output_text", "text": "ok"}]}]}
     )
     result = asyncio.run(
         OpenAIResponsesAdapter(

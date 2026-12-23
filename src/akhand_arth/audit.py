@@ -1,4 +1,5 @@
 """Append-only, hash-chained audit log. Tampering is detectable, not impossible."""
+
 from __future__ import annotations
 
 import hashlib

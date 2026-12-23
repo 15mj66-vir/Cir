@@ -1,4 +1,5 @@
 """Compose dated instrument and cost data into a fail-closed planned-risk request."""
+
 from __future__ import annotations
 
 from datetime import date

@@ -186,9 +186,7 @@ def test_only_validated_signal_can_create_proposal(clock):
 
     with pytest.raises(ValueError, match="fully validated"):
         create_paper_proposal(
-            SignalValidationResult(
-                False, "s", "1", None, None, None, None, ("denied",)
-            ),
+            SignalValidationResult(False, "s", "1", None, None, None, None, ("denied",)),
             proposal_id="denied",
             instrument="NIFTY-FUT",
             lot_size=50,

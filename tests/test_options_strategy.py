@@ -38,7 +38,10 @@ def test_integrated_strategy_analysis_combines_payoff_greeks_and_scenarios():
         market_position(legs[1], "C105"),
     )
     report = analyze_option_strategy(
-        "long-strangle", legs, positions, AS_OF,
+        "long-strangle",
+        legs,
+        positions,
+        AS_OF,
         [80, 95, 100, 105, 120],
         [ScenarioShock("up-vol-up", 0.03, 0.04)],
         breakeven_lower=50,
@@ -54,9 +57,16 @@ def test_integrated_strategy_analysis_combines_payoff_greeks_and_scenarios():
 def test_strategy_rejects_leg_market_data_mismatch():
     leg = OptionLeg("call", "buy", 100, 5, multiplier=10)
     wrong = OptionPosition(
-        instrument_id="WRONG", kind="call", spot=100, strike=110,
-        time_years=0.25, rate=0.04, volatility=0.2, signed_quantity=1,
-        multiplier=10, market_data_source="test-feed",
+        instrument_id="WRONG",
+        kind="call",
+        spot=100,
+        strike=110,
+        time_years=0.25,
+        rate=0.04,
+        volatility=0.2,
+        signed_quantity=1,
+        multiplier=10,
+        market_data_source="test-feed",
         market_data_as_of=AS_OF,
     )
     with pytest.raises(ValueError, match="mismatch"):
@@ -75,7 +85,11 @@ def test_strategy_rejects_duplicate_scenario_names():
     shock = ScenarioShock("same", 0.01, 0.01)
     with pytest.raises(ValueError, match="unique"):
         analyze_option_strategy(
-            "duplicate", [leg], [pos], AS_OF, [90, 100, 110],
+            "duplicate",
+            [leg],
+            [pos],
+            AS_OF,
+            [90, 100, 110],
             [shock, shock],
         )
 

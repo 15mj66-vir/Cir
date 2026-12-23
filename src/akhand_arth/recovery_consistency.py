@@ -1,4 +1,5 @@
 """Fail-closed reconciliation across durable paper order, audit and checkpoint stores."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -73,8 +74,7 @@ def validate_recovery_consistency(
             checked_at = datetime.fromisoformat(event["checked_at"])
             if checkpoint_state.last_cycle_at and checked_at > checkpoint_state.last_cycle_at:
                 issues.append(
-                    "protective audit is newer than service checkpoint: "
-                    + event["order_id"]
+                    "protective audit is newer than service checkpoint: " + event["order_id"]
                 )
         except (TypeError, ValueError):
             issues.append("protective audit has invalid checked_at: " + event["order_id"])

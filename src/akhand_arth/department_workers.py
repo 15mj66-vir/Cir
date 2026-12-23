@@ -4,6 +4,7 @@ Workers process one claimed task at a time. Delivery is at-least-once: handlers
 must be idempotent using the stable task_id before performing side effects.
 This runtime does not call brokers, LLMs, or trading execution services.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -198,6 +199,7 @@ class DepartmentDispatcher:
             for department_id, worker in self._workers.items()
         }
 
+
 @dataclass
 class _SupervisorState:
     state: str = "configured"
@@ -244,10 +246,7 @@ class DepartmentWorkerSupervisor:
         self._max_tasks_per_department = max_tasks_per_department
         self._stop_event = Event()
         self._lock = Lock()
-        self._states = {
-            department_id: _SupervisorState()
-            for department_id in self._workers
-        }
+        self._states = {department_id: _SupervisorState() for department_id in self._workers}
         self._threads: dict[str, Thread] = {}
         self._started = False
 
@@ -322,4 +321,3 @@ class DepartmentWorkerSupervisor:
                 }
                 for department_id, state in self._states.items()
             }
-

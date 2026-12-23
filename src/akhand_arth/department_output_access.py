@@ -111,9 +111,7 @@ class SqliteDepartmentOutputStore:
                 ).fetchone()
                 if row is not None:
                     if row[0] != payload_json:
-                        raise ValueError(
-                            "output record ID already exists with different content"
-                        )
+                        raise ValueError("output record ID already exists with different content")
                     self._db.execute("COMMIT")
                     return False
                 self._db.execute(
@@ -206,9 +204,7 @@ class ScopedDepartmentOutputAdapter:
 
         identity = self._credentials.authenticate(workload_credential)
         if identity.principal_id != principal_id:
-            raise PermissionError(
-                "workload credential does not identify the requested principal"
-            )
+            raise PermissionError("workload credential does not identify the requested principal")
         self._access.authorize_output(principal_id, department_id, output_scope)
 
         try:
@@ -220,9 +216,7 @@ class ScopedDepartmentOutputAdapter:
                 allow_nan=False,
             )
         except (TypeError, ValueError) as exc:
-            raise ValueError(
-                "output payload must contain finite JSON values only"
-            ) from exc
+            raise ValueError("output payload must contain finite JSON values only") from exc
         if len(payload_json.encode("utf-8")) > self._max_payload_bytes:
             raise ValueError("output payload exceeds the configured size limit")
 

@@ -4,6 +4,7 @@ This provides durable local persistence across process restarts. It is not a
 distributed message broker; SQLite file locking and callback leases coordinate
 local workers, while subscriber callbacks must remain idempotent.
 """
+
 from __future__ import annotations
 
 import collections
@@ -253,9 +254,7 @@ class SqliteEventBus:
                     connection.commit()
 
                 for claimed_id, event_json, expected_fingerprint in claimed:
-                    bucket = outcomes.setdefault(
-                        claimed_id, {"delivered": [], "failures": []}
-                    )
+                    bucket = outcomes.setdefault(claimed_id, {"delivered": [], "failures": []})
                     try:
                         envelope = EventEnvelope.model_validate_json(event_json)
                         if envelope.fingerprint != expected_fingerprint:

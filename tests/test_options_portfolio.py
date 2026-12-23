@@ -12,13 +12,23 @@ NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 
 def position(
-    instrument_id="NIFTY-C-25000", quantity=1, source="Dhan",
-    as_of=NOW, kind="call",
+    instrument_id="NIFTY-C-25000",
+    quantity=1,
+    source="Dhan",
+    as_of=NOW,
+    kind="call",
 ):
     return OptionPosition(
-        instrument_id=instrument_id, kind=kind, spot=25000, strike=25000,
-        time_years=30 / 365, rate=0.06, volatility=0.18,
-        signed_quantity=quantity, multiplier=25, market_data_source=source,
+        instrument_id=instrument_id,
+        kind=kind,
+        spot=25000,
+        strike=25000,
+        time_years=30 / 365,
+        rate=0.06,
+        volatility=0.18,
+        signed_quantity=quantity,
+        multiplier=25,
+        market_data_source=source,
         market_data_as_of=as_of,
     )
 
@@ -43,9 +53,7 @@ def test_equal_long_and_short_positions_net_to_zero_but_gross_remains():
     assert report.gross_exposure["delta"] > 0
 
 
-@pytest.mark.parametrize("bad_timestamp", [
-    NOW - timedelta(seconds=31), NOW + timedelta(seconds=1)
-])
+@pytest.mark.parametrize("bad_timestamp", [NOW - timedelta(seconds=31), NOW + timedelta(seconds=1)])
 def test_stale_or_future_market_data_fails_closed(bad_timestamp):
     with pytest.raises(ValueError):
         aggregate_portfolio_greeks([position(as_of=bad_timestamp)], NOW)

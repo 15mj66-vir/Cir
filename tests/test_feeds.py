@@ -19,10 +19,12 @@ TODAY = date(2026, 1, 5)
 def recorded(tmp_path, name="a", shift=0.0):
     books, _ = synthetic.order_flow(10)
     moved = [
-        b.model_copy(update={
-            side: [x.model_copy(update={"price": x.price + shift}) for x in getattr(b, side)]
-            for side in ("bids", "asks")
-        })
+        b.model_copy(
+            update={
+                side: [x.model_copy(update={"price": x.price + shift}) for x in getattr(b, side)]
+                for side in ("bids", "asks")
+            }
+        )
         for b in books
     ]
     save_events(tmp_path / name, moved)
@@ -72,17 +74,26 @@ def test_sources_must_agree(tmp_path, shift, ok):
 @pytest.fixture
 def master(tmp_path):
     path = tmp_path / "m.csv"
-    path.write_text("instrument_id,venue,segment,lot_size,tick_size,expiry\n"
-                    "X,NSE,future,50,0.05,2026-01-27\nOLD,NSE,future,50,0.05,2026-01-01\n"
-                    "GOLDM,MCX,future,10,1,2026-02-05\nNIFTY,NSE,index,65,0.05,\n")
+    path.write_text(
+        "instrument_id,venue,segment,lot_size,tick_size,expiry\n"
+        "X,NSE,future,50,0.05,2026-01-27\nOLD,NSE,future,50,0.05,2026-01-01\n"
+        "GOLDM,MCX,future,10,1,2026-02-05\nNIFTY,NSE,index,65,0.05,\n"
+    )
     return InstrumentMaster.from_csv(path, "test", TODAY)
 
 
-@pytest.mark.parametrize("name,lot,price,reason", [
-    ("X", 50, 100.05, None), ("GOLDM", 10, 75000, None), ("X", 25, 100, "lot size"),
-    ("X", 50, 100.03, "tick"), ("OLD", 50, 100, "expired"), ("NIFTY", 65, 100, "index"),
-    ("NOPE", 1, 100, "unknown"),
-])
+@pytest.mark.parametrize(
+    "name,lot,price,reason",
+    [
+        ("X", 50, 100.05, None),
+        ("GOLDM", 10, 75000, None),
+        ("X", 25, 100, "lot size"),
+        ("X", 50, 100.03, "tick"),
+        ("OLD", 50, 100, "expired"),
+        ("NIFTY", 65, 100, "index"),
+        ("NOPE", 1, 100, "unknown"),
+    ],
+)
 def test_instrument_checks(master, name, lot, price, reason):
     found = master.problems(name, lot, [price], TODAY)
     assert found == [] if reason is None else reason in found[0]
@@ -95,8 +106,14 @@ def test_old_master_is_refused(master):
 def test_expiry_rule():
     for segment, expiry in (("future", None), ("equity", "2026-01-01")):
         with pytest.raises(ValidationError):
-            InstrumentSpec(instrument_id="A", venue="NSE", segment=segment, lot_size=1,
-                           tick_size="0.05", expiry=expiry)
+            InstrumentSpec(
+                instrument_id="A",
+                venue="NSE",
+                segment=segment,
+                lot_size=1,
+                tick_size="0.05",
+                expiry=expiry,
+            )
 
 
 def test_paper_broker_uses_the_master(master, costs, clock, broker, make):
@@ -128,12 +145,12 @@ class MislabelledFeed:
 
 def test_router_rejects_wrong_instrument_and_source_identity(tmp_path):
     event = recorded(tmp_path).events("TEST", START).__next__()
-    wrong_instrument = event.model_copy(update={
-        "metadata": event.metadata.model_copy(update={"instrument_id": "OTHER"})
-    })
-    wrong_source = event.model_copy(update={
-        "metadata": event.metadata.model_copy(update={"source_id": "unregistered-source"})
-    })
+    wrong_instrument = event.model_copy(
+        update={"metadata": event.metadata.model_copy(update={"instrument_id": "OTHER"})}
+    )
+    wrong_source = event.model_copy(
+        update={"metadata": event.metadata.model_copy(update={"source_id": "unregistered-source"})}
+    )
     for bad_event, reason in (
         (wrong_instrument, "event instrument does not match"),
         (wrong_source, "event source does not match"),
@@ -148,9 +165,9 @@ def test_router_checks_cross_feed_identity_too(tmp_path):
     primary = recorded(tmp_path, "primary")
     wrong = recorded(tmp_path, "cross")
     event = next(wrong.events("TEST", START))
-    bad = event.model_copy(update={
-        "metadata": event.metadata.model_copy(update={"instrument_id": "OTHER"})
-    })
+    bad = event.model_copy(
+        update={"metadata": event.metadata.model_copy(update={"instrument_id": "OTHER"})}
+    )
     cross = MislabelledFeed(bad)
     router = FeedRouter({Venue.SIMULATED: primary}, {Venue.SIMULATED: cross}, **ALLOW)
     _, quality = router.snapshot(Venue.SIMULATED, "TEST", START, END)

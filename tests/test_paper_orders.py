@@ -14,8 +14,13 @@ NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 def make_order(engine, **overrides):
     values = dict(
-        proposal_id="proposal-001", instrument="NIFTY-FUT", side="buy",
-        quantity=10, stop_price=99, target_price=105, at=NOW,
+        proposal_id="proposal-001",
+        instrument="NIFTY-FUT",
+        side="buy",
+        quantity=10,
+        stop_price=99,
+        target_price=105,
+        at=NOW,
     )
     values.update(overrides)
     return engine.place(**values)
@@ -97,13 +102,15 @@ def test_long_target_trigger_closes_open_quantity():
 
 def test_short_stop_and_target_directions_are_reversed():
     engine = PaperOrderLifecycle()
-    stop_order = make_order(engine, proposal_id="short-stop", side="sell",
-                             stop_price=101, target_price=95)
+    stop_order = make_order(
+        engine, proposal_id="short-stop", side="sell", stop_price=101, target_price=95
+    )
     engine.fill(stop_order.order_id, quantity=10, price=100, at=NOW)
     engine.mark_price(stop_order.order_id, price=102, at=NOW + timedelta(seconds=1))
     assert stop_order.status is PaperOrderStatus.STOPPED
-    target_order = make_order(engine, proposal_id="short-target", side="sell",
-                              stop_price=101, target_price=95)
+    target_order = make_order(
+        engine, proposal_id="short-target", side="sell", stop_price=101, target_price=95
+    )
     engine.fill(target_order.order_id, quantity=10, price=100, at=NOW)
     engine.mark_price(target_order.order_id, price=94, at=NOW + timedelta(seconds=1))
     assert target_order.status is PaperOrderStatus.TARGET_HIT
@@ -186,7 +193,6 @@ def test_memory_database_is_rejected_as_not_durable():
         SQLitePaperOrderLedger(":memory:")
 
 
-
 def test_cancelled_partial_fill_remains_under_stop_target_monitoring():
     engine = PaperOrderLifecycle()
     order = make_order(engine)
@@ -216,7 +222,6 @@ def test_open_positions_include_partial_filled_and_exclude_flat_orders():
     assert engine.open_positions() == [partial]
     engine.mark_price(partial.order_id, price=98, at=NOW + timedelta(seconds=1))
     assert engine.open_positions() == []
-
 
 
 def test_failed_durable_fill_rolls_back_database_and_memory(tmp_path):
@@ -265,7 +270,6 @@ def test_failed_durable_stop_does_not_mutate_open_position(tmp_path):
     restored = PaperOrderLifecycle(SQLitePaperOrderLedger(database)).orders[order.order_id]
     assert restored.status is PaperOrderStatus.FILLED
     assert restored.open_quantity == 10
-
 
 
 def test_stale_second_engine_cannot_overwrite_newer_order_version(tmp_path):

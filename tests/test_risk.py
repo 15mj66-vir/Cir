@@ -8,8 +8,15 @@ from akhand_arth.risk import evaluate_risk
 
 
 def test_risk_respects_half_percent_including_costs():
-    result = evaluate_risk(RiskRequest(capital=2_000_000, entry_price=100, stop_price=95,
-                                       quantity_multiplier=1, estimated_round_trip_cost=100))
+    result = evaluate_risk(
+        RiskRequest(
+            capital=2_000_000,
+            entry_price=100,
+            stop_price=95,
+            quantity_multiplier=1,
+            estimated_round_trip_cost=100,
+        )
+    )
     assert result.allowed is True
     assert result.max_planned_loss == 10_000
     assert result.estimated_loss <= 10_000
@@ -17,8 +24,11 @@ def test_risk_respects_half_percent_including_costs():
 
 
 def test_risk_denies_when_costs_exceed_budget():
-    result = evaluate_risk(RiskRequest(capital=2_000_000, entry_price=100, stop_price=95,
-                                       estimated_round_trip_cost=10_001))
+    result = evaluate_risk(
+        RiskRequest(
+            capital=2_000_000, entry_price=100, stop_price=95, estimated_round_trip_cost=10_001
+        )
+    )
     assert result.allowed is False
     assert result.quantity == 0
 
@@ -48,17 +58,24 @@ def test_two_and_five_percent_modes_are_impossible(fraction):
 
 @pytest.mark.parametrize("side,stop", [(Side.BUY, 105), (Side.SELL, 95)])
 def test_stop_on_wrong_side_is_denied(side, stop):
-    assert not evaluate_risk(RiskRequest(capital=2e6, entry_price=100, stop_price=stop, side=side,
-                                         estimated_round_trip_cost=0)).allowed
+    assert not evaluate_risk(
+        RiskRequest(
+            capital=2e6, entry_price=100, stop_price=stop, side=side, estimated_round_trip_cost=0
+        )
+    ).allowed
 
 
 def test_ceiling_holds_for_random_inputs():
     rng, allowed = Random(7), 0
     for _ in range(5000):
-        r = RiskRequest(capital=rng.uniform(1e4, 1e7), entry_price=rng.uniform(1, 5e4),
-                        stop_price=rng.uniform(1, 5e4), quantity_multiplier=rng.choice([1, 30, 65]),
-                        estimated_round_trip_cost=rng.uniform(0, 200),
-                        estimated_cost_per_unit=rng.uniform(0, 5))
+        r = RiskRequest(
+            capital=rng.uniform(1e4, 1e7),
+            entry_price=rng.uniform(1, 5e4),
+            stop_price=rng.uniform(1, 5e4),
+            quantity_multiplier=rng.choice([1, 30, 65]),
+            estimated_round_trip_cost=rng.uniform(0, 200),
+            estimated_cost_per_unit=rng.uniform(0, 5),
+        )
         d = evaluate_risk(r)
         allowed += d.allowed
         if d.allowed:
@@ -66,7 +83,6 @@ def test_ceiling_holds_for_random_inputs():
             actual = per_unit * d.units + r.estimated_round_trip_cost
             assert actual <= r.capital * 0.005 * (1 + 1e-12)
     assert allowed > 100
-
 
 
 def test_risk_includes_variable_costs_and_contract_multiplier():
@@ -81,9 +97,7 @@ def test_risk_includes_variable_costs_and_contract_multiplier():
     decision = evaluate_risk(request)
     assert decision.allowed
     assert decision.units == decision.quantity * 30
-    assert decision.estimated_loss == pytest.approx(
-        decision.quantity * (5.5 * 30) + 100
-    )
+    assert decision.estimated_loss == pytest.approx(decision.quantity * (5.5 * 30) + 100)
     assert decision.estimated_loss <= decision.max_planned_loss
 
 

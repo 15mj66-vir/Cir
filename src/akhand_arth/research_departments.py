@@ -3,6 +3,7 @@
 These handlers analyse only caller-supplied market bars. They do not fetch live
 prices, estimate calibrated probabilities, create orders, or authorize execution.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -140,9 +141,7 @@ def market_intelligence_handler(
     ).model_dump(mode="json")
 
 
-def quant_research_handler(
-    task_id: str, payload: Mapping[str, Any]
-) -> dict[str, Any]:
+def quant_research_handler(task_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
     """Translate one market finding into an auditable scenario, not a trade signal."""
     del task_id
     market = MarketIntelligenceFinding.model_validate(payload.get("market_finding"))
@@ -200,9 +199,7 @@ def risk_guardian_handler(
     artifact_created_at = payload.get("market_artifact_created_at")
     if artifact_created_at is not None:
         if isinstance(artifact_created_at, str):
-            artifact_created_at = datetime.fromisoformat(
-                artifact_created_at.replace("Z", "+00:00")
-            )
+            artifact_created_at = datetime.fromisoformat(artifact_created_at.replace("Z", "+00:00"))
         if (
             not isinstance(artifact_created_at, datetime)
             or artifact_created_at.tzinfo is None
@@ -216,16 +213,12 @@ def risk_guardian_handler(
             else:
                 effective_data_age += elapsed
     if effective_data_age > max_data_age.total_seconds():
-        reasons.append(
-            f"market evidence is stale at Risk Guardian ({effective_data_age:.1f}s old)"
-        )
+        reasons.append(f"market evidence is stale at Risk Guardian ({effective_data_age:.1f}s old)")
     if market.stance == "abstain" or quant.stance == "abstain":
         reasons.append("research evidence is insufficient")
     if market.instrument != quant.instrument:
         reasons.append("market and quant instrument identifiers differ")
-    if not market.evidence_refs or not set(market.evidence_refs).intersection(
-        quant.evidence_refs
-    ):
+    if not market.evidence_refs or not set(market.evidence_refs).intersection(quant.evidence_refs):
         reasons.append("quant finding lacks traceable market evidence")
     if not isfinite(quant.research_score):
         reasons.append("quant score is not finite")
@@ -259,7 +252,8 @@ def risk_guardian_handler(
     return RiskGuardianFinding(
         instrument=market.instrument,
         decision=decision,
-        reasons=reasons or [
+        reasons=reasons
+        or [
             "deterministic research checks passed; this is not an execution authorization",
             "a human YES/NO decision and the paper broker's independent gates are still mandatory",
         ],

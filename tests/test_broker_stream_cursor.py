@@ -16,18 +16,14 @@ def test_stream_cursor_advances_contiguously_and_survives_restart(tmp_path):
     store = SQLiteBrokerStreamCursorStore(path)
     initialized = store.initialize("orders", sequence=40, observed_at=NOW)
     assert initialized.last_sequence == 40
-    advanced = store.advance(
-        "orders", sequence=41, observed_at=NOW + timedelta(seconds=1)
-    )
+    advanced = store.advance("orders", sequence=41, observed_at=NOW + timedelta(seconds=1))
     assert advanced.last_sequence == 41
     restarted = SQLiteBrokerStreamCursorStore(path)
     assert restarted.get("orders").last_sequence == 41
 
 
 @pytest.mark.parametrize("sequence", [39, 40, 45])
-def test_stream_cursor_rejects_duplicate_stale_and_gap_without_advancing(
-    tmp_path, sequence
-):
+def test_stream_cursor_rejects_duplicate_stale_and_gap_without_advancing(tmp_path, sequence):
     store = SQLiteBrokerStreamCursorStore(tmp_path / "stream.sqlite3")
     store.initialize("orders", sequence=40, observed_at=NOW)
     with pytest.raises(BrokerStreamSequenceError):

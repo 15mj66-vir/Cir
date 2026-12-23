@@ -1,4 +1,5 @@
 """Supervised periodic runner for paper protective monitoring; no broker actions."""
+
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -20,6 +21,7 @@ from akhand_arth.recovery_consistency import RecoveryConsistencyReport
 class ProtectiveServiceError(RuntimeError):
     "Raised when the supervised protective service cannot safely run."
 
+
 @dataclass(frozen=True)
 class ProtectiveCycle:
     checked_at: datetime
@@ -28,16 +30,24 @@ class ProtectiveCycle:
     report: ProtectiveMonitorReport | None
     simulated: bool = True
 
+
 class PaperProtectiveService:
     """Paper monitor with optional durable restart recovery checkpoint."""
-    def __init__(self, *, monitor: PaperProtectiveMonitor, breaker: MarketDataCircuitBreaker,
-                 mark_provider: Callable[[], Iterable[ProtectiveMark]],
-                 health_provider: Callable[[], FeedHealth], clock: Callable[[], datetime],
-                 interval: timedelta = timedelta(seconds=1),
-                 max_health_age: timedelta = timedelta(seconds=2),
-                 checkpoint: SQLiteProtectiveCheckpoint | None = None,
-                 recovery_cycles_required: int = 2,
-                 recovery_check: Callable[[], RecoveryConsistencyReport] | None = None):
+
+    def __init__(
+        self,
+        *,
+        monitor: PaperProtectiveMonitor,
+        breaker: MarketDataCircuitBreaker,
+        mark_provider: Callable[[], Iterable[ProtectiveMark]],
+        health_provider: Callable[[], FeedHealth],
+        clock: Callable[[], datetime],
+        interval: timedelta = timedelta(seconds=1),
+        max_health_age: timedelta = timedelta(seconds=2),
+        checkpoint: SQLiteProtectiveCheckpoint | None = None,
+        recovery_cycles_required: int = 2,
+        recovery_check: Callable[[], RecoveryConsistencyReport] | None = None,
+    ):
         if interval.total_seconds() <= 0 or max_health_age.total_seconds() <= 0:
             raise ProtectiveServiceError("interval and max_health_age must be positive")
         if recovery_cycles_required < 1:
@@ -51,8 +61,12 @@ class PaperProtectiveService:
     def _record(self, now: datetime, outcome: str):
         if self.checkpoint is None:
             return None
-        return self.checkpoint.record(checked_at=now, outcome=outcome,
-            recovery_cycles_required=self.recovery_cycles_required, max_gap=self.interval * 5)
+        return self.checkpoint.record(
+            checked_at=now,
+            outcome=outcome,
+            recovery_cycles_required=self.recovery_cycles_required,
+            max_gap=self.interval * 5,
+        )
 
     def run_cycle(self) -> ProtectiveCycle:
         now = self.clock()
@@ -66,9 +80,16 @@ class PaperProtectiveService:
                 return ProtectiveCycle(now, "BLOCKED", "market feed is not HEALTHY", None)
             age = now - health.checked_at
             if age < timedelta(0) or age > self.max_health_age:
-                self.breaker.observe(FeedHealth(feed_name=health.feed_name, status=FeedStatus.DOWN,
-                    last_message_at=health.last_message_at, last_sequence=health.last_sequence,
-                    checked_at=now, reason="feed health evidence is stale or future-dated"))
+                self.breaker.observe(
+                    FeedHealth(
+                        feed_name=health.feed_name,
+                        status=FeedStatus.DOWN,
+                        last_message_at=health.last_message_at,
+                        last_sequence=health.last_sequence,
+                        checked_at=now,
+                        reason="feed health evidence is stale or future-dated",
+                    )
+                )
                 self._record(now, "BLOCKED")
                 return ProtectiveCycle(
                     now,
@@ -78,7 +99,9 @@ class PaperProtectiveService:
                 )
             recovery = self._record(now, "OK")
             if recovery is not None and recovery.recovery_required:
-                return ProtectiveCycle(now, "RECOVERING",
+                return ProtectiveCycle(
+                    now,
+                    "RECOVERING",
                     f"healthy recovery cycle {recovery.consecutive_healthy_cycles}/"
                     f"{self.recovery_cycles_required}; positions not processed",
                     None,
@@ -86,11 +109,16 @@ class PaperProtectiveService:
             if self.recovery_check is not None:
                 consistency = self.recovery_check()
                 if not consistency.ready:
-                    self.breaker.observe(FeedHealth(feed_name="recovery-consistency",
-                        status=FeedStatus.DOWN, last_message_at=None, last_sequence=None,
-                        checked_at=now,
-                        reason="durable recovery stores failed consistency validation",
-                    ))
+                    self.breaker.observe(
+                        FeedHealth(
+                            feed_name="recovery-consistency",
+                            status=FeedStatus.DOWN,
+                            last_message_at=None,
+                            last_sequence=None,
+                            checked_at=now,
+                            reason="durable recovery stores failed consistency validation",
+                        )
+                    )
                     self._record(now, "BLOCKED")
                     return ProtectiveCycle(
                         now,
@@ -110,9 +138,16 @@ class PaperProtectiveService:
                 )
             return ProtectiveCycle(now, "OK", "protective cycle completed", report)
         except Exception as exc:
-            self.breaker.observe(FeedHealth(feed_name="protective-service", status=FeedStatus.DOWN,
-                last_message_at=None, last_sequence=None, checked_at=now,
-                reason=f"protective service failure: {type(exc).__name__}"))
+            self.breaker.observe(
+                FeedHealth(
+                    feed_name="protective-service",
+                    status=FeedStatus.DOWN,
+                    last_message_at=None,
+                    last_sequence=None,
+                    checked_at=now,
+                    reason=f"protective service failure: {type(exc).__name__}",
+                )
+            )
             try:
                 self._record(now, "ERROR")
             # recording must not mask the ERROR cycle
@@ -120,9 +155,13 @@ class PaperProtectiveService:
                 pass
             return ProtectiveCycle(now, "ERROR", f"{type(exc).__name__}: {exc}", None)
 
-    def run_forever(self, *, stop_event: Event,
-                    wait: Callable[[float], bool] = lambda seconds: Event().wait(seconds),
-                    on_cycle: Callable[[ProtectiveCycle], None] = lambda cycle: None) -> None:
+    def run_forever(
+        self,
+        *,
+        stop_event: Event,
+        wait: Callable[[float], bool] = lambda seconds: Event().wait(seconds),
+        on_cycle: Callable[[ProtectiveCycle], None] = lambda cycle: None,
+    ) -> None:
         """Supervisor controls shutdown; this method never starts on import."""
         while not stop_event.is_set():
             cycle = self.run_cycle()

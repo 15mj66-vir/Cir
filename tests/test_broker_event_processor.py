@@ -16,6 +16,7 @@ from akhand_arth.broker_order_store import SQLiteBrokerOrderStore
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
+
 def setup_processor(tmp_path):
     store = SQLiteBrokerOrderStore(tmp_path / "broker.sqlite3")
     processor = SQLiteBrokerEventProcessor(store)
@@ -85,16 +86,18 @@ def test_invalid_event_does_not_enter_inbox_or_change_order_state(tmp_path):
     with pytest.raises(BrokerEventProcessingError, match="invalid order transition"):
         processor.apply_event(
             event_id="evt-invalid",
-            event=broker_event(OrderStatus.FILLED, cumulative_filled_quantity=8,
-                               average_fill_price=100),
+            event=broker_event(
+                OrderStatus.FILLED, cumulative_filled_quantity=8, average_fill_price=100
+            ),
             received_at=NOW + timedelta(seconds=1),
         )
     assert processor.get_order("client-atomic").status is OrderStatus.CREATED
     with pytest.raises(BrokerEventProcessingError, match="invalid order transition"):
         processor.apply_event(
             event_id="evt-invalid",
-            event=broker_event(OrderStatus.FILLED, cumulative_filled_quantity=8,
-                               average_fill_price=100),
+            event=broker_event(
+                OrderStatus.FILLED, cumulative_filled_quantity=8, average_fill_price=100
+            ),
             received_at=NOW + timedelta(seconds=1),
         )
 
@@ -122,6 +125,7 @@ def test_event_for_unknown_order_is_rejected_without_inbox_insert(tmp_path):
             event=broker_event(OrderStatus.SUBMITTING),
             received_at=NOW + timedelta(seconds=1),
         )
+
 
 def test_stream_event_atomically_advances_cursor_with_order_state(tmp_path):
     processor = setup_processor(tmp_path)

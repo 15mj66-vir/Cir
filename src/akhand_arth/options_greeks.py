@@ -4,6 +4,7 @@ Rates, dividend yields and volatility are annualized decimals. Theta and
 vega are returned per year and per 1.00 volatility change respectively.
 This is a model, not a quote source or a guarantee of executable prices.
 """
+
 from __future__ import annotations
 
 import math
@@ -24,8 +25,12 @@ class Greeks:
 
 
 def _validate(
-    spot: float, strike: float, time_years: float, rate: float,
-    volatility: float, dividend_yield: float,
+    spot: float,
+    strike: float,
+    time_years: float,
+    rate: float,
+    volatility: float,
+    dividend_yield: float,
 ) -> None:
     if spot <= 0 or strike <= 0:
         raise ValueError("spot and strike must be positive")
@@ -33,9 +38,9 @@ def _validate(
         raise ValueError("time_years must be positive before expiry")
     if volatility <= 0:
         raise ValueError("volatility must be positive")
-    if not all(math.isfinite(x) for x in (
-        spot, strike, time_years, rate, volatility, dividend_yield
-    )):
+    if not all(
+        math.isfinite(x) for x in (spot, strike, time_years, rate, volatility, dividend_yield)
+    ):
         raise ValueError("all inputs must be finite")
 
 
@@ -62,10 +67,9 @@ def black_scholes_greeks(
     _validate(spot, strike, time_years, rate, volatility, dividend_yield)
 
     root_t = math.sqrt(time_years)
-    d1 = (
-        math.log(spot / strike)
-        + (rate - dividend_yield + 0.5 * volatility**2) * time_years
-    ) / (volatility * root_t)
+    d1 = (math.log(spot / strike) + (rate - dividend_yield + 0.5 * volatility**2) * time_years) / (
+        volatility * root_t
+    )
     d2 = d1 - volatility * root_t
     discount_q = math.exp(-dividend_yield * time_years)
     discount_r = math.exp(-rate * time_years)
@@ -74,10 +78,7 @@ def black_scholes_greeks(
     vega = spot * discount_q * pdf * root_t
 
     if kind == "call":
-        price = (
-            spot * discount_q * _normal_cdf(d1)
-            - strike * discount_r * _normal_cdf(d2)
-        )
+        price = spot * discount_q * _normal_cdf(d1) - strike * discount_r * _normal_cdf(d2)
         delta = discount_q * _normal_cdf(d1)
         theta = (
             -spot * discount_q * pdf * volatility / (2 * root_t)
@@ -86,10 +87,7 @@ def black_scholes_greeks(
         )
         rho = strike * time_years * discount_r * _normal_cdf(d2)
     else:
-        price = (
-            strike * discount_r * _normal_cdf(-d2)
-            - spot * discount_q * _normal_cdf(-d1)
-        )
+        price = strike * discount_r * _normal_cdf(-d2) - spot * discount_q * _normal_cdf(-d1)
         delta = discount_q * (_normal_cdf(d1) - 1.0)
         theta = (
             -spot * discount_q * pdf * volatility / (2 * root_t)

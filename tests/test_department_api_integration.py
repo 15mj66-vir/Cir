@@ -37,9 +37,7 @@ def test_engine_api_can_opt_in_to_department_router(tmp_path, costs):
         limits={"max_open_risk": 20_000, "max_open_trades": 2, "max_daily_loss": 10_000},
         owner="owner",
     )
-    app = create_app(
-        settings, owner_token, tmp_path, department_authorizer=authorizer
-    )
+    app = create_app(settings, owner_token, tmp_path, department_authorizer=authorizer)
     client = TestClient(app)
     now = datetime.now(UTC)
     task = DepartmentTaskEnvelope(

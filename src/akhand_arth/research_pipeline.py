@@ -3,6 +3,7 @@
 This orchestrator uses separate SQLite stores for task state and research artifacts.
 Handlers are bounded by DepartmentDispatcher; no scheduler or execution path is created.
 """
+
 from __future__ import annotations
 
 import hashlib

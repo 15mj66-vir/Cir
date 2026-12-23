@@ -14,9 +14,7 @@ from akhand_arth.department_registry import DEFAULT_DEPARTMENT_REGISTRY
 from akhand_arth.market_data import EventMetadata, TradeEvent, Venue
 
 NOW = datetime(2026, 12, 20, 9, 15, tzinfo=UTC)
-CREDENTIALS = WorkloadCredentialManager(
-    {"test-key": b"t" * 32}, "test-key", clock=lambda: NOW
-)
+CREDENTIALS = WorkloadCredentialManager({"test-key": b"t" * 32}, "test-key", clock=lambda: NOW)
 DEPARTMENT = "order-flow-microstructure"
 PRINCIPAL = f"department-data-{DEPARTMENT}"
 TOKEN = CREDENTIALS.issue(PRINCIPAL)
@@ -248,7 +246,6 @@ def test_naive_adapter_clock_is_rejected():
         )
 
 
-
 def test_data_ingress_rejects_missing_or_wrong_workload_identity():
     event = make_event()
     with pytest.raises(PermissionError, match="invalid workload credential"):
@@ -292,36 +289,26 @@ def test_revoked_workload_identity_cannot_ingest_data():
 def test_hmac_entitlement_verifier_accepts_valid_signature_and_supports_key_rotation():
     event = make_event()
     grant = make_grant(event)
-    signed = HmacEntitlementVerifier.sign(
-        grant, key_id="provider-key-v1", key=b"p" * 32
-    )
-    verifier = HmacEntitlementVerifier(
-        {"provider-key-v1": b"p" * 32, "provider-key-v2": b"q" * 32}
-    )
+    signed = HmacEntitlementVerifier.sign(grant, key_id="provider-key-v1", key=b"p" * 32)
+    verifier = HmacEntitlementVerifier({"provider-key-v1": b"p" * 32, "provider-key-v2": b"q" * 32})
     assert verifier.verify(signed)
 
 
 def test_hmac_entitlement_verifier_rejects_tampering_unknown_key_and_bad_signature():
     event = make_event()
     grant = make_grant(event)
-    signed = HmacEntitlementVerifier.sign(
-        grant, key_id="provider-key-v1", key=b"p" * 32
-    )
+    signed = HmacEntitlementVerifier.sign(grant, key_id="provider-key-v1", key=b"p" * 32)
     verifier = HmacEntitlementVerifier({"provider-key-v1": b"p" * 32})
     assert verifier.verify(signed)
     tampered = replace(signed, instrument_id="NSE:TCS")
     assert not verifier.verify(tampered)
-    unknown = HmacEntitlementVerifier.sign(
-        grant, key_id="unknown-key", key=b"z" * 32
-    )
+    unknown = HmacEntitlementVerifier.sign(grant, key_id="unknown-key", key=b"z" * 32)
     assert not verifier.verify(unknown)
 
 
 def test_scoped_market_data_accepts_only_issuer_signed_entitlement():
     event = make_event()
-    grant = HmacEntitlementVerifier.sign(
-        make_grant(event), key_id="provider-key-v1", key=b"p" * 32
-    )
+    grant = HmacEntitlementVerifier.sign(make_grant(event), key_id="provider-key-v1", key=b"p" * 32)
     verifier = HmacEntitlementVerifier({"provider-key-v1": b"p" * 32})
     accepted = adapter(verifier).accept(
         workload_credential=TOKEN,

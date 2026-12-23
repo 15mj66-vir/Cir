@@ -2,6 +2,7 @@
 
 This is a single-process worker for the SQLite ledger, not a distributed broker.
 """
+
 from __future__ import annotations
 
 import logging

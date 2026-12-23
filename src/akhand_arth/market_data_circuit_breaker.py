@@ -1,4 +1,5 @@
 """Latched market-data circuit breaker with optional durable SQLite state."""
+
 from __future__ import annotations
 
 import sqlite3
@@ -43,8 +44,7 @@ class SQLiteCircuitBreakerStore:
             columns = {row[1] for row in db.execute("PRAGMA table_info(breaker_state)")}
             if "version" not in columns:
                 db.execute(
-                    "ALTER TABLE breaker_state "
-                    "ADD COLUMN version INTEGER NOT NULL DEFAULT 0"
+                    "ALTER TABLE breaker_state ADD COLUMN version INTEGER NOT NULL DEFAULT 0"
                 )
 
     def _connect(self):
@@ -73,25 +73,26 @@ class SQLiteCircuitBreakerStore:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT version FROM breaker_state WHERE singleton_id=1").fetchone()
             version = (row[0] if row else 0) + 1
-            db.execute("""INSERT INTO breaker_state(singleton_id,state,reason,changed_at,version)
+            db.execute(
+                """INSERT INTO breaker_state(singleton_id,state,reason,changed_at,version)
                 VALUES(1,?,?,?,?) ON CONFLICT(singleton_id) DO UPDATE SET
                 state=excluded.state,reason=excluded.reason,changed_at=excluded.changed_at,
                 version=excluded.version""",
-                (snapshot.state.value, snapshot.reason, snapshot.changed_at.isoformat(), version))
+                (snapshot.state.value, snapshot.reason, snapshot.changed_at.isoformat(), version),
+            )
         return version
 
 
 class MarketDataCircuitBreaker:
     """Once opened, remains open until a deliberate reset with healthy feed evidence."""
 
-    def __init__(self, *, started_at: datetime,
-                 store: SQLiteCircuitBreakerStore | None = None):
+    def __init__(self, *, started_at: datetime, store: SQLiteCircuitBreakerStore | None = None):
         if started_at.tzinfo is None or started_at.utcoffset() is None:
             raise CircuitBreakerError("started_at must be timezone-aware")
         self._store = store
-        self._snapshot = (
-            store.load() if store is not None else None
-        ) or BreakerSnapshot(BreakerState.CLOSED, "initialized", started_at)
+        self._snapshot = (store.load() if store is not None else None) or BreakerSnapshot(
+            BreakerState.CLOSED, "initialized", started_at
+        )
         if store is not None and store.load() is None:
             store.save(self._snapshot)
 
@@ -109,9 +110,13 @@ class MarketDataCircuitBreaker:
         if health.checked_at.tzinfo is None or health.checked_at.utcoffset() is None:
             raise CircuitBreakerError("feed health checked_at must be timezone-aware")
         if health.status is not FeedStatus.HEALTHY:
-            return self._set(BreakerSnapshot(
-                BreakerState.OPEN, health.reason, health.checked_at,
-            ))
+            return self._set(
+                BreakerSnapshot(
+                    BreakerState.OPEN,
+                    health.reason,
+                    health.checked_at,
+                )
+            )
         return self._snapshot
 
     def manual_reset(self, *, health: FeedHealth, operator: str) -> BreakerSnapshot:
@@ -122,14 +127,14 @@ class MarketDataCircuitBreaker:
         if self._snapshot.state is BreakerState.OPEN:
             if health.checked_at <= self._snapshot.changed_at:
                 raise CircuitBreakerError("reset evidence predates breaker trip")
-            return self._set(BreakerSnapshot(
-                BreakerState.CLOSED, f"manual reset by {operator.strip()}",
-                health.checked_at,
-            ))
+            return self._set(
+                BreakerSnapshot(
+                    BreakerState.CLOSED,
+                    f"manual reset by {operator.strip()}",
+                    health.checked_at,
+                )
+            )
         return self._snapshot
 
     def allows_new_proposals(self, health: FeedHealth) -> bool:
-        return (
-            self._snapshot.state is BreakerState.CLOSED
-            and health.status is FeedStatus.HEALTHY
-        )
+        return self._snapshot.state is BreakerState.CLOSED and health.status is FeedStatus.HEALTHY

@@ -79,9 +79,7 @@ def test_quant_research_rejects_unknown_execution_fields():
 
 
 def test_quant_research_flags_constant_benchmark_but_still_reports_asset_metrics():
-    result = assess_quant_research(
-        request(benchmark_prices=[200, 200, 200, 200, 200, 200, 200])
-    )
+    result = assess_quant_research(request(benchmark_prices=[200, 200, 200, 200, 200, 200, 200]))
     assert result.benchmark_correlation is None
     assert result.benchmark_beta is None
     assert any("benchmark variance is zero" in warning for warning in result.warnings)

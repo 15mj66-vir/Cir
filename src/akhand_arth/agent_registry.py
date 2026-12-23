@@ -1,4 +1,5 @@
 """Agent definitions: the 500-role catalogue and the small cohort that really runs."""
+
 from __future__ import annotations
 
 import json

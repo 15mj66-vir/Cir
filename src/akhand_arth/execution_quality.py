@@ -3,6 +3,7 @@
 All quote values are supplied by a trusted market-data adapter. This module
 never fabricates a quote and fails closed on stale or incomplete depth.
 """
+
 from __future__ import annotations
 
 import math

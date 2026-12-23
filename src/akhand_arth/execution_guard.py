@@ -1,4 +1,5 @@
 """Unified fail-closed decision gate for paper execution."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -66,6 +67,7 @@ def evaluate_execution_guard(
         proposal_hash=proposal.digest,
     )
 
+
 def submit_with_execution_guard(
     *,
     engine,
@@ -80,11 +82,7 @@ def submit_with_execution_guard(
     """Run the unified guard immediately before the existing atomic paper submit."""
     from akhand_arth.paper_execution import KillSwitchState
 
-    kill_state = (
-        engine.ledger.kill_switch
-        if engine.ledger is not None
-        else engine.kill_switch
-    )
+    kill_state = engine.ledger.kill_switch if engine.ledger is not None else engine.kill_switch
     decision = evaluate_execution_guard(
         proposal=proposal,
         approval=approval,

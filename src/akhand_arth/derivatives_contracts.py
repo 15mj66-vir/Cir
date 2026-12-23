@@ -1,4 +1,5 @@
 """Expiry-aware derivatives contract identity and validation."""
+
 from __future__ import annotations
 
 import math
@@ -37,7 +38,10 @@ class DerivativeContract:
 
 
 def validate_derivative_contract(
-    contract: DerivativeContract, master: InstrumentMaster, *, as_of: date,
+    contract: DerivativeContract,
+    master: InstrumentMaster,
+    *,
+    as_of: date,
 ) -> tuple[object, object]:
     """Resolve both legs against the master and block expired or non-derivative contracts."""
     if contract.expiry < as_of:
@@ -48,8 +52,12 @@ def validate_derivative_contract(
     except InstrumentMasterError as exc:
         raise DerivativeContractError(str(exc)) from exc
     if instrument.segment.upper() not in {
-        "EQUITY_FUTURES", "EQUITY_OPTIONS", "CURRENCY_FUTURES",
-        "CURRENCY_OPTIONS", "COMMODITY_FUTURES", "COMMODITY_OPTIONS",
+        "EQUITY_FUTURES",
+        "EQUITY_OPTIONS",
+        "CURRENCY_FUTURES",
+        "CURRENCY_OPTIONS",
+        "COMMODITY_FUTURES",
+        "COMMODITY_OPTIONS",
     }:
         raise DerivativeContractError("derivative instrument has non-derivative segment")
     if underlying.segment.upper() not in {"CASH"}:

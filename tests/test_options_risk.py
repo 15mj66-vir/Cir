@@ -11,8 +11,10 @@ def test_budget_and_sizing_apply_buffer_and_costs():
     budget = RiskBudget(capital=2_000_000, risk_fraction=0.005)
     assert budget.amount == 10_000
     result = size_defined_risk_position(
-        budget, max_loss_per_contract=2_000,
-        estimated_cost_per_contract=100, safety_buffer_fraction=0.10,
+        budget,
+        max_loss_per_contract=2_000,
+        estimated_cost_per_contract=100,
+        safety_buffer_fraction=0.10,
     )
     assert result.contracts == 4
     assert result.total_planned_risk == 8_400

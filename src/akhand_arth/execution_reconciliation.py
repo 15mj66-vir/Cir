@@ -1,4 +1,5 @@
 """Read-only reconciliation between the durable paper ledger and audit chain."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -33,10 +34,7 @@ def reconcile_paper_execution(
 
     fills = ledger.list_fills()
     events = audit.list_events()
-    audited = [
-        event for event in events
-        if event["event_type"] == "paper_fill_recorded"
-    ]
+    audited = [event for event in events if event["event_type"] == "paper_fill_recorded"]
     fill_by_id = {fill.proposal_id: fill for fill in fills}
     event_by_id: dict[str, list[dict]] = {}
     for event in audited:
@@ -63,9 +61,7 @@ def reconcile_paper_execution(
         }
         for field, value in expected.items():
             if payload.get(field) != value:
-                issues.append(
-                    f"paper fill {proposal_id} audit field mismatch: {field}"
-                )
+                issues.append(f"paper fill {proposal_id} audit field mismatch: {field}")
 
     for proposal_id, matching in event_by_id.items():
         if proposal_id not in fill_by_id:

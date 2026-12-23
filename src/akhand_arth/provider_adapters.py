@@ -3,6 +3,7 @@
 Credentials are supplied by the hosting runtime, never by task prompts. Tests inject
 a fake transport and never make paid network calls.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -213,11 +214,15 @@ class AnthropicMessagesAdapter(_HttpAdapter):
             task=task,
         )
         content = response.get("content")
-        chunks = [
-            block.get("text", "")
-            for block in content
-            if isinstance(block, dict) and block.get("type") == "text"
-        ] if isinstance(content, list) else []
+        chunks = (
+            [
+                block.get("text", "")
+                for block in content
+                if isinstance(block, dict) and block.get("type") == "text"
+            ]
+            if isinstance(content, list)
+            else []
+        )
         text = "".join(value for value in chunks if isinstance(value, str))
         if not text:
             raise ProviderError("provider response contained no text output")
@@ -306,9 +311,7 @@ class PerplexityAgentAdapter(_HttpAdapter):
         usage = usage if isinstance(usage, dict) else {}
         return ModelResult(
             provider=self.provider,
-            model=response.get("model")
-            if isinstance(response.get("model"), str)
-            else self.model,
+            model=response.get("model") if isinstance(response.get("model"), str) else self.model,
             text=_openai_text(response),
             request_id=response.get("id") if isinstance(response.get("id"), str) else None,
             input_tokens=usage.get("input_tokens"),

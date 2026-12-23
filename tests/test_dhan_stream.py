@@ -22,9 +22,25 @@ def make_packet():
     )
     return struct.pack(
         "<BHBIfHIfIIIIIIffff100s",
-        8, 162, 1, 12345, 100.5, 4, 1_700_000_000, 100.25,
-        100_000, 40_000, 60_000, 12_000, 15_000, 5_000,
-        98.0, 99.0, 103.0, 97.0, depth,
+        8,
+        162,
+        1,
+        12345,
+        100.5,
+        4,
+        1_700_000_000,
+        100.25,
+        100_000,
+        40_000,
+        60_000,
+        12_000,
+        15_000,
+        5_000,
+        98.0,
+        99.0,
+        103.0,
+        97.0,
+        depth,
     )
 
 
@@ -117,7 +133,6 @@ def test_run_closes_client_when_quality_gate_fails():
     assert client.closed is True
 
 
-
 def test_stream_sessions_use_distinct_event_ids_for_reconnects():
     bus = InMemoryEventBus(clock=lambda: NOW)
     received = []
@@ -155,7 +170,6 @@ def test_run_reports_dispatch_results_without_accumulating_them():
     assert count == 1
     assert len(results) == 1
     assert results[0].failures == ()
-
 
 
 def test_dhan_stream_pump_supports_durable_sqlite_event_bus(tmp_path):
@@ -209,9 +223,7 @@ def test_dhan_pump_event_survives_restart_and_replays_to_late_department(tmp_pat
 
     restarted_bus = SqliteEventBus(database, clock=lambda: NOW)
     received = []
-    replay = restarted_bus.subscribe(
-        "market.depth.snapshot.v1", "risk-engine", received.append
-    )
+    replay = restarted_bus.subscribe("market.depth.snapshot.v1", "risk-engine", received.append)
 
     assert len(replay) == 1
     assert replay[0].delivered_to == ("risk-engine",)
@@ -251,12 +263,8 @@ def test_pump_rejects_snapshot_that_does_not_match_vendor_packet(tamper):
 
 def test_pump_rejects_packet_for_a_different_security_id():
     client = FakeStreamClient()
-    client.packet = client.packet.__class__(
-        **{**client.packet.__dict__, "security_id": "99999"}
-    )
-    pump = DhanStreamPump(
-        client, InMemoryEventBus(clock=lambda: NOW), clock=lambda: NOW
-    )
+    client.packet = client.packet.__class__(**{**client.packet.__dict__, "security_id": "99999"})
+    pump = DhanStreamPump(client, InMemoryEventBus(clock=lambda: NOW), clock=lambda: NOW)
 
     with pytest.raises(DhanWebSocketError, match="security ID"):
         asyncio.run(pump.pump_once())

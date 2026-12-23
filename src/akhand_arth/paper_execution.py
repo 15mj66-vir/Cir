@@ -1,4 +1,5 @@
 "Human-approved paper-only execution with durable local ledger."
+
 from __future__ import annotations
 
 import json
@@ -20,8 +21,10 @@ class KillSwitchState(StrEnum):
     ARMED = "armed"
     TRIPPED = "tripped"
 
+
 class PaperExecutionError(RuntimeError):
     "Paper execution safety gate rejected the operation."
+
 
 @dataclass(frozen=True)
 class PaperFill:
@@ -36,20 +39,20 @@ class PaperFill:
     execution_mode: str = "paper"
     simulated: bool = True
 
+
 class SQLitePaperLedger:
     "SQLite-backed durable paper ledger with atomic duplicate and kill-switch gates."
+
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = str(database_path)
         if self.database_path != ":memory:":
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as connection:
             connection.execute(
-                "CREATE TABLE IF NOT EXISTS paper_state "
-                "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+                "CREATE TABLE IF NOT EXISTS paper_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
             )
             connection.execute(
-                "INSERT OR IGNORE INTO paper_state(key, value) "
-                "VALUES ('kill_switch', 'armed')"
+                "INSERT OR IGNORE INTO paper_state(key, value) VALUES ('kill_switch', 'armed')"
             )
             connection.execute(
                 "CREATE TABLE IF NOT EXISTS paper_fills ("
@@ -148,9 +151,11 @@ class SQLitePaperLedger:
             result.append(PaperFill(**payload))
         return result
 
+
 @dataclass
 class PaperExecutionEngine:
     "Approval and risk gates followed by paper-only simulated fills."
+
     kill_switch: KillSwitchState = KillSwitchState.ARMED
     fills: list[PaperFill] = field(default_factory=list)
     consumed_proposals: set[str] = field(default_factory=set)
@@ -206,10 +211,14 @@ class PaperExecutionEngine:
         if proposal.proposal_id in self.consumed_proposals:
             raise PaperExecutionError("proposal has already been consumed")
         fill = PaperFill(
-            proposal_id=proposal.proposal_id, proposal_hash=proposal.digest,
-            instrument=proposal.instrument, side=proposal.side.value,
-            lots=proposal.lots, lot_size=proposal.lot_size,
-            assumed_price=proposal.entry_price, assumed_at=now,
+            proposal_id=proposal.proposal_id,
+            proposal_hash=proposal.digest,
+            instrument=proposal.instrument,
+            side=proposal.side.value,
+            lots=proposal.lots,
+            lot_size=proposal.lot_size,
+            assumed_price=proposal.entry_price,
+            assumed_at=now,
         )
         if self.ledger is not None:
             self.ledger.record_fill(
@@ -219,7 +228,8 @@ class PaperExecutionEngine:
                 checked_at=now,
                 audit_event=(
                     {"occurred_at": now, "payload": audit_context}
-                    if audit_context is not None else None
+                    if audit_context is not None
+                    else None
                 ),
             )
         self.fills.append(fill)

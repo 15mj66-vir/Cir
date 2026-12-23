@@ -5,6 +5,7 @@ the issuer and verifier share a secret from a secret manager. They are not
 human login tokens, broker credentials, or a substitute for mTLS/KMS-backed
 key custody in production.
 """
+
 # isort: skip_file
 from __future__ import annotations
 
@@ -44,9 +45,9 @@ def _b64decode(value: str) -> bytes:
 
 
 def _canonical_json(value: dict[str, object]) -> bytes:
-    return json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-    ).encode("utf-8")
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode(
+        "utf-8"
+    )
 
 
 class SqliteCredentialRevocationStore:
@@ -128,17 +129,12 @@ class WorkloadCredentialManager:
     ) -> None:
         if not audience.strip():
             raise ValueError("credential audience is required")
-        if (
-            max_lifetime <= datetime.timedelta(0)
-            or max_lifetime > datetime.timedelta(hours=1)
-        ):
+        if max_lifetime <= datetime.timedelta(0) or max_lifetime > datetime.timedelta(hours=1):
             raise ValueError("credential lifetime must be positive and at most one hour")
         if active_key_id not in keys:
             raise ValueError("active credential key is missing")
         if any(
-            not key_id.strip()
-            or not isinstance(secret, bytes)
-            or len(secret) < _MIN_KEY_BYTES
+            not key_id.strip() or not isinstance(secret, bytes) or len(secret) < _MIN_KEY_BYTES
             for key_id, secret in keys.items()
         ):
             raise ValueError("credential keys need non-empty IDs and at least 32 secret bytes")
@@ -172,8 +168,7 @@ class WorkloadCredentialManager:
         }
         header = {"alg": "HS256", "kid": self._active_key_id, "typ": "AAW"}
         signing_input = (
-            f"{_b64encode(_canonical_json(header))}."
-            f"{_b64encode(_canonical_json(claims))}"
+            f"{_b64encode(_canonical_json(header))}.{_b64encode(_canonical_json(claims))}"
         )
         signature = hmac.new(
             self._keys[self._active_key_id],
@@ -200,9 +195,7 @@ class WorkloadCredentialManager:
             if secret is None:
                 raise ValueError("credential key is retired or unknown")
             signing_input = f"{header_part}.{claims_part}"
-            expected = hmac.new(
-                secret, signing_input.encode("ascii"), hashlib.sha256
-            ).digest()
+            expected = hmac.new(secret, signing_input.encode("ascii"), hashlib.sha256).digest()
             if not hmac.compare_digest(signature, expected):
                 raise ValueError("credential signature mismatch")
             if claims.get("v") != _TOKEN_VERSION or claims.get("aud") != self._audience:
@@ -223,9 +216,8 @@ class WorkloadCredentialManager:
             now = int(self._now().timestamp())
             if issued_at > now or not_before > now or expires_at <= now:
                 raise ValueError("credential is not currently valid")
-            if (
-                expires_at <= issued_at
-                or expires_at - issued_at > int(self._max_lifetime.total_seconds())
+            if expires_at <= issued_at or expires_at - issued_at > int(
+                self._max_lifetime.total_seconds()
             ):
                 raise ValueError("credential lifetime is invalid")
             revoked = (
@@ -256,11 +248,7 @@ class WorkloadCredentialManager:
 
     def rotate(self, key_id: str, secret: bytes, *, make_active: bool = True) -> None:
         """Add a new key; old keys remain valid until explicitly retired."""
-        if (
-            not key_id.strip()
-            or not isinstance(secret, bytes)
-            or len(secret) < _MIN_KEY_BYTES
-        ):
+        if not key_id.strip() or not isinstance(secret, bytes) or len(secret) < _MIN_KEY_BYTES:
             raise ValueError("rotation key needs a non-empty ID and at least 32 secret bytes")
         if key_id in self._keys:
             raise ValueError("key ID already exists; use a new versioned key ID")

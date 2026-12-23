@@ -1,4 +1,5 @@
 """Paper execution behind every mandatory gate. There is no live broker code here."""
+
 from __future__ import annotations
 
 import math
@@ -115,8 +116,11 @@ class PaperBroker:
         positions = {k: [p.units, p.average, p.stop] for k, p in self.positions.items()}
         self._store.save(
             {
-                "orders": orders, "positions": positions, "killed": self._killed,
-                "day": self._day.isoformat(), "realised_today": self.realised_today,
+                "orders": orders,
+                "positions": positions,
+                "killed": self._killed,
+                "day": self._day.isoformat(),
+                "realised_today": self.realised_today,
             }
         )
 
@@ -175,9 +179,7 @@ class PaperBroker:
             self._day, self.realised_today = self._today(), 0.0
 
     # --- entry ------------------------------------------------------------
-    def _problems(
-        self, p: TradeProposal, a: ApprovalRecord, quality: QualityReport
-    ) -> list[str]:
+    def _problems(self, p: TradeProposal, a: ApprovalRecord, quality: QualityReport) -> list[str]:
         now, out = self._clock(), []
         if self._killed:
             out.append("kill switch is on")
@@ -244,7 +246,10 @@ class PaperBroker:
             raise GateError("; ".join(problems))
         order = Order(proposal.proposal_id, proposal, proposal.lots * proposal.lot_size)
         self.audit.record(
-            "submitted", order.key, approval.approver, proposal=proposal.model_dump(mode="json"),
+            "submitted",
+            order.key,
+            approval.approver,
+            proposal=proposal.model_dump(mode="json"),
             proposal_hash=proposal.digest,
         )
         self.orders[order.key] = order
@@ -344,7 +349,8 @@ class PaperBroker:
             ours[name] = ours.get(name, 0.0) + sign * pos.units
         names = sorted(ours.keys() | external_units.keys())
         wrong = [
-            n for n in names
+            n
+            for n in names
             if not math.isclose(
                 ours.get(n, 0.0), external_units.get(n, 0.0), rel_tol=1e-9, abs_tol=1e-8
             )

@@ -25,14 +25,21 @@ CSV = (
 
 def master():
     return load_instrument_master_csv(
-        StringIO(CSV), imported_at=NOW, source_name="fixture",
+        StringIO(CSV),
+        imported_at=NOW,
+        source_name="fixture",
     )
 
 
 def test_future_and_option_contracts_resolve_to_underlying():
     future = DerivativeContract("IDX-FUT", "IDX-CASH", date(2026, 12, 31), "FUTURE")
     option = DerivativeContract(
-        "IDX-OPT", "IDX-CASH", date(2026, 12, 31), "OPTION", "CE", 25000,
+        "IDX-OPT",
+        "IDX-CASH",
+        date(2026, 12, 31),
+        "OPTION",
+        "CE",
+        25000,
     )
     validated = validate_derivative_contract(future, master(), as_of=NOW.date())
     assert validated[0].symbol == "NIFTY-DEC-FUT"
@@ -43,12 +50,14 @@ def test_expired_mismatched_and_invalid_contracts_rejected():
     with pytest.raises(DerivativeContractError, match="expired"):
         validate_derivative_contract(
             DerivativeContract("IDX-FUT", "IDX-CASH", date(2026, 12, 19), "FUTURE"),
-            master(), as_of=NOW.date(),
+            master(),
+            as_of=NOW.date(),
         )
     with pytest.raises(DerivativeContractError, match="tick size"):
         validate_derivative_contract(
             DerivativeContract("IDX-OPT", "IDX-CASH", date(2026, 12, 31), "OPTION", "CE", 25000.03),
-            master(), as_of=NOW.date(),
+            master(),
+            as_of=NOW.date(),
         )
     with pytest.raises(DerivativeContractError, match="CE or PE"):
         DerivativeContract("IDX-OPT", "IDX-CASH", date(2026, 12, 31), "OPTION", "CALL", 25000)

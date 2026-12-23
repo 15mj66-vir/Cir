@@ -3,6 +3,7 @@
 A new source implements `MarketDataFeed` and returns the shared event contracts. It must set
 `entitled` and `provenance` truthfully; the router refuses anything else.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator

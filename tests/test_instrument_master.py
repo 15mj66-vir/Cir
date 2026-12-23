@@ -21,16 +21,22 @@ ROW = (
 
 def test_loads_normalized_master_and_validates_order_tick():
     master = load_instrument_master_csv(
-        StringIO(HEADER + ROW), imported_at=NOW, source_name="test import",
+        StringIO(HEADER + ROW),
+        imported_at=NOW,
+        source_name="test import",
     )
     spec = master.validate_order(
-        "NSE:NIFTY-DEC", quantity_lots=2, limit_price=25000.05,
+        "NSE:NIFTY-DEC",
+        quantity_lots=2,
+        limit_price=25000.05,
         as_of=date(2026, 12, 20),
     )
     assert spec.lot_size == 25
     with pytest.raises(InstrumentMasterError, match="tick_size"):
         master.validate_order(
-            "NSE:NIFTY-DEC", quantity_lots=1, limit_price=25000.03,
+            "NSE:NIFTY-DEC",
+            quantity_lots=1,
+            limit_price=25000.03,
             as_of=date(2026, 12, 20),
         )
 
@@ -38,18 +44,23 @@ def test_loads_normalized_master_and_validates_order_tick():
 def test_duplicate_ids_and_missing_columns_rejected():
     with pytest.raises(InstrumentMasterError, match="duplicate"):
         load_instrument_master_csv(
-            StringIO(HEADER + ROW + ROW), imported_at=NOW, source_name="test",
+            StringIO(HEADER + ROW + ROW),
+            imported_at=NOW,
+            source_name="test",
         )
     with pytest.raises(InstrumentMasterError, match="missing required"):
         load_instrument_master_csv(
             StringIO("symbol,exchange\nNIFTY,NSE\n"),
-            imported_at=NOW, source_name="test",
+            imported_at=NOW,
+            source_name="test",
         )
 
 
 def test_unknown_and_not_yet_effective_instruments_rejected():
     master = load_instrument_master_csv(
-        StringIO(HEADER + ROW), imported_at=NOW, source_name="test",
+        StringIO(HEADER + ROW),
+        imported_at=NOW,
+        source_name="test",
     )
     with pytest.raises(InstrumentMasterError, match="unknown"):
         master.get("missing", as_of=date(2026, 12, 20))
@@ -61,5 +72,7 @@ def test_naive_verified_at_rejected():
     bad = ROW.replace("2026-12-20T12:00:00+00:00", "2026-12-20T12:00:00")
     with pytest.raises(InstrumentMasterError, match="row"):
         load_instrument_master_csv(
-            StringIO(HEADER + bad), imported_at=NOW, source_name="test",
+            StringIO(HEADER + bad),
+            imported_at=NOW,
+            source_name="test",
         )

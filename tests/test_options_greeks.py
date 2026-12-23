@@ -22,12 +22,8 @@ def test_put_call_parity_without_dividends():
 
 def test_implied_volatility_round_trip():
     expected_vol = 0.32
-    price = black_scholes_greeks(
-        "call", 22500, 22500, 14 / 365, 0.06, expected_vol
-    ).price
-    actual = implied_volatility(
-        "call", price, 22500, 22500, 14 / 365, 0.06
-    )
+    price = black_scholes_greeks("call", 22500, 22500, 14 / 365, 0.06, expected_vol).price
+    actual = implied_volatility("call", price, 22500, 22500, 14 / 365, 0.06)
     assert actual == pytest.approx(expected_vol, abs=1e-6)
 
 

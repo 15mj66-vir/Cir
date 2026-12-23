@@ -1,4 +1,5 @@
 """Department-scoped, read-only HTTP access to immutable research artifacts."""
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -28,9 +29,7 @@ def create_research_artifact_router(
         if sent is None:
             raise HTTPException(401, "missing or invalid worker credentials")
         try:
-            return authorizer.authorize(
-                sent.credentials, department_id, DepartmentPermission.READ
-            )
+            return authorizer.authorize(sent.credentials, department_id, DepartmentPermission.READ)
         except DepartmentAuthorizationError as exc:
             raise HTTPException(
                 403, "worker is not authorized to read this department's artifacts"
@@ -55,9 +54,7 @@ def create_research_artifact_router(
         sent: HTTPAuthorizationCredentials | None = worker_credentials,
     ) -> dict[str, object]:
         worker = principal(department_id, sent)
-        artifacts = store.list_correlation(
-            correlation_id, department_id=worker.department_id
-        )
+        artifacts = store.list_correlation(correlation_id, department_id=worker.department_id)
         return {
             "correlation_id": correlation_id,
             "department_id": worker.department_id,

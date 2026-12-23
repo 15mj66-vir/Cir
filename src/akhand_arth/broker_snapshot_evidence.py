@@ -1,4 +1,5 @@
 """Durable evidence storage for authoritative broker order snapshots."""
+
 from __future__ import annotations
 
 import hashlib
@@ -114,7 +115,6 @@ class SQLiteBrokerSnapshotEvidenceStore:
             evidence_id, source, observed_at, stream_id, sequence, digest, count
         )
 
-
     def get_verified_orders(self, evidence_id: str) -> tuple[NormalizedOrder, ...]:
         """Return the persisted snapshot only after rechecking its digest and count."""
         with sqlite3.connect(self.database_path, timeout=10) as db:
@@ -132,8 +132,7 @@ class SQLiteBrokerSnapshotEvidenceStore:
         for value in values:
             value["status"] = OrderStatus(value["status"])
             value["last_event_at"] = (
-                datetime.fromisoformat(value["last_event_at"])
-                if value["last_event_at"] else None
+                datetime.fromisoformat(value["last_event_at"]) if value["last_event_at"] else None
             )
             orders.append(NormalizedOrder(**value))
         return tuple(orders)

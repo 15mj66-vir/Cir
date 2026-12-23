@@ -1,4 +1,5 @@
 """Durable single-node checkpoint for supervised paper protective service."""
+
 from __future__ import annotations
 
 import sqlite3
@@ -10,6 +11,7 @@ from pathlib import Path
 class ProtectiveCheckpointError(ValueError):
     "Raised for invalid checkpoint operations."
 
+
 @dataclass(frozen=True)
 class ProtectiveCheckpoint:
     last_cycle_at: datetime | None
@@ -18,8 +20,10 @@ class ProtectiveCheckpoint:
     recovery_required: bool
     state_version: int = 0
 
+
 class SQLiteProtectiveCheckpoint:
     """Persists service progress across restarts; not a distributed lease/lock."""
+
     def __init__(self, database_path: str | Path):
         self.database_path = str(database_path)
         if self.database_path == ":memory:":
@@ -42,8 +46,10 @@ class SQLiteProtectiveCheckpoint:
                 "singleton_id,last_cycle_at,last_outcome,consecutive_healthy_cycles,"
                 "recovery_required,state_version) VALUES (1,NULL,NULL,0,1,0)"
             )
+
     def _connect(self):
         return sqlite3.connect(self.database_path, timeout=15)
+
     def load(self) -> ProtectiveCheckpoint:
         with self._connect() as db:
             row = db.execute(
@@ -53,6 +59,7 @@ class SQLiteProtectiveCheckpoint:
             ).fetchone()
         last_at = datetime.fromisoformat(row[0]) if row[0] else None
         return ProtectiveCheckpoint(last_at, row[1], row[2], bool(row[3]), row[4])
+
     def record(
         self,
         *,

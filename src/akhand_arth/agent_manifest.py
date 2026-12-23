@@ -4,6 +4,7 @@ Legacy catalogue entries migrate to enabled, on-demand manifests.
 Enablement does not claim runtime deployment.
 Migration defaults are metadata placeholders, never runtime permissions or activation.
 """
+
 from __future__ import annotations
 
 import json
@@ -153,7 +154,6 @@ def migrate_legacy_catalogue(
     if len(roles) != len(set(roles)):
         raise ValueError("duplicate agent roles in legacy catalogue")
     return manifests
-
 
 
 def is_runtime_eligible(

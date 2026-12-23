@@ -90,7 +90,6 @@ def test_benchmark_runs():
     assert sum(r["wrong_direction"] for k, r in report["scenarios"].items() if k != "mixed") == 0
 
 
-
 def test_orchestrator_bounds_parallel_worker_count():
     active = 0
     maximum = 0
@@ -122,7 +121,6 @@ def test_orchestrator_rejects_invalid_worker_configuration(kwargs):
         AdvisoryOrchestrator({}, **kwargs)
 
 
-
 def test_orchestrator_does_not_start_queued_work_after_timeout():
     release = threading.Event()
     started = []
@@ -139,9 +137,7 @@ def test_orchestrator_does_not_start_queued_work_after_timeout():
         return execute
 
     runners = {f"agent-{i}": make_runner(f"agent-{i}") for i in range(4)}
-    result = AdvisoryOrchestrator(
-        runners, timeout=0.02, max_workers=1
-    ).run(task())
+    result = AdvisoryOrchestrator(runners, timeout=0.02, max_workers=1).run(task())
     assert all(item.error == "timeout" for item in result)
     release.set()
     threading.Event().wait(0.05)

@@ -2,6 +2,7 @@
 
 All rates are explicit inputs: no statutory/broker tariff is hard-coded here.
 """
+
 from __future__ import annotations
 
 import math
@@ -29,15 +30,27 @@ class InstrumentSpec:
     verified_at: datetime
 
     def __post_init__(self) -> None:
-        required = (self.instrument_id, self.exchange, self.segment, self.symbol,
-                    self.currency, self.source)
+        required = (
+            self.instrument_id,
+            self.exchange,
+            self.segment,
+            self.symbol,
+            self.currency,
+            self.source,
+        )
         if any(not value.strip() for value in required):
             raise MarketContractError("instrument identifiers, currency and source are required")
         if self.exchange.upper() not in {"NSE", "BSE", "MCX"}:
             raise MarketContractError("unsupported exchange")
-        if self.segment.upper() not in {"CASH", "EQUITY_FUTURES", "EQUITY_OPTIONS",
-                                        "CURRENCY_FUTURES", "CURRENCY_OPTIONS",
-                                        "COMMODITY_FUTURES", "COMMODITY_OPTIONS"}:
+        if self.segment.upper() not in {
+            "CASH",
+            "EQUITY_FUTURES",
+            "EQUITY_OPTIONS",
+            "CURRENCY_FUTURES",
+            "CURRENCY_OPTIONS",
+            "COMMODITY_FUTURES",
+            "COMMODITY_OPTIONS",
+        }:
             raise MarketContractError("unsupported exchange segment")
         if self.lot_size <= 0:
             raise MarketContractError("lot_size must be positive")
@@ -52,6 +65,7 @@ class InstrumentSpec:
 @dataclass(frozen=True)
 class IndiaChargeRates:
     """Rates are decimal fractions of the named turnover/base; supply current official values."""
+
     brokerage_rate: float
     brokerage_cap_per_order: float
     exchange_transaction_rate: float
@@ -66,17 +80,27 @@ class IndiaChargeRates:
 
     def __post_init__(self) -> None:
         rates = (
-            self.brokerage_rate, self.brokerage_cap_per_order,
-            self.exchange_transaction_rate, self.sebi_turnover_rate,
-            self.stt_sell_rate, self.stamp_buy_rate, self.gst_rate,
+            self.brokerage_rate,
+            self.brokerage_cap_per_order,
+            self.exchange_transaction_rate,
+            self.sebi_turnover_rate,
+            self.stt_sell_rate,
+            self.stamp_buy_rate,
+            self.gst_rate,
             self.slippage_bps_per_side,
         )
         if not all(math.isfinite(value) and value >= 0 for value in rates):
             raise MarketContractError("all charge rates and caps must be finite and non-negative")
-        if self.gst_rate > 1 or any(rate > 1 for rate in (
-            self.brokerage_rate, self.exchange_transaction_rate,
-            self.sebi_turnover_rate, self.stt_sell_rate, self.stamp_buy_rate,
-        )):
+        if self.gst_rate > 1 or any(
+            rate > 1
+            for rate in (
+                self.brokerage_rate,
+                self.exchange_transaction_rate,
+                self.sebi_turnover_rate,
+                self.stt_sell_rate,
+                self.stamp_buy_rate,
+            )
+        ):
             raise MarketContractError("percentage rates must be decimal fractions between 0 and 1")
         if not self.source.strip():
             raise MarketContractError("charge-rate source is required")
@@ -135,9 +159,7 @@ def estimate_india_trade_costs(
     entry_turnover = entry_price * units * instrument.contract_multiplier
     exit_turnover = exit_price * units * instrument.contract_multiplier
     buy_turnover, sell_turnover = (
-        (entry_turnover, exit_turnover)
-        if exit_side == "sell"
-        else (exit_turnover, entry_turnover)
+        (entry_turnover, exit_turnover) if exit_side == "sell" else (exit_turnover, entry_turnover)
     )
     total_turnover = buy_turnover + sell_turnover
     brokerage = min(buy_turnover * rates.brokerage_rate, rates.brokerage_cap_per_order)
@@ -148,15 +170,23 @@ def estimate_india_trade_costs(
     stamp = buy_turnover * rates.stamp_buy_rate
     gst = (brokerage + exchange_charge + sebi_charge) * rates.gst_rate
     slippage = total_turnover * rates.slippage_bps_per_side / 10_000
-    components = tuple(_money(value) for value in (
-        brokerage, exchange_charge, sebi_charge, stt, stamp, gst, slippage
-    ))
+    components = tuple(
+        _money(value)
+        for value in (brokerage, exchange_charge, sebi_charge, stt, stamp, gst, slippage)
+    )
     return TradeCostEstimate(
-        buy_turnover=_money(buy_turnover), sell_turnover=_money(sell_turnover),
-        brokerage=components[0], exchange_transaction=components[1],
-        sebi_turnover=components[2], stt=components[3], stamp_duty=components[4],
-        gst=components[5], slippage=components[6],
-        total_estimated_cost=_money(sum(components)), currency=instrument.currency,
-        rates_source=rates.source, rates_verified_at=rates.verified_at,
+        buy_turnover=_money(buy_turnover),
+        sell_turnover=_money(sell_turnover),
+        brokerage=components[0],
+        exchange_transaction=components[1],
+        sebi_turnover=components[2],
+        stt=components[3],
+        stamp_duty=components[4],
+        gst=components[5],
+        slippage=components[6],
+        total_estimated_cost=_money(sum(components)),
+        currency=instrument.currency,
+        rates_source=rates.source,
+        rates_verified_at=rates.verified_at,
         instrument_source=instrument.source,
     )

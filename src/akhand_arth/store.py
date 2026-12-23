@@ -3,6 +3,7 @@
 The caller serializes access. Corrupt or incompatible state fails closed: it is
 never silently treated as an empty portfolio.
 """
+
 from __future__ import annotations
 
 import json
@@ -35,7 +36,11 @@ class SqliteStore:
     @classmethod
     def _validate(cls, state: Any) -> dict[str, Any]:
         if not isinstance(state, dict) or set(state) != {
-            "orders", "positions", "killed", "day", "realised_today"
+            "orders",
+            "positions",
+            "killed",
+            "day",
+            "realised_today",
         }:
             raise ValueError("paper state is corrupt: unsupported state schema")
         if not isinstance(state["orders"], dict) or not isinstance(state["positions"], dict):
@@ -67,7 +72,10 @@ class SqliteStore:
             if filled < 0 or filled > units or average < 0 or (filled == 0) != (average == 0):
                 raise ValueError(f"paper state is corrupt: invalid order quantities for {key}")
             if not isinstance(status, str) or status not in {
-                "open", "partial", "filled", "cancelled"
+                "open",
+                "partial",
+                "filled",
+                "cancelled",
             }:
                 raise ValueError(f"paper state is corrupt: invalid order state for {key}")
             if (status == "open" and filled != 0) or (

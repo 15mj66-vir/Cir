@@ -179,9 +179,7 @@ def test_unordered_bar_window_fails_closed_before_risk():
     assert result.reasons == ("bar window timestamps must be strictly increasing",)
 
 
-def test_clean_pipeline_requires_explicit_human_yes_before_paper_submit(
-    costs, clock
-):
+def test_clean_pipeline_requires_explicit_human_yes_before_paper_submit(costs, clock):
     from datetime import timedelta
 
     from akhand_arth.approval_gate import PaperApprovalGate
@@ -229,9 +227,7 @@ def test_clean_pipeline_requires_explicit_human_yes_before_paper_submit(
     broker = PaperBroker(
         2_000_000,
         costs,
-        PortfolioLimits(
-            max_open_risk=20_000, max_open_trades=2, max_daily_loss=10_000
-        ),
+        PortfolioLimits(max_open_risk=20_000, max_open_trades=2, max_daily_loss=10_000),
         clock=clock,
     )
 

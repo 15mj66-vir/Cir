@@ -1,4 +1,5 @@
 """Versioned safety-state snapshots consumed by the paper coordinator."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -50,10 +51,7 @@ def validate_execution_state_snapshot(
         reasons.append("safety-state snapshot is from the future")
     elif age > policy.max_age:
         reasons.append("safety-state snapshot is stale")
-    if (
-        previous_breaker_version is not None
-        and snapshot.breaker_version < previous_breaker_version
-    ):
+    if previous_breaker_version is not None and snapshot.breaker_version < previous_breaker_version:
         reasons.append("breaker state version regressed")
     if (
         previous_recovery_version is not None

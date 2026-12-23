@@ -1,4 +1,5 @@
 """Provider-neutral orchestration; agent outputs can never authorize trades."""
+
 from __future__ import annotations
 
 import threading

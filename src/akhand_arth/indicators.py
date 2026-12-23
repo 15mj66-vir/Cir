@@ -1,4 +1,5 @@
 """Small, dependency-free indicators computed from completed bars only."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence

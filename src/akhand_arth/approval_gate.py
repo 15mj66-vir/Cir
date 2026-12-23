@@ -3,6 +3,7 @@
 This module records an explicit Yes/No decision. It does not place orders and
 cannot authorize live broker execution.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -88,9 +89,7 @@ class PaperApprovalGate:
             self._decisions[proposal.proposal_id] = record
             return record
 
-    def is_approved_for_paper(
-        self, proposal: TradeProposal, record: ApprovalRecord
-    ) -> bool:
+    def is_approved_for_paper(self, proposal: TradeProposal, record: ApprovalRecord) -> bool:
         """Check exact proposal identity and the recorded affirmative decision."""
         with self._lock:
             stored = self._decisions.get(proposal.proposal_id)

@@ -3,6 +3,7 @@
 Credentials are supplied by the host application (for example, from a secret
 manager). This module never persists or logs bearer tokens.
 """
+
 from __future__ import annotations
 
 import hmac

@@ -1,4 +1,5 @@
 """CSV instrument-master ingestion, contract checks and expiry validation."""
+
 from __future__ import annotations
 
 import csv
@@ -39,8 +40,12 @@ class InstrumentMaster:
         return spec
 
     def validate_order(
-        self, instrument_id: str, *, quantity_lots: int,
-        limit_price: float, as_of: date,
+        self,
+        instrument_id: str,
+        *,
+        quantity_lots: int,
+        limit_price: float,
+        as_of: date,
     ) -> InstrumentSpec:
         spec = self.get(instrument_id, as_of=as_of)
         if quantity_lots <= 0:
@@ -76,9 +81,17 @@ def load_instrument_master_csv(
         stream = Path(source).open("r", encoding="utf-8-sig", newline="")
         close_after = True
     required = {
-        "instrument_id", "exchange", "segment", "symbol", "currency",
-        "lot_size", "contract_multiplier", "tick_size", "effective_from",
-        "verified_at", "source",
+        "instrument_id",
+        "exchange",
+        "segment",
+        "symbol",
+        "currency",
+        "lot_size",
+        "contract_multiplier",
+        "tick_size",
+        "effective_from",
+        "verified_at",
+        "source",
     }
     parsed: dict[str, InstrumentSpec] = {}
     try:
@@ -95,13 +108,17 @@ def load_instrument_master_csv(
                     raise InstrumentMasterError(f"duplicate instrument_id: {instrument_id}")
                 verified_at = datetime.fromisoformat(row["verified_at"])
                 parsed[instrument_id] = InstrumentSpec(
-                    instrument_id=instrument_id, exchange=row["exchange"].strip(),
-                    segment=row["segment"].strip(), symbol=row["symbol"].strip(),
-                    currency=row["currency"].strip(), lot_size=int(row["lot_size"]),
+                    instrument_id=instrument_id,
+                    exchange=row["exchange"].strip(),
+                    segment=row["segment"].strip(),
+                    symbol=row["symbol"].strip(),
+                    currency=row["currency"].strip(),
+                    lot_size=int(row["lot_size"]),
                     contract_multiplier=float(row["contract_multiplier"]),
                     tick_size=float(row["tick_size"]),
                     effective_from=_parse_date(row["effective_from"], "effective_from"),
-                    source=row["source"].strip(), verified_at=verified_at,
+                    source=row["source"].strip(),
+                    verified_at=verified_at,
                 )
             except (KeyError, TypeError, ValueError, MarketContractError) as exc:
                 raise InstrumentMasterError(f"invalid CSV row {line_number}: {exc}") from exc

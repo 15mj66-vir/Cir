@@ -9,6 +9,7 @@ from akhand_arth.recovery_orchestrator import assess_paper_recovery
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 GOOD = ExecutionReconciliationReport(True, 1, 1, ())
 
+
 def test_recovery_requires_all_gates_to_pass():
     decision = assess_paper_recovery(
         reconciliation=GOOD,

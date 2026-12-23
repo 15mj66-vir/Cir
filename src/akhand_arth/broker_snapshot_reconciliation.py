@@ -1,4 +1,5 @@
 """Read-only reconciliation of persisted broker orders against an authoritative snapshot."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable

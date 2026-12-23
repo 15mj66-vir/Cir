@@ -3,6 +3,7 @@
 This adapter records simulated PaperBroker state only. It never contacts a broker,
 submits/cancels orders, or marks paper observations as live broker confirmations.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -51,16 +52,11 @@ class PaperReconciliationAdapter:
                 )
             )
         else:
-            if (
-                record.broker_order_id != broker_order_id
-                or record.requested_units != order.units
-            ):
+            if record.broker_order_id != broker_order_id or record.requested_units != order.units:
                 raise ValueError("paper order does not match its reconciliation record")
 
         status = _PAPER_STATUS[order.state]
-        fingerprint = (
-            f"{order.key}|{order.state.value}|{order.filled:.12g}|{order.average:.12g}"
-        )
+        fingerprint = f"{order.key}|{order.state.value}|{order.filled:.12g}|{order.average:.12g}"
         event_id = "paper-" + hashlib.sha256(fingerprint.encode()).hexdigest()
         event = BrokerOrderEvent(
             event_id=event_id,

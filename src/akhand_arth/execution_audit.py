@@ -2,6 +2,7 @@
 
 This is tamper-evident local evidence, not a signed identity system or WORM storage.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -48,13 +49,10 @@ class SQLiteExecutionAudit:
         encoded = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
-
     @classmethod
     def _verify_connection(cls, db: sqlite3.Connection) -> bool:
         """Verify every persisted row using the caller's current DB snapshot."""
-        rows = db.execute(
-            "SELECT * FROM execution_audit_events ORDER BY sequence"
-        ).fetchall()
+        rows = db.execute("SELECT * FROM execution_audit_events ORDER BY sequence").fetchall()
         previous_hash = cls.GENESIS
         for row in rows:
             if row["previous_hash"] != previous_hash:
@@ -113,8 +111,15 @@ class SQLiteExecutionAudit:
             (event_id, occurred_at, event_type, proposal_id, payload_json,
              previous_hash, event_hash)
             VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (event_id, body["occurred_at"], event_type, proposal_id,
-             payload_json, previous_hash, event_hash),
+            (
+                event_id,
+                body["occurred_at"],
+                event_type,
+                proposal_id,
+                payload_json,
+                previous_hash,
+                event_hash,
+            ),
         )
         return event_hash
 
@@ -166,7 +171,4 @@ class SQLiteExecutionAudit:
                 payload_json,previous_hash,event_hash
                 FROM execution_audit_events ORDER BY sequence"""
             ).fetchall()
-        return [
-            {**dict(row), "payload": json.loads(row["payload_json"])}
-            for row in rows
-        ]
+        return [{**dict(row), "payload": json.loads(row["payload_json"])} for row in rows]

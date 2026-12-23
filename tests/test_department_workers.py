@@ -56,9 +56,10 @@ def test_worker_heartbeats_long_running_handler_and_prevents_duplicate_claim(tmp
 
     def slow_handler(_task_id, _payload):
         time.sleep(0.16)
-        assert queue.claim(
-            "second-worker", lease_seconds=0.1, department_id="market-intelligence"
-        ) is None
+        assert (
+            queue.claim("second-worker", lease_seconds=0.1, department_id="market-intelligence")
+            is None
+        )
         return {"completed": True}
 
     worker = DepartmentWorker(
@@ -114,7 +115,6 @@ def test_worker_dead_letters_deterministic_non_json_handler_output(tmp_path):
     assert result is not None and result.state == "rejected"
     assert result.error_type == "TypeError"
     assert queue.get("bad-output", department_id="market-intelligence").status is TaskStatus.FAILED
-
 
 
 def test_worker_does_not_retry_deterministic_validation_error(tmp_path):
@@ -301,7 +301,6 @@ def test_dispatcher_rejects_invalid_department_registration(tmp_path):
         DepartmentDispatcher(
             queue, {"market-intelligence": lambda _task_id, _payload: None}, lease_seconds=0
         )
-
 
 
 def test_supervisor_stop_waits_for_inflight_handler_and_can_finish_gracefully(tmp_path):

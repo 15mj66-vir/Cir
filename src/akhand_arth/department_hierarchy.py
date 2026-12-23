@@ -1,4 +1,5 @@
 """Extensible hierarchical department registry (no fixed subdepartment ceiling)."""
+
 from __future__ import annotations
 
 import json
@@ -64,9 +65,7 @@ class DepartmentHierarchy:
         if parent_id not in self.departments:
             raise KeyError(parent_id)
         return [
-            item
-            for item in self.subdepartments.values()
-            if item.parent_department_id == parent_id
+            item for item in self.subdepartments.values() if item.parent_department_id == parent_id
         ]
 
     def summary(self) -> dict[str, int]:

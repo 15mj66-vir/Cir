@@ -16,7 +16,8 @@ def assess(age):
     return assess_feed_health(
         feed_name="nse-feed",
         last_message_at=NOW - age if age is not None else None,
-        last_sequence=100, checked_at=NOW,
+        last_sequence=100,
+        checked_at=NOW,
     )
 
 
@@ -35,8 +36,10 @@ def test_healthy_degraded_and_down_feed_states():
 def test_missing_and_future_feed_messages_fail_closed():
     assert assess(None).status is FeedStatus.DOWN
     future = assess_feed_health(
-        feed_name="feed", last_message_at=NOW + timedelta(seconds=5),
-        last_sequence=1, checked_at=NOW,
+        feed_name="feed",
+        last_message_at=NOW + timedelta(seconds=5),
+        last_sequence=1,
+        checked_at=NOW,
     )
     assert future.status is FeedStatus.DOWN
     assert not allows_new_proposals(future)
@@ -45,7 +48,10 @@ def test_missing_and_future_feed_messages_fail_closed():
 def test_invalid_thresholds_rejected():
     with pytest.raises(FeedHealthError, match="cannot exceed"):
         assess_feed_health(
-            feed_name="feed", last_message_at=NOW, last_sequence=1,
-            checked_at=NOW, max_age=timedelta(seconds=2),
+            feed_name="feed",
+            last_message_at=NOW,
+            last_sequence=1,
+            checked_at=NOW,
+            max_age=timedelta(seconds=2),
             degraded_age=timedelta(seconds=3),
         )

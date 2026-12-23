@@ -3,6 +3,7 @@
 These adapters make the existing deterministic domains dispatchable by the
 department worker. They do not fetch data, approve trades, or execute orders.
 """
+
 from __future__ import annotations
 
 from .contracts import AgentFinding, AgentTask, Stance
@@ -14,9 +15,7 @@ from .technical_analysis_domain import TechnicalAnalysisRequest, assess_technica
 
 
 def market_intelligence_runner(task: AgentTask) -> AgentFinding:
-    request = MarketIntelligenceRequest.model_validate(
-        task.context["market_intelligence"]
-    )
+    request = MarketIntelligenceRequest.model_validate(task.context["market_intelligence"])
     result = assess_market(request, now=task.created_at)
     return AgentFinding(
         agent_id="market-intelligence",
@@ -33,9 +32,7 @@ def market_intelligence_runner(task: AgentTask) -> AgentFinding:
 
 
 def technical_analysis_runner(task: AgentTask) -> AgentFinding:
-    request = TechnicalAnalysisRequest.model_validate(
-        task.context["technical_analysis"]
-    )
+    request = TechnicalAnalysisRequest.model_validate(task.context["technical_analysis"])
     result = assess_technical(request, now=task.created_at)
     confidence = (
         result.efficiency_ratio20
@@ -64,15 +61,12 @@ def technical_analysis_runner(task: AgentTask) -> AgentFinding:
 
 
 def fundamental_analysis_runner(task: AgentTask) -> AgentFinding:
-    request = FundamentalAnalysisRequest.model_validate(
-        task.context["fundamental_analysis"]
-    )
+    request = FundamentalAnalysisRequest.model_validate(task.context["fundamental_analysis"])
     result = assess_fundamentals(request)
     return AgentFinding(
         agent_id="fundamental-analysis",
         summary=(
-            f"financial quality checklist={result.quality_score:.1f}/100 "
-            f"({result.quality_label})"
+            f"financial quality checklist={result.quality_score:.1f}/100 ({result.quality_label})"
         ),
         stance=Stance.NEUTRAL,
         confidence=1.0,
@@ -92,9 +86,7 @@ def fundamental_analysis_runner(task: AgentTask) -> AgentFinding:
 
 
 def quantitative_research_runner(task: AgentTask) -> AgentFinding:
-    request = QuantResearchRequest.model_validate(
-        task.context["quantitative_research"]
-    )
+    request = QuantResearchRequest.model_validate(task.context["quantitative_research"])
     result = assess_quant_research(request)
     return AgentFinding(
         agent_id="quantitative-research",

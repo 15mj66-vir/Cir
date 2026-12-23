@@ -13,9 +13,13 @@ from akhand_arth.department_validation import (
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 PRIVATE = bytes(range(32))
-PUBLIC = Ed25519PrivateKey.from_private_bytes(PRIVATE).public_key().public_bytes(
-    encoding=serialization.Encoding.Raw,
-    format=serialization.PublicFormat.Raw,
+PUBLIC = (
+    Ed25519PrivateKey.from_private_bytes(PRIVATE)
+    .public_key()
+    .public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
 )
 REVISION = "a" * 40
 
@@ -77,21 +81,22 @@ def test_rejects_tampering_and_unknown_key():
 def test_rejects_naive_timestamps():
     with pytest.raises(ValueError, match="timezone-aware"):
         verifier().verify(
-            sign_validation_evidence(
-                claims(issued_at="2026-12-20T11:00:00"), private_key=PRIVATE
-            )
+            sign_validation_evidence(claims(issued_at="2026-12-20T11:00:00"), private_key=PRIVATE)
         )
 
 
 def test_loader_fails_closed_when_config_missing(tmp_path):
-    assert load_verified_department_results(
-        None,
-        key_id=None,
-        public_key_hex=None,
-        expected_revision=None,
-        now=NOW,
-        allowed_departments={"core-research"},
-    ) == {}
+    assert (
+        load_verified_department_results(
+            None,
+            key_id=None,
+            public_key_hex=None,
+            expected_revision=None,
+            now=NOW,
+            allowed_departments={"core-research"},
+        )
+        == {}
+    )
 
 
 def test_loader_verifies_allowlisted_unique_department_records(tmp_path):
@@ -190,37 +195,48 @@ def test_loader_fails_closed_for_bad_key_file_and_unregistered_department(tmp_pa
 
     path = tmp_path / "evidence.json"
     path.write_text("not-json", encoding="utf-8")
-    assert load_verified_department_results(
-        path,
-        key_id="ci-validation-v1",
-        public_key_hex=PUBLIC.hex(),
-        expected_revision=REVISION,
-        now=NOW,
-        allowed_departments={"core-research"},
-    ) == {}
+    assert (
+        load_verified_department_results(
+            path,
+            key_id="ci-validation-v1",
+            public_key_hex=PUBLIC.hex(),
+            expected_revision=REVISION,
+            now=NOW,
+            allowed_departments={"core-research"},
+        )
+        == {}
+    )
 
     path.write_text(
-        json.dumps([
-            sign_validation_evidence(
-                claims(department_id="unknown-department"), private_key=PRIVATE
-            )
-        ]),
+        json.dumps(
+            [
+                sign_validation_evidence(
+                    claims(department_id="unknown-department"), private_key=PRIVATE
+                )
+            ]
+        ),
         encoding="utf-8",
     )
-    assert load_verified_department_results(
-        path,
-        key_id="ci-validation-v1",
-        public_key_hex=PUBLIC.hex(),
-        expected_revision=REVISION,
-        now=NOW,
-        allowed_departments={"core-research"},
-    ) == {}
+    assert (
+        load_verified_department_results(
+            path,
+            key_id="ci-validation-v1",
+            public_key_hex=PUBLIC.hex(),
+            expected_revision=REVISION,
+            now=NOW,
+            allowed_departments={"core-research"},
+        )
+        == {}
+    )
 
-    assert load_verified_department_results(
-        path,
-        key_id="ci-validation-v1",
-        public_key_hex="not-hex",
-        expected_revision=REVISION,
-        now=NOW,
-        allowed_departments={"core-research"},
-    ) == {}
+    assert (
+        load_verified_department_results(
+            path,
+            key_id="ci-validation-v1",
+            public_key_hex="not-hex",
+            expected_revision=REVISION,
+            now=NOW,
+            allowed_departments={"core-research"},
+        )
+        == {}
+    )

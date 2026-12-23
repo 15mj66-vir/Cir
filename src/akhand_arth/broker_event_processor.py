@@ -1,4 +1,5 @@
 """Atomic broker event inbox + normalized order-state processor."""
+
 from __future__ import annotations
 
 import json
@@ -40,9 +41,7 @@ class SQLiteBrokerEventProcessor:
                     updated_at TEXT NOT NULL
                 )"""
             )
-            inbox_columns = {
-                row[1] for row in db.execute("PRAGMA table_info(broker_order_inbox)")
-            }
+            inbox_columns = {row[1] for row in db.execute("PRAGMA table_info(broker_order_inbox)")}
             if "stream_id" not in inbox_columns:
                 db.execute("ALTER TABLE broker_order_inbox ADD COLUMN stream_id TEXT")
             if "stream_sequence" not in inbox_columns:
@@ -226,8 +225,7 @@ class SQLiteBrokerEventProcessor:
             if row is None:
                 raise BrokerEventProcessingError("stream cursor is not initialized")
             db.execute(
-                "UPDATE broker_stream_cursor SET last_sequence=?, updated_at=? "
-                "WHERE stream_id=?",
+                "UPDATE broker_stream_cursor SET last_sequence=?, updated_at=? WHERE stream_id=?",
                 (sequence, observed_at.isoformat(), stream_id),
             )
             db.execute(
@@ -261,9 +259,7 @@ class SQLiteBrokerEventProcessor:
     def _encode_order(order: NormalizedOrder) -> str:
         payload = asdict(order)
         payload["status"] = order.status.value
-        payload["last_event_at"] = (
-            order.last_event_at.isoformat() if order.last_event_at else None
-        )
+        payload["last_event_at"] = order.last_event_at.isoformat() if order.last_event_at else None
         return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 
     @staticmethod
@@ -271,8 +267,7 @@ class SQLiteBrokerEventProcessor:
         data = json.loads(payload)
         data["status"] = OrderStatus(data["status"])
         data["last_event_at"] = (
-            datetime.fromisoformat(data["last_event_at"])
-            if data["last_event_at"] else None
+            datetime.fromisoformat(data["last_event_at"]) if data["last_event_at"] else None
         )
         return NormalizedOrder(**data)
 

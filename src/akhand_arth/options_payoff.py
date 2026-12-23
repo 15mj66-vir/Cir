@@ -3,6 +3,7 @@
 This module models intrinsic payoff only. It does not estimate option Greeks,
 margin, early assignment, taxes, or execution quality.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable

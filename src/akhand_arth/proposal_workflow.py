@@ -1,4 +1,5 @@
 """Fail-closed proposal lifecycle; approval is not broker execution."""
+
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -52,8 +53,10 @@ def transition_proposal(
         ProposalState.DRAFT: {ProposalState.VALIDATED, ProposalState.INVALIDATED},
         ProposalState.VALIDATED: {ProposalState.AWAITING_HUMAN, ProposalState.INVALIDATED},
         ProposalState.AWAITING_HUMAN: {
-            ProposalState.APPROVED, ProposalState.REJECTED,
-            ProposalState.EXPIRED, ProposalState.INVALIDATED,
+            ProposalState.APPROVED,
+            ProposalState.REJECTED,
+            ProposalState.EXPIRED,
+            ProposalState.INVALIDATED,
         },
         ProposalState.APPROVED: {ProposalState.INVALIDATED},
         ProposalState.REJECTED: set(),

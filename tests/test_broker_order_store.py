@@ -7,6 +7,7 @@ from akhand_arth.broker_order_store import OrderTransportStoreError, SQLiteBroke
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
+
 def make_order(client_id="client-1", idempotency="idem-1"):
     return NormalizedOrder(
         client_order_id=client_id,
@@ -49,7 +50,8 @@ def test_ambiguous_submit_is_marked_unknown_and_never_auto_requeued(tmp_path):
     store.enqueue(make_order(), now=NOW)
     store.claim("client-1", now=NOW + timedelta(seconds=1))
     unknown = store.mark_unknown(
-        "client-1", reason="network timeout after request write",
+        "client-1",
+        reason="network timeout after request write",
         now=NOW + timedelta(seconds=2),
     )
     assert unknown.state == "unknown"
@@ -60,12 +62,14 @@ def test_ambiguous_submit_is_marked_unknown_and_never_auto_requeued(tmp_path):
 def test_inbox_deduplicates_identical_events_and_rejects_event_id_reuse(tmp_path):
     store = SQLiteBrokerOrderStore(tmp_path / "orders.sqlite3")
     first = store.receive_event(
-        event_id="evt-1", client_order_id="client-1",
+        event_id="evt-1",
+        client_order_id="client-1",
         payload={"status": "acknowledged", "broker_order_id": "BRK-1"},
         received_at=NOW,
     )
     duplicate = store.receive_event(
-        event_id="evt-1", client_order_id="client-1",
+        event_id="evt-1",
+        client_order_id="client-1",
         payload={"status": "acknowledged", "broker_order_id": "BRK-1"},
         received_at=NOW + timedelta(seconds=1),
     )
@@ -73,8 +77,10 @@ def test_inbox_deduplicates_identical_events_and_rejects_event_id_reuse(tmp_path
     assert not duplicate.accepted and duplicate.duplicate
     with pytest.raises(OrderTransportStoreError, match="reused"):
         store.receive_event(
-            event_id="evt-1", client_order_id="client-1",
-            payload={"status": "filled"}, received_at=NOW,
+            event_id="evt-1",
+            client_order_id="client-1",
+            payload={"status": "filled"},
+            received_at=NOW,
         )
 
 

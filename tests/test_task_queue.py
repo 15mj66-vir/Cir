@@ -145,6 +145,4 @@ def test_counts_reflect_queue_state():
     queue.enqueue("task-2", {"x": 2}, clock.now + timedelta(minutes=2))
     queue.claim("worker-a")
     counts = queue.counts()
-    assert counts == {
-        "queued": 1, "leased": 1, "succeeded": 0, "failed": 0, "expired": 0
-    }
+    assert counts == {"queued": 1, "leased": 1, "succeeded": 0, "failed": 0, "expired": 0}

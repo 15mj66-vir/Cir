@@ -3,6 +3,7 @@
 Only a trusted CI issuer holds the private signing key. Runtime services load
 public verification keys only, so a compromised verifier cannot forge evidence.
 """
+
 from __future__ import annotations
 
 import base64
@@ -31,15 +32,20 @@ DEPARTMENT_VALIDATION_SUITES = {
     "core-research": frozenset({"python-ci-3.11-3.13-crewai"}),
 }
 _ALLOWED_FIELDS = {
-    "department_id", "implementation_revision", "test_suite_id",
-    "result", "issued_at", "expires_at", "key_id",
+    "department_id",
+    "implementation_revision",
+    "test_suite_id",
+    "result",
+    "issued_at",
+    "expires_at",
+    "key_id",
 }
 
 
 def _canonical(value: dict[str, Any]) -> bytes:
-    return json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-    ).encode("utf-8")
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode(
+        "utf-8"
+    )
 
 
 def _timestamp(value: object, field: str) -> datetime:
@@ -54,9 +60,7 @@ def _timestamp(value: object, field: str) -> datetime:
     return parsed.astimezone(UTC)
 
 
-def sign_validation_evidence(
-    claims: dict[str, Any], *, private_key: bytes
-) -> dict[str, Any]:
+def sign_validation_evidence(claims: dict[str, Any], *, private_key: bytes) -> dict[str, Any]:
     """Trusted-issuer helper; private key must remain in CI secret storage."""
     if len(private_key) != 32:
         raise ValueError("Ed25519 private key must be exactly 32 raw bytes")
@@ -111,8 +115,7 @@ class DepartmentValidationEvidenceVerifier:
         ):
             raise ValueError("Ed25519 public keys need non-empty IDs and exactly 32 bytes")
         self._keys = {
-            key_id: Ed25519PublicKey.from_public_bytes(key)
-            for key_id, key in public_keys.items()
+            key_id: Ed25519PublicKey.from_public_bytes(key) for key_id, key in public_keys.items()
         }
         self._revision = expected_revision
         self._now = now.astimezone(UTC)
@@ -130,9 +133,7 @@ class DepartmentValidationEvidenceVerifier:
         if not isinstance(signature_text, str) or not _B64URL.fullmatch(signature_text):
             raise ValueError("validation evidence signature encoding is invalid")
         try:
-            signature = base64.urlsafe_b64decode(
-                signature_text + "=" * (-len(signature_text) % 4)
-            )
+            signature = base64.urlsafe_b64decode(signature_text + "=" * (-len(signature_text) % 4))
             self._keys[key_id].verify(signature, _canonical(claims))
         except (ValueError, InvalidSignature) as exc:
             raise ValueError("validation evidence signature mismatch") from exc
@@ -146,9 +147,7 @@ class DepartmentValidationEvidenceVerifier:
             raise ValueError("validation evidence revision does not match runtime")
         allowed_suites = DEPARTMENT_VALIDATION_SUITES.get(department_id, frozenset())
         if not isinstance(suite, str) or suite not in allowed_suites:
-            raise ValueError(
-                "validation evidence test suite is not authorized for this department"
-            )
+            raise ValueError("validation evidence test suite is not authorized for this department")
         if claims["result"] != "passed":
             raise ValueError("validation evidence result is not passed")
 
@@ -160,9 +159,7 @@ class DepartmentValidationEvidenceVerifier:
             raise ValueError("validation evidence lifetime is invalid")
         if self._now - issued > _MAX_EVIDENCE_AGE:
             raise ValueError("validation evidence is stale")
-        return VerifiedDepartmentValidation(
-            department_id, revision, suite, issued, expires, key_id
-        )
+        return VerifiedDepartmentValidation(department_id, revision, suite, issued, expires, key_id)
 
 
 def load_verified_department_results(

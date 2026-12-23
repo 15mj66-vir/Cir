@@ -76,15 +76,16 @@ def test_research_api_requires_owner_token(tmp_path, costs, clock):
         json=research_payload(clock),
     )
     assert response.status_code == 401
-    assert client.post(
-        "/v1/research/worker/cycle",
-        json={},
-    ).status_code == 401
+    assert (
+        client.post(
+            "/v1/research/worker/cycle",
+            json={},
+        ).status_code
+        == 401
+    )
 
 
-def test_research_api_runs_three_departments_and_persists_evidence(
-    tmp_path, costs, clock
-):
+def test_research_api_runs_three_departments_and_persists_evidence(tmp_path, costs, clock):
     client = make_client(tmp_path, costs, clock)
     accepted = client.post(
         "/v1/research/runs",
@@ -136,20 +137,19 @@ def test_research_worker_health_reports_only_registered_handlers_and_queue_count
     assert body["paper_only"] is True
     assert body["execution_authorized"] is False
     assert {item["department_id"] for item in body["departments"]} == {
-        "market-intelligence", "quant-research", "risk-guardian"
+        "market-intelligence",
+        "quant-research",
+        "risk-guardian",
     }
     assert all(item["handler_registered"] for item in body["departments"])
     assert all(item["runtime_state"] == "registered_not_running" for item in body["departments"])
     assert all(item["task_counts"]["queued"] == 0 for item in body["departments"])
 
-    accepted = client.post(
-        "/v1/research/runs", headers=AUTH, json=research_payload(clock)
-    )
+    accepted = client.post("/v1/research/runs", headers=AUTH, json=research_payload(clock))
     assert accepted.status_code == 202, accepted.text
     queued = client.get("/v1/research/workers/health", headers=AUTH).json()
     market = next(
-        item for item in queued["departments"]
-        if item["department_id"] == "market-intelligence"
+        item for item in queued["departments"] if item["department_id"] == "market-intelligence"
     )
     assert market["task_counts"]["queued"] == 1
 
@@ -189,10 +189,8 @@ def test_research_api_bounds_worker_cycle(tmp_path, costs, clock):
     )
     assert response.status_code == 422
 
-    
-def test_research_pipeline_artifacts_are_readable_through_scoped_host_api(
-    tmp_path, costs, clock
-):
+
+def test_research_pipeline_artifacts_are_readable_through_scoped_host_api(tmp_path, costs, clock):
     from akhand_arth.department_auth import (
         DepartmentAuthorizer,
         DepartmentPermission,
@@ -212,9 +210,7 @@ def test_research_pipeline_artifacts_are_readable_through_scoped_host_api(
     )
     client = make_client(tmp_path, costs, clock, department_authorizer=authorizer)
 
-    accepted = client.post(
-        "/v1/research/runs", headers=AUTH, json=research_payload(clock)
-    )
+    accepted = client.post("/v1/research/runs", headers=AUTH, json=research_payload(clock))
     assert accepted.status_code == 202, accepted.text
     processed = client.post(
         "/v1/research/worker/cycle",
@@ -230,13 +226,8 @@ def test_research_pipeline_artifacts_are_readable_through_scoped_host_api(
         if item["department_id"] == "market-intelligence"
     )
 
-    path = (
-        "/v1/departments/market-intelligence/artifacts/"
-        + market_artifact["artifact_id"]
-    )
-    worker_read = client.get(
-        path, headers={"Authorization": "Bearer " + worker_token}
-    )
+    path = "/v1/departments/market-intelligence/artifacts/" + market_artifact["artifact_id"]
+    worker_read = client.get(path, headers={"Authorization": "Bearer " + worker_token})
     assert worker_read.status_code == 200, worker_read.text
     assert worker_read.json()["artifact_id"] == market_artifact["artifact_id"]
     assert client.get(path, headers=AUTH).status_code == 403
@@ -244,29 +235,18 @@ def test_research_pipeline_artifacts_are_readable_through_scoped_host_api(
     # The same pipeline-backed store must enforce department boundaries for
     # both direct artifact reads and correlation listings.
     quant_artifact = next(
-        item
-        for item in result.json()["artifacts"]
-        if item["department_id"] == "quant-research"
+        item for item in result.json()["artifacts"] if item["department_id"] == "quant-research"
     )
-    quant_path = (
-        "/v1/departments/market-intelligence/artifacts/"
-        + quant_artifact["artifact_id"]
-    )
-    quant_read = client.get(
-        quant_path, headers={"Authorization": "Bearer " + worker_token}
-    )
+    quant_path = "/v1/departments/market-intelligence/artifacts/" + quant_artifact["artifact_id"]
+    quant_read = client.get(quant_path, headers={"Authorization": "Bearer " + worker_token})
     assert quant_read.status_code == 404
 
     listed = client.get(
-        "/v1/departments/market-intelligence/correlations/"
-        "api-correlation-1/artifacts",
+        "/v1/departments/market-intelligence/correlations/api-correlation-1/artifacts",
         headers={"Authorization": "Bearer " + worker_token},
     )
     assert listed.status_code == 200, listed.text
-    assert [item["department_id"] for item in listed.json()["artifacts"]] == [
-        "market-intelligence"
-    ]
-
+    assert [item["department_id"] for item in listed.json()["artifacts"]] == ["market-intelligence"]
 
 
 def test_agent_review_is_advisory_and_risk_veto_fails_closed(tmp_path, costs, clock):
@@ -321,7 +301,6 @@ def test_agent_review_rejects_undeclared_source_reference(tmp_path, costs, clock
     assert "primary source_ref must be declared" in response.text
 
 
-
 def test_agent_registry_endpoint_reports_catalogue_separately_from_working_agents(
     tmp_path, costs, clock
 ):
@@ -356,10 +335,7 @@ def test_agent_registry_endpoint_requires_owner_auth(tmp_path, costs, clock):
     assert response.status_code == 401
 
 
-
-def test_agent_department_registry_returns_only_scoped_disabled_roles(
-    tmp_path, costs, clock
-):
+def test_agent_department_registry_returns_only_scoped_disabled_roles(tmp_path, costs, clock):
     client = make_client(tmp_path, costs, clock)
 
     response = client.get(
@@ -382,9 +358,7 @@ def test_agent_department_registry_returns_only_scoped_disabled_roles(
     assert body["paper_only"] is True
 
 
-def test_agent_department_registry_rejects_unknown_department(
-    tmp_path, costs, clock
-):
+def test_agent_department_registry_rejects_unknown_department(tmp_path, costs, clock):
     client = make_client(tmp_path, costs, clock)
 
     response = client.get(
@@ -401,7 +375,6 @@ def test_agent_department_registry_requires_owner_auth(tmp_path, costs, clock):
     response = client.get("/v1/agents/registry/Risk%20Management")
 
     assert response.status_code == 401
-
 
 
 @pytest.mark.parametrize(
@@ -436,35 +409,34 @@ def test_department_routing_is_explicit_bounded_and_non_activating(
     assert all(role["enabled"] is False for role in body["candidate_roles"])
 
 
-def test_department_routing_rejects_invalid_limit_and_unknown_department(
-    tmp_path, costs, clock
-):
+def test_department_routing_rejects_invalid_limit_and_unknown_department(tmp_path, costs, clock):
     client = make_client(tmp_path, costs, clock)
 
-    assert client.get(
-        "/v1/agents/registry/Market%20Intelligence/routing/6",
-        headers=AUTH,
-    ).status_code == 422
-    assert client.get(
-        "/v1/agents/registry/Unknown/routing/3",
-        headers=AUTH,
-    ).status_code == 404
+    assert (
+        client.get(
+            "/v1/agents/registry/Market%20Intelligence/routing/6",
+            headers=AUTH,
+        ).status_code
+        == 422
+    )
+    assert (
+        client.get(
+            "/v1/agents/registry/Unknown/routing/3",
+            headers=AUTH,
+        ).status_code
+        == 404
+    )
 
 
 def test_department_routing_requires_owner_auth(tmp_path, costs, clock):
     client = make_client(tmp_path, costs, clock)
 
-    response = client.get(
-        "/v1/agents/registry/Market%20Intelligence/routing/3"
-    )
+    response = client.get("/v1/agents/registry/Market%20Intelligence/routing/3")
 
     assert response.status_code == 401
 
 
-
-def test_research_worker_audit_endpoint_is_authenticated_and_redacted(
-    tmp_path, costs, clock
-):
+def test_research_worker_audit_endpoint_is_authenticated_and_redacted(tmp_path, costs, clock):
     client = make_client(tmp_path, costs, clock)
     payload = research_payload(clock)
     payload["task_id"] = "audit-api-task"
@@ -489,20 +461,22 @@ def test_research_worker_audit_endpoint_is_authenticated_and_redacted(
     assert client.get("/v1/research/workers/audit").status_code == 401
 
 
-
-def test_research_worker_audit_endpoint_filters_and_bounds_results(
-    tmp_path, costs, clock
-):
+def test_research_worker_audit_endpoint_filters_and_bounds_results(tmp_path, costs, clock):
     client = make_client(tmp_path, costs, clock)
-    assert client.get(
-        "/v1/research/workers/audit?limit=1001",
-        headers=AUTH,
-    ).status_code == 422
-    assert client.get(
-        "/v1/research/workers/audit?department_id=unknown",
-        headers=AUTH,
-    ).json()["count"] == 0
-
+    assert (
+        client.get(
+            "/v1/research/workers/audit?limit=1001",
+            headers=AUTH,
+        ).status_code
+        == 422
+    )
+    assert (
+        client.get(
+            "/v1/research/workers/audit?department_id=unknown",
+            headers=AUTH,
+        ).json()["count"]
+        == 0
+    )
 
 
 def test_research_worker_dead_letters_endpoint_is_authenticated_and_redacted(
@@ -523,7 +497,6 @@ def test_research_worker_dead_letters_endpoint_is_authenticated_and_redacted(
     assert body["raw_errors_exposed"] is False
     assert body["payloads_exposed"] is False
     assert body["paper_only"] is True
-
 
 
 def test_risk_veto_through_api_never_creates_paper_orders(tmp_path, costs, clock):
@@ -549,8 +522,7 @@ def test_risk_veto_through_api_never_creates_paper_orders(tmp_path, costs, clock
     )
     assert result.status_code == 200
     risk = next(
-        item for item in result.json()["artifacts"]
-        if item["department_id"] == "risk-guardian"
+        item for item in result.json()["artifacts"] if item["department_id"] == "risk-guardian"
     )
     assert risk["payload"]["decision"] == "veto"
     assert risk["payload"]["paper_only"] is True
@@ -558,7 +530,6 @@ def test_risk_veto_through_api_never_creates_paper_orders(tmp_path, costs, clock
     paper_state = client.get("/v1/paper/state", headers=AUTH).json()
     assert paper_state["orders"] == []
     assert paper_state["positions"] == []
-
 
 
 def test_research_worker_health_tracks_completed_queue_state_without_claiming_runtime(
@@ -574,10 +545,7 @@ def test_research_worker_health_tracks_completed_queue_state_without_claiming_ru
 
     before = client.get("/v1/research/workers/health", headers=AUTH)
     assert before.status_code == 200, before.text
-    queued = {
-        item["department_id"]: item
-        for item in before.json()["departments"]
-    }
+    queued = {item["department_id"]: item for item in before.json()["departments"]}
     assert queued["market-intelligence"]["task_counts"]["queued"] == 1
     assert queued["market-intelligence"]["task_counts"]["succeeded"] == 0
     assert queued["market-intelligence"]["runtime_state"] == "registered_not_running"
@@ -592,10 +560,7 @@ def test_research_worker_health_tracks_completed_queue_state_without_claiming_ru
 
     after = client.get("/v1/research/workers/health", headers=AUTH)
     assert after.status_code == 200, after.text
-    departments = {
-        item["department_id"]: item
-        for item in after.json()["departments"]
-    }
+    departments = {item["department_id"]: item for item in after.json()["departments"]}
     assert set(departments) == {
         "market-intelligence",
         "quant-research",
@@ -617,7 +582,6 @@ def test_research_worker_health_tracks_completed_queue_state_without_claiming_ru
     assert body["payloads_exposed"] is False
     assert body["paper_only"] is True
     assert body["execution_authorized"] is False
-
 
 
 def test_dead_letter_monitoring_endpoint_filters_department_and_redacts_payload(
@@ -696,7 +660,6 @@ def test_dead_letter_monitoring_endpoint_filters_department_and_redacts_payload(
     assert other_department.json()["count"] == 0
 
 
-
 def test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatch(
     tmp_path, costs, clock
 ):
@@ -762,19 +725,16 @@ def test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatc
     deadline = time.monotonic() + 3
     while time.monotonic() < deadline:
         state = client.get("/v1/research/workers/health", headers=AUTH).json()
-        if all(
-            item["task_counts"]["succeeded"] == 1
-            for item in state["departments"]
-        ):
+        if all(item["task_counts"]["succeeded"] == 1 for item in state["departments"]):
             break
         time.sleep(0.01)
     else:
         supervisor.stop(timeout_seconds=2)
         pytest.fail("supervisor did not complete the three-department pipeline")
 
-    assert client.get(
-        "/v1/research/runs/api-correlation-1", headers=AUTH
-    ).json()["complete"] is True
+    assert (
+        client.get("/v1/research/runs/api-correlation-1", headers=AUTH).json()["complete"] is True
+    )
     assert supervisor.stop(timeout_seconds=2) is True
 
     stopped = client.get("/v1/research/workers/health", headers=AUTH)
@@ -800,7 +760,6 @@ def test_worker_health_reports_injected_supervisor_lifecycle_and_rejects_mismatc
             clock=clock,
             research_supervisor=mismatched,
         )
-
 
 
 def test_worker_health_redacts_supervisor_thread_failure_type_only(
@@ -858,10 +817,7 @@ def test_worker_health_redacts_supervisor_thread_failure_type_only(
     while time.monotonic() < deadline:
         response = client.get("/v1/research/workers/health", headers=AUTH)
         assert response.status_code == 200, response.text
-        if all(
-            item["runtime_state"] == "failed"
-            for item in response.json()["departments"]
-        ):
+        if all(item["runtime_state"] == "failed" for item in response.json()["departments"]):
             break
         time.sleep(0.01)
     else:
@@ -870,8 +826,7 @@ def test_worker_health_redacts_supervisor_thread_failure_type_only(
 
     body = response.json()
     assert all(
-        item["supervisor_error_type"] == "RuntimeError"
-        and item["supervisor_processed"] == 0
+        item["supervisor_error_type"] == "RuntimeError" and item["supervisor_processed"] == 0
         for item in body["departments"]
     )
     assert "sensitive database connection string" not in response.text

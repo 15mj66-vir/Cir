@@ -115,18 +115,23 @@ def test_queue_returns_original_envelope_for_provenance(tmp_path):
 
 def test_three_department_pipeline_persists_and_hands_off_artifacts(tmp_path):
     now = datetime.now(UTC)
+
     def clock():
         return now
+
     queue = SQLiteTaskQueue(tmp_path / "queue.sqlite")
     artifacts = ResearchArtifactStore(tmp_path / "artifacts.sqlite")
     pipeline = ResearchDepartmentPipeline(queue, artifacts, clock=clock)
-    assert pipeline.enqueue_market_task(
-        task_id="market-task-corr-4",
-        correlation_id="corr-4",
-        market_input=market_input(now),
-        source_refs=["feed:test:nifty:sequence-001"],
-        risk_request=risk_request(),
-    ) is True
+    assert (
+        pipeline.enqueue_market_task(
+            task_id="market-task-corr-4",
+            correlation_id="corr-4",
+            market_input=market_input(now),
+            source_refs=["feed:test:nifty:sequence-001"],
+            risk_request=risk_request(),
+        )
+        is True
+    )
 
     results = pipeline.dispatcher().run_cycle(max_tasks_per_department=10)
     assert [item.state for item in results["market-intelligence"]] == ["succeeded"]
@@ -196,7 +201,6 @@ def test_pipeline_rejects_cross_correlation_artifact_reference(tmp_path):
     assert queue.counts()["queued"] == 0
 
 
-
 def test_pipeline_requires_declared_source_reference(tmp_path):
     now = datetime.now(UTC)
     queue = SQLiteTaskQueue(tmp_path / "queue.sqlite")
@@ -226,7 +230,6 @@ def test_pipeline_requires_declared_source_reference(tmp_path):
             source_refs=["feed:test:nifty:sequence-001"],
             risk_request=risk_request(),
         )
-
 
 
 def test_pipeline_recovers_when_downstream_handoff_fails_after_artifact_commit(tmp_path):
@@ -286,7 +289,6 @@ def test_pipeline_recovers_when_downstream_handoff_fails_after_artifact_commit(t
     assert durable_queue.counts()["succeeded"] == 3
 
 
-
 def test_risk_guardian_vetoes_over_ceiling_and_pipeline_never_authorizes_execution(
     tmp_path,
 ):
@@ -309,7 +311,8 @@ def test_risk_guardian_vetoes_over_ceiling_and_pipeline_never_authorizes_executi
     assert [item.state for item in results["risk-guardian"]] == ["succeeded"]
 
     risk = next(
-        item for item in artifacts.list_correlation("corr-risk-veto")
+        item
+        for item in artifacts.list_correlation("corr-risk-veto")
         if item.department_id == "risk-guardian"
     )
     assert risk.payload["decision"] == "veto"
@@ -357,9 +360,10 @@ def test_pipeline_accepts_97_external_sources_with_two_internal_artifacts(tmp_pa
         risk_request=risk_request(),
     )
     results = pipeline.dispatcher().run_cycle(max_tasks_per_department=5)
-    assert all(results[department][0].state == "succeeded" for department in (
-        "market-intelligence", "quant-research", "risk-guardian"
-    ))
+    assert all(
+        results[department][0].state == "succeeded"
+        for department in ("market-intelligence", "quant-research", "risk-guardian")
+    )
     stored = artifacts.list_correlation("corr-97-sources")
     assert len(stored) == 3
     assert all(len(item.source_refs) <= 100 for item in stored)
@@ -429,6 +433,7 @@ def test_concurrent_duplicate_artifact_writes_are_idempotent(tmp_path):
     assert reopened.get("concurrent-market-1") == artifact
     assert reopened.list_correlation("concurrent-corr-1") == [artifact]
 
+
 def test_concurrent_conflicting_artifact_writes_reject_loser(tmp_path):
     store_path = tmp_path / "conflicting-artifacts.sqlite"
     stores = [ResearchArtifactStore(store_path) for _ in range(2)]
@@ -461,6 +466,7 @@ def test_concurrent_conflicting_artifact_writes_reject_loser(tmp_path):
     persisted = ResearchArtifactStore(store_path).get("contended-artifact")
     assert persisted in artifacts
 
+
 def test_artifact_store_does_not_reinitialize_corrupt_database(tmp_path):
     database = tmp_path / "corrupt-artifacts.sqlite"
     store = ResearchArtifactStore(database)
@@ -471,6 +477,7 @@ def test_artifact_store_does_not_reinitialize_corrupt_database(tmp_path):
         ResearchArtifactStore(database)
 
     assert database.read_bytes() == b"not a valid sqlite database"
+
 
 def test_artifact_store_rolls_back_failed_insert(tmp_path):
     database = tmp_path / "artifact-rollback.sqlite"
@@ -558,7 +565,6 @@ def test_pipeline_resumes_remaining_departments_after_process_restart(tmp_path):
     assert restarted_queue.counts()["queued"] == 0
 
 
-
 def test_pipeline_recovers_when_risk_handoff_fails_after_quant_artifact_commit(tmp_path):
     now = datetime.now(UTC)
     durable_queue = SQLiteTaskQueue(tmp_path / "quant-handoff-recovery.sqlite")
@@ -607,8 +613,7 @@ def test_pipeline_recovers_when_risk_handoff_fails_after_quant_artifact_commit(t
     second_quant = pipeline.dispatcher().run_department("quant-research", max_tasks=1)
     assert [result.state for result in second_quant] == ["succeeded"]
     assert [
-        item.department_id
-        for item in artifacts.list_correlation("corr-quant-handoff-recovery")
+        item.department_id for item in artifacts.list_correlation("corr-quant-handoff-recovery")
     ] == ["market-intelligence", "quant-research"]
     assert durable_queue.counts()["queued"] == 1
 
@@ -623,7 +628,6 @@ def test_pipeline_recovers_when_risk_handoff_fails_after_quant_artifact_commit(t
     assert len({item.artifact_id for item in stored}) == 3
     assert durable_queue.counts()["succeeded"] == 3
     assert durable_queue.counts()["queued"] == 0
-
 
 
 def test_pipeline_restarts_after_quant_commit_and_recovers_risk_handoff(tmp_path):

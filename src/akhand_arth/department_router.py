@@ -3,6 +3,7 @@
 This is a bounded adapter, not a durable queue or distributed worker service.
 Only explicitly registered department orchestrators can receive tasks.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -66,9 +67,8 @@ class DepartmentRouter:
         self._output_scopes = dict(output_scopes or {})
         if (output_adapter is None) != (output_credential is None):
             raise ValueError("output adapter and workload credential must be configured together")
-        if (
-            output_adapter is not None
-            and set(self._output_scopes) != set(self._departments.department_ids)
+        if output_adapter is not None and set(self._output_scopes) != set(
+            self._departments.department_ids
         ):
             raise ValueError("every registered department needs an explicit output scope")
         if not self._departments.department_ids:
@@ -150,9 +150,7 @@ class DepartmentRouter:
             heartbeat.start()
 
         try:
-            result = self._dispatch(
-                envelope, now=current, required_status=TaskStatus.RUNNING
-            )
+            result = self._dispatch(envelope, now=current, required_status=TaskStatus.RUNNING)
             stop_heartbeat.set()
             if heartbeat is not None:
                 heartbeat.join()

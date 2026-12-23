@@ -1,4 +1,5 @@
 """Explicit broker stream sequence semantics required before gap enforcement."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

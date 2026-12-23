@@ -4,6 +4,7 @@ Secrets and short-lived workload credentials are supplied by the deployment
 environment. This module never creates production signing keys or self-issues
 workload credentials.
 """
+
 from __future__ import annotations
 
 import os

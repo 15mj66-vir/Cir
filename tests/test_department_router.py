@@ -69,13 +69,16 @@ def test_router_dispatches_only_to_registered_department_and_preserves_correlati
     assert result.runs[0].finding.advisory_only is True
 
 
-@pytest.mark.parametrize("status", [
-    TaskStatus.RUNNING,
-    TaskStatus.COMPLETED,
-    TaskStatus.FAILED,
-    TaskStatus.CANCELLED,
-    TaskStatus.EXPIRED,
-])
+@pytest.mark.parametrize(
+    "status",
+    [
+        TaskStatus.RUNNING,
+        TaskStatus.COMPLETED,
+        TaskStatus.FAILED,
+        TaskStatus.CANCELLED,
+        TaskStatus.EXPIRED,
+    ],
+)
 def test_router_rejects_non_queued_tasks(status):
     router = DepartmentRouter({"market-intelligence": orchestrator()}, registry=test_registry())
     with pytest.raises(ValueError, match="not dispatchable"):
@@ -89,13 +92,9 @@ def test_router_rejects_expired_envelope():
 
 
 def test_router_rejects_catalogued_but_disabled_department():
-    disabled_registry = DepartmentRegistry(
-        enabled_departments=frozenset({"technical-analysis"})
-    )
+    disabled_registry = DepartmentRegistry(enabled_departments=frozenset({"technical-analysis"}))
     with pytest.raises(ValueError, match="disabled"):
-        DepartmentRouter(
-            {"market-intelligence": orchestrator()}, registry=disabled_registry
-        )
+        DepartmentRouter({"market-intelligence": orchestrator()}, registry=disabled_registry)
 
 
 def test_router_rejects_unknown_department():
@@ -142,9 +141,7 @@ def test_router_claims_and_completes_persisted_task(tmp_path):
 def test_router_leaves_enabled_but_unimplemented_department_queued(tmp_path):
     store = SqliteDepartmentTaskStore(tmp_path / "tasks.db")
     store.enqueue(envelope())
-    router = DepartmentRouter(
-        {"technical-analysis": orchestrator()}, registry=test_registry()
-    )
+    router = DepartmentRouter({"technical-analysis": orchestrator()}, registry=test_registry())
     # A worker only claims departments with a registered orchestrator. An enabled
     # department awaiting implementation must remain queued, not be marked failed.
     assert router.dispatch_next(store, now=NOW, max_attempts=1) is None
@@ -152,7 +149,6 @@ def test_router_leaves_enabled_but_unimplemented_department_queued(tmp_path):
     assert saved["status"] == "queued"
     assert saved["attempts"] == 0
     store.close()
-
 
 
 def test_router_renews_lease_during_long_running_agent_dispatch(tmp_path):
@@ -168,9 +164,7 @@ def test_router_renews_lease_during_long_running_agent_dispatch(tmp_path):
 
     def slow_runner(task):
         sleep(1.3)
-        observed_deadlines.append(
-            datetime.fromisoformat(store.get(task.task_id)["lease_until"])
-        )
+        observed_deadlines.append(datetime.fromisoformat(store.get(task.task_id)["lease_until"]))
         return AgentFinding(
             agent_id="market-intelligence",
             summary="long-running advisory analysis",
@@ -182,9 +176,7 @@ def test_router_renews_lease_during_long_running_agent_dispatch(tmp_path):
         {"market-intelligence": AdvisoryOrchestrator({"market-intelligence": slow_runner})},
         registry=test_registry(),
     )
-    result = router.dispatch_next(
-        store, lease_seconds=1, worker_id="long-running-worker"
-    )
+    result = router.dispatch_next(store, lease_seconds=1, worker_id="long-running-worker")
     assert result is not None
     assert result.task_id == "task-001"
     assert observed_deadlines[0] > started + timedelta(seconds=1)
@@ -194,7 +186,6 @@ def test_router_renews_lease_during_long_running_agent_dispatch(tmp_path):
     assert store.get("task-001")["status"] == "completed"
     assert store.get("task-001")["attempts"] == 1
     store.close()
-
 
 
 def test_orchestrator_registry_reports_implementation_separately_from_intake():
@@ -223,9 +214,7 @@ def test_orchestrator_registry_rejects_unknown_department():
 
 
 def test_orchestrator_registry_rejects_disabled_department():
-    disabled = DepartmentRegistry(
-        enabled_departments=frozenset({"technical-analysis"})
-    )
+    disabled = DepartmentRegistry(enabled_departments=frozenset({"technical-analysis"}))
     with pytest.raises(ValueError, match="disabled"):
         DepartmentOrchestratorRegistry(
             {"market-intelligence": orchestrator()}, departments=disabled

@@ -1,4 +1,5 @@
 """Simple descriptive microstructure metrics over supplied events."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -47,8 +48,5 @@ def realized_volatility_proxy(trades: Sequence[TradeEvent]) -> float | None:
     if len({trade.metadata.instrument_id for trade in trades}) != 1:
         raise ValueError("trades must belong to one instrument")
     ordered = sorted(trades, key=lambda trade: trade.metadata.event_time)
-    returns = [
-        log(current.price / previous.price)
-        for previous, current in pairwise(ordered)
-    ]
+    returns = [log(current.price / previous.price) for previous, current in pairwise(ordered)]
     return sqrt(sum(value * value for value in returns))

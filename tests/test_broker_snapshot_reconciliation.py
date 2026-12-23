@@ -17,9 +17,7 @@ NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 
 def make_processor(tmp_path):
-    processor = SQLiteBrokerEventProcessor(
-        SQLiteBrokerOrderStore(tmp_path / "broker.sqlite3")
-    )
+    processor = SQLiteBrokerEventProcessor(SQLiteBrokerOrderStore(tmp_path / "broker.sqlite3"))
     processor.register_order(
         NormalizedOrder(
             client_order_id="client-snapshot",
@@ -98,8 +96,7 @@ def test_verified_snapshot_requires_operator_and_audits_cursor_reset(tmp_path):
     assert processor.get_stream_sequence("orders") == 52
     with sqlite3.connect(processor.store.database_path) as db:
         row = db.execute(
-            "SELECT previous_sequence, new_sequence, confirmed_by "
-            "FROM broker_stream_recovery_audit"
+            "SELECT previous_sequence, new_sequence, confirmed_by FROM broker_stream_recovery_audit"
         ).fetchone()
     assert row == (40, 52, "authorized-operator")
 

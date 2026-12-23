@@ -1,4 +1,5 @@
 """Paper portfolio exposure and P&L using explicit, fresh mark inputs."""
+
 from __future__ import annotations
 
 import math
@@ -102,8 +103,10 @@ def value_paper_portfolio(
                 stale.append(order.order_id)
             continue
         numeric = (
-            mark.mark_price, mark.contract_multiplier,
-            mark.estimated_entry_cost_per_unit, mark.estimated_exit_cost_per_unit,
+            mark.mark_price,
+            mark.contract_multiplier,
+            mark.estimated_entry_cost_per_unit,
+            mark.estimated_exit_cost_per_unit,
         )
         if not all(math.isfinite(value) for value in numeric):
             raise PortfolioValuationError(f"non-finite valuation input: {order.order_id}")
@@ -118,17 +121,17 @@ def value_paper_portfolio(
                 f"mark source and currency are required: {order.order_id}"
             )
         if order.average_entry_price is None and (order.open_quantity or order.exited_quantity):
-            raise PortfolioValuationError(
-                f"entry price missing: {order.order_id}"
-            )
+            raise PortfolioValuationError(f"entry price missing: {order.order_id}")
 
         direction = 1.0 if order.side == "buy" else -1.0
         open_qty = order.open_quantity
         signed_value = direction * mark.mark_price * open_qty * mark.contract_multiplier
         gross_value = abs(signed_value)
         unrealized_gross = (
-            (mark.mark_price - order.average_entry_price) * direction
-            * open_qty * mark.contract_multiplier
+            (mark.mark_price - order.average_entry_price)
+            * direction
+            * open_qty
+            * mark.contract_multiplier
         )
         unrealized_costs = (
             mark.estimated_entry_cost_per_unit + mark.estimated_exit_cost_per_unit
@@ -138,35 +141,52 @@ def value_paper_portfolio(
             if order.average_exit_price is None:
                 raise PortfolioValuationError(f"exit price missing: {order.order_id}")
             realized_gross = (
-                (order.average_exit_price - order.average_entry_price) * direction
-                * order.exited_quantity * mark.contract_multiplier
+                (order.average_exit_price - order.average_entry_price)
+                * direction
+                * order.exited_quantity
+                * mark.contract_multiplier
             )
         realized_costs = (
             mark.estimated_entry_cost_per_unit + mark.estimated_exit_cost_per_unit
         ) * order.exited_quantity
         row = PositionValuation(
-            order_id=order.order_id, instrument=order.instrument, currency=mark.currency,
-            open_quantity=open_qty, signed_market_value=signed_value,
-            gross_market_value=gross_value, unrealized_gross_pnl=unrealized_gross,
+            order_id=order.order_id,
+            instrument=order.instrument,
+            currency=mark.currency,
+            open_quantity=open_qty,
+            signed_market_value=signed_value,
+            gross_market_value=gross_value,
+            unrealized_gross_pnl=unrealized_gross,
             unrealized_estimated_costs=unrealized_costs,
             unrealized_estimated_net_pnl=unrealized_gross - unrealized_costs,
             realized_gross_pnl=realized_gross,
             realized_estimated_costs=realized_costs,
             realized_estimated_net_pnl=realized_gross - realized_costs,
-            mark_source=mark.source, mark_as_of=mark.observed_at,
+            mark_source=mark.source,
+            mark_as_of=mark.observed_at,
         )
         rows.append(row)
-        bucket = totals.setdefault(mark.currency, {
-            "signed_market_value": 0.0, "gross_market_value": 0.0,
-            "unrealized_gross_pnl": 0.0, "unrealized_estimated_costs": 0.0,
-            "unrealized_estimated_net_pnl": 0.0, "realized_gross_pnl": 0.0,
-            "realized_estimated_costs": 0.0, "realized_estimated_net_pnl": 0.0,
-        })
+        bucket = totals.setdefault(
+            mark.currency,
+            {
+                "signed_market_value": 0.0,
+                "gross_market_value": 0.0,
+                "unrealized_gross_pnl": 0.0,
+                "unrealized_estimated_costs": 0.0,
+                "unrealized_estimated_net_pnl": 0.0,
+                "realized_gross_pnl": 0.0,
+                "realized_estimated_costs": 0.0,
+                "realized_estimated_net_pnl": 0.0,
+            },
+        )
         for field_name in bucket:
             bucket[field_name] += getattr(row, field_name)
 
     return PortfolioValuation(
-        as_of=as_of, positions=tuple(rows), totals_by_currency=totals,
-        missing_order_ids=tuple(sorted(missing)), stale_order_ids=tuple(sorted(stale)),
+        as_of=as_of,
+        positions=tuple(rows),
+        totals_by_currency=totals,
+        missing_order_ids=tuple(sorted(missing)),
+        stale_order_ids=tuple(sorted(stale)),
         complete=not missing and not stale,
     )

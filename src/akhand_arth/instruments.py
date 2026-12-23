@@ -1,4 +1,5 @@
 """Instrument master: lot, tick and expiry checks. Values come from a dated exchange/broker file."""
+
 from __future__ import annotations
 
 import csv

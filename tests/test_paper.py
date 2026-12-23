@@ -117,13 +117,13 @@ def test_short_trade(broker, make):
     assert broker.realised_today < -2900
 
 
-
 def test_reconcile_ignores_floating_point_noise(broker, make):
     broker.submit(*make(), GOOD)
     broker.on_quote("X", 99.9, 100, 1e6)
     assert broker.positions["p1"].units == 500
     assert broker.reconcile({"X": 500.000000001}) == []
     assert broker.killed is False
+
 
 def test_reconcile_mismatch_kills(broker):
     assert broker.reconcile({"X": 50}) == ["X"] and broker.killed
@@ -202,29 +202,36 @@ def test_restart_keeps_positions_stops_kill_and_idempotency(tmp_path, broker, ma
     assert not start().positions and start().realised_today == third.realised_today < 0
 
 
-
 @pytest.mark.parametrize(
     "body,match",
     [
         ("{broken", "invalid JSON"),
         (
-            ('{"orders": {}, "positions": {}, '
-             '"killed": "false", "day": "2026-12-20", "realised_today": 0}'),
+            (
+                '{"orders": {}, "positions": {}, '
+                '"killed": "false", "day": "2026-12-20", "realised_today": 0}'
+            ),
             "killed must be boolean",
         ),
         (
-            ('{"orders": {}, "positions": {}, "killed": false, '
-             '"day": "not-a-date", "realised_today": 0}'),
+            (
+                '{"orders": {}, "positions": {}, "killed": false, '
+                '"day": "not-a-date", "realised_today": 0}'
+            ),
             "invalid trading day",
         ),
         (
-            ('{"orders": {}, "positions": {}, "killed": false, '
-             '"day": "2026-12-20", "realised_today": NaN}'),
+            (
+                '{"orders": {}, "positions": {}, "killed": false, '
+                '"day": "2026-12-20", "realised_today": NaN}'
+            ),
             "invalid JSON",
         ),
         (
-            ('{"orders": {}, "positions": {"orphan": [1, 2, 3]}, '
-             '"killed": false, "day": "2026-12-20", "realised_today": 0}'),
+            (
+                '{"orders": {}, "positions": {"orphan": [1, 2, 3]}, '
+                '"killed": false, "day": "2026-12-20", "realised_today": 0}'
+            ),
             "no matching order",
         ),
     ],

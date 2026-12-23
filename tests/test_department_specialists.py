@@ -105,8 +105,7 @@ def test_research_runner_factory_registers_four_concrete_specialists():
     )
     assert registry.department_ids == frozenset(runners)
     assert all(
-        registry.snapshot()[department_id]["orchestrator_registered"]
-        for department_id in runners
+        registry.snapshot()[department_id]["orchestrator_registered"] for department_id in runners
     )
 
 

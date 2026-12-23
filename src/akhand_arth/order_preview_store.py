@@ -3,6 +3,7 @@
 This store records previews and human decisions only. It has no broker interface.
 SQLite transactions serialize competing approvals and reject replayed decisions.
 """
+
 from __future__ import annotations
 
 import json
