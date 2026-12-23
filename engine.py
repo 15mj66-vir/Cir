@@ -679,6 +679,19 @@ class Engine:
             if px is None: raise Refuse("ताज़ा भाव नहीं मिला, 10 सेकंड बाद फिर दबाएँ")
             self.begin_exit(t, inst, px, "आपने बेचा")
 
+    def cut_losers(self):
+        """The owner's order, once per order name (MM_CUT_LOSERS): sell every Paper trade that is in loss right now. Never touches real money."""
+        o = os.environ.get("MM_CUT_LOSERS", "")
+        if not o or self.s.get("cut_order") == o or self.mode() != "paper" or not mk.is_open(): return
+        with self.lock:
+            T = [t for t in self.open_trades("paper") if t["status"] == "open"]; wait = 0
+            for t in T:
+                inst = json.loads(t["inst"]); px = self.price(inst, "SELL")
+                if px is None: wait += 1; continue
+                t = self.s.one("SELECT * FROM trades WHERE id=?", t["id"]); t["last"] = self.net(inst, px)
+                if self.open_pnl(t) < 0: self.begin_exit(t, inst, px, "आपके कहने पर काटा: घाटे में था")
+            if not wait: self.s.set("cut_order", o)
+
     # ---------- background ----------
     def reconcile(self):
         """Live positions must exist at the broker; warn (never trade) if they do not match."""
@@ -739,7 +752,7 @@ class Engine:
                 if mk.entry_ok(n) and n.time() >= dt.time(9, 30) and time.time() - getattr(self, "_o", 0) > 300: self._o = time.time(); self.scan_options()
                 if mk.entry_ok(n): self.intra(n)
                 if mk.is_open(n) and time.time() - getattr(self, "_z", 0) > 60: self._z = time.time(); self.zones()
-                self.tick()
+                self.tick(); self.cut_losers()
                 if time.time() - getattr(self, "_lk", 0) > (45 if mk.is_open(n) else 900):
                     self._lk = time.time()
                     try: self.look(); self.err.pop("look", None)

@@ -28,3 +28,10 @@ def test_loss_forecast_blocks_entry():
     assert f("scan_break", dict(scan=dict(all=True, new=.24, hit={"2": 36})))["ok"] and not f("scan_break", dict(scan=dict(all=True, new=.03, hit={"2": 30})))["ok"] and not f("scan_break", dict(scan=dict(all=False)))["ok"]
 def test_every_market_direction_has_a_strategy():
     ok = {A.way(k) for k in st.OPTIONS if E.forecast(k)["ok"]}; assert {"up", "down", "both", "side", "any"} <= ok and A.way("noise_break") == "both" and A.way("thrust_call") == "up" and A.way("squeeze_put") == "down" and A.way("iron_fly") == "side"
+def test_owner_order_cuts_only_losing_paper_trades(monkeypatch):
+    from test_watch import row
+    I = lambda k: dict(kind="EQ", key=k, tick=.05, lot=1, name=k); S.set("mode", "paper"); a = row("paper", I("NSE_EQ:1"), strategy="bos", qty=10, bought=10, buy_value=1050.); b = row("paper", I("NSE_EQ:2"), strategy="bos", qty=10, bought=10, buy_value=900.); c = row("live", I("NSE_EQ:3"), strategy="bos", qty=10, bought=10, buy_value=1050.)
+    monkeypatch.setattr(E, "price", lambda i, s, live=False: [100.]); g = lambda i: S.one("SELECT status s FROM trades WHERE id=?", i)["s"]
+    E.cut_losers(); assert g(a) == "open"
+    monkeypatch.setenv("MM_CUT_LOSERS", "x1"); E.cut_losers(); assert g(a) == "closed" and g(b) == "open" and g(c) == "open" and not F.placed
+    d = row("paper", I("NSE_EQ:1"), strategy="bos", qty=10, bought=10, buy_value=1050.); E.cut_losers(); assert g(d) == "open"   # one order, one time
