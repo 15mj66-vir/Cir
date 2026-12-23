@@ -321,9 +321,23 @@ async def push(req: Request):
 
 @app.get("/health")
 def health(): return dict(ok=True, loop_age=round(time.time() - E.beat) if E.beat else None, scan=S.get("scan_day"), safe=bool(S.get("safe")), parts={k: bool(h["ok"]) and not h["bad"] for k, h in E.hub.H.items()}, shares=[E.hub.every.done, E.hub.every.day], err=bool(E.err))
+# ---------- agents: the same arena, departments and library as the Intelligent AI Trading app, read with a read-only key ----------
+AG_URL = os.environ.get("MM_AGENTS", "https://intelligent-ai-trading-production.up.railway.app").rstrip("/"); _ag = {}
+def agents_get(k, q):
+    import requests
+    c = _ag.get((k, q))
+    if c and time.time() - c[0] < 12: return c[1]
+    r = requests.get(f"{AG_URL}/api/agents/{k}", params=q, headers={"x-feed": os.environ.get("MM_AGENTS_KEY", "")}, timeout=25, allow_redirects=False); r.raise_for_status(); j = r.json()
+    if len(_ag) > 60: _ag.clear()
+    _ag[k, q] = (time.time(), j); return j
+@app.get("/api/agents/{k}")
+async def agents_(k: str, req: Request):
+    user(req, False)
+    if k not in ("arena", "desk", "lib", "find", "check"): raise HTTPException(404, "नहीं मिला")
+    q = tuple(sorted((a, req.query_params[a][:80]) for a in ("q", "lib", "dept", "ok", "page") if a in req.query_params)) if k == "find" else (); return await ask(lambda: agents_get(k, q))
 @app.get("/api/watch")
 def watch_(req: Request):
     if not watch.allowed(req.headers.get("x-watch")): raise HTTPException(403, "यह link सही नहीं है")
     return W.view()
-F = {"/watch": "watch.html", "/": "index.html", "/sw.js": "sw.js", "/manifest.json": "manifest.json", "/icon.svg": "icon.svg", "/icon.png": "icon.png"}
+F = {"/watch": "watch.html", "/": "index.html", "/sw.js": "sw.js", "/agents.js": "agents.js", "/manifest.json": "manifest.json", "/icon.svg": "icon.svg", "/icon.png": "icon.png"}
 for path, f in F.items(): app.add_api_route(path, (lambda f=f: (lambda: FileResponse(os.path.join(HERE, "web", f))))(), methods=["GET"])
