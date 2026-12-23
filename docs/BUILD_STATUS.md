@@ -113,3 +113,34 @@ This section supersedes older status statements above where PR metadata or exact
 ### Safety and evidence boundary
 
 ₹20,00,000 simulated paper capital only; planned risk ceiling 0.5% per trade including estimated costs, not a realized-loss guarantee. Stale, missing or unauthorized data must fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit evidence. No live broker orders, credentials, account changes, paid subscriptions, publishing, deployment or PR merge are authorized. 500 specialist roles are a staged logical registry, not 500 active agents or distinct foundation models.
+
+
+## 2026-12-24 02:46 IST — exact-head recheck
+
+### PR #99 CI result
+- PR #99 head remains `4ad2375276c6af7fbf2d903a8fceecbd4f9d3e31`, Draft/open, based on main SHA `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- Exact-head check-runs for workflow run #1969 (ID `51428544135`) completed successfully: Python 3.11, Python 3.13 and CrewAI.
+- Both Python jobs completed Ruff and the configured pytest command with the 90% coverage gate. Retrieved job-step metadata does not expose test totals or coverage percentage; do not infer them.
+- This is documentation-branch CI only. It does not validate runtime integration or paper execution.
+
+### PR #91 warning-owner evidence
+- PR #91 remains Draft/open, head `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`, based on `chatgpt/starlette-httpx2-testclient-r17` at `fa0d36c0d1c4428ba6dfdde4c9222f54e2892f90`.
+- Its Python 3.13 job log for run #1790 (job ID `156925095146`) confirms 429 passed, 1 skipped, 93.97% coverage and 10 warnings.
+- The warning summary contains unclosed SQLite connections attributed to both `src/akhand_arth/market_data.py:105` and `src/akhand_arth/sqlite_task_queue.py:274`, plus frames in Python's regex parser. The task-queue connection-close patch alone has not removed the remaining warnings. Do not claim the lifecycle issue is resolved.
+- The job itself passed. Warning presence is non-blocking in the current workflow, not proof of safe closure.
+
+### PR #98 integration boundary
+- PR #98 remains open and non-draft, head `6c07ac82c50ccf95625c263ed5273ada2f3c26d3`, base main SHA `834c564aa7eb2eef394357f808e52e5f7d4abe38`; GitHub reports 1,136 commits, 288 changed files and `mergeable=false`.
+- Its diff includes a 500-role registry, runtime contracts, API/worker/runtime changes, Docker/deployment assets and multiple CI workflows. This is not a focused registry-only patch.
+- Keep it unmerged. A safe integration requires a new main-based, registry-only extraction with schema, duplicate-ID, disabled-by-default and no-live-authority tests. Do not transplant the branch wholesale.
+
+### Mainline checkpoint
+- Repository default branch is `main`; latest retrieved mainline CI success is run #1791 (ID `50858835472`) on SHA `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- Mainline `docs/BUILD_STATUS.md` still contains the older 2026-12-21 ledger. PR #99 is the current reconciliation branch; do not describe its unmerged edits as mainline state.
+- No PR was merged, no deployment occurred, and no broker orders were sent in this run.
+
+### Next bounded work
+1. Inspect all connection creation/ownership paths in `market_data.py` around line 105 and `sqlite_task_queue.py` around line 274; add targeted closure tests without warning suppression.
+2. Re-run Python 3.13 and compare warning counts at the exact new head.
+3. Extract only the canonical 500-role registry and validators from PR #98 into a separate main-based branch after reviewing all dependencies and tests.
+4. Keep 500 roles staged and disabled by default; registry presence is not runtime activation or readiness.
