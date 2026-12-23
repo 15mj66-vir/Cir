@@ -438,7 +438,9 @@ class Engine:
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""", p["id"], p["symbol"], p["strategy"], m, "entering", qty, p["atr"], stop, stop, p["inst"], take, time.time(), p["signal_date"])
         self.s.update("trades", cur.lastrowid, ctx=json.dumps(learn.context(self.s.get("market") or {})))
         t = self.s.one("SELECT * FROM trades WHERE id=?", cur.lastrowid)
-        if m == "paper": self.fill(t, "BUY", qty, px, paper=True)
+        if m == "paper":
+            self.fill(t, "BUY", qty, px, paper=True); b = self.price(inst, "SELL")
+            if b: self.s.update("trades", t["id"], day_ref=self.net(inst, b))   # what it could be sold for at once: loss is counted from here
         elif m == "manual":
             self.s.update("trades", t["id"], status="wait_buy", last=c); self.alert(f"अभी Dhan में खरीदें: {name}, {qty} नग, भाव ₹{c:,.2f} के आसपास। फिर ऐप में 'खरीद लिया' दबाएँ।")
         else: self.work(t, "BUY")
@@ -487,6 +489,7 @@ class Engine:
                 self.s.update("trades", t["id"], note="भाव अचानक बहुत गिरा (split/bonus?)। खुद जाँचें।")
                 if not self.s.get(f"jump{t['id']}"): self.s.set(f"jump{t['id']}", 1); self.alert(f"{inst['name']}: भाव अचानक बहुत गिरा। Split/bonus हो सकता है, खुद जाँचें।")
                 return
+        if t.get("day_ref") is None: self.s.update("trades", t["id"], day_ref=c); t["day_ref"] = c
         up = dict(last=c, last_at=time.time(), peak=max(t["peak"] or c, c), note=None if t["status"] == "open" else t["note"]); self.s.update("trades", t["id"], **up); t.update(up)
         if t["status"] == "wait_sell": return
         self.follow(t, inst, c)
@@ -525,7 +528,17 @@ class Engine:
             out[t["id"]] = dict(level=lv, up=up, spot=spot, at=time.time(), choch=trailing.structure(bars, since, t["last"] or spot) if eq else None)
         self.zone = out
 
-    def cut_at(self, t, inst): return tick(trailing.cut_stop(self.avg(t), t["init_stop"], t["atr"] or 0, inst["kind"] == "EQ"), inst["tick"], True)
+    def cut_at(self, t, inst):
+        """Loss begins here. A trade is bought at the ask and valued at the bid, so its first bid is the starting line, not the price paid."""
+        a = self.avg(t); eq = inst["kind"] == "EQ"
+        if t.get("mode") != "paper": return tick(trailing.cut_stop(a, t["init_stop"], t["atr"] or 0, eq), inst["tick"], True)
+        s = trailing.cut_stop(a, t["init_stop"], t["atr"] or 0, eq, trailing.CUT_PAPER)   # paper: at once
+        if t.get("day_ref") is not None: s = max(t["init_stop"], s - max(0, a - t["day_ref"]))
+        return tick(s, inst["tick"], False)
+    def give(self, t, inst):
+        if t.get("mode") != "paper" or "costs" not in t: return None
+        a = self.avg(t); q = t["bought"] - t["sold"] or 1; p = t["peak"] or a; fee = t["costs"] / q + (cost(inst, "SELL", p, q) / q if inst["kind"] == "EQ" else t["costs"] / q)
+        g = trailing.give_stop(a, t["init_stop"], t["atr"] or 0, inst["kind"] == "EQ", p, fee); return tick(g, inst["tick"], False) if g else None
     def kept(self, t, inst):
         """Result after charges if the stop is hit exactly at its price."""
         q = t["bought"] - t["sold"]; out = cost(inst, "SELL", t["stop"], q) if inst["kind"] == "EQ" else t["costs"]
@@ -545,13 +558,15 @@ class Engine:
             new = tick(trailing.zone_stop(old, z.get("level"), a, c), inst["tick"], False)
             if (z.get("choch") or 0) > new and z["choch"] < c: new = tick(z["choch"], inst["tick"], False)
         else: new = round(trailing.premium_stop(old, self.avg(t), t["peak"], inst["ml"], *st.OPTIONS[t["strategy"]]["trail"]), 2)
-        new = max(new, tick(self.locked(t, inst, c), inst["tick"], False))
+        new = max(new, tick(self.locked(t, inst, c), inst["tick"], False), self.give(t, inst) or 0)
         if new <= old: return
         t["stop"] = new; self.s.update("trades", t["id"], stop=new); told = self.s.get(f"told{t['id']}", t["init_stop"])
         if t["mode"] == "manual" and inst["kind"] == "EQ" and new >= told * 1.005: self.s.set(f"told{t['id']}", new); self.alert(f"{inst['name']}: stop ऊपर गया, नया stop ₹{new:,.2f}। Dhan में भी बदल दें।")
 
     def exit_reason(self, t, inst, c, n):
         if c <= t["stop"] and t["stop"] > t["init_stop"] and t["stop"] <= self.cut_at(t, inst): return "नुकसान शुरू होते ही काटा"
+        g = self.give(t, inst)
+        if g and c <= t["stop"] and t["stop"] <= g: return "मुनाफ़ा घटते ही काटा"
         ch = (self.zone.get(t["id"]) or {}).get("choch")
         if c <= t["stop"] and ch and abs(t["stop"] - ch) <= 2 * inst["tick"]: return "Structure टूटा (CHoCH)"
         if c <= t["stop"]: return "Trailing stop" if t["stop"] > t["init_stop"] else "Stop-loss"

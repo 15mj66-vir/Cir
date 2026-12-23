@@ -33,8 +33,13 @@ def lock_stop(stop, avg, first, peak, last, fee, start):
     """Profit lock: once the best price has earned `start` times the first risk, at least half of that best profit (and all charges) is kept."""
     g = peak - avg; new = avg + max(.5 * g, fee)
     return max(stop, new) if avg > first and g >= start * (avg - first) and new < last else stop
-CUT = .25   # owner's rule, 23 Dec 2026: leave as soon as a loss begins. Shares: this many daily ATRs under the buying price; options: this share of the first risk.
-def cut_stop(avg, first, atr, share): return max(first, avg - CUT * (atr if share else avg - first)) if avg > first else first
+CUT, CUT_PAPER = .25, .05   # owner's rule, 23 Dec 2026: leave as soon as a loss begins. Shares: this many daily ATRs under the buying price; options: this share of the first risk.
+def cut_stop(avg, first, atr, share, k=CUT): return max(first, avg - k * (atr if share else avg - first)) if avg > first else first
+def give_stop(avg, first, atr, share, peak, fee):
+    """Owner's rule, 23 Dec 2026: leave as soon as the profit starts to shrink. Once the charges are earned, a quarter of the best profit may go
+    (at least 0.1 daily ATR for shares, a tenth of the first risk for options, so that one ordinary tick does not end the trade)."""
+    g = peak - avg; u = atr if share else avg - first
+    return peak - max(.25 * g, .1 * u) if avg > first and u > 0 and g > fee and peak - max(.25 * g, .1 * u) > avg else None
 def structure(bars, opened, last, k=2):
     """Share structure since entry: the highest hourly swing low confirmed by 2 candles. The trade ends when the price loses it (CHoCH)."""
     x = [b[3] for b in bars]; i0 = next((i for i, b in enumerate(bars) if b[0] >= opened), len(bars))
