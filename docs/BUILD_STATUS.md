@@ -1,6 +1,6 @@
 # Akhand Arth Param AI — Engineering Build Status
 
-Last updated: 2026-12-23
+Last updated: 2026-12-23 (run 11 reconciliation)
 
 ## Operating rule
 
@@ -11,7 +11,8 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Phase 1 foundation: draft PR #2; typed contracts, agent registry/orchestration boundary and deterministic planned-risk calculation.
 - Phase 2 market microstructure: draft PR #5; market event contracts, deterministic replay and descriptive microstructure metrics.
 - Phase 3 governed coordination: draft PR #6; independent-agent quorum, advisory-only findings, and explicit proposal approval state machine.
-- SQLite execution safety foundation: draft PR #86; durable breaker/checkpoint state and atomic snapshot reader.
+- SQLite execution safety foundation: PR #86 is merged into main; durable breaker/checkpoint state and atomic snapshot reader. Its CI evidence does not establish full host integration or paper validation.
+- Department 21 Money Making Intelligence: PR #92 merged into main at commit `834c564aa7eb2eef394357f808e52e5f7d4abe38`; includes 16-rule library, T-644 selection gate, Risk Guardian, portfolio simulator and advisory proposals. Backtest caveat: survivorship bias from applying today's Nifty 50 constituents to all historical years.
 - GM-ISB-001 selective mainline integration: PR #96, open/Draft; source CI evidence is recorded in the PR body and below.
 - Research Guardian and directional Risk Guardian regression: PRs #78/#87, open/Draft; stacked branch CI evidence does not equal mainline integration.
 
@@ -31,7 +32,8 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 | GM-ISB strategy/backtest | Source implemented and CI-tested on recorded heads | PR #96; licensed-data OOS and paper validation outstanding |
 | Paper order lifecycle | Partial implementation | Approval hash, kill switch and SQLite state exist in earlier work; complete host lifecycle validation outstanding |
 | 500 agents actively running | Not claimed | 500 is a staged logical-role target, not current runtime capacity |
-| Durable SQLite breaker/checkpoint/snapshot | Implemented; exact-head CI passed on recorded head | PR #86, commit e621842c27eee921cf16092a86597d6ff2098142 |
+| Durable SQLite breaker/checkpoint/snapshot | Merged into main; exact-head CI passed on recorded head | PR #86, commit e621842c27eee921cf16092a86597d6ff2098142; host integration/paper validation outstanding |
+| Money Making Intelligence | Merged; research/backtest evidence present | PR #92; survivorship-biased constituent history means results are not production-edge proof |
 | SQLite task-queue connection closure | Proposed source correction; exact-head warning reduction unverified | PR #91 |
 | SQLite integration/paper validation | Outstanding | No complete end-to-end host integration or paper validation |
 
@@ -40,13 +42,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 ### Documentation ledger branch
 
 - PR #97 is open/Draft and targets main; it has not been merged.
-- PR #97 head commit d5ea07bd98cbea705c5aab8b9890bee47b385f71 had successful Push run #1928 (ID 51206378614) and Pull Request run #1929 (ID 51206385694).
-- Both runs passed all three jobs: Python 3.11, Python 3.13 and CrewAI. Both Python jobs completed Ruff and the configured pytest coverage gate (--cov-fail-under=90); the CrewAI adapter test passed.
+- PR #97 head commit `573875856324d3d4117c5bf114a93f70c4724265` has successful Push run #1932 (ID 51226867064) and Pull Request run #1933 (ID 51226874133).
+- Both latest runs passed all three jobs: Python 3.11, Python 3.13 and CrewAI. Both Python jobs completed Ruff and the configured pytest coverage gate (`--cov-fail-under=90`); the CrewAI adapter test passed.
+- Job summaries did not expose exact test counts or coverage percentages; none are inferred.
 - Exact test counts and coverage percentages were not exposed in retrieved job metadata; no figures are inferred.
 
 ### Subsequent exact commit evidence
 
-- Commit 69936575c385b326cf087d31b995c8756af4d08e has successful Push run #1930 (ID 51217006123) and Pull Request run #1931 (ID 51217014059).
+- Earlier ledger commit `69936575c385b326cf087d31b995c8756af4d08e` has successful Push run #1930 (ID 51217006123) and Pull Request run #1931 (ID 51217014059).
 - Retrieved job lists for both runs show all three jobs completed successfully: test (3.11), test (3.13), and crewai.
 - Both Python jobs completed Ruff and the configured pytest coverage gate (--cov-fail-under=90). CrewAI ran tests/test_crewai_adapter.py -rs successfully.
 - Exact test counts, coverage percentages and warning counts were not exposed in the retrieved job-step summaries. Do not infer them.
@@ -60,7 +63,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Python 3.11 and 3.13: 307 passed, 1 skipped, 90.14% coverage; Ruff passed. CrewAI adapter: 1 passed.
 - Later documentation commits were validated by their own workflow runs as recorded in PR #96. Do not treat earlier passing source CI as paper validation or profitability evidence.
 
-### SQLite warning status
+### Mainline reconciliation
+
+- Current main head at this check: `834c564aa7eb2eef394357f808e52e5f7d4abe38` (merge of PR #92).
+- PR #86 is closed/merged. The previous ledger text calling it draft/open was stale.
+- PR #92 reports 2019–2026 walk-forward results on ₹20 lakh: terminal equity ₹32.8 lakh, CAGR 6.4%, maximum drawdown 15.5%, Sharpe 0.87; Nifty buy-and-hold CAGR 12.7%, drawdown 36.3%. The PR explicitly discloses survivorship bias because today's Nifty 50 constituents were used for every historical year. These results must not be treated as unbiased evidence of a production edge.
+- The main-branch `docs/BUILD_STATUS.md` still has a 2026-12-21 snapshot and lists obsolete PR states. This PR updates the branch copy only; main remains unchanged until an authorized merge.
+
+## SQLite warning status
 
 - PR #91 replaces SQLite connection transaction contexts with explicit closing behavior using contextlib.closing.
 - Python 3.13 ResourceWarnings were previously observed, including unclosed SQLite databases. The current PR #91 exact-head workflow and quantitative warning reduction have not been retrieved in this run.
@@ -68,7 +78,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 ## Next sequence
 
-1. Verify PR #91 current head and exact Push/PR CI; inspect logs for warning reduction and cancellation/error closure.
+1. Verify PR #91 current head and exact Push/PR CI; inspect logs for warning reduction and cancellation/error closure. It is stacked on PR #90's branch, so integration requires the dependency chain to be validated.
 2. Revalidate PR #78/#87 current heads, including Risk Guardian freshness, directional conflicts, injected-clock propagation, worker lifecycle and idempotent handoff.
 3. Integrate governed specialist orchestration into mainline without duplicating existing PR #6 / PR #70 architecture.
 4. Verify independent Risk Guardian veto and provenance/conflict classification across the actual pipeline.
@@ -107,7 +117,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - PR #91: https://github.com/15mj66-vir/Cir/pull/91
 - PR #87: https://github.com/15mj66-vir/Cir/pull/87
 - PR #78: https://github.com/15mj66-vir/Cir/pull/78
-- Push #1928: https://github.com/15mj66-vir/Cir/actions/runs/51206378614
-- PR #1929: https://github.com/15mj66-vir/Cir/actions/runs/51206385694
+- Push #1932: https://github.com/15mj66-vir/Cir/actions/runs/51226867064
+- PR #1933: https://github.com/15mj66-vir/Cir/actions/runs/51226874133
 - Push #1930: https://github.com/15mj66-vir/Cir/actions/runs/51217006123
 - PR #1931: https://github.com/15mj66-vir/Cir/actions/runs/51217014059
