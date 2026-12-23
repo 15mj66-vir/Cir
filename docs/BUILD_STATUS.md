@@ -103,3 +103,29 @@ This section supersedes the stale PR #97 head references above. The earlier sect
 - Research Guardian: branch-level regressions exist; unified mainline integration not established.
 - GM-ISB: CI evidence on its own branch is not paper validation or profitability evidence.
 - Paper-validated: no sustained paper-validation evidence established by this run.
+
+
+## Run 14 — exact-head CI reconciliation (2026-12-23 20:46 IST)
+
+This section records live GitHub evidence retrieved in this run and supersedes pending-status statements for the exact SHA below.
+
+- Live PR #97 metadata: open, Draft, unmerged, mergeable=true; base `main`; head branch `chatgpt/ledger-reconcile-ci-2026-12-23`; head SHA at inspection `9ec320a1defcc118e9105100cf4af17b677771e5`.
+- Exact-head Push workflow #1958 (run ID `51353145596`) completed successfully.
+- Exact-head Pull Request workflow #1959 (run ID `51353161194`) completed successfully.
+- Each run has three successful jobs: `test (3.11)`, `test (3.13)`, and `crewai`.
+- Both Python jobs completed Ruff and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`; CrewAI completed `pytest tests/test_crewai_adapter.py -rs`.
+- The workflow job-step metadata confirms command success but does not provide test counts or exact coverage percentages. Do not infer them.
+- PR #78 is open/Draft, based on `chatgpt/research-pipeline-host-api`, head SHA `f848369b04ef97e7a42d25fa356a1a31b877d93a`. Its description lists freshness, directional, provenance and idempotent retry safeguards; this metadata alone does not establish all regressions pass.
+- PR #87 is open/Draft, stacked on PR #78 head SHA `f848369b04ef97e7a42d25fa356a1a31b877d93a`, head SHA `3f7f00408b72993d55a958e4e10ccf86abed08ea`. Its body still records an earlier unresolved worker-health mismatch, while a later successful branch run is recorded; inspect exact current head logs before claiming complete integration.
+- PR #89 is open/Draft, based on `chatgpt/research-artifact-completion-order-guard-r15`, head `d099a6b047107a101e7195db7c39137a34299293`. Its source description documents shared artifact-store injection and close/reopen persistence testing. It is not a mainline integration proof.
+- No source/runtime code changed in this run. No PR was merged, retargeted or closed. No paper validation or live-feed validation is claimed.
+
+## Evidence classification after Run 14
+
+- PR #97 documentation head `9ec320a1...`: Push #1958 and PR #1959 both green, six jobs total.
+- Research Guardian: separate Draft branches; integrated mainline acceptance remains outstanding.
+- SQLite connection closure PR #91: exact cancellation/exception behavior and warning reduction remain to be verified.
+- GM-ISB PR #96: CI evidence remains distinct from paper validation, profitability and representative licensed-data OOS evidence.
+- Required next work: inspect exact source and tests on Research Guardian branches, reconcile only the smallest missing integration change, run the combined branch CI, and separately verify approval/audit replay, kill switch, data freshness/licensing and paper lifecycle.
+
+Safety invariants remain unchanged: ₹20,00,000 simulated capital only; planned risk ceiling 0.5% per trade including estimated costs (not a realized-loss guarantee); fail closed on missing/stale/unauthorized data; explicit human YES/NO for every paper proposal; independent Risk Guardian veto, kill switch, margin/liquidity checks and audit trail; no live broker orders, credential/account changes, paid subscriptions, billing, publishing or deployment without separate explicit authorization. 500 logical roles remain staged, not all active.
