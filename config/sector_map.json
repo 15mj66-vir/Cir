@@ -1,0 +1,19 @@
+{
+  "_note": "Hand-written from general knowledge, not an official NSE constituent list. Key = index file in eod2_data/daily. Checked by correlation in scripts/ath_scanner_backtest.py.",
+  "nifty bank": ["hdfcbank", "icicibank", "axisbank", "kotakbank", "indusindbk", "federalbnk", "idfcfirstb", "bandhanbnk", "rblbank", "yesbank"],
+  "nifty psu bank": ["sbin", "bankbaroda", "pnb", "canbk", "unionbank", "bankindia", "indianb"],
+  "nifty it": ["tcs", "infy", "hcltech", "wipro", "techm", "mphasis", "coforge", "persistent", "ofss", "ltts"],
+  "nifty pharma": ["sunpharma", "cipla", "drreddy", "divislab", "lupin", "auropharma", "torntpharm", "alkem", "zyduslife", "biocon", "glenmark", "ipcalab", "lauruslabs", "ajantpharm", "mankind", "abbotindia"],
+  "nifty auto": ["m&m", "maruti", "bajaj-auto", "eichermot", "tvsmotor", "heromotoco", "tmpv", "ashokley", "bharatforg", "mrf", "apollotyre", "balkrisind", "motherson", "boschltd", "exideind"],
+  "nifty fmcg": ["hindunilvr", "itc", "nestleind", "britannia", "tataconsum", "dabur", "marico", "godrejcp", "colpal", "ubl", "vbl", "unitdspr", "radico"],
+  "nifty metal": ["tatasteel", "jswsteel", "hindalco", "vedl", "jindalstel", "sail", "nmdc", "nationalum", "hindzinc", "aplapollo", "jsl", "adanient"],
+  "nifty realty": ["dlf", "godrejprop", "oberoirlty", "phoenixltd", "prestige", "brigade", "sobha"],
+  "nifty media": ["zeel", "suntv", "pvrinox", "saregama"],
+  "nifty energy": ["reliance", "ongc", "ntpc", "powergrid", "coalindia", "tatapower", "adanipower", "adanigreen", "nhpc", "jswenergy", "bpcl", "ioc", "hindpetro", "gail", "oil", "petronet", "igl"],
+  "nifty financial services": ["bajfinance", "bajajfinsv", "sbilife", "hdfclife", "shriramfin", "jiofin", "cholafin", "muthootfin", "pfc", "recltd", "icicigi", "lichsgfin", "hdfcamc"],
+  "nifty infrastructure": ["lt", "adaniports", "ultracemco", "grasim", "bhartiartl", "ambujacem", "shreecem"],
+  "nifty consumer durables": ["titan", "havells", "voltas", "dixon", "crompton", "bluestarco"],
+  "nifty healthcare index": ["apollohosp", "maxhealth", "fortis"],
+  "nifty india defence": ["bel", "hal", "bdl", "mazdock", "cochinship", "grse"],
+  "nifty india consumption": ["asianpaint", "trent", "indigo", "eternal"]
+}

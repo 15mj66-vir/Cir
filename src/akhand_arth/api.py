@@ -8,6 +8,7 @@ The token belongs on the Floot server, never in browser code.
 from __future__ import annotations
 
 import hmac
+import json
 import os
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -295,6 +296,14 @@ def create_app(
                     for k, p in broker.positions.items()
                 ],
             }
+
+    @app.get("/v1/scanner/latest", dependencies=secure)
+    def scanner() -> dict[str, Any]:
+        """The last `akhand-arth scan --out DATA_DIR/scan.json`. Check `as_of` before use."""
+        path = folder / "scan.json"
+        if not path.exists():
+            raise HTTPException(404, "no scan has been saved yet")
+        return json.loads(path.read_text(encoding="utf-8"))
 
     return app
 

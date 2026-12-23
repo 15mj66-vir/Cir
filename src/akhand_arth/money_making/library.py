@@ -28,6 +28,7 @@ class StrategyDef:
     exit_rule: Exit | None = None
     needs: tuple[str, ...] = ()
     description: str = ""
+    target_r: float | None = None  # fixed target in multiples of the stop distance
 
     @property
     def sign(self) -> int:

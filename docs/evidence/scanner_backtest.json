@@ -1,0 +1,4477 @@
+{
+ "data_to": "2026-12-23",
+ "horizon_trading_days": 5,
+ "threshold": 0.5,
+ "periods": {
+  "learn_sectors": [
+   "2013-01-01",
+   "2018-12-31"
+  ],
+  "learn_stocks": [
+   "2010-01-01",
+   "2018-12-31"
+  ],
+  "judge": [
+   "2019-01-01",
+   "2026-12-23"
+  ]
+ },
+ "costs": "NSE stock futures 2026 rates; slippage 0.05% a side assumed",
+ "sectors": {
+  "days_checked": 29342,
+  "base_rate": 0.1387,
+  "brier_model": 0.056,
+  "brier_distance_only": 0.0559,
+  "brier_base_rate": 0.1195,
+  "calibration": [
+   {
+    "predicted": 0.0087,
+    "actual": 0.0095,
+    "days": 21763
+   },
+   {
+    "predicted": 0.1434,
+    "actual": 0.1633,
+    "days": 1029
+   },
+   {
+    "predicted": 0.2338,
+    "actual": 0.207,
+    "days": 575
+   },
+   {
+    "predicted": 0.3315,
+    "actual": 0.3196,
+    "days": 1308
+   },
+   {
+    "predicted": 0.4641,
+    "actual": 0.4127,
+    "days": 664
+   },
+   {
+    "predicted": 0.5784,
+    "actual": 0.5312,
+    "days": 674
+   },
+   {
+    "predicted": 0.635,
+    "actual": 0.6512,
+    "days": 777
+   },
+   {
+    "predicted": 0.7638,
+    "actual": 0.7949,
+    "days": 2150
+   },
+   {
+    "predicted": 0.8066,
+    "actual": 0.7786,
+    "days": 402
+   }
+  ],
+  "early_alerts": {
+   "alert_days": 368,
+   "made_new_high_within_week": 0.6413,
+   "mean_next_week_return": 0.0036,
+   "median_next_week_return": 0.0048,
+   "week_ended_higher": 0.5734,
+   "mean_return_vs_peers_same_day": 0.0007,
+   "mean_week_all_days": 0.0031
+  },
+  "fresh_highs": 135,
+  "fresh_highs_flagged_a_week_before": {
+   "0.3": 0.4074,
+   "0.4": 0.2296,
+   "0.5": 0.163
+  }
+ },
+ "stocks": {
+  "days_checked": 289009,
+  "base_rate": 0.0842,
+  "brier_model": 0.0387,
+  "brier_distance_only": 0.0387,
+  "brier_base_rate": 0.0771,
+  "calibration": [
+   {
+    "predicted": 0.0043,
+    "actual": 0.0045,
+    "days": 230346
+   },
+   {
+    "predicted": 0.1148,
+    "actual": 0.126,
+    "days": 18907
+   },
+   {
+    "predicted": 0.2573,
+    "actual": 0.2699,
+    "days": 10283
+   },
+   {
+    "predicted": 0.3942,
+    "actual": 0.4173,
+    "days": 6782
+   },
+   {
+    "predicted": 0.4195,
+    "actual": 0.4163,
+    "days": 3887
+   },
+   {
+    "predicted": 0.63,
+    "actual": 0.6258,
+    "days": 10540
+   },
+   {
+    "predicted": 0.8574,
+    "actual": 0.859,
+    "days": 7934
+   },
+   {
+    "predicted": 0.9075,
+    "actual": 0.8576,
+    "days": 330
+   }
+  ],
+  "early_alerts": {
+   "alert_days": 1784,
+   "made_new_high_within_week": 0.671,
+   "mean_next_week_return": 0.003,
+   "median_next_week_return": 0.0025,
+   "week_ended_higher": 0.5235,
+   "mean_return_vs_peers_same_day": -0.0013,
+   "mean_week_all_days": 0.0042
+  },
+  "fresh_highs": 1173,
+  "fresh_highs_flagged_a_week_before": {
+   "0.3": 0.2191,
+   "0.4": 0.2106,
+   "0.5": 0.0776
+  }
+ },
+ "strategies": {
+  "first_high_sector|1to2_two_weeks": {
+   "in_sample": {
+    "trades": 134,
+    "win_rate": 0.3806,
+    "profit_factor": 0.9338,
+    "expectancy_r": -0.0359,
+    "t_stat": -0.3553,
+    "avg_win_r": 1.3298,
+    "avg_loss_r": -0.8751,
+    "payoff_ratio": 1.5197,
+    "total_r": -4.8101,
+    "net_pnl": -49241.2522,
+    "max_drawdown_r": 12.9331,
+    "recovery_factor": -0.3719,
+    "sharpe_monthly": -0.1905,
+    "sortino_monthly": -0.2652,
+    "years_positive": 0.5,
+    "by_year_r": {
+     "2013": 0.95,
+     "2014": 2.62,
+     "2015": -3.61,
+     "2016": -4.0,
+     "2017": 0.4,
+     "2018": -1.17
+    },
+    "avg_hold_days": 8.0672
+   },
+   "gate_in_sample": {
+    "passes": false,
+    "why": [
+     "expectancy too low",
+     "profit factor too low",
+     "not statistically distinguishable from luck (t < 2)"
+    ]
+   },
+   "out_of_sample": {
+    "trades": 243,
+    "win_rate": 0.4115,
+    "profit_factor": 0.8664,
+    "expectancy_r": -0.0717,
+    "t_stat": -0.9972,
+    "avg_win_r": 1.1295,
+    "avg_loss_r": -0.9116,
+    "payoff_ratio": 1.239,
+    "total_r": -17.4136,
+    "net_pnl": -172235.6596,
+    "max_drawdown_r": 35.3987,
+    "recovery_factor": -0.4919,
+    "sharpe_monthly": -0.4381,
+    "sortino_monthly": -0.581,
+    "years_positive": 0.5,
+    "by_year_r": {
+     "2019": 2.46,
+     "2020": 1.26,
+     "2021": 9.27,
+     "2022": -11.97,
+     "2023": 7.84,
+     "2024": -10.79,
+     "2025": -3.4,
+     "2026": -12.08
+    },
+    "avg_hold_days": 7.8477
+   },
+   "exits_out_of_sample": {
+    "time": 79,
+    "target": 40,
+    "stop": 117,
+    "gap through stop": 6,
+    "end of data": 1
+   },
+   "random_entry_oos": {
+    "random_mean_r": 0.0654,
+    "beats_random_pct": 0.0
+   },
+   "oos_expectancy_3x_slippage": -0.118
+  },
+  "first_high_sector|1to2_week": {
+   "in_sample": {
+    "trades": 134,
+    "win_rate": 0.4403,
+    "profit_factor": 1.0267,
+    "expectancy_r": 0.0131,
+    "t_stat": 0.1347,
+    "avg_win_r": 1.1436,
+    "avg_loss_r": -0.8762,
+    "payoff_ratio": 1.3051,
+    "total_r": 1.7517,
+    "net_pnl": 16128.9466,
+    "max_drawdown_r": 16.5215,
+    "recovery_factor": 0.106,
+    "sharpe_monthly": 0.0648,
+    "sortino_monthly": 0.1087,
+    "years_positive": 0.3333,
+    "by_year_r": {
+     "2013": 3.68,
+     "2014": 8.51,
+     "2015": -0.34,
+     "2016": -4.0,
+     "2017": -1.01,
+     "2018": -5.09
+    },
+    "avg_hold_days": 3.3955
+   },
+   "gate_in_sample": {
+    "passes": false,
+    "why": [
+     "expectancy too low",
+     "profit factor too low",
+     "not statistically distinguishable from luck (t < 2)"
+    ]
+   },
+   "out_of_sample": {
+    "trades": 243,
+    "win_rate": 0.3704,
+    "profit_factor": 0.7382,
+    "expectancy_r": -0.1522,
+    "t_stat": -2.1535,
+    "avg_win_r": 1.1587,
+    "avg_loss_r": -0.9233,
+    "payoff_ratio": 1.2549,
+    "total_r": -36.9883,
+    "net_pnl": -369496.5384,
+    "max_drawdown_r": 38.388,
+    "recovery_factor": -0.9635,
+    "sharpe_monthly": -1.2129,
+    "sortino_monthly": -1.3372,
+    "years_positive": 0.125,
+    "by_year_r": {
+     "2019": -1.02,
+     "2020": 0.32,
+     "2021": -9.29,
+     "2022": -4.03,
+     "2023": -1.94,
+     "2024": -7.37,
+     "2025": -1.19,
+     "2026": -12.46
+    },
+    "avg_hold_days": 3.0082
+   },
+   "exits_out_of_sample": {
+    "time": 71,
+    "target": 39,
+    "stop": 125,
+    "gap through stop": 7,
+    "end of data": 1
+   },
+   "random_entry_oos": {
+    "random_mean_r": -0.0044,
+    "beats_random_pct": 0.0
+   },
+   "oos_expectancy_3x_slippage": -0.2121
+  },
+  "first_high_sector|atr_trail": {
+   "in_sample": {
+    "trades": 134,
+    "win_rate": 0.3284,
+    "profit_factor": 1.0601,
+    "expectancy_r": 0.0292,
+    "t_stat": 0.2601,
+    "avg_win_r": 1.5671,
+    "avg_loss_r": -0.7227,
+    "payoff_ratio": 2.1684,
+    "total_r": 3.911,
+    "net_pnl": 33755.2206,
+    "max_drawdown_r": 16.8159,
+    "recovery_factor": 0.2326,
+    "sharpe_monthly": 0.146,
+    "sortino_monthly": 0.2516,
+    "years_positive": 0.5,
+    "by_year_r": {
+     "2013": 1.29,
+     "2014": 8.92,
+     "2015": 6.43,
+     "2016": -0.37,
+     "2017": -5.57,
+     "2018": -6.79
+    },
+    "avg_hold_days": 29.6269
+   },
+   "gate_in_sample": {
+    "passes": false,
+    "why": [
+     "expectancy too low",
+     "profit factor too low",
+     "not statistically distinguishable from luck (t < 2)"
+    ]
+   },
+   "out_of_sample": {
+    "trades": 241,
+    "win_rate": 0.3942,
+    "profit_factor": 1.5154,
+    "expectancy_r": 0.2462,
+    "t_stat": 2.2697,
+    "avg_win_r": 1.8363,
+    "avg_loss_r": -0.7885,
+    "payoff_ratio": 2.3289,
+    "total_r": 59.3304,
+    "net_pnl": 588909.6083,
+    "max_drawdown_r": 16.2559,
+    "recovery_factor": 3.6498,
+    "sharpe_monthly": 0.7941,
+    "sortino_monthly": 2.3717,
+    "years_positive": 0.625,
+    "by_year_r": {
+     "2019": -0.71,
+     "2020": 3.23,
+     "2021": 6.83,
+     "2022": -4.13,
+     "2023": 10.51,
+     "2024": 42.9,
+     "2025": 3.34,
+     "2026": -2.65
+    },
+    "avg_hold_days": 29.1867
+   },
+   "exits_out_of_sample": {
+    "stop": 181,
+    "time": 48,
+    "end of data": 4,
+    "gap through stop": 8
+   },
+   "random_entry_oos": {
+    "random_mean_r": 0.3415,
+    "beats_random_pct": 20.0
+   },
+   "oos_expectancy_3x_slippage": 0.2077
+  },
+  "first_high|1to2_two_weeks": {
+   "in_sample": {
+    "trades": 371,
+    "win_rate": 0.4016,
+    "profit_factor": 1.0136,
+    "expectancy_r": 0.0069,
+    "t_stat": 0.116,
+    "avg_win_r": 1.2823,
+    "avg_loss_r": -0.8491,
+    "payoff_ratio": 1.5102,
+    "total_r": 2.5684,
+    "net_pnl": 24426.6469,
+    "max_drawdown_r": 22.5035,
+    "recovery_factor": 0.1141,
+    "sharpe_monthly": 0.0507,
+    "sortino_monthly": 0.0733,
+    "years_positive": 0.3333,
+    "by_year_r": {
+     "2013": 11.41,
+     "2014": -2.53,
+     "2015": -7.06,
+     "2016": -2.51,
+     "2017": 8.7,
+     "2018": -5.43
+    },
+    "avg_hold_days": 8.4124
+   },
+   "gate_in_sample": {
+    "passes": false,
+    "why": [
+     "expectancy too low",
+     "profit factor too low",
+     "not statistically distinguishable from luck (t < 2)"
+    ]
+   },
+   "out_of_sample": {
+    "trades": 566,
+    "win_rate": 0.3834,
+    "profit_factor": 0.7899,
+    "expectancy_r": -0.1157,
+    "t_stat": -2.4807,
+    "avg_win_r": 1.1347,
+    "avg_loss_r": -0.8932,
+    "payoff_ratio": 1.2704,
+    "total_r": -65.4894,
+    "net_pnl": -654954.2904,
+    "max_drawdown_r": 88.5452,
+    "recovery_factor": -0.7396,
+    "sharpe_monthly": -0.8655,
+    "sortino_monthly": -1.0522,
+    "years_positive": 0.375,
+    "by_year_r": {
+     "2019": -3.49,
+     "2020": 6.8,
+     "2021": 8.93,
+     "2022": -22.86,
+     "2023": 6.12,
+     "2024": -19.5,
+     "2025": -20.29,
+     "2026": -21.19
+    },
+    "avg_hold_days": 7.8922
+   },
+   "exits_out_of_sample": {
+    "stop": 272,
+    "target": 97,
+    "time": 180,
+    "gap through stop": 16,
+    "end of data": 1
+   },
+   "random_entry_oos": {
+    "random_mean_r": 0.0779,
+    "beats_random_pct": 0.0
+   },
+   "oos_expectancy_3x_slippage": -0.158
+  },
+  "first_high|1to2_week": {
+   "in_sample": {
+    "trades": 371,
+    "win_rate": 0.4043,
+    "profit_factor": 0.9064,
+    "expectancy_r": -0.049,
+    "t_stat": -0.8352,
+    "avg_win_r": 1.1744,
+    "avg_loss_r": -0.8794,
+    "payoff_ratio": 1.3355,
+    "total_r": -18.1844,
+    "net_pnl": -180203.1019,
+    "max_drawdown_r": 42.0183,
+    "recovery_factor": -0.4328,
+    "sharpe_monthly": -0.3429,
+    "sortino_monthly": -0.4389,
+    "years_positive": 0.3333,
+    "by_year_r": {
+     "2013": 9.02,
+     "2014": 1.7,
+     "2015": -7.14,
+     "2016": -6.52,
+     "2017": -0.53,
+     "2018": -14.7
+    },
+    "avg_hold_days": 3.2642
+   },
+   "gate_in_sample": {
+    "passes": false,
+    "why": [
+     "expectancy too low",
+     "profit factor too low",
+     "not statistically distinguishable from luck (t < 2)"
+    ]
+   },
+   "out_of_sample": {
+    "trades": 566,
+    "win_rate": 0.3799,
+    "profit_factor": 0.8023,
+    "expectancy_r": -0.1121,
+    "t_stat": -2.3675,
+    "avg_win_r": 1.1977,
+    "avg_loss_r": -0.9144,
+    "payoff_ratio": 1.3098,
+    "total_r": -63.445,
+    "net_pnl": -632468.9454,
+    "max_drawdown_r": 72.6599,
+    "recovery_factor": -0.8732,
+    "sharpe_monthly": -0.9285,
+    "sortino_monthly": -1.1169,
+    "years_positive": 0.125,
+    "by_year_r": {
+     "2019": -0.85,
+     "2020": 2.28,
+     "2021": -10.69,
+     "2022": -11.33,
+     "2023": -4.78,
+     "2024": -11.72,
+     "2025": -8.91,
+     "2026": -17.46
+    },
+    "avg_hold_days": 2.9682
+   },
+   "exits_out_of_sample": {
+    "stop": 286,
+    "target": 103,
+    "time": 162,
+    "gap through stop": 14,
+    "end of data": 1
+   },
+   "random_entry_oos": {
+    "random_mean_r": -0.0103,
+    "beats_random_pct": 5.0
+   },
+   "oos_expectancy_3x_slippage": -0.1731
+  },
+  "first_high|atr_trail": {
+   "in_sample": {
+    "trades": 364,
+    "win_rate": 0.3984,
+    "profit_factor": 1.2755,
+    "expectancy_r": 0.1237,
+    "t_stat": 1.8189,
+    "avg_win_r": 1.4378,
+    "avg_loss_r": -0.7464,
+    "payoff_ratio": 1.9265,
+    "total_r": 45.033,
+    "net_pnl": 440820.7402,
+    "max_drawdown_r": 13.2256,
+    "recovery_factor": 3.405,
+    "sharpe_monthly": 0.6877,
+    "sortino_monthly": 1.696,
+    "years_positive": 0.7143,
+    "by_year_r": {
+     "2013": 7.17,
+     "2014": 3.61,
+     "2015": 1.96,
+     "2016": 14.51,
+     "2017": 24.48,
+     "2018": -5.75,
+     "2019": -0.95
+    },
+    "avg_hold_days": 32.1044
+   },
+   "gate_in_sample": {
+    "passes": false,
+    "why": [
+     "not statistically distinguishable from luck (t < 2)"
+    ]
+   },
+   "out_of_sample": {
+    "trades": 553,
+    "win_rate": 0.3797,
+    "profit_factor": 1.3318,
+    "expectancy_r": 0.1655,
+    "t_stat": 2.3816,
+    "avg_win_r": 1.7488,
+    "avg_loss_r": -0.8039,
+    "payoff_ratio": 2.1753,
+    "total_r": 91.4946,
+    "net_pnl": 910372.5966,
+    "max_drawdown_r": 29.9397,
+    "recovery_factor": 3.056,
+    "sharpe_monthly": 0.6773,
+    "sortino_monthly": 1.7661,
+    "years_positive": 0.5,
+    "by_year_r": {
+     "2019": -0.47,
+     "2020": 16.86,
+     "2021": 26.86,
+     "2022": -10.19,
+     "2023": 26.25,
+     "2024": 39.2,
+     "2025": -4.56,
+     "2026": -2.45
+    },
+    "avg_hold_days": 30.4467
+   },
+   "exits_out_of_sample": {
+    "time": 123,
+    "stop": 387,
+    "gap through stop": 34,
+    "end of data": 9
+   },
+   "random_entry_oos": {
+    "random_mean_r": 0.2981,
+    "beats_random_pct": 0.0
+   },
+   "oos_expectancy_3x_slippage": 0.1331
+  },
+  "near_high_sector|1to2_two_weeks": {
+   "in_sample": {
+    "trades": 223,
+    "win_rate": 0.5381,
+    "profit_factor": 1.6088,
+    "expectancy_r": 0.2443,
+    "t_stat": 3.1404,
+    "avg_win_r": 1.1996,
+    "avg_loss_r": -0.8687,
+    "payoff_ratio": 1.3809,
+    "total_r": 54.4726,
+    "net_pnl": 540145.1832,
+    "max_drawdown_r": 7.4352,
+    "recovery_factor": 7.3263,
+    "sharpe_monthly": 1.2905,
+    "sortino_monthly": 3.7528,
+    "years_positive": 0.8333,
+    "by_year_r": {
+     "2013": 10.65,
+     "2014": 25.61,
+     "2015": 4.32,
+     "2016": -0.7,
+     "2017": 12.08,
+     "2018": 2.5
+    },
+    "avg_hold_days": 8.8206
+   },
+   "gate_in_sample": {
+    "passes": true,
+    "why": []
+   },
+   "out_of_sample": {
+    "trades": 397,
+    "win_rate": 0.4055,
+    "profit_factor": 0.8343,
+    "expectancy_r": -0.0899,
+    "t_stat": -1.6116,
+    "avg_win_r": 1.1155,
+    "avg_loss_r": -0.9122,
+    "payoff_ratio": 1.2229,
+    "total_r": -35.6816,
+    "net_pnl": -355312.3271,
+    "max_drawdown_r": 57.7817,
+    "recovery_factor": -0.6175,
+    "sharpe_monthly": -0.5531,
+    "sortino_monthly": -0.6447,
+    "years_positive": 0.375,
+    "by_year_r": {
+     "2019": 2.81,
+     "2020": -0.0,
+     "2021": 11.78,
+     "2022": -12.95,
+     "2023": 13.48,
+     "2024": -23.1,
+     "2025": -14.0,
+     "2026": -13.71
+    },
+    "avg_hold_days": 8.1436
+   },
+   "exits_out_of_sample": {
+    "time": 137,
+    "target": 62,
+    "stop": 179,
+    "gap through stop": 19
+   },
+   "random_entry_oos": {
+    "random_mean_r": 0.0392,
+    "beats_random_pct": 0.0
+   },
+   "oos_expectancy_3x_slippage": -0.1356
+  },
+  "near_high_sector|1to2_week": {
+   "in_sample": {
+    "trades": 240,
+    "win_rate": 0.4417,
+    "profit_factor": 1.1484,
+    "expectancy_r": 0.0746,
+    "t_stat": 0.9655,
+    "avg_win_r": 1.3071,
+    "avg_loss_r": -0.9004,
+    "payoff_ratio": 1.4517,
+    "total_r": 17.9015,
+    "net_pnl": 176689.2202,
+    "max_drawdown_r": 17.7377,
+    "recovery_factor": 1.0092,
+    "sharpe_monthly": 0.3958,
+    "sortino_monthly": 0.6853,
+    "years_positive": 0.5,
+    "by_year_r": {
+     "2013": 5.18,
+     "2014": 28.18,
+     "2015": -4.61,
+     "2016": -9.2,
+     "2017": -2.08,
+     "2018": 0.43
+    },
+    "avg_hold_days": 3.3583
+   },
+   "gate_in_sample": {
+    "passes": false,
+    "why": [
+     "not statistically distinguishable from luck (t < 2)"
+    ]
+   },
+   "out_of_sample": {
+    "trades": 429,
+    "win_rate": 0.3963,
+    "profit_factor": 0.8204,
+    "expectancy_r": -0.1015,
+    "t_stat": -1.8518,
+    "avg_win_r": 1.1705,
+    "avg_loss_r": -0.9365,
+    "payoff_ratio": 1.2499,
+    "total_r": -43.5553,
+    "net_pnl": -435985.5135,
+    "max_drawdown_r": 49.1473,
+    "recovery_factor": -0.8862,
+    "sharpe_monthly": -0.7397,
+    "sortino_monthly": -0.8467,
+    "years_positive": 0.375,
+    "by_year_r": {
+     "2019": 1.19,
+     "2020": 1.21,
+     "2021": -0.34,
+     "2022": -8.52,
+     "2023": 5.92,
+     "2024": -20.05,
+     "2025": -11.41,
+     "2026": -11.55
+    },
+    "avg_hold_days": 3.2727
+   },
+   "exits_out_of_sample": {
+    "target": 78,
+    "stop": 210,
+    "time": 127,
+    "gap through stop": 14
+   },
+   "random_entry_oos": {
+    "random_mean_r": -0.0236,
+    "beats_random_pct": 5.0
+   },
+   "oos_expectancy_3x_slippage": -0.1651
+  },
+  "near_high_sector|atr_trail": {
+   "in_sample": {
+    "trades": 209,
+    "win_rate": 0.4402,
+    "profit_factor": 1.5724,
+    "expectancy_r": 0.2249,
+    "t_stat": 2.4081,
+    "avg_win_r": 1.4036,
+    "avg_loss_r": -0.7019,
+    "payoff_ratio": 1.9997,
+    "total_r": 47.0076,
+    "net_pnl": 466849.2158,
+    "max_drawdown_r": 11.2374,
+    "recovery_factor": 4.1831,
+    "sharpe_monthly": 1.138,
+    "sortino_monthly": 2.7469,
+    "years_positive": 0.8333,
+    "by_year_r": {
+     "2013": 7.71,
+     "2014": 21.89,
+     "2015": 8.94,
+     "2016": 6.88,
+     "2017": 5.79,
+     "2018": -4.2
+    },
+    "avg_hold_days": 32.2057
+   },
+   "gate_in_sample": {
+    "passes": true,
+    "why": []
+   },
+   "out_of_sample": {
+    "trades": 373,
+    "win_rate": 0.3458,
+    "profit_factor": 1.1499,
+    "expectancy_r": 0.077,
+    "t_stat": 0.9387,
+    "avg_win_r": 1.7089,
+    "avg_loss_r": -0.7857,
+    "payoff_ratio": 2.175,
+    "total_r": 28.739,
+    "net_pnl": 284803.2533,
+    "max_drawdown_r": 28.9008,
+    "recovery_factor": 0.9944,
+    "sharpe_monthly": 0.2904,
+    "sortino_monthly": 0.7037,
+    "years_positive": 0.375,
+    "by_year_r": {
+     "2019": -2.92,
+     "2020": -0.49,
+     "2021": 11.5,
+     "2022": -15.89,
+     "2023": 4.27,
+     "2024": 46.88,
+     "2025": -6.9,
+     "2026": -7.72
+    },
+    "avg_hold_days": 27.9115
+   },
+   "exits_out_of_sample": {
+    "stop": 285,
+    "gap through stop": 26,
+    "time": 59,
+    "end of data": 3
+   },
+   "random_entry_oos": {
+    "random_mean_r": 0.2355,
+    "beats_random_pct": 0.0
+   },
+   "oos_expectancy_3x_slippage": 0.0435
+  },
+  "near_high|1to2_two_weeks": {
+   "in_sample": {
+    "trades": 634,
+    "win_rate": 0.4921,
+    "profit_factor": 1.2661,
+    "expectancy_r": 0.1218,
+    "t_stat": 2.6229,
+    "avg_win_r": 1.1773,
+    "avg_loss_r": -0.9009,
+    "payoff_ratio": 1.3067,
+    "total_r": 77.2057,
+    "net_pnl": 773306.3826,
+    "max_drawdown_r": 35.3098,
+    "recovery_factor": 2.1865,
+    "sharpe_monthly": 0.8613,
+    "sortino_monthly": 1.6781,
+    "years_positive": 0.6667,
+    "by_year_r": {
+     "2013": 10.2,
+     "2014": 32.09,
+     "2015": -16.61,
+     "2016": 2.26,
+     "2017": 49.74,
+     "2018": -0.49
+    },
+    "avg_hold_days": 8.6688
+   },
+   "gate_in_sample": {
+    "passes": true,
+    "why": []
+   },
+   "out_of_sample": {
+    "trades": 987,
+    "win_rate": 0.4316,
+    "profit_factor": 0.9527,
+    "expectancy_r": -0.024,
+    "t_stat": -0.6742,
+    "avg_win_r": 1.1203,
+    "avg_loss_r": -0.893,
+    "payoff_ratio": 1.2546,
+    "total_r": -23.7096,
+    "net_pnl": -234529.7332,
+    "max_drawdown_r": 66.8114,
+    "recovery_factor": -0.3549,
+    "sharpe_monthly": -0.227,
+    "sortino_monthly": -0.3043,
+    "years_positive": 0.5,
+    "by_year_r": {
+     "2019": -15.75,
+     "2020": 10.15,
+     "2021": 24.21,
+     "2022": 0.3,
+     "2023": 12.97,
+     "2024": -12.2,
+     "2025": -30.85,
+     "2026": -12.54
+    },
+    "avg_hold_days": 8.4975
+   },
+   "exits_out_of_sample": {
+    "stop": 411,
+    "target": 162,
+    "time": 373,
+    "gap through stop": 41
+   },
+   "random_entry_oos": {
+    "random_mean_r": 0.0747,
+    "beats_random_pct": 0.0
+   },
+   "oos_expectancy_3x_slippage": -0.0698
+  },
+  "near_high|1to2_week": {
+   "in_sample": {
+    "trades": 703,
+    "win_rate": 0.431,
+    "profit_factor": 1.0615,
+    "expectancy_r": 0.0308,
+    "t_stat": 0.6929,
+    "avg_win_r": 1.2329,
+    "avg_loss_r": -0.8798,
+    "payoff_ratio": 1.4013,
+    "total_r": 21.6471,
+    "net_pnl": 219869.0769,
+    "max_drawdown_r": 36.9956,
+    "recovery_factor": 0.5851,
+    "sharpe_monthly": 0.2726,
+    "sortino_monthly": 0.4313,
+    "years_positive": 0.5,
+    "by_year_r": {
+     "2013": 2.18,
+     "2014": 35.22,
+     "2015": -14.95,
+     "2016": -15.57,
+     "2017": 26.1,
+     "2018": -11.33
+    },
+    "avg_hold_days": 3.4979
+   },
+   "gate_in_sample": {
+    "passes": false,
+    "why": [
+     "expectancy too low",
+     "profit factor too low",
+     "not statistically distinguishable from luck (t < 2)"
+    ]
+   },
+   "out_of_sample": {
+    "trades": 1102,
+    "win_rate": 0.4129,
+    "profit_factor": 0.8889,
+    "expectancy_r": -0.0593,
+    "t_stat": -1.7405,
+    "avg_win_r": 1.1483,
+    "avg_loss_r": -0.9085,
+    "payoff_ratio": 1.264,
+    "total_r": -65.3217,
+    "net_pnl": -652558.8095,
+    "max_drawdown_r": 73.2748,
+    "recovery_factor": -0.8915,
+    "sharpe_monthly": -0.5895,
+    "sortino_monthly": -0.6947,
+    "years_positive": 0.25,
+    "by_year_r": {
+     "2019": -7.23,
+     "2020": 2.03,
+     "2021": -11.13,
+     "2022": 1.06,
+     "2023": -9.95,
+     "2024": -8.51,
+     "2025": -18.02,
+     "2026": -13.56
+    },
+    "avg_hold_days": 3.4365
+   },
+   "exits_out_of_sample": {
+    "stop": 507,
+    "target": 193,
+    "time": 374,
+    "gap through stop": 28
+   },
+   "random_entry_oos": {
+    "random_mean_r": -0.017,
+    "beats_random_pct": 10.0
+   },
+   "oos_expectancy_3x_slippage": -0.1231
+  },
+  "near_high|atr_trail": {
+   "in_sample": {
+    "trades": 571,
+    "win_rate": 0.4186,
+    "profit_factor": 1.3892,
+    "expectancy_r": 0.1646,
+    "t_stat": 2.9808,
+    "avg_win_r": 1.4037,
+    "avg_loss_r": -0.7274,
+    "payoff_ratio": 1.9298,
+    "total_r": 93.9944,
+    "net_pnl": 940112.4427,
+    "max_drawdown_r": 31.2726,
+    "recovery_factor": 3.0056,
+    "sharpe_monthly": 1.064,
+    "sortino_monthly": 2.3776,
+    "years_positive": 0.5714,
+    "by_year_r": {
+     "2013": 12.11,
+     "2014": 43.59,
+     "2015": -16.58,
+     "2016": 32.72,
+     "2017": 32.67,
+     "2018": -9.35,
+     "2019": -1.16
+    },
+    "avg_hold_days": 32.0963
+   },
+   "gate_in_sample": {
+    "passes": true,
+    "why": []
+   },
+   "out_of_sample": {
+    "trades": 866,
+    "win_rate": 0.3788,
+    "profit_factor": 1.3448,
+    "expectancy_r": 0.1651,
+    "t_stat": 3.0241,
+    "avg_win_r": 1.6998,
+    "avg_loss_r": -0.7706,
+    "payoff_ratio": 2.2058,
+    "total_r": 142.9457,
+    "net_pnl": 1421347.7373,
+    "max_drawdown_r": 34.3294,
+    "recovery_factor": 4.1639,
+    "sharpe_monthly": 0.7872,
+    "sortino_monthly": 2.1665,
+    "years_positive": 0.625,
+    "by_year_r": {
+     "2019": -14.11,
+     "2020": 21.73,
+     "2021": 43.11,
+     "2022": -19.16,
+     "2023": 33.09,
+     "2024": 70.06,
+     "2025": -10.18,
+     "2026": 18.41
+    },
+    "avg_hold_days": 30.9018
+   },
+   "exits_out_of_sample": {
+    "stop": 605,
+    "gap through stop": 59,
+    "time": 192,
+    "end of data": 10
+   },
+   "random_entry_oos": {
+    "random_mean_r": 0.2296,
+    "beats_random_pct": 15.0
+   },
+   "oos_expectancy_3x_slippage": 0.1309
+  }
+ },
+ "graded_trades": {
+  "stocks": {
+   "learned_until_mid_2018": {
+    "A": {
+     "1:2": {
+      "days": 2627,
+      "hit_rate": 0.2931,
+      "average_r": 0.0478,
+      "average_bars_held": 9.5105
+     },
+     "1:3": {
+      "days": 2627,
+      "hit_rate": 0.2143,
+      "average_r": 0.0629,
+      "average_bars_held": 13.244
+     },
+     "1:4": {
+      "days": 2627,
+      "hit_rate": 0.1637,
+      "average_r": 0.0851,
+      "average_bars_held": 16.4412
+     },
+     "1:5": {
+      "days": 2627,
+      "hit_rate": 0.1557,
+      "average_r": 0.1164,
+      "average_bars_held": 20.571
+     },
+     "1:6": {
+      "days": 2627,
+      "hit_rate": 0.1096,
+      "average_r": 0.1412,
+      "average_bars_held": 22.1431
+     },
+     "1:7": {
+      "days": 2627,
+      "hit_rate": 0.1153,
+      "average_r": 0.1861,
+      "average_bars_held": 27.0122
+     },
+     "1:8": {
+      "days": 2627,
+      "hit_rate": 0.0887,
+      "average_r": 0.1863,
+      "average_bars_held": 28.2273
+     },
+     "1:9": {
+      "days": 2627,
+      "hit_rate": 0.0917,
+      "average_r": 0.2259,
+      "average_bars_held": 32.3799
+     },
+     "1:10": {
+      "days": 2627,
+      "hit_rate": 0.0742,
+      "average_r": 0.2463,
+      "average_bars_held": 33.4332
+     }
+    },
+    "B": {
+     "1:2": {
+      "days": 5863,
+      "hit_rate": 0.2702,
+      "average_r": -0.0043,
+      "average_bars_held": 9.7866
+     },
+     "1:3": {
+      "days": 5863,
+      "hit_rate": 0.2004,
+      "average_r": 0.0382,
+      "average_bars_held": 13.3626
+     },
+     "1:4": {
+      "days": 5863,
+      "hit_rate": 0.1596,
+      "average_r": 0.0942,
+      "average_bars_held": 16.527
+     },
+     "1:5": {
+      "days": 5863,
+      "hit_rate": 0.1457,
+      "average_r": 0.1624,
+      "average_bars_held": 20.7953
+     },
+     "1:6": {
+      "days": 5863,
+      "hit_rate": 0.1039,
+      "average_r": 0.1949,
+      "average_bars_held": 22.1283
+     },
+     "1:7": {
+      "days": 5863,
+      "hit_rate": 0.1121,
+      "average_r": 0.2599,
+      "average_bars_held": 27.3665
+     },
+     "1:8": {
+      "days": 5863,
+      "hit_rate": 0.0865,
+      "average_r": 0.2764,
+      "average_bars_held": 28.5136
+     },
+     "1:9": {
+      "days": 5863,
+      "hit_rate": 0.0911,
+      "average_r": 0.3254,
+      "average_bars_held": 33.0783
+     },
+     "1:10": {
+      "days": 5863,
+      "hit_rate": 0.0725,
+      "average_r": 0.3351,
+      "average_bars_held": 34.2782
+     }
+    },
+    "C": {
+     "1:2": {
+      "days": 4511,
+      "hit_rate": 0.2762,
+      "average_r": 0.031,
+      "average_bars_held": 9.9863
+     },
+     "1:3": {
+      "days": 4511,
+      "hit_rate": 0.1942,
+      "average_r": 0.0601,
+      "average_bars_held": 13.949
+     },
+     "1:4": {
+      "days": 4511,
+      "hit_rate": 0.1368,
+      "average_r": 0.0684,
+      "average_bars_held": 17.5804
+     },
+     "1:5": {
+      "days": 4511,
+      "hit_rate": 0.1317,
+      "average_r": 0.1315,
+      "average_bars_held": 22.2862
+     },
+     "1:6": {
+      "days": 4511,
+      "hit_rate": 0.0924,
+      "average_r": 0.1595,
+      "average_bars_held": 23.5382
+     },
+     "1:7": {
+      "days": 4511,
+      "hit_rate": 0.1068,
+      "average_r": 0.229,
+      "average_bars_held": 28.969
+     },
+     "1:8": {
+      "days": 4511,
+      "hit_rate": 0.0811,
+      "average_r": 0.2522,
+      "average_bars_held": 30.147
+     },
+     "1:9": {
+      "days": 4511,
+      "hit_rate": 0.086,
+      "average_r": 0.3262,
+      "average_bars_held": 34.9499
+     },
+     "1:10": {
+      "days": 4511,
+      "hit_rate": 0.0689,
+      "average_r": 0.3467,
+      "average_bars_held": 35.9641
+     }
+    },
+    "D": {
+     "1:2": {
+      "days": 11452,
+      "hit_rate": 0.2407,
+      "average_r": -0.0002,
+      "average_bars_held": 10.8423
+     },
+     "1:3": {
+      "days": 11452,
+      "hit_rate": 0.1711,
+      "average_r": 0.0443,
+      "average_bars_held": 14.9517
+     },
+     "1:4": {
+      "days": 11452,
+      "hit_rate": 0.125,
+      "average_r": 0.0643,
+      "average_bars_held": 18.6178
+     },
+     "1:5": {
+      "days": 11452,
+      "hit_rate": 0.1133,
+      "average_r": 0.0874,
+      "average_bars_held": 23.8605
+     },
+     "1:6": {
+      "days": 11452,
+      "hit_rate": 0.0738,
+      "average_r": 0.0858,
+      "average_bars_held": 25.0749
+     },
+     "1:7": {
+      "days": 11452,
+      "hit_rate": 0.0838,
+      "average_r": 0.1542,
+      "average_bars_held": 31.2912
+     },
+     "1:8": {
+      "days": 11452,
+      "hit_rate": 0.0629,
+      "average_r": 0.181,
+      "average_bars_held": 32.1848
+     },
+     "1:9": {
+      "days": 11452,
+      "hit_rate": 0.0688,
+      "average_r": 0.2315,
+      "average_bars_held": 37.6314
+     },
+     "1:10": {
+      "days": 11452,
+      "hit_rate": 0.0527,
+      "average_r": 0.2439,
+      "average_bars_held": 38.4491
+     }
+    },
+    "all": {
+     "1:2": {
+      "days": 24453,
+      "hit_rate": 0.2599,
+      "average_r": 0.0097,
+      "average_bars_held": 10.2882
+     },
+     "1:3": {
+      "days": 24453,
+      "hit_rate": 0.187,
+      "average_r": 0.0477,
+      "average_bars_held": 14.2023
+     },
+     "1:4": {
+      "days": 24453,
+      "hit_rate": 0.1397,
+      "average_r": 0.0745,
+      "average_bars_held": 17.6913
+     },
+     "1:5": {
+      "days": 24453,
+      "hit_rate": 0.129,
+      "average_r": 0.1167,
+      "average_bars_held": 22.4818
+     },
+     "1:6": {
+      "days": 24453,
+      "hit_rate": 0.0883,
+      "average_r": 0.1315,
+      "average_bars_held": 23.77
+     },
+     "1:7": {
+      "days": 24453,
+      "hit_rate": 0.0982,
+      "average_r": 0.1968,
+      "average_bars_held": 29.4621
+     },
+     "1:8": {
+      "days": 24453,
+      "hit_rate": 0.0747,
+      "average_r": 0.2176,
+      "average_bars_held": 30.5035
+     },
+     "1:9": {
+      "days": 24453,
+      "hit_rate": 0.0798,
+      "average_r": 0.2709,
+      "average_bars_held": 35.4809
+     },
+     "1:10": {
+      "days": 24453,
+      "hit_rate": 0.0628,
+      "average_r": 0.285,
+      "average_bars_held": 36.4518
+     }
+    }
+   },
+   "judged_from_2019": {
+    "A": {
+     "1:2": {
+      "days": 6193,
+      "hit_rate": 0.2971,
+      "average_r": 0.0182,
+      "average_bars_held": 9.1022
+     },
+     "1:3": {
+      "days": 6193,
+      "hit_rate": 0.2249,
+      "average_r": 0.0709,
+      "average_bars_held": 12.4449
+     },
+     "1:4": {
+      "days": 6193,
+      "hit_rate": 0.1831,
+      "average_r": 0.1344,
+      "average_bars_held": 15.4369
+     },
+     "1:5": {
+      "days": 6193,
+      "hit_rate": 0.1767,
+      "average_r": 0.2433,
+      "average_bars_held": 19.2503
+     },
+     "1:6": {
+      "days": 6193,
+      "hit_rate": 0.1314,
+      "average_r": 0.2812,
+      "average_bars_held": 20.8968
+     },
+     "1:7": {
+      "days": 6193,
+      "hit_rate": 0.1402,
+      "average_r": 0.405,
+      "average_bars_held": 25.5894
+     },
+     "1:8": {
+      "days": 6193,
+      "hit_rate": 0.1171,
+      "average_r": 0.4604,
+      "average_bars_held": 26.9606
+     },
+     "1:9": {
+      "days": 6193,
+      "hit_rate": 0.1229,
+      "average_r": 0.5612,
+      "average_bars_held": 31.2777
+     },
+     "1:10": {
+      "days": 6193,
+      "hit_rate": 0.1019,
+      "average_r": 0.5988,
+      "average_bars_held": 32.6591
+     }
+    },
+    "B": {
+     "1:2": {
+      "days": 11267,
+      "hit_rate": 0.2948,
+      "average_r": 0.0307,
+      "average_bars_held": 9.4279
+     },
+     "1:3": {
+      "days": 11267,
+      "hit_rate": 0.2164,
+      "average_r": 0.0763,
+      "average_bars_held": 13.0235
+     },
+     "1:4": {
+      "days": 11267,
+      "hit_rate": 0.1722,
+      "average_r": 0.1343,
+      "average_bars_held": 16.2713
+     },
+     "1:5": {
+      "days": 11267,
+      "hit_rate": 0.1609,
+      "average_r": 0.212,
+      "average_bars_held": 20.4597
+     },
+     "1:6": {
+      "days": 11267,
+      "hit_rate": 0.1254,
+      "average_r": 0.2691,
+      "average_bars_held": 21.8646
+     },
+     "1:7": {
+      "days": 11267,
+      "hit_rate": 0.1354,
+      "average_r": 0.3892,
+      "average_bars_held": 26.9008
+     },
+     "1:8": {
+      "days": 11267,
+      "hit_rate": 0.1101,
+      "average_r": 0.4318,
+      "average_bars_held": 28.2528
+     },
+     "1:9": {
+      "days": 11267,
+      "hit_rate": 0.1151,
+      "average_r": 0.5299,
+      "average_bars_held": 32.9364
+     },
+     "1:10": {
+      "days": 11267,
+      "hit_rate": 0.0975,
+      "average_r": 0.5761,
+      "average_bars_held": 34.2361
+     }
+    },
+    "C": {
+     "1:2": {
+      "days": 10780,
+      "hit_rate": 0.2869,
+      "average_r": 0.0424,
+      "average_bars_held": 9.9279
+     },
+     "1:3": {
+      "days": 10780,
+      "hit_rate": 0.2105,
+      "average_r": 0.0949,
+      "average_bars_held": 13.8403
+     },
+     "1:4": {
+      "days": 10780,
+      "hit_rate": 0.1572,
+      "average_r": 0.1357,
+      "average_bars_held": 17.416
+     },
+     "1:5": {
+      "days": 10780,
+      "hit_rate": 0.1472,
+      "average_r": 0.198,
+      "average_bars_held": 22.2121
+     },
+     "1:6": {
+      "days": 10780,
+      "hit_rate": 0.1072,
+      "average_r": 0.2295,
+      "average_bars_held": 23.632
+     },
+     "1:7": {
+      "days": 10780,
+      "hit_rate": 0.1202,
+      "average_r": 0.3414,
+      "average_bars_held": 29.1427
+     },
+     "1:8": {
+      "days": 10780,
+      "hit_rate": 0.0971,
+      "average_r": 0.3788,
+      "average_bars_held": 30.377
+     },
+     "1:9": {
+      "days": 10780,
+      "hit_rate": 0.1005,
+      "average_r": 0.4701,
+      "average_bars_held": 35.3998
+     },
+     "1:10": {
+      "days": 10780,
+      "hit_rate": 0.0856,
+      "average_r": 0.5153,
+      "average_bars_held": 36.448
+     }
+    },
+    "D": {
+     "1:2": {
+      "days": 18357,
+      "hit_rate": 0.2717,
+      "average_r": 0.0443,
+      "average_bars_held": 10.3583
+     },
+     "1:3": {
+      "days": 18357,
+      "hit_rate": 0.1941,
+      "average_r": 0.1183,
+      "average_bars_held": 14.5538
+     },
+     "1:4": {
+      "days": 18357,
+      "hit_rate": 0.1405,
+      "average_r": 0.1558,
+      "average_bars_held": 18.4358
+     },
+     "1:5": {
+      "days": 18357,
+      "hit_rate": 0.1259,
+      "average_r": 0.2048,
+      "average_bars_held": 23.9718
+     },
+     "1:6": {
+      "days": 18357,
+      "hit_rate": 0.0837,
+      "average_r": 0.2218,
+      "average_bars_held": 25.2551
+     },
+     "1:7": {
+      "days": 18357,
+      "hit_rate": 0.0918,
+      "average_r": 0.2958,
+      "average_bars_held": 32.0512
+     },
+     "1:8": {
+      "days": 18357,
+      "hit_rate": 0.0682,
+      "average_r": 0.3196,
+      "average_bars_held": 33.1348
+     },
+     "1:9": {
+      "days": 18357,
+      "hit_rate": 0.0746,
+      "average_r": 0.3948,
+      "average_bars_held": 39.2713
+     },
+     "1:10": {
+      "days": 18357,
+      "hit_rate": 0.0597,
+      "average_r": 0.4197,
+      "average_bars_held": 40.1663
+     }
+    },
+    "all": {
+     "1:2": {
+      "days": 46597,
+      "hit_rate": 0.2842,
+      "average_r": 0.0371,
+      "average_bars_held": 9.8668
+     },
+     "1:3": {
+      "days": 46597,
+      "hit_rate": 0.2074,
+      "average_r": 0.0964,
+      "average_bars_held": 13.7384
+     },
+     "1:4": {
+      "days": 46597,
+      "hit_rate": 0.1577,
+      "average_r": 0.1431,
+      "average_bars_held": 17.2779
+     },
+     "1:5": {
+      "days": 46597,
+      "hit_rate": 0.146,
+      "average_r": 0.2101,
+      "average_bars_held": 22.088
+     },
+     "1:6": {
+      "days": 46597,
+      "hit_rate": 0.1056,
+      "average_r": 0.2429,
+      "average_bars_held": 23.4805
+     },
+     "1:7": {
+      "days": 46597,
+      "hit_rate": 0.1153,
+      "average_r": 0.3435,
+      "average_bars_held": 29.2742
+     },
+     "1:8": {
+      "days": 46597,
+      "hit_rate": 0.0915,
+      "average_r": 0.3791,
+      "average_bars_held": 30.4957
+     },
+     "1:9": {
+      "days": 46597,
+      "hit_rate": 0.0968,
+      "average_r": 0.467,
+      "average_bars_held": 35.7815
+     },
+     "1:10": {
+      "days": 46597,
+      "hit_rate": 0.0804,
+      "average_r": 0.5034,
+      "average_bars_held": 36.8744
+     }
+    }
+   },
+   "best_reward_learned": {
+    "A": 6,
+    "B": 9,
+    "C": 10,
+    "D": null
+   },
+   "grade_A_edge_from_2019": {
+    "1:2": {
+     "months": 83,
+     "mean_edge_r": -0.1252,
+     "t_stat": -3.8122
+    },
+    "1:3": {
+     "months": 83,
+     "mean_edge_r": -0.1575,
+     "t_stat": -4.1528
+    },
+    "1:4": {
+     "months": 83,
+     "mean_edge_r": -0.132,
+     "t_stat": -3.1229
+    },
+    "1:5": {
+     "months": 83,
+     "mean_edge_r": -0.1044,
+     "t_stat": -2.0921
+    },
+    "1:6": {
+     "months": 83,
+     "mean_edge_r": -0.1303,
+     "t_stat": -2.6105
+    },
+    "1:7": {
+     "months": 83,
+     "mean_edge_r": -0.1372,
+     "t_stat": -2.6136
+    },
+    "1:8": {
+     "months": 83,
+     "mean_edge_r": -0.1292,
+     "t_stat": -2.3877
+    },
+    "1:9": {
+     "months": 83,
+     "mean_edge_r": -0.1451,
+     "t_stat": -2.7428
+    },
+    "1:10": {
+     "months": 83,
+     "mean_edge_r": -0.1568,
+     "t_stat": -2.9983
+    }
+   }
+  },
+  "indices": {
+   "learned_until_mid_2018": {
+    "A": {
+     "1:2": {
+      "days": 416,
+      "hit_rate": 0.4471,
+      "average_r": 0.1251,
+      "average_bars_held": 6.1683
+     },
+     "1:3": {
+      "days": 416,
+      "hit_rate": 0.3798,
+      "average_r": 0.2356,
+      "average_bars_held": 8.2188
+     },
+     "1:4": {
+      "days": 416,
+      "hit_rate": 0.3702,
+      "average_r": 0.4554,
+      "average_bars_held": 9.9808
+     },
+     "1:5": {
+      "days": 416,
+      "hit_rate": 0.3462,
+      "average_r": 0.5893,
+      "average_bars_held": 11.8774
+     },
+     "1:6": {
+      "days": 416,
+      "hit_rate": 0.3269,
+      "average_r": 0.7739,
+      "average_bars_held": 13.625
+     },
+     "1:7": {
+      "days": 416,
+      "hit_rate": 0.3005,
+      "average_r": 0.8659,
+      "average_bars_held": 15.8774
+     },
+     "1:8": {
+      "days": 416,
+      "hit_rate": 0.2716,
+      "average_r": 0.9294,
+      "average_bars_held": 17.9279
+     },
+     "1:9": {
+      "days": 416,
+      "hit_rate": 0.262,
+      "average_r": 1.0427,
+      "average_bars_held": 20.3245
+     },
+     "1:10": {
+      "days": 416,
+      "hit_rate": 0.2356,
+      "average_r": 1.0087,
+      "average_bars_held": 22.0361
+     }
+    },
+    "B": {
+     "1:2": {
+      "days": 664,
+      "hit_rate": 0.4744,
+      "average_r": 0.2108,
+      "average_bars_held": 6.3313
+     },
+     "1:3": {
+      "days": 664,
+      "hit_rate": 0.3946,
+      "average_r": 0.2484,
+      "average_bars_held": 8.4006
+     },
+     "1:4": {
+      "days": 664,
+      "hit_rate": 0.3343,
+      "average_r": 0.2705,
+      "average_bars_held": 10.4639
+     },
+     "1:5": {
+      "days": 664,
+      "hit_rate": 0.3012,
+      "average_r": 0.3184,
+      "average_bars_held": 12.4217
+     },
+     "1:6": {
+      "days": 664,
+      "hit_rate": 0.2575,
+      "average_r": 0.3329,
+      "average_bars_held": 14.3404
+     },
+     "1:7": {
+      "days": 664,
+      "hit_rate": 0.244,
+      "average_r": 0.3925,
+      "average_bars_held": 16.3645
+     },
+     "1:8": {
+      "days": 664,
+      "hit_rate": 0.2289,
+      "average_r": 0.4628,
+      "average_bars_held": 17.9669
+     },
+     "1:9": {
+      "days": 664,
+      "hit_rate": 0.2214,
+      "average_r": 0.566,
+      "average_bars_held": 19.5994
+     },
+     "1:10": {
+      "days": 664,
+      "hit_rate": 0.1943,
+      "average_r": 0.4922,
+      "average_bars_held": 21.4533
+     }
+    },
+    "C": {
+     "1:2": {
+      "days": 1078,
+      "hit_rate": 0.4212,
+      "average_r": 0.0782,
+      "average_bars_held": 6.5881
+     },
+     "1:3": {
+      "days": 1078,
+      "hit_rate": 0.3544,
+      "average_r": 0.1557,
+      "average_bars_held": 8.603
+     },
+     "1:4": {
+      "days": 1078,
+      "hit_rate": 0.2968,
+      "average_r": 0.194,
+      "average_bars_held": 10.7301
+     },
+     "1:5": {
+      "days": 1078,
+      "hit_rate": 0.2792,
+      "average_r": 0.2603,
+      "average_bars_held": 12.4824
+     },
+     "1:6": {
+      "days": 1078,
+      "hit_rate": 0.2477,
+      "average_r": 0.335,
+      "average_bars_held": 14.4165
+     },
+     "1:7": {
+      "days": 1078,
+      "hit_rate": 0.2449,
+      "average_r": 0.4753,
+      "average_bars_held": 16.6085
+     },
+     "1:8": {
+      "days": 1078,
+      "hit_rate": 0.2282,
+      "average_r": 0.5755,
+      "average_bars_held": 18.1558
+     },
+     "1:9": {
+      "days": 1078,
+      "hit_rate": 0.2245,
+      "average_r": 0.7359,
+      "average_bars_held": 19.9063
+     },
+     "1:10": {
+      "days": 1078,
+      "hit_rate": 0.2115,
+      "average_r": 0.8053,
+      "average_bars_held": 21.3757
+     }
+    },
+    "D": {
+     "1:2": {
+      "days": 1812,
+      "hit_rate": 0.3918,
+      "average_r": -0.0193,
+      "average_bars_held": 6.7588
+     },
+     "1:3": {
+      "days": 1812,
+      "hit_rate": 0.3273,
+      "average_r": 0.0309,
+      "average_bars_held": 9.0988
+     },
+     "1:4": {
+      "days": 1812,
+      "hit_rate": 0.2826,
+      "average_r": 0.1286,
+      "average_bars_held": 11.1832
+     },
+     "1:5": {
+      "days": 1812,
+      "hit_rate": 0.2572,
+      "average_r": 0.1933,
+      "average_bars_held": 13.6336
+     },
+     "1:6": {
+      "days": 1812,
+      "hit_rate": 0.2224,
+      "average_r": 0.2704,
+      "average_bars_held": 15.5574
+     },
+     "1:7": {
+      "days": 1812,
+      "hit_rate": 0.2136,
+      "average_r": 0.3004,
+      "average_bars_held": 18.2991
+     },
+     "1:8": {
+      "days": 1812,
+      "hit_rate": 0.1926,
+      "average_r": 0.3845,
+      "average_bars_held": 20.5044
+     },
+     "1:9": {
+      "days": 1812,
+      "hit_rate": 0.1876,
+      "average_r": 0.4673,
+      "average_bars_held": 22.9961
+     },
+     "1:10": {
+      "days": 1812,
+      "hit_rate": 0.176,
+      "average_r": 0.5832,
+      "average_bars_held": 24.4873
+     }
+    },
+    "all": {
+     "1:2": {
+      "days": 3970,
+      "hit_rate": 0.4194,
+      "average_r": 0.0608,
+      "average_bars_held": 6.5791
+     },
+     "1:3": {
+      "days": 3970,
+      "hit_rate": 0.3514,
+      "average_r": 0.1226,
+      "average_bars_held": 8.7552
+     },
+     "1:4": {
+      "days": 3970,
+      "hit_rate": 0.3043,
+      "average_r": 0.2044,
+      "average_bars_held": 10.8139
+     },
+     "1:5": {
+      "days": 3970,
+      "hit_rate": 0.2798,
+      "average_r": 0.2739,
+      "average_bars_held": 12.9343
+     },
+     "1:6": {
+      "days": 3970,
+      "hit_rate": 0.2461,
+      "average_r": 0.3512,
+      "average_bars_held": 14.8416
+     },
+     "1:7": {
+      "days": 3970,
+      "hit_rate": 0.2363,
+      "average_r": 0.4226,
+      "average_bars_held": 17.2627
+     },
+     "1:8": {
+      "days": 3970,
+      "hit_rate": 0.2166,
+      "average_r": 0.5066,
+      "average_bars_held": 19.1723
+     },
+     "1:9": {
+      "days": 3970,
+      "hit_rate": 0.2111,
+      "average_r": 0.617,
+      "average_bars_held": 21.3091
+     },
+     "1:10": {
+      "days": 3970,
+      "hit_rate": 0.195,
+      "average_r": 0.6729,
+      "average_bars_held": 22.8781
+     }
+    }
+   },
+   "judged_from_2019": {
+    "A": {
+     "1:2": {
+      "days": 638,
+      "hit_rate": 0.4389,
+      "average_r": 0.0875,
+      "average_bars_held": 6.0439
+     },
+     "1:3": {
+      "days": 638,
+      "hit_rate": 0.373,
+      "average_r": 0.2059,
+      "average_bars_held": 8.1583
+     },
+     "1:4": {
+      "days": 638,
+      "hit_rate": 0.326,
+      "average_r": 0.2584,
+      "average_bars_held": 10.0925
+     },
+     "1:5": {
+      "days": 638,
+      "hit_rate": 0.279,
+      "average_r": 0.2172,
+      "average_bars_held": 12.5078
+     },
+     "1:6": {
+      "days": 638,
+      "hit_rate": 0.2602,
+      "average_r": 0.3309,
+      "average_bars_held": 13.7853
+     },
+     "1:7": {
+      "days": 638,
+      "hit_rate": 0.2414,
+      "average_r": 0.4028,
+      "average_bars_held": 15.9734
+     },
+     "1:8": {
+      "days": 638,
+      "hit_rate": 0.2257,
+      "average_r": 0.5155,
+      "average_bars_held": 17.5016
+     },
+     "1:9": {
+      "days": 638,
+      "hit_rate": 0.2147,
+      "average_r": 0.5371,
+      "average_bars_held": 19.2006
+     },
+     "1:10": {
+      "days": 638,
+      "hit_rate": 0.2022,
+      "average_r": 0.5714,
+      "average_bars_held": 20.0486
+     }
+    },
+    "B": {
+     "1:2": {
+      "days": 1189,
+      "hit_rate": 0.4163,
+      "average_r": -0.0262,
+      "average_bars_held": 6.3877
+     },
+     "1:3": {
+      "days": 1189,
+      "hit_rate": 0.3558,
+      "average_r": 0.0541,
+      "average_bars_held": 8.386
+     },
+     "1:4": {
+      "days": 1189,
+      "hit_rate": 0.3078,
+      "average_r": 0.1733,
+      "average_bars_held": 10.4113
+     },
+     "1:5": {
+      "days": 1189,
+      "hit_rate": 0.2876,
+      "average_r": 0.2784,
+      "average_bars_held": 12.6922
+     },
+     "1:6": {
+      "days": 1189,
+      "hit_rate": 0.2599,
+      "average_r": 0.3838,
+      "average_bars_held": 14.1951
+     },
+     "1:7": {
+      "days": 1189,
+      "hit_rate": 0.2498,
+      "average_r": 0.4672,
+      "average_bars_held": 16.3928
+     },
+     "1:8": {
+      "days": 1189,
+      "hit_rate": 0.2321,
+      "average_r": 0.5732,
+      "average_bars_held": 18.0034
+     },
+     "1:9": {
+      "days": 1189,
+      "hit_rate": 0.2246,
+      "average_r": 0.6666,
+      "average_bars_held": 20.127
+     },
+     "1:10": {
+      "days": 1189,
+      "hit_rate": 0.2094,
+      "average_r": 0.7387,
+      "average_bars_held": 21.693
+     }
+    },
+    "C": {
+     "1:2": {
+      "days": 1851,
+      "hit_rate": 0.4284,
+      "average_r": 0.0716,
+      "average_bars_held": 6.4192
+     },
+     "1:3": {
+      "days": 1851,
+      "hit_rate": 0.3517,
+      "average_r": 0.1163,
+      "average_bars_held": 8.6607
+     },
+     "1:4": {
+      "days": 1851,
+      "hit_rate": 0.2988,
+      "average_r": 0.1424,
+      "average_bars_held": 10.8601
+     },
+     "1:5": {
+      "days": 1851,
+      "hit_rate": 0.2766,
+      "average_r": 0.2521,
+      "average_bars_held": 13.0443
+     },
+     "1:6": {
+      "days": 1851,
+      "hit_rate": 0.2431,
+      "average_r": 0.3084,
+      "average_bars_held": 14.6829
+     },
+     "1:7": {
+      "days": 1851,
+      "hit_rate": 0.2269,
+      "average_r": 0.3546,
+      "average_bars_held": 16.9924
+     },
+     "1:8": {
+      "days": 1851,
+      "hit_rate": 0.2037,
+      "average_r": 0.4119,
+      "average_bars_held": 18.7888
+     },
+     "1:9": {
+      "days": 1851,
+      "hit_rate": 0.2026,
+      "average_r": 0.5264,
+      "average_bars_held": 20.758
+     },
+     "1:10": {
+      "days": 1851,
+      "hit_rate": 0.1939,
+      "average_r": 0.6421,
+      "average_bars_held": 22.1383
+     }
+    },
+    "D": {
+     "1:2": {
+      "days": 2943,
+      "hit_rate": 0.4135,
+      "average_r": 0.0417,
+      "average_bars_held": 6.7798
+     },
+     "1:3": {
+      "days": 2943,
+      "hit_rate": 0.353,
+      "average_r": 0.1505,
+      "average_bars_held": 9.1628
+     },
+     "1:4": {
+      "days": 2943,
+      "hit_rate": 0.3092,
+      "average_r": 0.2731,
+      "average_bars_held": 11.5549
+     },
+     "1:5": {
+      "days": 2943,
+      "hit_rate": 0.2871,
+      "average_r": 0.4294,
+      "average_bars_held": 14.4526
+     },
+     "1:6": {
+      "days": 2943,
+      "hit_rate": 0.2362,
+      "average_r": 0.4349,
+      "average_bars_held": 16.6986
+     },
+     "1:7": {
+      "days": 2943,
+      "hit_rate": 0.2229,
+      "average_r": 0.485,
+      "average_bars_held": 20.4414
+     },
+     "1:8": {
+      "days": 2943,
+      "hit_rate": 0.1947,
+      "average_r": 0.5305,
+      "average_bars_held": 22.4635
+     },
+     "1:9": {
+      "days": 2943,
+      "hit_rate": 0.193,
+      "average_r": 0.6092,
+      "average_bars_held": 25.9487
+     },
+     "1:10": {
+      "days": 2943,
+      "hit_rate": 0.1767,
+      "average_r": 0.6946,
+      "average_bars_held": 27.9738
+     }
+    },
+    "all": {
+     "1:2": {
+      "days": 6621,
+      "hit_rate": 0.4206,
+      "average_r": 0.0423,
+      "average_bars_held": 6.5377
+     },
+     "1:3": {
+      "days": 6621,
+      "hit_rate": 0.3551,
+      "average_r": 0.129,
+      "average_bars_held": 8.7861
+     },
+     "1:4": {
+      "days": 6621,
+      "hit_rate": 0.3077,
+      "average_r": 0.2172,
+      "average_bars_held": 11.0143
+     },
+     "1:5": {
+      "days": 6621,
+      "hit_rate": 0.2835,
+      "average_r": 0.3323,
+      "average_bars_held": 13.5554
+     },
+     "1:6": {
+      "days": 6621,
+      "hit_rate": 0.2447,
+      "average_r": 0.3803,
+      "average_bars_held": 15.4048
+     },
+     "1:7": {
+      "days": 6621,
+      "hit_rate": 0.2306,
+      "average_r": 0.4374,
+      "average_bars_held": 18.3196
+     },
+     "1:8": {
+      "days": 6621,
+      "hit_rate": 0.2069,
+      "average_r": 0.5036,
+      "average_bars_held": 20.1571
+     },
+     "1:9": {
+      "days": 6621,
+      "hit_rate": 0.2034,
+      "average_r": 0.5894,
+      "average_bars_held": 22.8018
+     },
+     "1:10": {
+      "days": 6621,
+      "hit_rate": 0.1899,
+      "average_r": 0.676,
+      "average_bars_held": 24.4508
+     }
+    }
+   },
+   "best_reward_learned": {
+    "A": 6,
+    "B": 2,
+    "C": 10,
+    "D": null
+   },
+   "grade_A_edge_from_2019": {
+    "1:2": {
+     "months": 42,
+     "mean_edge_r": -0.062,
+     "t_stat": -0.6051
+    },
+    "1:3": {
+     "months": 42,
+     "mean_edge_r": -0.0619,
+     "t_stat": -0.5243
+    },
+    "1:4": {
+     "months": 42,
+     "mean_edge_r": -0.068,
+     "t_stat": -0.5117
+    },
+    "1:5": {
+     "months": 42,
+     "mean_edge_r": -0.2532,
+     "t_stat": -1.9758
+    },
+    "1:6": {
+     "months": 42,
+     "mean_edge_r": -0.2259,
+     "t_stat": -1.5094
+    },
+    "1:7": {
+     "months": 42,
+     "mean_edge_r": -0.2148,
+     "t_stat": -1.3354
+    },
+    "1:8": {
+     "months": 42,
+     "mean_edge_r": -0.1775,
+     "t_stat": -1.0451
+    },
+    "1:9": {
+     "months": 42,
+     "mean_edge_r": -0.1752,
+     "t_stat": -0.9551
+    },
+    "1:10": {
+     "months": 42,
+     "mean_edge_r": -0.2151,
+     "t_stat": -1.1643
+    }
+   }
+  },
+  "account_from_2019": {
+   "grade_A 1:10": {
+    "signal": {
+     "final_equity": 3735240.6066,
+     "cagr": 0.0815,
+     "max_drawdown_pct": 0.2379,
+     "sharpe": 0.6768,
+     "trades": 532,
+     "win_rate": 0.1955,
+     "expectancy_r": 0.3258,
+     "t_stat": 2.447
+    },
+    "random_days_mean_cagr": 0.1104,
+    "random_days_cagr": [
+     0.106,
+     0.1079,
+     0.108,
+     0.1137,
+     0.1166
+    ]
+   },
+   "grade_A 1:2": {
+    "signal": {
+     "final_equity": 2256929.3932,
+     "cagr": 0.0153,
+     "max_drawdown_pct": 0.3213,
+     "sharpe": 0.1853,
+     "trades": 1723,
+     "win_rate": 0.3842,
+     "expectancy_r": 0.0142,
+     "t_stat": 0.4493
+    },
+    "random_days_mean_cagr": 0.0457,
+    "random_days_cagr": [
+     0.0249,
+     0.0374,
+     0.0419,
+     0.0539,
+     0.0703
+    ]
+   },
+   "grade_A 1:3": {
+    "signal": {
+     "final_equity": 2599233.5598,
+     "cagr": 0.0334,
+     "max_drawdown_pct": 0.2719,
+     "sharpe": 0.3281,
+     "trades": 1263,
+     "win_rate": 0.3246,
+     "expectancy_r": 0.0464,
+     "t_stat": 1.0357
+    },
+    "random_days_mean_cagr": 0.074,
+    "random_days_cagr": [
+     0.0579,
+     0.0598,
+     0.073,
+     0.0797,
+     0.0997
+    ]
+   },
+   "grade_A 1:5": {
+    "signal": {
+     "final_equity": 3757536.6953,
+     "cagr": 0.0823,
+     "max_drawdown_pct": 0.2127,
+     "sharpe": 0.7329,
+     "trades": 815,
+     "win_rate": 0.2613,
+     "expectancy_r": 0.2152,
+     "t_stat": 2.7928
+    },
+    "random_days_mean_cagr": 0.09,
+    "random_days_cagr": [
+     0.073,
+     0.0873,
+     0.0892,
+     0.0957,
+     0.1049
+    ]
+   },
+   "trend_ema_cross 1:10": {
+    "signal": {
+     "final_equity": 3080438.4943,
+     "cagr": 0.0557,
+     "max_drawdown_pct": 0.145,
+     "sharpe": 0.7711,
+     "trades": 285,
+     "win_rate": 0.3789,
+     "expectancy_r": 0.3829,
+     "t_stat": 2.935
+    },
+    "random_days_mean_cagr": 0.0639,
+    "random_days_cagr": [
+     0.0496,
+     0.0503,
+     0.0537,
+     0.0572,
+     0.0584,
+     0.0585,
+     0.0597,
+     0.0613,
+     0.0618,
+     0.0625,
+     0.064,
+     0.0642,
+     0.0649,
+     0.0656,
+     0.0697,
+     0.0702,
+     0.0747,
+     0.0759,
+     0.0761,
+     0.0799
+    ]
+   }
+  },
+  "signal_rewards_from_2019": {
+   "1:2": {
+    "days": 1570,
+    "hit_rate": 0.1166,
+    "average_r": 0.0993,
+    "average_bars_held": 16.5185
+   },
+   "1:3": {
+    "days": 1570,
+    "hit_rate": 0.072,
+    "average_r": 0.1716,
+    "average_bars_held": 23.2713
+   },
+   "1:4": {
+    "days": 1570,
+    "hit_rate": 0.0484,
+    "average_r": 0.2279,
+    "average_bars_held": 29.3675
+   },
+   "1:5": {
+    "days": 1570,
+    "hit_rate": 0.049,
+    "average_r": 0.3021,
+    "average_bars_held": 39.7197
+   },
+   "1:6": {
+    "days": 1570,
+    "hit_rate": 0.0261,
+    "average_r": 0.3033,
+    "average_bars_held": 40.2943
+   },
+   "1:7": {
+    "days": 1570,
+    "hit_rate": 0.0331,
+    "average_r": 0.4033,
+    "average_bars_held": 53.8911
+   },
+   "1:8": {
+    "days": 1570,
+    "hit_rate": 0.0229,
+    "average_r": 0.4198,
+    "average_bars_held": 54.1796
+   },
+   "1:9": {
+    "days": 1570,
+    "hit_rate": 0.0299,
+    "average_r": 0.4834,
+    "average_bars_held": 66.2943
+   },
+   "1:10": {
+    "days": 1570,
+    "hit_rate": 0.0217,
+    "average_r": 0.4938,
+    "average_bars_held": 66.6096
+   }
+  },
+  "niftybees_buy_hold_from_2019": {
+   "start": "2019-01-02",
+   "end": "2026-12-23",
+   "final_equity": 5110074.791,
+   "total_return": 1.555,
+   "cagr": 0.1249,
+   "max_drawdown_pct": 0.3634,
+   "max_drawdown_window": [
+    "2020-01-17",
+    "2020-03-23"
+   ],
+   "sharpe": 0.8575,
+   "sortino": 1.1954,
+   "calmar": 0.3436,
+   "yearly_return": {
+    "2019": 0.1364,
+    "2020": 0.1542,
+    "2021": 0.2597,
+    "2022": 0.0546,
+    "2023": 0.2101,
+    "2024": 0.1036,
+    "2025": 0.1166,
+    "2026": -0.0167
+   }
+  }
+ },
+ "library_rules": {
+  "breakdown_55": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 445,
+     "win_rate": 0.1865,
+     "expectancy_r": -0.4692,
+     "t_stat": -8.1125,
+     "avg_hold_days": 71.427
+    },
+    "out_of_sample": {
+     "trades": 979,
+     "win_rate": 0.1839,
+     "expectancy_r": -0.4683,
+     "t_stat": -11.529,
+     "avg_hold_days": 68.6762
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 636,
+     "win_rate": 0.3774,
+     "expectancy_r": -0.1816,
+     "t_stat": -5.1027,
+     "avg_hold_days": 21.2296
+    },
+    "out_of_sample": {
+     "trades": 1319,
+     "win_rate": 0.3942,
+     "expectancy_r": -0.1412,
+     "t_stat": -5.254,
+     "avg_hold_days": 19.9014
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 584,
+     "win_rate": 0.351,
+     "expectancy_r": -0.1764,
+     "t_stat": -3.9758,
+     "avg_hold_days": 29.6729
+    },
+    "out_of_sample": {
+     "trades": 1220,
+     "win_rate": 0.3385,
+     "expectancy_r": -0.1741,
+     "t_stat": -5.2109,
+     "avg_hold_days": 27.6918
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 509,
+     "win_rate": 0.2633,
+     "expectancy_r": -0.3376,
+     "t_stat": -6.4634,
+     "avg_hold_days": 48.8291
+    },
+    "out_of_sample": {
+     "trades": 1071,
+     "win_rate": 0.2605,
+     "expectancy_r": -0.2783,
+     "t_stat": -6.6671,
+     "avg_hold_days": 45.4678
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 559,
+     "win_rate": 0.2934,
+     "expectancy_r": -0.2542,
+     "t_stat": -6.3823,
+     "avg_hold_days": 30.8336
+    },
+    "out_of_sample": {
+     "trades": 1144,
+     "win_rate": 0.2963,
+     "expectancy_r": -0.1809,
+     "t_stat": -5.3674,
+     "avg_hold_days": 28.6914
+    },
+    "random_entry_oos": null
+   }
+  },
+  "breakout_55": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 777,
+     "win_rate": 0.2497,
+     "expectancy_r": 0.1055,
+     "t_stat": 1.314,
+     "avg_hold_days": 76.3333
+    },
+    "out_of_sample": {
+     "trades": 1820,
+     "win_rate": 0.3121,
+     "expectancy_r": 0.5818,
+     "t_stat": 8.6513,
+     "avg_hold_days": 76.706
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1256,
+     "win_rate": 0.4188,
+     "expectancy_r": -0.0599,
+     "t_stat": -2.0665,
+     "avg_hold_days": 20.133
+    },
+    "out_of_sample": {
+     "trades": 3147,
+     "win_rate": 0.4557,
+     "expectancy_r": 0.0462,
+     "t_stat": 2.3633,
+     "avg_hold_days": 19.191
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1122,
+     "win_rate": 0.3966,
+     "expectancy_r": -0.036,
+     "t_stat": -0.9618,
+     "avg_hold_days": 28.3476
+    },
+    "out_of_sample": {
+     "trades": 2765,
+     "win_rate": 0.4174,
+     "expectancy_r": 0.1073,
+     "t_stat": 4.0651,
+     "avg_hold_days": 27.1418
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 938,
+     "win_rate": 0.322,
+     "expectancy_r": 0.0465,
+     "t_stat": 0.8343,
+     "avg_hold_days": 46.4947
+    },
+    "out_of_sample": {
+     "trades": 2270,
+     "win_rate": 0.3731,
+     "expectancy_r": 0.2907,
+     "t_stat": 7.1831,
+     "avg_hold_days": 45.4489
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 988,
+     "win_rate": 0.3117,
+     "expectancy_r": -0.0627,
+     "t_stat": -1.4664,
+     "avg_hold_days": 33.0364
+    },
+    "out_of_sample": {
+     "trades": 2388,
+     "win_rate": 0.3476,
+     "expectancy_r": 0.0973,
+     "t_stat": 2.9274,
+     "avg_hold_days": 33.2676
+    },
+    "random_entry_oos": null
+   }
+  },
+  "choch_reversal": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 764,
+     "win_rate": 0.2369,
+     "expectancy_r": 0.0085,
+     "t_stat": 0.1082,
+     "avg_hold_days": 75.5406
+    },
+    "out_of_sample": {
+     "trades": 1736,
+     "win_rate": 0.3214,
+     "expectancy_r": 0.4003,
+     "t_stat": 6.5802,
+     "avg_hold_days": 80.913
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 890,
+     "win_rate": 0.4854,
+     "expectancy_r": 0.0572,
+     "t_stat": 1.6654,
+     "avg_hold_days": 21.5506
+    },
+    "out_of_sample": {
+     "trades": 1902,
+     "win_rate": 0.4821,
+     "expectancy_r": 0.068,
+     "t_stat": 2.799,
+     "avg_hold_days": 21.224
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 869,
+     "win_rate": 0.4212,
+     "expectancy_r": 0.0156,
+     "t_stat": 0.3737,
+     "avg_hold_days": 30.5961
+    },
+    "out_of_sample": {
+     "trades": 1876,
+     "win_rate": 0.4478,
+     "expectancy_r": 0.1222,
+     "t_stat": 4.0198,
+     "avg_hold_days": 30.1588
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 829,
+     "win_rate": 0.3269,
+     "expectancy_r": -0.0101,
+     "t_stat": -0.1784,
+     "avg_hold_days": 48.8082
+    },
+    "out_of_sample": {
+     "trades": 1849,
+     "win_rate": 0.3813,
+     "expectancy_r": 0.2163,
+     "t_stat": 5.242,
+     "avg_hold_days": 49.5533
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 868,
+     "win_rate": 0.356,
+     "expectancy_r": -0.0309,
+     "t_stat": -0.7655,
+     "avg_hold_days": 31.356
+    },
+    "out_of_sample": {
+     "trades": 1877,
+     "win_rate": 0.3873,
+     "expectancy_r": 0.1163,
+     "t_stat": 3.5457,
+     "avg_hold_days": 31.7373
+    },
+    "random_entry_oos": null
+   }
+  },
+  "delivery_accumulation": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "trades 0 < 40"
+     ]
+    },
+    "in_sample": {
+     "trades": 0,
+     "win_rate": null,
+     "expectancy_r": null,
+     "t_stat": null,
+     "avg_hold_days": null
+    },
+    "out_of_sample": {
+     "trades": 568,
+     "win_rate": 0.3257,
+     "expectancy_r": 0.7161,
+     "t_stat": 5.6487,
+     "avg_hold_days": 78.632
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "trades 0 < 40"
+     ]
+    },
+    "in_sample": {
+     "trades": 0,
+     "win_rate": null,
+     "expectancy_r": null,
+     "t_stat": null,
+     "avg_hold_days": null
+    },
+    "out_of_sample": {
+     "trades": 657,
+     "win_rate": 0.4658,
+     "expectancy_r": 0.0618,
+     "t_stat": 1.3998,
+     "avg_hold_days": 19.5388
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "trades 0 < 40"
+     ]
+    },
+    "in_sample": {
+     "trades": 0,
+     "win_rate": null,
+     "expectancy_r": null,
+     "t_stat": null,
+     "avg_hold_days": null
+    },
+    "out_of_sample": {
+     "trades": 636,
+     "win_rate": 0.4403,
+     "expectancy_r": 0.1544,
+     "t_stat": 2.7833,
+     "avg_hold_days": 27.5786
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "trades 0 < 40"
+     ]
+    },
+    "in_sample": {
+     "trades": 0,
+     "win_rate": null,
+     "expectancy_r": null,
+     "t_stat": null,
+     "avg_hold_days": null
+    },
+    "out_of_sample": {
+     "trades": 611,
+     "win_rate": 0.3781,
+     "expectancy_r": 0.3108,
+     "t_stat": 3.9476,
+     "avg_hold_days": 47.4599
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "trades 0 < 40"
+     ]
+    },
+    "in_sample": {
+     "trades": 0,
+     "win_rate": null,
+     "expectancy_r": null,
+     "t_stat": null,
+     "avg_hold_days": null
+    },
+    "out_of_sample": {
+     "trades": 629,
+     "win_rate": 0.3641,
+     "expectancy_r": 0.0639,
+     "t_stat": 1.1234,
+     "avg_hold_days": 29.1908
+    },
+    "random_entry_oos": null
+   }
+  },
+  "gap_up_continuation": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 88,
+     "win_rate": 0.2273,
+     "expectancy_r": 0.0565,
+     "t_stat": 0.2345,
+     "avg_hold_days": 72.1818
+    },
+    "out_of_sample": {
+     "trades": 348,
+     "win_rate": 0.3046,
+     "expectancy_r": 0.4631,
+     "t_stat": 3.2315,
+     "avg_hold_days": 71.1523
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 96,
+     "win_rate": 0.4271,
+     "expectancy_r": -0.077,
+     "t_stat": -0.7263,
+     "avg_hold_days": 18.8958
+    },
+    "out_of_sample": {
+     "trades": 373,
+     "win_rate": 0.4209,
+     "expectancy_r": 0.0147,
+     "t_stat": 0.2436,
+     "avg_hold_days": 16.6005
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 96,
+     "win_rate": 0.3854,
+     "expectancy_r": -0.0929,
+     "t_stat": -0.7452,
+     "avg_hold_days": 26.75
+    },
+    "out_of_sample": {
+     "trades": 371,
+     "win_rate": 0.4124,
+     "expectancy_r": 0.0743,
+     "t_stat": 1.0209,
+     "avg_hold_days": 24.4016
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 91,
+     "win_rate": 0.3297,
+     "expectancy_r": 0.0856,
+     "t_stat": 0.4663,
+     "avg_hold_days": 43.6264
+    },
+    "out_of_sample": {
+     "trades": 361,
+     "win_rate": 0.3407,
+     "expectancy_r": 0.2407,
+     "t_stat": 2.3713,
+     "avg_hold_days": 41.4515
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 96,
+     "win_rate": 0.4792,
+     "expectancy_r": -0.0774,
+     "t_stat": -0.9355,
+     "avg_hold_days": 11.2083
+    },
+    "out_of_sample": {
+     "trades": 371,
+     "win_rate": 0.4528,
+     "expectancy_r": -0.0184,
+     "t_stat": -0.3745,
+     "avg_hold_days": 10.0081
+    },
+    "random_entry_oos": null
+   }
+  },
+  "liquidity_sweep_reversal": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 647,
+     "win_rate": 0.2318,
+     "expectancy_r": 0.0968,
+     "t_stat": 1.0315,
+     "avg_hold_days": 65.7697
+    },
+    "out_of_sample": {
+     "trades": 1215,
+     "win_rate": 0.2691,
+     "expectancy_r": 0.438,
+     "t_stat": 5.3924,
+     "avg_hold_days": 69.3909
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 916,
+     "win_rate": 0.3996,
+     "expectancy_r": -0.0741,
+     "t_stat": -2.0499,
+     "avg_hold_days": 18.8013
+    },
+    "out_of_sample": {
+     "trades": 1713,
+     "win_rate": 0.4302,
+     "expectancy_r": 0.0208,
+     "t_stat": 0.7543,
+     "avg_hold_days": 18.0012
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 878,
+     "win_rate": 0.3872,
+     "expectancy_r": -0.0419,
+     "t_stat": -0.9503,
+     "avg_hold_days": 26.1014
+    },
+    "out_of_sample": {
+     "trades": 1647,
+     "win_rate": 0.4019,
+     "expectancy_r": 0.0749,
+     "t_stat": 2.178,
+     "avg_hold_days": 25.5932
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 781,
+     "win_rate": 0.3086,
+     "expectancy_r": 0.0389,
+     "t_stat": 0.611,
+     "avg_hold_days": 41.6607
+    },
+    "out_of_sample": {
+     "trades": 1446,
+     "win_rate": 0.3285,
+     "expectancy_r": 0.1689,
+     "t_stat": 3.3766,
+     "avg_hold_days": 42.4959
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 923,
+     "win_rate": 0.3781,
+     "expectancy_r": -0.0515,
+     "t_stat": -1.2812,
+     "avg_hold_days": 19.6511
+    },
+    "out_of_sample": {
+     "trades": 1732,
+     "win_rate": 0.403,
+     "expectancy_r": 0.0136,
+     "t_stat": 0.458,
+     "avg_hold_days": 19.1934
+    },
+    "random_entry_oos": null
+   }
+  },
+  "meanrev_rsi2": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": true,
+     "why": []
+    },
+    "in_sample": {
+     "trades": 975,
+     "win_rate": 0.361,
+     "expectancy_r": 0.2391,
+     "t_stat": 3.7872,
+     "avg_hold_days": 100.0595
+    },
+    "out_of_sample": {
+     "trades": 1954,
+     "win_rate": 0.3879,
+     "expectancy_r": 0.5828,
+     "t_stat": 10.406,
+     "avg_hold_days": 98.717
+    },
+    "random_entry_oos": {
+     "random_mean_r": 0.603,
+     "beats_random_pct": 30.0
+    }
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 2390,
+     "win_rate": 0.4849,
+     "expectancy_r": 0.021,
+     "t_stat": 1.1443,
+     "avg_hold_days": 23.5452
+    },
+    "out_of_sample": {
+     "trades": 5031,
+     "win_rate": 0.5134,
+     "expectancy_r": 0.1035,
+     "t_stat": 7.9329,
+     "avg_hold_days": 23.3832
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 2003,
+     "win_rate": 0.4803,
+     "expectancy_r": 0.0467,
+     "t_stat": 1.9541,
+     "avg_hold_days": 33.652
+    },
+    "out_of_sample": {
+     "trades": 4109,
+     "win_rate": 0.4918,
+     "expectancy_r": 0.1539,
+     "t_stat": 8.5742,
+     "avg_hold_days": 33.8881
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": true,
+     "why": []
+    },
+    "in_sample": {
+     "trades": 1424,
+     "win_rate": 0.4361,
+     "expectancy_r": 0.1662,
+     "t_stat": 4.2165,
+     "avg_hold_days": 58.5737
+    },
+    "out_of_sample": {
+     "trades": 2880,
+     "win_rate": 0.458,
+     "expectancy_r": 0.3114,
+     "t_stat": 10.2156,
+     "avg_hold_days": 58.7858
+    },
+    "random_entry_oos": {
+     "random_mean_r": 0.3287,
+     "beats_random_pct": 20.0
+    }
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 3477,
+     "win_rate": 0.6345,
+     "expectancy_r": -0.0047,
+     "t_stat": -0.6948,
+     "avg_hold_days": 3.851
+    },
+    "out_of_sample": {
+     "trades": 7226,
+     "win_rate": 0.6255,
+     "expectancy_r": 0.0039,
+     "t_stat": 0.8186,
+     "avg_hold_days": 3.9601
+    },
+    "random_entry_oos": null
+   }
+  },
+  "momentum_rsi": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 850,
+     "win_rate": 0.2518,
+     "expectancy_r": 0.1576,
+     "t_stat": 1.932,
+     "avg_hold_days": 75.1494
+    },
+    "out_of_sample": {
+     "trades": 1751,
+     "win_rate": 0.3107,
+     "expectancy_r": 0.5844,
+     "t_stat": 8.6163,
+     "avg_hold_days": 78.2507
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1565,
+     "win_rate": 0.4633,
+     "expectancy_r": 0.026,
+     "t_stat": 0.9726,
+     "avg_hold_days": 20.899
+    },
+    "out_of_sample": {
+     "trades": 3518,
+     "win_rate": 0.4744,
+     "expectancy_r": 0.0734,
+     "t_stat": 4.0445,
+     "avg_hold_days": 20.2658
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1370,
+     "win_rate": 0.4168,
+     "expectancy_r": 0.0108,
+     "t_stat": 0.3202,
+     "avg_hold_days": 29.6737
+    },
+    "out_of_sample": {
+     "trades": 3037,
+     "win_rate": 0.4402,
+     "expectancy_r": 0.1184,
+     "t_stat": 4.8945,
+     "avg_hold_days": 28.7866
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1078,
+     "win_rate": 0.3377,
+     "expectancy_r": 0.0866,
+     "t_stat": 1.6459,
+     "avg_hold_days": 48.2356
+    },
+    "out_of_sample": {
+     "trades": 2364,
+     "win_rate": 0.3642,
+     "expectancy_r": 0.2622,
+     "t_stat": 6.7169,
+     "avg_hold_days": 47.6168
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1330,
+     "win_rate": 0.3496,
+     "expectancy_r": -0.0134,
+     "t_stat": -0.3885,
+     "avg_hold_days": 30.3579
+    },
+    "out_of_sample": {
+     "trades": 2935,
+     "win_rate": 0.3734,
+     "expectancy_r": 0.1216,
+     "t_stat": 4.4963,
+     "avg_hold_days": 30.4027
+    },
+    "random_entry_oos": null
+   }
+  },
+  "momentum_short": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 462,
+     "win_rate": 0.2186,
+     "expectancy_r": -0.3442,
+     "t_stat": -5.3091,
+     "avg_hold_days": 76.0519
+    },
+    "out_of_sample": {
+     "trades": 1104,
+     "win_rate": 0.1929,
+     "expectancy_r": -0.402,
+     "t_stat": -9.4364,
+     "avg_hold_days": 67.7717
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 894,
+     "win_rate": 0.4374,
+     "expectancy_r": -0.0535,
+     "t_stat": -1.6778,
+     "avg_hold_days": 21.9362
+    },
+    "out_of_sample": {
+     "trades": 1941,
+     "win_rate": 0.4163,
+     "expectancy_r": -0.1203,
+     "t_stat": -5.4648,
+     "avg_hold_days": 20.6213
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 781,
+     "win_rate": 0.3931,
+     "expectancy_r": -0.1009,
+     "t_stat": -2.5571,
+     "avg_hold_days": 30.895
+    },
+    "out_of_sample": {
+     "trades": 1690,
+     "win_rate": 0.3568,
+     "expectancy_r": -0.1631,
+     "t_stat": -5.8928,
+     "avg_hold_days": 28.558
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 600,
+     "win_rate": 0.295,
+     "expectancy_r": -0.2401,
+     "t_stat": -4.7283,
+     "avg_hold_days": 51.1333
+    },
+    "out_of_sample": {
+     "trades": 1349,
+     "win_rate": 0.258,
+     "expectancy_r": -0.2867,
+     "t_stat": -7.8862,
+     "avg_hold_days": 45.9933
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 799,
+     "win_rate": 0.3692,
+     "expectancy_r": -0.0939,
+     "t_stat": -2.7134,
+     "avg_hold_days": 27.4894
+    },
+    "out_of_sample": {
+     "trades": 1742,
+     "win_rate": 0.3393,
+     "expectancy_r": -0.1173,
+     "t_stat": -4.3463,
+     "avg_hold_days": 25.5086
+    },
+    "random_entry_oos": null
+   }
+  },
+  "nr7_breakout": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1402,
+     "win_rate": 0.209,
+     "expectancy_r": 0.1109,
+     "t_stat": 1.6191,
+     "avg_hold_days": 62.3146
+    },
+    "out_of_sample": {
+     "trades": 2838,
+     "win_rate": 0.2791,
+     "expectancy_r": 0.544,
+     "t_stat": 9.6697,
+     "avg_hold_days": 68.0056
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 2536,
+     "win_rate": 0.4203,
+     "expectancy_r": -0.0178,
+     "t_stat": -0.7787,
+     "avg_hold_days": 17.6459
+    },
+    "out_of_sample": {
+     "trades": 5499,
+     "win_rate": 0.4352,
+     "expectancy_r": 0.0523,
+     "t_stat": 3.2355,
+     "avg_hold_days": 17.3004
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 2227,
+     "win_rate": 0.3637,
+     "expectancy_r": -0.0334,
+     "t_stat": -1.1475,
+     "avg_hold_days": 24.9183
+    },
+    "out_of_sample": {
+     "trades": 4759,
+     "win_rate": 0.3948,
+     "expectancy_r": 0.1067,
+     "t_stat": 4.9952,
+     "avg_hold_days": 24.6793
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1791,
+     "win_rate": 0.282,
+     "expectancy_r": 0.0242,
+     "t_stat": 0.5543,
+     "avg_hold_days": 40.0006
+    },
+    "out_of_sample": {
+     "trades": 3754,
+     "win_rate": 0.3351,
+     "expectancy_r": 0.2663,
+     "t_stat": 7.9976,
+     "avg_hold_days": 40.2541
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 2495,
+     "win_rate": 0.3868,
+     "expectancy_r": -0.0244,
+     "t_stat": -1.0144,
+     "avg_hold_days": 18.184
+    },
+    "out_of_sample": {
+     "trades": 5364,
+     "win_rate": 0.3947,
+     "expectancy_r": 0.0442,
+     "t_stat": 2.5093,
+     "avg_hold_days": 17.9909
+    },
+    "random_entry_oos": null
+   }
+  },
+  "pullback_ema20": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": true,
+     "why": []
+    },
+    "in_sample": {
+     "trades": 1019,
+     "win_rate": 0.2767,
+     "expectancy_r": 0.1532,
+     "t_stat": 2.2162,
+     "avg_hold_days": 81.2993
+    },
+    "out_of_sample": {
+     "trades": 2047,
+     "win_rate": 0.3249,
+     "expectancy_r": 0.5413,
+     "t_stat": 9.125,
+     "avg_hold_days": 82.5085
+    },
+    "random_entry_oos": {
+     "random_mean_r": 0.6548,
+     "beats_random_pct": 0.0
+    }
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 2240,
+     "win_rate": 0.4589,
+     "expectancy_r": 0.0029,
+     "t_stat": 0.1323,
+     "avg_hold_days": 21.1375
+    },
+    "out_of_sample": {
+     "trades": 4749,
+     "win_rate": 0.4698,
+     "expectancy_r": 0.0632,
+     "t_stat": 4.1204,
+     "avg_hold_days": 20.8433
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1910,
+     "win_rate": 0.4356,
+     "expectancy_r": 0.0166,
+     "t_stat": 0.5971,
+     "avg_hold_days": 29.8728
+    },
+    "out_of_sample": {
+     "trades": 3957,
+     "win_rate": 0.4486,
+     "expectancy_r": 0.1307,
+     "t_stat": 6.3529,
+     "avg_hold_days": 29.9295
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1399,
+     "win_rate": 0.3581,
+     "expectancy_r": 0.0855,
+     "t_stat": 1.9365,
+     "avg_hold_days": 49.7212
+    },
+    "out_of_sample": {
+     "trades": 2885,
+     "win_rate": 0.3865,
+     "expectancy_r": 0.2763,
+     "t_stat": 8.0141,
+     "avg_hold_days": 50.0142
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 2047,
+     "win_rate": 0.3996,
+     "expectancy_r": -0.0082,
+     "t_stat": -0.3211,
+     "avg_hold_days": 27.1378
+    },
+    "out_of_sample": {
+     "trades": 4290,
+     "win_rate": 0.4103,
+     "expectancy_r": 0.1175,
+     "t_stat": 5.8837,
+     "avg_hold_days": 27.4049
+    },
+    "random_entry_oos": null
+   }
+  },
+  "range_bollinger": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 711,
+     "win_rate": 0.2855,
+     "expectancy_r": 0.091,
+     "t_stat": 1.1681,
+     "avg_hold_days": 81.8537
+    },
+    "out_of_sample": {
+     "trades": 1603,
+     "win_rate": 0.3231,
+     "expectancy_r": 0.4101,
+     "t_stat": 6.5203,
+     "avg_hold_days": 83.9994
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1020,
+     "win_rate": 0.4333,
+     "expectancy_r": -0.0757,
+     "t_stat": -2.4788,
+     "avg_hold_days": 20.798
+    },
+    "out_of_sample": {
+     "trades": 2335,
+     "win_rate": 0.4544,
+     "expectancy_r": 0.0015,
+     "t_stat": 0.0692,
+     "avg_hold_days": 20.9486
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 943,
+     "win_rate": 0.4072,
+     "expectancy_r": -0.0318,
+     "t_stat": -0.8287,
+     "avg_hold_days": 29.8282
+    },
+    "out_of_sample": {
+     "trades": 2203,
+     "win_rate": 0.4489,
+     "expectancy_r": 0.0842,
+     "t_stat": 3.138,
+     "avg_hold_days": 29.8557
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 823,
+     "win_rate": 0.3621,
+     "expectancy_r": 0.0161,
+     "t_stat": 0.2953,
+     "avg_hold_days": 50.4642
+    },
+    "out_of_sample": {
+     "trades": 1919,
+     "win_rate": 0.3877,
+     "expectancy_r": 0.2204,
+     "t_stat": 5.4734,
+     "avg_hold_days": 50.247
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1092,
+     "win_rate": 0.5586,
+     "expectancy_r": -0.0523,
+     "t_stat": -2.3635,
+     "avg_hold_days": 11.2995
+    },
+    "out_of_sample": {
+     "trades": 2459,
+     "win_rate": 0.5714,
+     "expectancy_r": -0.0304,
+     "t_stat": -2.0463,
+     "avg_hold_days": 11.27
+    },
+    "random_entry_oos": null
+   }
+  },
+  "relative_strength": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 471,
+     "win_rate": 0.2229,
+     "expectancy_r": 0.0218,
+     "t_stat": 0.2115,
+     "avg_hold_days": 71.5032
+    },
+    "out_of_sample": {
+     "trades": 1042,
+     "win_rate": 0.3119,
+     "expectancy_r": 0.6582,
+     "t_stat": 7.1493,
+     "avg_hold_days": 76.8637
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 837,
+     "win_rate": 0.417,
+     "expectancy_r": -0.0544,
+     "t_stat": -1.5269,
+     "avg_hold_days": 20.2043
+    },
+    "out_of_sample": {
+     "trades": 2073,
+     "win_rate": 0.4573,
+     "expectancy_r": 0.0444,
+     "t_stat": 1.8089,
+     "avg_hold_days": 19.0955
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 721,
+     "win_rate": 0.3883,
+     "expectancy_r": -0.0578,
+     "t_stat": -1.2498,
+     "avg_hold_days": 28.1193
+    },
+    "out_of_sample": {
+     "trades": 1755,
+     "win_rate": 0.4205,
+     "expectancy_r": 0.1177,
+     "t_stat": 3.5178,
+     "avg_hold_days": 27.2325
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 576,
+     "win_rate": 0.3125,
+     "expectancy_r": -0.0364,
+     "t_stat": -0.5364,
+     "avg_hold_days": 46.7274
+    },
+    "out_of_sample": {
+     "trades": 1370,
+     "win_rate": 0.3708,
+     "expectancy_r": 0.3236,
+     "t_stat": 6.1334,
+     "avg_hold_days": 45.9029
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 624,
+     "win_rate": 0.2997,
+     "expectancy_r": -0.0847,
+     "t_stat": -1.5913,
+     "avg_hold_days": 32.1619
+    },
+    "out_of_sample": {
+     "trades": 1458,
+     "win_rate": 0.3464,
+     "expectancy_r": 0.1288,
+     "t_stat": 3.0407,
+     "avg_hold_days": 33.2353
+    },
+    "random_entry_oos": null
+   }
+  },
+  "squeeze_breakout": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 286,
+     "win_rate": 0.2832,
+     "expectancy_r": 0.1536,
+     "t_stat": 1.1537,
+     "avg_hold_days": 76.9895
+    },
+    "out_of_sample": {
+     "trades": 716,
+     "win_rate": 0.2486,
+     "expectancy_r": 0.3329,
+     "t_stat": 3.2523,
+     "avg_hold_days": 66.9846
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 324,
+     "win_rate": 0.4599,
+     "expectancy_r": 0.0332,
+     "t_stat": 0.5501,
+     "avg_hold_days": 19.5833
+    },
+    "out_of_sample": {
+     "trades": 801,
+     "win_rate": 0.4132,
+     "expectancy_r": -0.0485,
+     "t_stat": -1.2729,
+     "avg_hold_days": 18.809
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 313,
+     "win_rate": 0.4185,
+     "expectancy_r": 0.02,
+     "t_stat": 0.2807,
+     "avg_hold_days": 28.1246
+    },
+    "out_of_sample": {
+     "trades": 788,
+     "win_rate": 0.3668,
+     "expectancy_r": -0.0761,
+     "t_stat": -1.664,
+     "avg_hold_days": 26.3388
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 302,
+     "win_rate": 0.3411,
+     "expectancy_r": 0.1176,
+     "t_stat": 1.1618,
+     "avg_hold_days": 46.8477
+    },
+    "out_of_sample": {
+     "trades": 753,
+     "win_rate": 0.2855,
+     "expectancy_r": -0.0024,
+     "t_stat": -0.037,
+     "avg_hold_days": 42.3811
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 313,
+     "win_rate": 0.3802,
+     "expectancy_r": 0.032,
+     "t_stat": 0.4269,
+     "avg_hold_days": 28.4728
+    },
+    "out_of_sample": {
+     "trades": 779,
+     "win_rate": 0.3094,
+     "expectancy_r": -0.0891,
+     "t_stat": -1.9393,
+     "avg_hold_days": 26.6123
+    },
+    "random_entry_oos": null
+   }
+  },
+  "swing_100d_breakout": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 657,
+     "win_rate": 0.309,
+     "expectancy_r": 0.1284,
+     "t_stat": 1.6328,
+     "avg_hold_days": 90.1157
+    },
+    "out_of_sample": {
+     "trades": 1359,
+     "win_rate": 0.3834,
+     "expectancy_r": 0.6954,
+     "t_stat": 9.4532,
+     "avg_hold_days": 94.5887
+    },
+    "random_entry_oos": null
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1225,
+     "win_rate": 0.4539,
+     "expectancy_r": -0.0248,
+     "t_stat": -0.9301,
+     "avg_hold_days": 22.6359
+    },
+    "out_of_sample": {
+     "trades": 2803,
+     "win_rate": 0.4902,
+     "expectancy_r": 0.0673,
+     "t_stat": 3.5908,
+     "avg_hold_days": 21.8726
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 1056,
+     "win_rate": 0.4479,
+     "expectancy_r": -0.0067,
+     "t_stat": -0.1939,
+     "avg_hold_days": 32.1761
+    },
+    "out_of_sample": {
+     "trades": 2348,
+     "win_rate": 0.4583,
+     "expectancy_r": 0.1402,
+     "t_stat": 5.3918,
+     "avg_hold_days": 31.4344
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 829,
+     "win_rate": 0.3752,
+     "expectancy_r": 0.0748,
+     "t_stat": 1.3862,
+     "avg_hold_days": 54.0398
+    },
+    "out_of_sample": {
+     "trades": 1788,
+     "win_rate": 0.434,
+     "expectancy_r": 0.3421,
+     "t_stat": 8.1835,
+     "avg_hold_days": 54.198
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 729,
+     "win_rate": 0.3306,
+     "expectancy_r": 0.017,
+     "t_stat": 0.2965,
+     "avg_hold_days": 59.3388
+    },
+    "out_of_sample": {
+     "trades": 1505,
+     "win_rate": 0.3661,
+     "expectancy_r": 0.3935,
+     "t_stat": 5.8089,
+     "avg_hold_days": 63.9189
+    },
+    "random_entry_oos": null
+   }
+  },
+  "trend_ema_cross": {
+   "1:10": {
+    "gate_in_sample": {
+     "passes": true,
+     "why": []
+    },
+    "in_sample": {
+     "trades": 641,
+     "win_rate": 0.312,
+     "expectancy_r": 0.1755,
+     "t_stat": 2.1654,
+     "avg_hold_days": 89.6225
+    },
+    "out_of_sample": {
+     "trades": 1329,
+     "win_rate": 0.3687,
+     "expectancy_r": 0.4746,
+     "t_stat": 7.185,
+     "avg_hold_days": 93.3386
+    },
+    "random_entry_oos": {
+     "random_mean_r": 0.3434,
+     "beats_random_pct": 100.0
+    }
+   },
+   "1:2": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 782,
+     "win_rate": 0.477,
+     "expectancy_r": 0.0317,
+     "t_stat": 0.9849,
+     "avg_hold_days": 23.6611
+    },
+    "out_of_sample": {
+     "trades": 1610,
+     "win_rate": 0.5081,
+     "expectancy_r": 0.098,
+     "t_stat": 3.9887,
+     "avg_hold_days": 23.0665
+    },
+    "random_entry_oos": null
+   },
+   "1:3": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "expectancy too low",
+      "profit factor too low",
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 759,
+     "win_rate": 0.4348,
+     "expectancy_r": 0.007,
+     "t_stat": 0.1747,
+     "avg_hold_days": 33.635
+    },
+    "out_of_sample": {
+     "trades": 1579,
+     "win_rate": 0.482,
+     "expectancy_r": 0.1607,
+     "t_stat": 5.1947,
+     "avg_hold_days": 32.9728
+    },
+    "random_entry_oos": null
+   },
+   "1:5": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 708,
+     "win_rate": 0.3884,
+     "expectancy_r": 0.1023,
+     "t_stat": 1.7532,
+     "avg_hold_days": 56.1031
+    },
+    "out_of_sample": {
+     "trades": 1515,
+     "win_rate": 0.4231,
+     "expectancy_r": 0.2633,
+     "t_stat": 6.0884,
+     "avg_hold_days": 55.7545
+    },
+    "random_entry_oos": null
+   },
+   "own exit": {
+    "gate_in_sample": {
+     "passes": false,
+     "why": [
+      "not statistically distinguishable from luck (t < 2)"
+     ]
+    },
+    "in_sample": {
+     "trades": 742,
+     "win_rate": 0.3342,
+     "expectancy_r": 0.0616,
+     "t_stat": 1.14,
+     "avg_hold_days": 50.4259
+    },
+    "out_of_sample": {
+     "trades": 1566,
+     "win_rate": 0.3953,
+     "expectancy_r": 0.2302,
+     "t_stat": 5.1774,
+     "avg_hold_days": 51.7944
+    },
+    "random_entry_oos": null
+   }
+  }
+ },
+ "sector_map_correlation": {
+  "median": 0.6363,
+  "below_0.4": {
+   "ABBOTINDIA": 0.3747,
+   "ICICIGI": 0.3698,
+   "RADICO#2": 0.3209,
+   "UBL": 0.3468
+  }
+ },
+ "runtime_seconds": 61
+}

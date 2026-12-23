@@ -62,6 +62,19 @@ def _net(raw_in: float, raw_out: float, sign: int, units: float, costs: CostSche
     return entry, exit_, net
 
 
+def _target(raw: float, stop: float, st: StrategyDef) -> float | None:
+    return None if st.target_r is None else raw + st.target_r * (raw - stop)
+
+
+def _target_fill(s: Series, j: int, entry_i: int, target: float | None, sign: int) -> float | None:
+    """Fill at the target, or at the open if it gapped past. Callers check the stop first."""
+    if target is None:
+        return None
+    if j > entry_i and sign * (s.open[j] - target) >= 0:
+        return s.open[j]
+    return target if sign * ((s.high[j] if sign > 0 else s.low[j]) - target) >= 0 else None
+
+
 def walk_trade(
     s: Series,
     i: int,
@@ -90,6 +103,7 @@ def walk_trade(
         units = float(int(max_units))
         if units < 1:
             return None
+    target = _target(raw, stop, st)
     j, last = e, len(s) - 1
     while True:
         if j > e and sign * (s.open[j] - stop) <= 0:
@@ -97,6 +111,10 @@ def walk_trade(
             break
         if (s.low[j] <= stop) if sign > 0 else (s.high[j] >= stop):
             out, why = stop, "stop"
+            break
+        hit = _target_fill(s, j, e, target, sign)
+        if hit is not None:
+            out, why = hit, "target"
             break
         if st.exit_rule is not None and st.exit_rule(s, j):
             out, why = s.close[j], "exit rule"
@@ -187,6 +205,7 @@ class _Pos:
     units: float
     stop: float
     planned: float
+    target: float | None = None
 
 
 @dataclass
@@ -309,7 +328,9 @@ def portfolio(
             ):
                 skip("open risk cap")
                 continue
-            open_[s.symbol] = _Pos(s, st, e, raw, units, stop, planned)
+            open_[s.symbol] = _Pos(
+                s, st, e, raw, units, stop, planned, _target(raw, stop, st)
+            )
         pending = []
         # 4. Intraday stops, close-based exits, then trail the stop for tomorrow.
         for sym in list(open_):
@@ -319,8 +340,11 @@ def portfolio(
                 continue
             s, sign = p.s, p.st.sign
             why = price = None
+            hit = _target_fill(s, j, p.entry_i, p.target, sign)
             if (s.low[j] <= p.stop) if sign > 0 else (s.high[j] >= p.stop):
                 why, price = "stop", p.stop
+            elif hit is not None:
+                why, price = "target", hit
             elif p.st.exit_rule is not None and p.st.exit_rule(s, j):
                 why, price = "exit rule", s.close[j]
             elif j - p.entry_i + 1 >= p.st.max_hold:

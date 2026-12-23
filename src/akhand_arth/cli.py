@@ -1,4 +1,4 @@
-"""Command line: akhand-arth demo | benchmark | backtest."""
+"""Command line: akhand-arth demo | benchmark | backtest | scan."""
 from __future__ import annotations
 
 import argparse
@@ -26,6 +26,7 @@ from .contracts import (
 from .costs import CostSchedule
 from .data_quality import check_events
 from .microstructure import compute_features
+from .money_making import scanner_run
 from .orchestration import AdvisoryOrchestrator
 from .paper import GateError, PaperBroker, PortfolioLimits
 from .risk import evaluate_risk
@@ -111,6 +112,12 @@ def main(argv: list[str] | None = None) -> int:
     bt.add_argument("--capital", type=float, default=2_000_000)
     bt.add_argument("--lot-size", type=float, default=1)
     bt.add_argument("--walk-forward", nargs=2, type=int, metavar=("TRAIN", "TEST"))
+    sc = commands.add_parser("scan", help="scan sectors, stocks, Nifty and Sensex for trades")
+    sc.add_argument("--data", required=True, help="folder of eod2 daily CSV files")
+    sc.add_argument("--costs", required=True, help="JSON cost schedule, see config/")
+    sc.add_argument("--sectors", default="config/sector_map.json", help="sector -> stocks JSON")
+    sc.add_argument("--out", help="also save the full JSON, e.g. data/scan.json for the API")
+    sc.add_argument("--workers", type=int, default=4)
     args = parser.parse_args(argv)
     if args.command == "demo":
         return demo()
@@ -118,6 +125,15 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(run_benchmark(), indent=2))
         return 0
     costs = CostSchedule.model_validate_json(Path(args.costs).read_text(encoding="utf-8"))
+    if args.command == "scan":
+        data = scanner_run.load(args.data, args.sectors, args.workers)
+        learned = scanner_run.learn(data, costs, args.workers)
+        result = scanner_run.report(data, learned, costs)
+        if args.out:
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.out).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+        print(scanner_run.to_text(result))
+        return 0
     config = BacktestConfig(capital=args.capital, costs=costs, lot_size=args.lot_size)
     data = load_bars_csv(args.bars)
     if args.spec:

@@ -1,0 +1,10 @@
+{
+  "source": "NSE stock futures 2026 rates; slippage 0.05% a side assumed; confirm with your broker",
+  "as_of": "2026-12-21",
+  "brokerage_per_order": 20,
+  "buy_tax_rate": 0.00002,
+  "sell_tax_rate": 0.0005,
+  "exchange_rate": 0.0000193,
+  "gst_rate": 0.18,
+  "slippage_rate": 0.0005
+}
