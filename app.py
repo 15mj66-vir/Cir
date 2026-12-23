@@ -6,6 +6,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization as sz
 from engine import Engine, M
+from guests import AUDIT, V as VERDICT
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.environ.get("IAT_DATA", "/data"); SETUP = os.environ.get("IAT_SETUP", "")
 def notify(t, b): threading.Thread(target=_push, args=(t, b), daemon=True).start()
 E = Engine(DATA, notify, live=os.environ.get("IAT_LIVE", "1") == "1"); S = E.s; app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None); app.add_middleware(GZipMiddleware, minimum_size=800)
@@ -97,7 +98,7 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     feeder(r); A, L = E.arena, E.desk.lib
     if k == "arena": return out(A.view())
     if k == "desk": return out(E.desk.view())
-    if k == "lib": return out(L.summary())
+    if k == "lib": return out(L.summary() | dict(audit=dict(v=VERDICT, rows=AUDIT)))
     if k == "find": return out(dict(n=0, rows=[]) if L.off() else L.search(q[:80], lib[:8], dept[:40], bool(ok), max(0, min(page, 700))))
     if k == "check": return out(A.check())
     raise HTTPException(404, "नहीं मिला")

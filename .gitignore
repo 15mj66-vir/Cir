@@ -2,3 +2,8 @@ __pycache__/
 *.npz
 *.db
 .pytest_cache/
+
+research/**/raw/
+research/**/*.npz
+research/**/*.pkl
+__pycache__/

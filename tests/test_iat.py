@@ -110,3 +110,24 @@ def test_library_judges_and_never_runs(tmp_path):
 def test_a2a_needs_agreement_and_respects_veto(E):
     A = arena(E); E.clock.go(minutes=20); aq(A, 100.); x = dict(s="AAA", k="momentum", n="M", all=["M"], px=100., st=95., a=2., vr=2., rs=90, sc=9., sp=5., room=None, line=[1, 2]); A.hot = [x]; A.a2a(D.now(), A.books()); T = E.s.get("arena_a2a"); assert T[0]["st"] == "completed" and [p["agent"] for p in A.P()] == ["a2a"]
     A.hot = [{**x, "k": "nr7", "room": .5}]; A.a2a(D.now(), A.books()); assert E.s.get("arena_a2a")[0]["st"] == "rejected" and len(A.P()) == 1
+
+# ---------- agents from outside projects ----------
+import guests as GU
+def walkdata(seed, n=700): rng = np.random.default_rng(seed); c = 100 * np.exp(np.cumsum(rng.normal(.0008, .02, n))); return np.r_[c[0], c[:-1]], c * 1.012, c * .988, c, rng.lognormal(12, .6, n), rng.uniform(0, 1, n)
+def test_outside_agents_never_see_the_future():
+    hits = 0
+    for seed in range(6):
+        *x, rs = walkdata(seed); f = Q.features(*x); A = GU.debate(f, rs), GU.ichimoku(f); hits += sum(int((a > 0).sum()) for a in A)
+        for t in (400, 523, 650): g = Q.features(*(a[:t] for a in x)); B = GU.debate(g, rs[:t]), GU.ichimoku(g); assert all((a[:t] == b).all() for a, b in zip(A, B))
+    assert hits > 20
+def test_outside_agents_match_the_tested_code():
+    import importlib.util as iu; p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "research", "agents_2026-12-24", "methods.py"); s = iu.spec_from_file_location("methods", p); m = iu.module_from_spec(s); s.loader.exec_module(m)
+    for seed in range(6): *x, rs = walkdata(seed); f = Q.features(*x); assert (GU.debate(f, rs) == m.debate(f, rs)[0]).all() and (GU.ichimoku(f) == m.ichimoku(f)).all()
+def test_outside_agents_plan_trade_and_stay_out_of_other_agents(E):
+    A = E.arena; F = {}; n = 700
+    for q in range(40): *x, rs = walkdata(q); f = Q.features(*x); f["ix"] = np.arange(n); F[f"S{q}"] = f
+    class H: names = list(F); days = [dt.date(2024, 1, 1) + dt.timedelta(i) for i in range(n)]
+    S = dict(feats=F, RS=np.stack([walkdata(q)[-1] for q in range(40)]), U=np.ones((40, n), bool), rows=[], bar=.1, q80=.05); R = GU.rows(S, H); assert {r["k"] for r in R} == set(GU.NAMES) and all(r["score"] < -80 and r["why"] for r in R)
+    A.gu = R; A.replay(S, H); T = {x["k"]: x for x in E.s.get("arena_test")["rows"]}; assert set(T) == set(GU.NAMES) and all(x["n"] > 0 for x in T.values())
+    A = arena(E); x = E.s.get("arena_plan"); x["x"] = {k: ([dict(s="AAA", c=100., a=2., why="t")] if k == "debate" else []) for k in A.R}; E.s.set("arena_plan", x); aq(A, 100.); A.morning(D.now(), A.books()); P = A.P(); assert [p["agent"] for p in P] == ["debate"] and P[0]["q"] * (P[0]["e"] - P[0]["stop"]) <= AR.RISK * AR.START; A.chief(D.now(), A.books()); assert not any(p["agent"] == "chief" for p in A.P())
+def test_new_agents_are_not_followed_on_old_results(E): B = E.arena.books(); assert B["debate"]["rank"] < 0 and "debate" not in E.arena.best(B) and len(GU.AUDIT) == 18 and all(0 <= r[2] < 4 for r in GU.AUDIT)

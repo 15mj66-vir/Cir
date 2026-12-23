@@ -2,7 +2,7 @@
 No broker, key or token is reachable from here. The risk limits are applied by this file, not by the agents: 0.5% of the account per trade, 1.5% a day, 20% in one position, stops never move back."""
 import csv, io, datetime as dt, json, math, threading, time, traceback, concurrent.futures as cf
 import numpy as np, requests
-import data as D, quant as Q
+import data as D, guests as GU, quant as Q
 from broker import charges
 START, RISK, DAY, MAXP, CAP = 2_000_000.0, .005, .015, 10, .20
 SLIP = .001; PRIOR = 20
@@ -13,6 +13,7 @@ def roster(M):
     R = {k: dict(n=Q.NAMES[k], d="शेयर", w=WHAT[k], p=M["tour"][k]["all"]) for k in Q.NAMES if k in M["tour"]}
     R["ml"] = dict(n="ML चुनाव", d="शेयर", w="सब संकेतों में से ML के ऊपर के 5%", p=dict(n=M["bt"]["n"], win=M["bt"]["win"], pf=M["bt"]["pf"], r=.33))
     for k, n in (("supertrend_long", "कमोडिटी Supertrend"), ("d55_long", "कमोडिटी 55-दिन"), ("d20_long", "कमोडिटी 20-दिन")): R["c_" + k] = dict(n=n, d="कमोडिटी", w="सोना, चाँदी और कच्चे तेल में तेज़ी का साथ", p=M["com"][k]["all"])
+    for k in GU.NAMES: R[k] = dict(n=GU.NAMES[k], d="बाहर से", w=f"{GU.WHAT[k]} ({GU.FROM[k]} का तरीका)", p=GU.TEST[k])
     R["oi"] = dict(n="OI Buildup", d="Futures डेटा", w="भाव और open interest साथ बढ़ें तो शेयर ख़रीद", p=None)
     R["opt"] = dict(n="Index Option", d="ऑप्शन", w="NIFTY और BANKNIFTY के ट्रेंड की दिशा में spread; नुकसान पहले से बँधा, फ़ायदा कम से कम दोगुना", p=None)
     R["fno"] = dict(n="F&O शिकारी", d="ऑप्शन", w="F&O शेयर में ऊपर या नीचे की तेज़ चाल पर spread; गिरते बाज़ार में भी मौका", p=None)
@@ -48,7 +49,7 @@ class Arena:
         C, O = self.P("CLOSED"), self.P(); d = D.now().date().isoformat(); B = {}
         for k in self.R:
             c = [p for p in C if p["agent"] == k]; o = [p for p in O if p["agent"] == k]; r = [p["R"] for p in c]; un = sum(self.pnl(p) for p in o); real = sum(p["pnl"] for p in c); day = sum(p["pnl"] for p in c if p["xd"] == d) + sum(self.pnl(p) - (p.get("dpnl", 0) if p["day"] < d else 0) for p in o)
-            w, l = sum(p["pnl"] for p in c if p["pnl"] > 0), -sum(p["pnl"] for p in c if p["pnl"] <= 0); pr = self.R[k]["p"]; p0, n0 = (pr["r"], PRIOR) if pr and pr.get("n", 0) >= 40 else (0., PRIOR)
+            w, l = sum(p["pnl"] for p in c if p["pnl"] > 0), -sum(p["pnl"] for p in c if p["pnl"] <= 0); pr = self.R[k]["p"]; p0, n0 = (pr.get("rk", pr["r"]), PRIOR) if pr and pr.get("n", 0) >= 40 else (0., PRIOR)
             B[k] = dict(eq=START + real + un, day=day, un=un, real=real, n=len(c), open=len(o), win=round(100 * sum(x > 0 for x in r) / len(r)) if r else None, avg=round(sum(r) / len(r), 2) if r else None, pf=round(w / l, 2) if l else None, rank=round((p0 * n0 + sum(r)) / (n0 + len(r)), 3), used=sum(p["e"] * p["q"] * p.get("mar", 1) for p in o if p["mkt"] != "OPT") + sum(p["ml"] for p in o if p["mkt"] == "OPT"))
         return B
     @staticmethod
@@ -103,6 +104,12 @@ class Arena:
                 x = dict(s=r["s"], c=r["c"], a=r["a"], why=f"{Q.NAMES[r['k']]}, ML score {r['score'] * 100:.1f}")
                 if len(plan[r["k"]]) < 3: plan[r["k"]].append(x)
                 if r["score"] >= S["bar"] and len(plan["ml"]) < 5 and all(y["s"] != r["s"] for y in plan["ml"]): plan["ml"].append(x)
+            self.gu = []
+            try:
+                self.gu = GU.rows(S, H); self.err.pop("बाहर से आए एजेंट", None)
+                for r in sorted((r for r in self.gu if r["t"] == last), key=lambda r: -r["score"]):
+                    if len(plan[r["k"]]) < 3: plan[r["k"]].append(dict(s=r["s"], c=r["c"], a=r["a"], why=r["why"]))
+            except Exception as e: self.err["बाहर से आए एजेंट"] = type(e).__name__
             try: self.census(day, S, H); self.err.pop("पूरे बाज़ार की गिनती", None)
             except Exception as e: self.err["पूरे बाज़ार की गिनती"] = type(e).__name__
             try: self.replay(S, H)
@@ -118,7 +125,7 @@ class Arena:
     def replay(self, S, H):
         """What each share agent would have done on the stored days it has not traded: same entry, stop, exit and cost. Newest signals that are still open count at the last close."""
         G = {}; last = len(H.days) - 1; K = {}
-        for x in sorted((x for x in S["rows"] if x["t"] < last), key=lambda x: (x["t"], -x["score"])):
+        for x in sorted((x for x in S["rows"] + getattr(self, "gu", []) if x["t"] < last), key=lambda x: (x["t"], -x["score"])):
             for k in [x["k"]] + (["ml", "hunter"] if x["score"] >= S["bar"] else []):
                 n = K.setdefault((k, x["t"]), []); f = S["feats"].get(x["s"]); i = x["i"]
                 if f is None or len(n) >= (3 if k == x["k"] else 5) or x["s"] in n or i + 1 >= len(f["c"]): continue
