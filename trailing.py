@@ -22,6 +22,18 @@ def first_stop(low, price, atr):
         if z - .25 * atr <= price - atr: s = z - .25 * atr; return s if price - s <= 8 * atr else None
     return None
 def zone_stop(stop, zone, atr, last): return max(stop, zone - .25 * atr) if zone is not None and zone < last else stop
+def demand(bars, opened, entry, atr, last, k=5):
+    """Recent hourly demand zone for a share: the newest confirmed swing low before entry (0.5 ATR below it), then every newer one.
+    A swing is confirmed 5 hourly candles later. Zones the price has already lost are skipped; the caller never lowers a stop."""
+    x = [b[3] for b in bars]; i0 = next((i for i, b in enumerate(bars) if b[0] >= opened), len(bars)); ok = lambda c: x[c] == min(x[c-k:c+k+1]) and x[c] < last
+    new = [x[c] for c in range(max(k, i0), len(x) - k) if ok(c)]
+    old = next((x[c] for c in range(min(i0, len(x)) - 1 - k, max(k, i0 - 60) - 1, -1) if ok(c) and x[c] < entry - .5 * atr), None)
+    return max([*new, *([old] if old is not None else [])], default=None)
+def lock_stop(stop, avg, first, peak, last, fee, start):
+    """Profit lock: once the best price has earned `start` times the first risk, at least half of that best profit (and all charges) is kept."""
+    g = peak - avg; new = avg + max(.5 * g, fee)
+    return max(stop, new) if avg > first and g >= start * (avg - first) and new < last else stop
+LOCK = dict(EQ=.5, OPT=1.)   # profit needed before the lock starts, in units of the first risk
 def premium_stop(stop, avg, peak, ml, start, gap): return max(stop, peak - gap * ml) if peak - avg >= start * ml else stop
 def broken(level, up, price): return level is not None and price is not None and (price < level if up else price > level)
 def day_atr(bars, n=14):

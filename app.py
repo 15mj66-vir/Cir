@@ -1,4 +1,4 @@
-import base64, datetime as dt, hashlib, hmac, json, os, secrets, threading, time
+import trailing, base64, datetime as dt, hashlib, hmac, json, os, secrets, threading, time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
@@ -83,7 +83,7 @@ def logout(req: Request): user(req); S.x("DELETE FROM sessions"); return dict(ok
 # ---------- state ----------
 def view(t):
     i = json.loads(t["inst"]); r = {k: t[k] for k in ("id", "symbol", "strategy", "mode", "status", "qty", "bought", "sold", "stop", "init_stop", "last", "last_at", "exit_reason", "note", "opened", "closed", "pnl", "take", "bars")}
-    r.update(est="MODEL:" in t["inst"], caution=E.sc.caution(t) if t["status"] != "closed" else None, scan=i.get("scan"), zone=E.zone.get(t["id"]), name=i["name"], kind=i["kind"], legs=i.get("legs"), greeks=i.get("greeks"), lots=t["qty"] // i["lot"], avg=E.avg(t), sname=(st.RULES.get(t["strategy"]) or st.OPTIONS[t["strategy"]])["name"])
+    r.update(est="MODEL:" in t["inst"], caution=E.sc.caution(t) if t["status"] != "closed" else None, scan=i.get("scan"), zone=E.zone.get(t["id"]), name=i["name"], kind=i["kind"], legs=i.get("legs"), greeks=i.get("greeks"), lots=t["qty"] // i["lot"], avg=E.avg(t), lock_at=E.avg(t) + trailing.LOCK[i["kind"]] * (E.avg(t) - t["init_stop"]) if t["bought"] and t["stop"] <= E.avg(t) else None, keep=round(E.kept(t, i)) if t["bought"] and t["status"] == "open" else None, sname=(st.RULES.get(t["strategy"]) or st.OPTIONS[t["strategy"]])["name"])
     if t["status"] != "closed": r["pnl"] = E.open_pnl(t)
     return r
 def by_strategy():

@@ -245,7 +245,7 @@ def test_swing_moves_only_with_trade():
     assert tl.swing(up,2,True,t0)==100 and tl.swing(up[:7],2,True,t0)==95 and tl.swing(up,2,True,t0+dt.timedelta(hours=9)) is None
     dn=bars_([100,102,104,102,99,96,99,97,94,91],t0);assert tl.swing(dn,2,False,t0)==100 and tl.broken(100,False,101) and not tl.broken(100,False,99) and tl.broken(100,True,99)
 def test_live_trailing_same_day():
-    E.decide(prop(),True);tick();s0=tr()['stop'];F.px=112;tick();t=tr();assert t['status']=='open' and s0==t['stop']
+    E.decide(prop(),True);tick();s0=tr()['stop'];F.px=112;tick();t=tr();assert t['status']=='open' and s0<t['stop']==106   # half of the 12-point profit is locked
     E.zone={t['id']:dict(level=108.0,up=True,spot=112,at=time.time())};tick();assert abs(tr()['stop']-107.5)<.06
     F.px=110;tick();assert abs(tr()['stop']-107.5)<.06;F.px=107;tick();assert tr()['status']=='closed' and tr()['pnl']>0 and tr()['exit_reason']=='Trailing stop';E.zone={}
 def opt_(strat,ml=100,leg='x'):
@@ -320,3 +320,20 @@ def test_total_cap_never_blocks_exit():
     big(30000,100,99.95); assert E.room('paper')==0; tick(); t=tr(); assert t['symbol']=='BIG' and t['status']=='closed' and E.room('paper')==2e6
 def test_option_counts_max_loss():
     o=dict(kind='OPT',ml=50.,lot=65,legs=[]); assert E.held(dict(inst=json.dumps(o),bought=130,sold=0,qty=130,last=9,buy_value=1,init_stop=1,atr=1))==6500
+
+def test_demand_zone_is_recent():
+    import trailing as tl;t0=T0-dt.timedelta(days=10);v=[110,108,106,104,102,100,102,104,106,108,110,112,114,112,110,109,111,113,115,117,119,121]
+    b=bars_(v,t0);f=lambda n,op,last:tl.demand(b[:n],t0+dt.timedelta(hours=op),112,2,last)
+    assert f(12,11,112)==99      # the zone before entry
+    assert f(20,11,117)==99      # newer low not confirmed yet
+    assert f(21,11,119)==108     # confirmed five candles later: stop follows
+    assert f(21,11,107)==99      # price already below it: not used
+def test_profit_lock_share():
+    E.decide(prop(),True);tick();t=tr();a=E.avg(t);r=a-t['init_stop'];F.px=a+.4*r;tick();assert tr()['stop']==t['init_stop']
+    F.px=a+.8*r;tick();s=tr()['stop'];assert s>a and E.kept(tr(),json.loads(t['inst']))>0;F.px=a+.6*r;tick();assert tr()['status']=='open' and tr()['stop']==s   # never goes back
+    F.px=s-.05;tick();assert tr()['status']=='closed' and tr()['pnl']>0 and tr()['exit_reason']=='Trailing stop'
+def test_profit_lock_option():
+    E.decide(opt_('month_put_spread'),True);tick();t=tr();a,r=E.avg(t),E.avg(t)-t['init_stop'];F.opt=a+1.4*r;tick();s=tr()['stop'];assert s>=a+.5*(tr()['peak']-a)-.06
+    F.opt=s-1;tick();assert tr()['status']=='closed' and tr()['pnl']>0
+def test_lock_never_sells_at_once():
+    import trailing as tl;assert tl.lock_stop(90,100,90,120,105,.3,.5)==90 and tl.lock_stop(90,100,90,120,112,.3,.5)==110 and tl.lock_stop(115,100,90,120,118,.3,.5)==115
