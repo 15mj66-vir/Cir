@@ -129,3 +129,14 @@ This section records live GitHub evidence retrieved in this run and supersedes p
 - Required next work: inspect exact source and tests on Research Guardian branches, reconcile only the smallest missing integration change, run the combined branch CI, and separately verify approval/audit replay, kill switch, data freshness/licensing and paper lifecycle.
 
 Safety invariants remain unchanged: ₹20,00,000 simulated capital only; planned risk ceiling 0.5% per trade including estimated costs (not a realized-loss guarantee); fail closed on missing/stale/unauthorized data; explicit human YES/NO for every paper proposal; independent Risk Guardian veto, kill switch, margin/liquidity checks and audit trail; no live broker orders, credential/account changes, paid subscriptions, billing, publishing or deployment without separate explicit authorization. 500 logical roles remain staged, not all active.
+
+
+## Run 15 — latest exact-head CI verification (2026-12-23 21:49 IST)
+
+- Live PR #97 remains open, Draft, unmerged; base `main`; head branch `chatgpt/ledger-reconcile-ci-2026-12-23`; exact head at inspection `809d28e2af1ff1f953935db6db226fd04ef16cc3`.
+- Push workflow #1960 (run ID `51366549119`) completed successfully on this exact SHA; all three jobs passed: Python 3.11, Python 3.13 and CrewAI.
+- Pull Request workflow #1961 (run ID `51366535583`) completed successfully on the same exact SHA; all three jobs passed.
+- Both Python jobs explicitly completed `ruff check src tests` and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`. CrewAI completed `pytest tests/test_crewai_adapter.py -rs`.
+- Job metadata confirms successful commands, but does not expose pytest pass/skip counts or exact coverage percentages; none are inferred.
+- This is documentation-branch CI only. It does not validate a runtime integration or mainline merge. No PR merged and no live/broker action performed.
+- Next bounded runtime priority remains Research Guardian integration across PRs #78/#87/#89, after exact ancestry and tests are reconciled; separately verify PR #91 connection closure on cancellation/exception. Human approval/audit replay, independent veto, kill switch, licensed data and sustained paper validation remain outstanding.
