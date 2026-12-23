@@ -761,7 +761,7 @@ class Engine:
             try:
                 n = mk.now()
                 if self.sc.day != mk.last_done(n) and time.time() - getattr(self, "_sb", 0) > (60 if not self.sc.day else 900): self._sb = time.time(); self.sc.build()
-                if self.sc.day == mk.last_done(n) and n.weekday() < 5 and dt.time(9, 15) <= n.time() < dt.time(23, 30) and time.time() - getattr(self, "_ss", 0) > (55 if mk.is_open(n) else 300): self._ss = time.time(); self.sc.step(n)
+                if self.sc.day == mk.last_done(n) and n.weekday() < 5 and dt.time(9, 0) <= n.time() < dt.time(23, 55) and time.time() - getattr(self, "_ss", 0) > (55 if mk.is_open(n) else 300): self._ss = time.time(); self.sc.step(n)
                 if time.time() - getattr(self, "_sf", 0) > (120 if mk.is_open(n) else 3600): self._sf = time.time(); self.sc.load_frames()
                 self.err.pop("scan2", None)
             except Exception as e:

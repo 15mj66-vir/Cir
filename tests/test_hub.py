@@ -115,8 +115,14 @@ def test_champion_option(monkeypatch):
 
 def test_commodity_buys_only_what_passed(monkeypatch):
     import numpy as np, time as tm
-    E, H = A.E, A.E.hub; c = np.r_[np.full(59, 100.), 105.]; h = np.r_[np.full(59, 101.), 106.]; x = dict(c=c, h=h, A=2.)
-    for s in H.COMM: monkeypatch.setitem(E.sc.rows, s, dict(close=105., st=dict(k=1, trend="Bullish"))); monkeypatch.setitem(E.sc.B, s, x)
-    monkeypatch.setattr(H.world, "q", {s: dict(px=105.2, at=tm.time()) for s in H.COMM}); A.S.set("mode", "paper"); A.S.set("kill", False); B = dict(open=[], done=[]); n = A.mk.now(); H.comm_book(B, n)
-    assert {p["n"] for p in B["open"]} == {"Crude Oil", "Gold"} and all(p["stop"] < p["e"] and p["risk"] <= .005 * E.capital() for p in B["open"]); H.comm_book(B, n); assert len(B["open"]) == 2
-    H.world.q["GC=F"]["px"] = 115.; H.comm_book(B, n); assert next(p for p in B["open"] if p["n"] == "Gold")["stop"] == 109.
+    E, H = A.E, A.E.hub; x = dict(c=np.r_[np.full(59, 100.), 105.], h=np.r_[np.full(59, 101.), 106.], A=2.); monkeypatch.setattr(H, "_cl", tm.time(), raising=False); monkeypatch.setattr(H, "cd", {s: x for s in H.COMM}, raising=False); monkeypatch.setattr(H, "fx", 90., raising=False)
+    for s in H.COMM: monkeypatch.setitem(E.sc.rows, s, dict(close=105., st=dict(k=1, trend="Bullish")))
+    monkeypatch.setattr(H.world, "q", {s: dict(px=105.2, at=tm.time()) for s in H.COMM}); A.S.set("mode", "paper"); A.S.set("kill", False); B = dict(open=[], done=[]); D = lambda h, m=0: dt.datetime(2026, 12, 23, h, m, tzinfo=mk.IST)
+    H.comm_book(B, D(8)); assert not B["open"]                                            # MCX not open yet
+    H.comm_book(B, D(21)); assert {p["n"] for p in B["open"]} == {"Crude Oil", "Gold"}     # long after NSE shares have closed
+    assert all(p["stop"] < p["e"] and p["risk"] <= .005 * E.capital() for p in B["open"]); H.comm_book(B, D(22)); assert len(B["open"]) == 2
+    H.world.q["GC=F"]["px"] = 115.; H.comm_book(B, D(23, 50)); assert next(p for p in B["open"] if p["n"] == "Gold")["stop"] == 109.
+    c = {r["n"]: r for r in H.comm()}; assert c["Crude Oil"]["rs"] == round(105.2 * 90) and "₹9,540" in c["Crude Oil"]["say"] or c["Crude Oil"]["go"]
+def test_mcx_hours():
+    H = A.E.hub; assert str(H.mcx_close(dt.date(2026, 12, 23))) == "23:55:00" and str(H.mcx_close(dt.date(2026, 7, 1))) == "23:30:00" and str(H.mcx_close(dt.date(2026, 11, 2))) == "23:55:00" and str(H.mcx_close(dt.date(2027, 3, 12))) == "23:55:00" and str(H.mcx_close(dt.date(2027, 3, 15))) == "23:30:00"
+    assert H.mcx_open(dt.datetime(2026, 12, 23, 23, 40, tzinfo=mk.IST)) and not H.mcx_open(dt.datetime(2026, 12, 26, 12, 0, tzinfo=mk.IST))

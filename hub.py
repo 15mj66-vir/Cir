@@ -79,22 +79,38 @@ class Hub:
     # ---------- commodities ----------
     # Buying a close above the 20-day high, 3-ATR trail. Daily prices Dec 2016 - Dec 2026, profit factor before / after 2022. Both halves must earn. Selling lost in every rule tested, so it is never taken.
     COMM = {"CL=F": ("Crude Oil", 4.13, 2.08), "GC=F": ("Gold", 2.46, 2.05), "SI=F": ("Silver", .93, 1.63), "NG=F": ("Natural Gas", 3.02, .57), "HG=F": ("Copper", 1.1, 1.29)}
+    UNIT = {"CL=F": (1, "प्रति बैरल"), "NG=F": (1, "प्रति mmBtu"), "GC=F": (10 / 31.1035, "प्रति 10 ग्राम"), "SI=F": (1000 / 31.1035, "प्रति किलो"), "HG=F": (2.20462, "प्रति किलो")}
+    @staticmethod
+    def mcx_close(d):
+        """Metals and energy on MCX, NSE and BSE: until 23:55, and until 23:30 while the US is on daylight saving time (second Sunday of March to first Sunday of November)."""
+        sun = lambda m, k: [x for x in (dt.date(d.year, m, i) for i in range(1, 29)) if x.weekday() == 6][k]
+        return dt.time(23, 30) if sun(3, 1) < d < sun(11, 0) else dt.time(23, 55)
+    def mcx_open(self, n=None): n = n or mk.now(); return n.weekday() < 5 and dt.time(9, 0) <= n.time() < self.mcx_close(n.date())
+    def comm_load(self):
+        """Hourly: finished daily bars (today's bar is still moving, so it is left out) and the dollar in rupees."""
+        if time.time() - getattr(self, "_cl", 0) < 3600: return
+        out = {}
+        for y in self.COMM:
+            j = mk._chart(y, "6mo", "1d"); q = j["indicators"]["quote"][0]; X = [[q[k][i] for k in ("high", "low", "close")] for i, t in enumerate(j["timestamp"]) if dt.datetime.fromtimestamp(t, mk.IST).date() < mk.now().date() and None not in [q[k][i] for k in ("high", "low", "close")]]
+            hh, l, c = np.array(X, float).T; p = np.r_[c[0], c[:-1]]; out[y] = dict(h=hh, c=c, A=float(sc.ewm(np.maximum(hh - l, np.maximum(abs(hh - p), abs(l - p))), 1 / 14)[-1]))
+        self.cd = out; self.fx = float(mk._chart("INR=X", "1d", "5m")["meta"]["regularMarketPrice"]); self._cl = time.time()
     def comm(self):
-        """Direction and decision for each commodity, from closed daily bars."""
-        out = []
+        """Direction and decision for each commodity; rupee prices are the world price times the dollar, without import duty, so MCX differs a little (gold and silver more)."""
+        out = []; fx = getattr(self, "fx", None)
         for y, (nm, a, b) in self.COMM.items():
-            r, x, v = self.E.sc.rows.get(y), self.E.sc.B.get(y), self.E.sc.live.get(y) or {}
-            if not r or not x or len(x["c"]) < 60: continue
-            c, h, k = x["c"], x["h"], r["st"]["k"]; ok = min(a, b) >= 1.2; hi = float(h[-21:-1].max()); go = bool(ok and c[-1] > hi)
-            out.append(dict(s=y, n=nm, px=v.get("px", r["close"]), chg=v.get("chg"), k=k, trend=r["st"]["trend"], hi=round(float(h[-20:].max()), 2), go=go, ok=ok, atr=float(x["A"]), close=float(c[-1]), pf=[a, b],
-                say=("खरीद की शर्त पूरी" if go else f"{float(h[-20:].max()):,.2f} के ऊपर बंद होने पर खरीद") if ok else "सौदा नहीं: पुरानी जाँच के दोनों हिस्सों में कमाई नहीं"))
+            r, x, v = self.E.sc.rows.get(y), getattr(self, "cd", {}).get(y), self.world.q.get(y) or {}
+            if not r or not x or len(x["c"]) < 25: continue
+            c, h, k = x["c"], x["h"], r["st"]["k"]; ok = min(a, b) >= 1.2; hi, top = float(h[-21:-1].max()), float(h[-20:].max()); go = bool(ok and c[-1] > hi); u, w = self.UNIT[y]; rs = lambda z: round(z * fx * u, 1 if z * fx * u < 2000 else 0) if fx else None; px = v.get("px", float(c[-1])); f = f"₹{rs(top):,.0f}" if fx else f"${top:,.2f}"
+            out.append(dict(s=y, n=nm, px=px, rs=rs(px), unit=w, chg=round(100 * (px / c[-1] - 1), 2) if abs(px / c[-1] - 1) < .08 else None, k=k, trend=r["st"]["trend"], hi=round(top, 2), hi_rs=rs(top), go=go, ok=ok, atr=x["A"], close=float(c[-1]), pf=[a, b],
+                say=("खरीद की शर्त पूरी" if go else f"{f} के ऊपर बंद होने पर खरीद") if ok else "सौदा नहीं: पुरानी जाँच के दोनों हिस्सों में कमाई नहीं"))
         return out
     def comm_book(self, B, n):
         day = n.date().isoformat(); held = {p["s"] for p in B["open"]}; cap = self.E.capital(); fresh = lambda q: q and time.time() - q["at"] < 1500
         for p in B["open"]:
             q = self.world.q.get(p["s"])
             if p["kind"] == "Commodity" and fresh(q): p["top"] = max(p["top"], q["px"]); p["stop"] = max(p["stop"], round(p["top"] - 3 * p["A"], 4))
-        for r in self.comm():
+        self.comm_load()
+        for r in self.comm() if self.mcx_open(n) else ():   # new commodity trades only while MCX, NSE and BSE trade them, 9:00 to the night close
             q = self.world.q.get(r["s"])
             if not r["go"] or r["s"] in held or not fresh(q) or self.E.s.get("kill") or self.E.mode() != "paper" or abs(q["px"] - r["close"]) > .5 * r["atr"] or any(p["s"] == r["s"] and p["xd"] == day for p in B["done"]): continue
             e, R_ = q["px"], 3 * r["atr"]; B["open"].append(dict(s=r["s"], n=r["n"], kind="Commodity", d=day, e=e, stop=round(e - R_, 4), s0=round(e - R_, 4), R=R_, t2=round(e + 2 * R_, 4), risk=round(min(.005 * cap, .2 * cap * R_ / e)), c=.0008, px=e, A=r["atr"], top=e, why="20 दिन की ऊँचाई के ऊपर बंद"))
