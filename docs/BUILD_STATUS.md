@@ -94,3 +94,20 @@ This section records newly retrieved GitHub Actions evidence and does not imply 
 - PR #1926: https://github.com/15mj66-vir/Cir/actions/runs/51196569881
 - GM-ISB PR #96: https://github.com/15mj66-vir/Cir/pull/96
 - SQLite PR #91: https://github.com/15mj66-vir/Cir/pull/91
+
+
+## PR #97 exact-head CI reconciliation — 2026-12-23
+
+- PR #97 head: `d5ea07bd98cbea705c5aab8b9890bee47b385f71`; base: `main`; state: open, Draft, mergeable, not merged.
+- Push run #1928 (ID 51206378614) and Pull Request run #1929 (ID 51206385694) both completed successfully.
+- Each run passed the Python 3.11, Python 3.13 and CrewAI jobs. Both Python jobs completed Ruff and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`; CrewAI adapter test passed.
+- Exact test counts and coverage percentages were not exposed by the retrieved job metadata; do not infer them.
+- PR #97 description was updated with these exact-head results. This is documentation-branch validation only, not runtime integration or paper validation.
+- Current main-branch BUILD_STATUS remains older than the open Draft ledger PR; do not treat PR-branch documentation as merged mainline state.
+
+## Current repository reconciliation notes
+
+- GitHub open-PR search confirms PR #97 (ledger), #96 (GM-ISB), #95 (older ledger), #93 (original GM-ISB), #91 (SQLite queue connection closure), #87 (directional Risk Guardian regression) and #78 (Research Guardian hardening) remain open/Draft in the retrieved results.
+- PR #91's branch source `chatgpt/sqlite-task-queue-connection-close-r18` contains explicit `contextlib.closing` around SQLiteTaskQueue connections. Its current exact-head CI and quantitative warning reduction were not retrieved in this run; keep the warning fix unverified.
+- The provider gateway source confirms provider results are advisory-only and provider health reports registration state, not live connectivity. The test suite's gateway tests use fake adapters; CrewAI adapter CI is not proof of external provider connectivity.
+- No new runtime source was changed in this run. No PR was merged, no broker order was placed, and no paper trade was executed.
