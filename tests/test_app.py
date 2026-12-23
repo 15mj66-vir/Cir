@@ -57,7 +57,7 @@ def clean():
         else:S.x(f'DELETE FROM {t}')
     E.quotes={};E.bars={};E.err={};E.server_ip='1.2.3.4';E.dhan=None;E._y=0;A.tries.clear()
     S.set('dhan_client','1000000001');S.secret_set('dhan_token',TOK);E.load_dhan();E.check_dhan()
-    E.dhan._q=0;S.set('auto_paper',False)
+    E.dhan._q=0;S.set('auto_paper',False);S.set('forecast_gate',False)
 import strategies as st_
 RR_STOCK=list(st_.RULES)
 def prop(sym='TITAN',ref=100.0,atr=2.0,qty=None,strat='pullback_ema20'):

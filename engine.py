@@ -180,6 +180,19 @@ class Engine:
         self.err.pop("opt", None); self.s.set("opt_day", today.isoformat())
 
     @staticmethod
+    def forecast(k, inst=None):
+        """Owner's rule, 23 Dec 2026: before every new trade, does this kind of trade earn or lose on average after costs? Loses, or never tested -> no trade.
+        It is a forecast from past trades, not a promise: single trades still lose. Returns win %, average per rupee risked, ok, why not."""
+        if k in st.OPTIONS:
+            t = st.OPTIONS[k]["test"]; n, win, avg = t.get("n") or 0, t.get("win"), Engine.edge(k); P = t.get("parts") or [(t.get(x) or {}).get("pf") or 0 for x in ("first", "second")]; sx = t.get("sensex_all")
+            why = "पुरानी जाँच नहीं हुई, इसलिए अनुमान नहीं" if not n else "पुरानी जाँच के एक हिस्से में घाटा" if min(P) < 1 else "औसत कमाई बहुत कम" if avg < .08 else "SENSEX पर जाँच में घाटा" if inst and inst.get("und") == "SENSEX" and sx is not None and sx < 1 else None
+        elif k == "scan_break":
+            s = (inst or {}).get("scan") or {}
+            if s.get("all"): win, avg = s["hit"].get("2", s["hit"].get(2)), s.get("new", 0); why = None if avg >= .05 else "नए सालों की जाँच में औसत कमाई लगभग शून्य"
+            else: win, avg, why = 30, -.018, "2025-26 के 297 breakout की जाँच में औसत घाटा"   # hourly prices, Jan 2025 - Dec 2026, today's exit rules
+        else: t = st.RULES[k]["test"]; win, avg, why = t.get("win"), -.02, "तेज़ exit के साथ 1,852 सौदों की जाँच में औसत घाटा"
+        return dict(win=win, avg=round(avg, 2), ok=why is None, why=why)
+    @staticmethod
     def edge(k): t = st.OPTIONS[k]["test"]; w = (t.get("win") or 0) / 100; return w * (t.get("rr") or 0) - (1 - w)   # average tested result per rupee risked
     def data_ok(self): return self.dhan_ok() and bool((self.s.get("dhan_info") or {}).get("data"))
     def expiries(self, u):
@@ -238,6 +251,7 @@ class Engine:
         return self._xd[u][1]
 
     def propose_option(self, name, u, m, side=1, bar=None):
+        if self.s.get("forecast_gate", True) and not self.forecast(name, dict(und=u))["ok"]: return
         today = mk.now().date(); lo, hi = st.OPTIONS[name]["days"]
         O = st.OPTIONS[name]; D = lambda e: (dt.date.fromisoformat(e) - today).days; all_ex = self.expiries(u); ex = next(e for e in all_ex if lo <= D(e) <= hi); I = dict(st.INDEX[u], lot=st.lot(u, ex))
         spot, oc = self.chain(u, ex); days = (dt.date.fromisoformat(ex) - today).days
@@ -310,6 +324,8 @@ class Engine:
     def guard(self, p, m):
         """Risk Guardian: the last word before any new entry."""
         if self.s.get("kill"): raise Refuse("Kill switch चालू है")
+        f = self.forecast(p["strategy"], json.loads(p["inst"]))
+        if not f["ok"] and self.s.get("forecast_gate", True): raise Refuse("नुकसान का अनुमान, इसलिए सौदा नहीं: " + f["why"])
         if self.s.get("safe"): raise Refuse("ऐप ने गड़बड़ पकड़ी है; ठीक होने तक नई खरीद बंद")
         if self.factor(p["strategy"]) == 0: raise Refuse("यह रणनीति सुधार के लिए रोकी गई है")
         if not learn.allowed(self.s, p["strategy"], (self.s.get("market") or {}).get("regime")): raise Refuse("इस बाज़ार हालत में यह रणनीति नुकसान दे चुकी है, अभी बंद है")

@@ -190,13 +190,13 @@ class Scanner:
         """Every NSE share outside F&O that passed the evening check and is breaking its level now: [(setup, price)]."""
         V = self.E.hub.every
         if V.day != mk.last_done(n).isoformat(): return []
-        T = {r["s"][:-3]: r for r in V.takes() if r["s"].endswith(".NS") and r["s"][:-3] not in UNI}; T = dict(list(T.items())[:80]); out = []
+        T = {r["s"][:-3]: r for r in V.takes() if r["s"].endswith(".NS") and r["s"][:-3] not in UNI}; T = dict(list({s: r for s, r in T.items() if r["odds"]["new"] >= .05}.items())[:80]); out = []   # only groups that still earned since 2023
         for s, z in (self.quotes(list(T)) if T else {}).items():
             r, px = T[s], z[-1][1]; V.live[r["s"]] = round(px, 2)
             if n.timestamp() - z[-1][0] > 1500 or dt.datetime.fromtimestamp(z[-1][0], mk.IST).date() != n.date() or abs(px / r["px"] - 1) > .2: continue
             if not 0 < (px - r["lv"]) / r["atr"] <= .5: continue   # not broken yet, or already too far away
             o, e = r["odds"], r["lv"] * 1.0005; import every
-            out.append((dict(sym=s, d=1, level=r["lv"], stop=r["stop"], atr=r["atr"], room=r["room"], wall=None if r["room"] >= 99 else round(e + r["room"] * (e - r["stop"]), 2), p=o["p2"] / 100, hit={2: o["p2"], 3: o["p3"]}, lose=None, ev=o["avg"], tier=.5, range="All-time" if r["g"].startswith("ath") else "महीने", u=dict(name=r["n"], id=every.ALL[r["s"]][2], tick=.05)), px))
+            out.append((dict(sym=s, d=1, level=r["lv"], stop=r["stop"], atr=r["atr"], room=r["room"], wall=None if r["room"] >= 99 else round(e + r["room"] * (e - r["stop"]), 2), p=o["p2"] / 100, hit={2: o["p2"], 3: o["p3"]}, lose=None, ev=o["new"], new=o["new"], tier=.5, range="All-time" if r["g"].startswith("ath") else "महीने", u=dict(name=r["n"], id=every.ALL[r["s"]][2], tick=.05)), px))
         return out
     def takes(self):
         """Strong setups, best probability first, one per stock."""
@@ -260,7 +260,9 @@ class Scanner:
             if x.get("bad") != bad: x["bad"] = bad; ev = E.hub.world.event(s); x["why"] = ev or "ताज़ी बुरी ख़बर: " + bad[:90]; E.s.log(f"{u['name']}: शर्तें पास थीं, पर खरीद रोकी: {ev or 'बुरी ख़बर'}", "learn")
             return
         if E.s.one("SELECT 1 FROM proposals WHERE strategy='scan_break' AND symbol=? AND signal_date=?", s, day) or E.s.one("SELECT COUNT(*) c FROM proposals WHERE strategy='scan_break' AND signal_date=? AND status<>'blocked'", day)["c"] >= PER_DAY: return
-        inst = dict(kind="EQ", key="NSE_EQ:" + u["id"], tick=u["tick"], lot=1, name=u["name"], scan=dict(all="u" in x, level=x["level"], wall=x["wall"], p=x["p"], hit=x["hit"], lose=x["lose"], ev=x["ev"], tier=x["tier"] * self.trust(), range=x["range"], atr=x["atr"])); stop = math.floor(x["stop"] / u["tick"]) * u["tick"]
+        inst = dict(kind="EQ", key="NSE_EQ:" + u["id"], tick=u["tick"], lot=1, name=u["name"], scan=dict(all="u" in x, new=x.get("new"), level=x["level"], wall=x["wall"], p=x["p"], hit=x["hit"], lose=x["lose"], ev=x["ev"], tier=x["tier"] * self.trust(), range=x["range"], atr=x["atr"])); stop = math.floor(x["stop"] / u["tick"]) * u["tick"]
+        f = E.forecast("scan_break", inst)
+        if not f["ok"] and E.s.get("forecast_gate", True): x["why"] = "नुकसान का अनुमान: " + f["why"]; return
         q = E.size(inst, px, stop, .005 * E.capital() * x["tier"] * self.trust() * (E.factor("scan_break") or 0)); rr = E.rr(inst, "scan_break", px, stop, max(q, 1))
         if q < 1 or rr < max(2.0, st.MIN_RR): return
         exp = min(time.time() + 1200, dt.datetime.combine(n.date(), dt.time(15, 14), mk.IST).timestamp())

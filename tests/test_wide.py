@@ -20,3 +20,11 @@ def test_missed_option_is_priced_again_every_hour(monkeypatch):
     E.scan_options(); assert not seen
     S.set("opt_at", time.time() - 3700); E.scan_options(); assert seen[0][0] == "put_butterfly" and not any(k == "strangle" for k, _ in seen)
     assert [r["status"] for r in S.q("SELECT status FROM proposals")] == ["done"]   # a trade already taken is never taken again
+def test_loss_forecast_blocks_entry():
+    S.set("mode", "paper"); S.set("auto_paper", True); S.set("forecast_gate", True); i = prop(); tick(); assert not S.q("SELECT 1 FROM trades")
+    with pytest.raises(Refuse, match="नुकसान का अनुमान"): E.guard(S.one("SELECT * FROM proposals WHERE id=?", i), "paper")
+    f = E.forecast; assert f("put_butterfly")["ok"] and f("noise_break")["ok"] and not f("strangle")["ok"] and not f("gamma_blast")["ok"] and not f("vix_high_condor")["ok"] and not f("day_pullback")["ok"]
+    assert not f("expiry_open_break", dict(und="SENSEX"))["ok"] and f("expiry_open_break", dict(und="NIFTY"))["ok"]
+    assert f("scan_break", dict(scan=dict(all=True, new=.24, hit={"2": 36})))["ok"] and not f("scan_break", dict(scan=dict(all=True, new=.03, hit={"2": 30})))["ok"] and not f("scan_break", dict(scan=dict(all=False)))["ok"]
+def test_every_market_direction_has_a_strategy():
+    ok = {A.way(k) for k in st.OPTIONS if E.forecast(k)["ok"]}; assert {"up", "down", "both", "side", "any"} <= ok and A.way("noise_break") == "both" and A.way("thrust_call") == "up" and A.way("squeeze_put") == "down" and A.way("iron_fly") == "side"
