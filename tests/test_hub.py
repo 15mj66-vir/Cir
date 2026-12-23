@@ -112,3 +112,11 @@ def test_champion_paper_trade(monkeypatch):
 def test_champion_option(monkeypatch):
     D = desk(monkeypatch); e = "2027-01-26"; D.O["TCS"] = {e: {float(k): {t: dict(p=round(max(.05, Q.price(3000., k, 34 / 365, .25, t)), 2), oi=500., ch=1., v=1.) for t in ("ce", "pe")} for k in range(2600, 3450, 50)}}; D.F["TCS"] = [dict(e=e, px=3010, prev=3000, oi=1, ch=0, vol=1, lot=175, S=3000.)]; S.set("capital", 2000000); x = H.champ.option("TCS"); assert x["kind"] == "CALL खरीद" and x["loss"] <= .005 * E.capital() and x["t100"] == pytest.approx(2 * x["pay"], abs=.02) and not x["ok"]; json.dumps(x)
     with pytest.raises(ValueError): H.champ.option("NOPE")
+
+def test_commodity_buys_only_what_passed(monkeypatch):
+    import numpy as np, time as tm
+    E, H = A.E, A.E.hub; c = np.r_[np.full(59, 100.), 105.]; h = np.r_[np.full(59, 101.), 106.]; x = dict(c=c, h=h, A=2.)
+    for s in H.COMM: monkeypatch.setitem(E.sc.rows, s, dict(close=105., st=dict(k=1, trend="Bullish"))); monkeypatch.setitem(E.sc.B, s, x)
+    monkeypatch.setattr(H.world, "q", {s: dict(px=105.2, at=tm.time()) for s in H.COMM}); A.S.set("mode", "paper"); A.S.set("kill", False); B = dict(open=[], done=[]); n = A.mk.now(); H.comm_book(B, n)
+    assert {p["n"] for p in B["open"]} == {"Crude Oil", "Gold"} and all(p["stop"] < p["e"] and p["risk"] <= .005 * E.capital() for p in B["open"]); H.comm_book(B, n); assert len(B["open"]) == 2
+    H.world.q["GC=F"]["px"] = 115.; H.comm_book(B, n); assert next(p for p in B["open"] if p["n"] == "Gold")["stop"] == 109.

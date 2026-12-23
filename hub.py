@@ -76,15 +76,39 @@ class Hub:
         n = time.time(); L = [dict(n=k, ok=h["ok"], err=h["err"], state="ठीक" if h["ok"] and not h["bad"] else "सुधार की कोशिश" if h["bad"] else "शुरू हो रहा है", bad=h["bad"]) for k, h in self.H.items()]; r = getattr(self.E, "radar", None)
         L.insert(0, dict(n="सौदों का engine", ok=self.E.beat or None, err=None if n - (self.E.beat or 0) < 180 else "धीमा", state="ठीक" if n - (self.E.beat or 0) < 180 else "जाँचें", bad=0)); L.append(dict(n="Dhan", ok=n if self.E.dhan_ok() else None, err=None, state="जुड़ा" if self.E.dhan_ok() else "जुड़ा नहीं", bad=0))
         return dict(parts=L, fixes=(self.E.s.get("fixes") or [])[::-1][:25], db=getattr(self, "db", None), errors=self.E.err, trust=self.E.s.get("scan_trust"), lessons=len(self.E.s.get("lessons") or {}))
+    # ---------- commodities ----------
+    # Buying a close above the 20-day high, 3-ATR trail. Daily prices Dec 2016 - Dec 2026, profit factor before / after 2022. Both halves must earn. Selling lost in every rule tested, so it is never taken.
+    COMM = {"CL=F": ("Crude Oil", 4.13, 2.08), "GC=F": ("Gold", 2.46, 2.05), "SI=F": ("Silver", .93, 1.63), "NG=F": ("Natural Gas", 3.02, .57), "HG=F": ("Copper", 1.1, 1.29)}
+    def comm(self):
+        """Direction and decision for each commodity, from closed daily bars."""
+        out = []
+        for y, (nm, a, b) in self.COMM.items():
+            r, x, v = self.E.sc.rows.get(y), self.E.sc.B.get(y), self.E.sc.live.get(y) or {}
+            if not r or not x or len(x["c"]) < 60: continue
+            c, h, k = x["c"], x["h"], r["st"]["k"]; ok = min(a, b) >= 1.2; hi = float(h[-21:-1].max()); go = bool(ok and c[-1] > hi)
+            out.append(dict(s=y, n=nm, px=v.get("px", r["close"]), chg=v.get("chg"), k=k, trend=r["st"]["trend"], hi=round(float(h[-20:].max()), 2), go=go, ok=ok, atr=float(x["A"]), close=float(c[-1]), pf=[a, b],
+                say=("खरीद की शर्त पूरी" if go else f"{float(h[-20:].max()):,.2f} के ऊपर बंद होने पर खरीद") if ok else "सौदा नहीं: पुरानी जाँच के दोनों हिस्सों में कमाई नहीं"))
+        return out
+    def comm_book(self, B, n):
+        day = n.date().isoformat(); held = {p["s"] for p in B["open"]}; cap = self.E.capital(); fresh = lambda q: q and time.time() - q["at"] < 1500
+        for p in B["open"]:
+            q = self.world.q.get(p["s"])
+            if p["kind"] == "Commodity" and fresh(q): p["top"] = max(p["top"], q["px"]); p["stop"] = max(p["stop"], round(p["top"] - 3 * p["A"], 4))
+        for r in self.comm():
+            q = self.world.q.get(r["s"])
+            if not r["go"] or r["s"] in held or not fresh(q) or self.E.s.get("kill") or self.E.mode() != "paper" or abs(q["px"] - r["close"]) > .5 * r["atr"] or any(p["s"] == r["s"] and p["xd"] == day for p in B["done"]): continue
+            e, R_ = q["px"], 3 * r["atr"]; B["open"].append(dict(s=r["s"], n=r["n"], kind="Commodity", d=day, e=e, stop=round(e - R_, 4), s0=round(e - R_, 4), R=R_, t2=round(e + 2 * R_, 4), risk=round(min(.005 * cap, .2 * cap * R_ / e)), c=.0008, px=e, A=r["atr"], top=e, why="20 दिन की ऊँचाई के ऊपर बंद"))
+            self.E.s.log(f"परीक्षण खाता (नकली पैसा): {r['n']} खरीदा {e:,.2f}, stop {e - R_:,.2f}", "trade")
     # ---------- Paper test book: world markets and shares outside F&O ----------
     def book(self):
         B = self.E.s.get("lab") or dict(open=[], done=[]); n = mk.now(); day = n.date().isoformat(); held = {p["s"] for p in B["open"]}; T = [r for r in self.every.takes()[:60] if r["s"].endswith(".BO")] if mk.entry_ok(n) else []   # NSE shares trade in the main Paper account (scanner.wide)
         watch = {r["s"] for r in T} | {p["s"] for p in B["open"] if p["s"] in ev.ALL and mk.is_open(n)}; Q = wd.spark(sorted(watch)) if watch else {}; Q.update(self.world.q); self.every.live = {s: round(q["px"], 2) for s, q in Q.items() if s in ev.ALL}; fresh = lambda q: q and time.time() - q["at"] < 1500
+        self.comm_book(B, n); held = {p["s"] for p in B["open"]}
         for p in list(B["open"]):
             q = Q.get(p["s"]); 
-            if p["kind"] != "Champion" and p.get("td") != day and self.trail(p): p["td"] = day
+            if p["kind"] not in ("Champion", "Commodity") and p.get("td") != day and self.trail(p): p["td"] = day
             if not fresh(q): continue
-            x = q["px"]; p["px"] = x; why = "stop" if x <= p["stop"] else "9 दिन के औसत के नीचे बंद" if p.get("out") and mk.is_open(n) else "40 सत्र पूरे" if (n.date() - dt.date.fromisoformat(p["d"])).days >= 57 else None
+            x = q["px"]; p["px"] = x; why = "stop" if x <= p["stop"] else "9 दिन के औसत के नीचे बंद" if p.get("out") and mk.is_open(n) else "40 सत्र पूरे" if p["kind"] != "Commodity" and (n.date() - dt.date.fromisoformat(p["d"])).days >= 57 else None
             if why: r = (x - p["e"] - p["c"] * p["e"]) / p["R"]; B["open"].remove(p); B["done"].append(dict(p, x=x, xd=day, r=round(r, 2), pnl=round(r * p["risk"]), why=why)); self.E.s.log(f"परीक्षण खाता: {p['n']} बंद, {round(r * p['risk']):+,} रुपये (नकली)")
         today = sum(p["d"] == day and p["kind"] != "Champion" for p in B["open"] + B["done"]); cap = self.E.capital(); wn = sum(p["kind"] == "दुनिया" for p in B["open"]); lost = sum(p["pnl"] for p in B["done"] if p["xd"] == day)
         for r in [*T, *sorted((dict(x, n=x["n"]) for x in self.world.rows.values() if x.get("take")), key=lambda x: -x["odds"]["new"])]:
