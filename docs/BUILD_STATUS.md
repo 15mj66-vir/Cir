@@ -75,3 +75,41 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## Evidence refresh — 2026-12-24 01:45 IST
+
+This section supersedes older status statements above where PR metadata or exact-head CI evidence conflicts. It does not imply merge or runtime integration.
+
+### PR #91 SQLite task-queue connection lifecycle
+
+- PR #91 remains open and Draft at the latest PR inventory check.
+- The source follow-up is represented by commit `6f70bcfb3a555812cee376add214b910411f42c4` (import-order correction after an earlier Ruff failure at `cea191c6772445b67683685a31ca153d5f51eaad`).
+- Exact-head Push workflow run #1790, ID `50844508503`, completed successfully with all three jobs: Python 3.11, Python 3.13 and CrewAI.
+- Both Python jobs completed Ruff and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`; CrewAI adapter test completed successfully.
+- Python 3.13 log reports 429 passed, 1 skipped, 93.97% coverage and 10 warnings. The log still contains `ResourceWarning: unclosed database` entries, including frames in `market_data.py` and `sqlite_task_queue.py`. Therefore CI is green, but the connection-warning objective is not fully resolved. Do not claim warning-free lifecycle.
+- The 1 skipped test remains skipped, not passed. No warning category was suppressed.
+
+### PR #97 documentation CI
+
+- Commit `ed84363766db567315c13604e9f97b58f075f5cb` has Push workflow run #1969, ID `51416098804`, completed successfully.
+- Jobs Python 3.11, Python 3.13 and CrewAI all completed successfully. The two Python jobs ran Ruff and the configured 90%-coverage-gated pytest command. Job-step metadata does not expose exact test counts or coverage percentage.
+- This validates the documentation branch commit's CI only, not runtime integration or paper trading.
+
+### PR inventory and reconciliation
+
+- Latest open-PR search returned PRs #97, #98, #96, #95, #93, #94, #91, #90, #87, #78, #74 and #73 among the most recently updated entries.
+- PR #95 states PR #86 and #92 were merged; the older mainline content above still describes PR #86 as open. This ledger therefore requires a full mainline reconciliation before its older “Current GitHub work” and “No PR has been merged” lines are relied upon.
+- PR #98 remains open and non-draft in the latest search. Its title is “Add governed registry for 500 specialist agent roles”. Do not infer runtime activation from the title. The previous 1,136-commit / 288-file branch measurement has not been re-established in this run and is not repeated as a current fact.
+- PR #96 reports a selective GM-ISB integration branch with 307 passed, 1 skipped and 90.14% coverage on an earlier exact head; its latest ledger-only commit had no exact-head workflow result in the PR description. Paper validation and profitability remain unproven.
+
+### Next bounded work
+
+1. Inspect PR #91 exact current head and add tests isolating all remaining connection owners; specifically investigate `market_data.py` and any remaining `sqlite_task_queue.py` warnings.
+2. Reconcile mainline status against merged PR metadata before replacing the older status section.
+3. Review PR #98's changed files and merge base; extract only registry-specific code and tests into a small mainline-based integration branch.
+4. Keep Research Guardian freshness/direction/provenance gates separate until their stacked branch dependencies and exact-head CI are reconciled.
+
+### Safety and evidence boundary
+
+₹20,00,000 simulated paper capital only; planned risk ceiling 0.5% per trade including estimated costs, not a realized-loss guarantee. Stale, missing or unauthorized data must fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit evidence. No live broker orders, credentials, account changes, paid subscriptions, publishing, deployment or PR merge are authorized. 500 specialist roles are a staged logical registry, not 500 active agents or distinct foundation models.
