@@ -64,3 +64,25 @@ No runtime code was changed in this documentation increment. No PR was merged an
 - PR #87's branch head `3f7f00408b72993d55a958e4e10ccf86abed08ea` has successful Push run #1858 (ID 50932935990). The PR description records 428 passed, 1 skipped and 93.97% coverage on Python 3.11 and 3.13, plus one CrewAI test. This branch is based on PR #78 and contains the shared-artifact lifecycle and directional-veto regression work; it is branch evidence, not mainline integration. A matching pull_request-event run for this SHA was not returned.
 - PR #89 remains open/Draft on a separate dependency branch. Do not port its changes blindly: PR #87's successful branch already records the shared artifact-store lifecycle regression. Reconcile ancestry before any cherry-pick or duplicate patch.
 - No runtime source changed in this increment. No PR was merged; no broker orders or live trading were enabled.
+
+
+## Exact-head CI follow-up — 2026-12-23 14:47 IST
+
+- Ledger branch: `chatgpt/ledger-reconcile-ci-2026-12-23`.
+- Exact head: `4aecd341c7f2063a19cc6a14d9905231a2dcb891`.
+- Push workflow #1946 (run ID 51285462793): completed successfully.
+- Pull Request workflow #1947 (run ID 51285476724): completed successfully.
+- Both runs contain three successful jobs: Python 3.11, Python 3.13, and CrewAI.
+- Both Python jobs ran Ruff and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`; the CrewAI job ran `tests/test_crewai_adapter.py -rs`.
+- The workflow/job summaries confirm success, but this inspection did not retrieve pytest's exact pass/skip counts or coverage percentage. Do not infer them.
+- This exact-head CI supersedes the earlier "new commit CI pending" note for commit `4aecd341...`. It does not validate any later commit.
+- Main remains at `834c564aa7eb2eef394357f808e52e5f7d4abe38` in the latest recent-commit query. PR #97 and the implementation PRs remain open/Draft; no merge was performed.
+- No runtime code, broker integration, live data entitlement, paper execution or profitability claim is added by this documentation update.
+
+## Next bounded engineering actions
+
+1. Reconcile PR #78/#87/#89 ancestry before changing Research Guardian source; preserve the successful stacked branch and do not duplicate its shared-store fix.
+2. Retrieve the exact current heads and event-specific workflows for PR #78, #87 and #89; test the combined dependency on one branch before proposing integration.
+3. Inspect Python 3.13 warning logs for PR #91 and add explicit success/exception/cancellation closure assertions where missing; do not suppress warnings.
+4. Keep human approval, immutable audit, Risk Guardian veto and kill switch mandatory in any integration test.
+5. Keep all trading validation paper-only with ₹20,00,000 simulated capital and planned risk <=0.5% including estimated costs.
