@@ -41,3 +41,14 @@ def test_no_trade_against_the_market(monkeypatch):
     with pytest.raises(Refuse, match="नीचे जा रहा है"): E.guard(p, "paper")
     R(1); E.guard(p, "paper"); R(0); E.guard(p, "paper")
     O = dict(kind="OPT"); assert E.side("squeeze_put", O) == -1 and E.side("thrust_call", O) == 1 and E.side("iron_fly", O) == 0 and E.side("noise_break", dict(O, intra=True, up=False)) == -1
+def test_pullback_never_ends_a_trend():
+    """Owner's permanent rule: hold through pullbacks, trail under swing lows, leave only when the trend breaks."""
+    S.set("mode", "paper"); E.decide(prop(), True); tick(); t = tr(); a = E.avg(t); F.px = 112.; tick(); s = tr()["stop"]; assert a < s < 103   # only the no-loss stop, no part-profit lock
+    F.px = 106.; tick(); assert tr()["status"] == "open"                                   # half of the profit gone in a pullback: still held
+    E.zone = {t["id"]: dict(level=None, choch=104., up=True, spot=106., at=time.time())}; tick(); assert tr()["stop"] == 104.
+    F.px = 118.; E.zone[t["id"]]["choch"] = 110.; tick(); F.px = 111.; tick(); assert tr()["status"] == "open" and tr()["stop"] == 110.
+    E.zone[t["id"]]["choch"] = 107.; tick(); assert tr()["stop"] == 110.                     # never moves back
+    F.px = 109.9; tick(); t = tr(); assert t["status"] == "closed" and t["pnl"] > 0; E.zone = {}
+def test_old_tight_stops_go_back_to_the_trend_once():
+    S.set("mode", "paper"); E.decide(prop(), True); tick(); F.px = 112.; tick(); t = tr(); S.update("trades", t["id"], stop=111.); E.zone = {t["id"]: dict(level=None, choch=105., up=True, spot=112., at=time.time())}
+    E.restart_trail(); assert tr()["stop"] == 105. and S.get("trend_rule") == 1; S.update("trades", t["id"], stop=111.); E.restart_trail(); assert tr()["stop"] == 111.; E.zone = {}

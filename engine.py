@@ -543,10 +543,19 @@ class Engine:
         s = trailing.cut_stop(a, t["init_stop"], t["atr"] or 0, eq, trailing.CUT_PAPER)   # paper: at once
         if t.get("day_ref") is not None: s = max(t["init_stop"], s - max(0, a - t["day_ref"]))
         return tick(s, inst["tick"], False)
-    def give(self, t, inst):
-        if t.get("mode") != "paper" or "costs" not in t: return None
-        a = self.avg(t); q = t["bought"] - t["sold"] or 1; p = t["peak"] or a; fee = t["costs"] / q + (cost(inst, "SELL", p, q) / q if inst["kind"] == "EQ" else t["costs"] / q)
-        g = trailing.give_stop(a, t["init_stop"], t["atr"] or 0, inst["kind"] == "EQ", p, fee); return tick(g, inst["tick"], False) if g else None
+    def trending(self, t, inst):
+        """Paper: does this trade have a trend level to follow? Then a pullback above that level is left alone and no part-profit lock applies."""
+        return t.get("mode") == "paper" and (inst["kind"] == "EQ" or bool(inst.get("zone") or st.OPTIONS[t["strategy"]]["index"]))
+    def restart_trail(self):
+        """Once: stops that an older rule had pulled close to the price go back to the trend level (never below the loss cut)."""
+        if self.s.get("trend_rule") == 1 or self.mode() != "paper": return
+        T = [t for t in self.open_trades("paper") if t["status"] == "open" and json.loads(t["inst"])["kind"] == "EQ"]
+        if any(t["id"] not in self.zone or not t["last"] for t in T): return
+        with self.lock:
+            for t in T:
+                inst = json.loads(t["inst"]); z = self.zone[t["id"]]; t["stop"] = max(t["init_stop"], self.cut_at(t, inst)); c = t["last"]
+                s = max(trailing.zone_stop(t["stop"], z.get("level"), t["atr"] or 0, c), z["choch"] if z.get("choch") and z["choch"] < c else 0, self.locked(t, inst, c)); self.s.update("trades", t["id"], stop=tick(s, inst["tick"], False))
+            self.s.set("trend_rule", 1)
     def kept(self, t, inst):
         """Result after charges if the stop is hit exactly at its price."""
         q = t["bought"] - t["sold"]; out = cost(inst, "SELL", t["stop"], q) if inst["kind"] == "EQ" else t["costs"]
@@ -555,7 +564,7 @@ class Engine:
         """Stop after the profit lock; charges for both sides count as part of the buying price."""
         a = self.avg(t); q = t["bought"] - t["sold"] or 1; fee = t["costs"] / q + (cost(inst, "SELL", c, q) / q + .001 * c if inst["kind"] == "EQ" else t["costs"] / q)
         s = trailing.turn_stop(t["stop"], a, t["init_stop"], t["atr"] or 0, inst["kind"] == "EQ", t["peak"] or c, c, fee)
-        return trailing.lock_stop(s, a, t["init_stop"], t["peak"] or c, c, fee, trailing.LOCK[inst["kind"]])
+        return s if self.trending(t, inst) else trailing.lock_stop(s, a, t["init_stop"], t["peak"] or c, c, fee, trailing.LOCK[inst["kind"]])
     def follow(self, t, inst, c):
         """Stop follows the live price. It only ever tightens."""
         z = self.zone.get(t["id"]) or {}; old = self.cut_at(t, inst)
@@ -566,17 +575,15 @@ class Engine:
             new = tick(trailing.zone_stop(old, z.get("level"), a, c), inst["tick"], False)
             if (z.get("choch") or 0) > new and z["choch"] < c: new = tick(z["choch"], inst["tick"], False)
         else: new = round(trailing.premium_stop(old, self.avg(t), t["peak"], inst["ml"], *st.OPTIONS[t["strategy"]]["trail"]), 2)
-        new = max(new, tick(self.locked(t, inst, c), inst["tick"], False), self.give(t, inst) or 0)
+        new = max(new, tick(self.locked(t, inst, c), inst["tick"], False))
         if new <= old: return
         t["stop"] = new; self.s.update("trades", t["id"], stop=new); told = self.s.get(f"told{t['id']}", t["init_stop"])
         if t["mode"] == "manual" and inst["kind"] == "EQ" and new >= told * 1.005: self.s.set(f"told{t['id']}", new); self.alert(f"{inst['name']}: stop ऊपर गया, नया stop ₹{new:,.2f}। Dhan में भी बदल दें।")
 
     def exit_reason(self, t, inst, c, n):
         if c <= t["stop"] and t["stop"] > t["init_stop"] and t["stop"] <= self.cut_at(t, inst): return "नुकसान शुरू होते ही काटा"
-        g = self.give(t, inst)
-        if g and c <= t["stop"] and t["stop"] <= g: return "मुनाफ़ा घटते ही काटा"
         ch = (self.zone.get(t["id"]) or {}).get("choch")
-        if c <= t["stop"] and ch and abs(t["stop"] - ch) <= 2 * inst["tick"]: return "Structure टूटा (CHoCH)"
+        if c <= t["stop"] and ch and abs(t["stop"] - ch) <= 2 * inst["tick"]: return "Trend टूटा (CHoCH)"
         if c <= t["stop"]: return "Trailing stop" if t["stop"] > t["init_stop"] else "Stop-loss"
         if inst.get("scan") and t["bars"] <= 2 and n.time() >= dt.time(15, 10) and c < inst["scan"]["level"] - .25 * inst["scan"]["atr"]: return "Breakout फेल: भाव वापस अंदर आया"
         if inst["kind"] == "EQ":
@@ -774,7 +781,7 @@ class Engine:
                     if self.s.get("review_day") != self.s.get("scan_day"): learn.review(self); self.s.set("review_day", self.s.get("scan_day"))
                 if mk.entry_ok(n) and n.time() >= dt.time(9, 30) and time.time() - getattr(self, "_o", 0) > 300: self._o = time.time(); self.scan_options()
                 if mk.entry_ok(n): self.intra(n)
-                if mk.is_open(n) and time.time() - getattr(self, "_z", 0) > 60: self._z = time.time(); self.zones()
+                if mk.is_open(n) and time.time() - getattr(self, "_z", 0) > 60: self._z = time.time(); self.zones(); self.restart_trail()
                 self.tick(); self.cut_losers()
                 if time.time() - getattr(self, "_lk", 0) > (45 if mk.is_open(n) else 900):
                     self._lk = time.time()
