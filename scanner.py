@@ -255,7 +255,9 @@ class Scanner:
         self.E.s.set("scan_said", T)
     def propose(self, x, px, n):
         """A real break of a level that passed both conditions becomes a trade card. Stronger probability gets more of the 0.5% risk."""
-        E = self.E; s = x["sym"]; u = x.get("u") or UNI[s]; day = n.date().isoformat(); bad = E.hub.world.bad(s)
+        E = self.E; s = x["sym"]; u = x.get("u") or UNI[s]; day = n.date().isoformat(); V = E.hub.vcp
+        if V.strict() and not V.has(s): x["why"] = "VCP नहीं बना, इसलिए खरीद नहीं"; return   # owner's rule, 23 Dec 2026: shares only from a strict VCP
+        bad = E.hub.world.bad(s)
         if bad:
             if x.get("bad") != bad: x["bad"] = bad; ev = E.hub.world.event(s); x["why"] = ev or "ताज़ी बुरी ख़बर: " + bad[:90]; E.s.log(f"{u['name']}: शर्तें पास थीं, पर खरीद रोकी: {ev or 'बुरी ख़बर'}", "learn")
             return

@@ -2,11 +2,11 @@
 The doctor can retry, reconnect, switch source, restart a stopped part and back up the data. It never edits rules, stops or money settings."""
 import datetime as dt, glob, math, os, shutil, sqlite3, threading, time
 import numpy as np
-import market as mk, patterns, scanner as sc, ta, world as wd, every as ev, options as op, champions as chp
+import market as mk, patterns, scanner as sc, ta, world as wd, every as ev, options as op, champions as chp, vcp as vp
 TF = {"5m": ("5 मिनट", "1mo", "5m"), "15m": ("15 मिनट", "1mo", "15m"), "1h": ("1 घंटा", "6mo", "1h"), "1d": ("1 दिन", "2y", "1d"), "1wk": ("1 हफ़्ता", "10y", "1wk"), "1mo": ("1 महीना", "max", "1mo")}
 class Hub:
     def __init__(self, E):
-        self.E = E; self.world, self.every, self.desk = wd.World(E), ev.Every(E), op.Desk(E); self.champ = chp.Champions(self); self.every.champ = self.champ; self.H = {}; self.tac = {}; self.lq = {}; self.th = {}; self._bk = 0; self.on = False; n = lambda f: f
+        self.E = E; self.world, self.every, self.desk = wd.World(E), ev.Every(E), op.Desk(E); self.vcp = vp.Vcp(self); self.champ = chp.Champions(self); self.every.champ, self.every.vcp = self.champ, self.vcp; self.H = {}; self.tac = {}; self.lq = {}; self.th = {}; self._bk = 0; self.on = False; n = lambda f: f
         # name, work, seconds while NSE is open, seconds otherwise, thread
         self.T = [("दुनिया के भाव", self.world.quotes, 300, 300, 0), ("GIFT Nifty", self.world.giftnifty, 90, 120, 0), ("दुनिया के chart", self.world.daily, 7200, 5400, 0), ("भारत का अनुमान", self.world.forecast, 600, 300, 0), ("ख़बरें", self.world.read_news, 600, 900, 0), ("FII/DII", self.world.flows, 7200, 3600, 0), ("Results की तारीखें", self.world.calendar, 21600, 21600, 0), ("USFDA की सूचना", self.world.usfda, 1800, 3600, 0),
             ("Option का बंद भाव", self.eod, 14400, 3600, 0), ("Paper परीक्षण खाता", self.book, 120, 300, 0), ("Champion setup", self.champ.live, 150, 1200, 0), ("सभी शेयर", self.shares, 3600, 1800, 1)]
@@ -15,7 +15,7 @@ class Hub:
         if self.desk.day != mk.last_done(): self.desk.eod()
     def shares(self):
         if not self.every.R: self.every.load()
-        if (self.every.day != mk.last_done().isoformat() or self.champ.day != self.every.day) and not (mk.is_open()) : self.every.build()
+        if (self.every.day != mk.last_done().isoformat() or self.champ.day != self.every.day or self.vcp.day != self.every.day) and not (mk.is_open()) : self.every.build()
     # ---------- the doctor ----------
     def run_one(self, t):
         nm, f, a, b, _ = t; h = self.H[nm]
@@ -115,16 +115,40 @@ class Hub:
             if not r["go"] or r["s"] in held or not fresh(q) or self.E.s.get("kill") or self.E.mode() != "paper" or abs(q["px"] - r["close"]) > .5 * r["atr"] or any(p["s"] == r["s"] and p["xd"] == day for p in B["done"]): continue
             e, R_ = q["px"], 3 * r["atr"]; B["open"].append(dict(s=r["s"], n=r["n"], kind="Commodity", d=day, e=e, stop=round(e - R_, 4), s0=round(e - R_, 4), R=R_, t2=round(e + 2 * R_, 4), risk=round(min(.005 * cap, .2 * cap * R_ / e)), c=.0008, px=e, A=r["atr"], top=e, why="20 दिन की ऊँचाई के ऊपर बंद"))
             self.E.s.log(f"परीक्षण खाता (नकली पैसा): {r['n']} खरीदा {e:,.2f}, stop {e - R_:,.2f}", "trade")
+    def vcp_book(self, B, n, Q):
+        """Strict VCP: buys only in the last minutes, when the day's volume is known. Stop 2 daily ATRs under the best price, never lower."""
+        V = self.vcp; S = self.E.s; day = n.date().isoformat(); cap = self.E.capital()
+        for p in B["open"]:
+            q = Q.get(p["s"])
+            if p["kind"] == "VCP" and q and time.time() - q["at"] < 1500: p["top"] = max(p["top"], q["px"]); p["stop"] = max(p["stop"], round(p["top"] - vp.STOP * p["A"], 2))
+        if not V.L or not mk.is_open(n) or V.day != mk.last_done(n).isoformat(): return
+        q = wd.spark(sorted(V.L)); last = dt.time(15, 5) <= n.time() and mk.entry_ok(n); mine = [p for p in B["open"] + B["done"] if p["kind"] == "VCP"]; left = min(4 - sum(p["kind"] == "VCP" for p in B["open"]), 2 - sum(p["d"] == day for p in mine)); held = {p["s"] for p in B["open"]} | {t["symbol"] + ".NS" for t in self.E.open_trades()}
+        for s, r in sorted(V.L.items(), key=lambda z: -z[1]["rs"]):
+            x = q.get(s)
+            if not x or time.time() - x["at"] > 1500: continue
+            V.now[s] = dict(px=round(x["px"], 2), say="ऊँचाई टूटी, volume की जाँच 3:05 बजे" if x["px"] > r["lv"] else None)
+            if not last or x["px"] <= r["lv"]: continue
+            try: j = mk._chart(s, "1d", "5m")
+            except Exception: continue
+            z = j["indicators"]["quote"][0]; b = [(t, c, v or 0) for t, c, v in zip(j.get("timestamp") or [], z["close"], z["volume"]) if c]
+            if not b or dt.datetime.fromtimestamp(b[-1][0], mk.IST).date() != n.date(): continue
+            m = dt.datetime.fromtimestamp(b[-1][0], mk.IST); g = V.judge(r, b[-1][1], sum(k[2] for k in b), max(.5, vp.BY15 - .003 * max(0, 915 - m.hour * 60 - m.minute - 5))); V.now[s]["say"] = g["why"] or "शर्तें पूरी"
+            if not g["ok"] or left <= 0 or s in held or S.get("kill") or self.E.mode() != "paper" or sum(p["pnl"] for p in B["done"] if p["xd"] == day) <= -.015 * cap: continue
+            bad = self.world.bad(r["t"])
+            if bad: V.now[s]["say"] = "खरीद रोकी: " + str(bad)[:60]; continue
+            e, R = g["e"], g["e"] - g["stop"]; risk = min(.0025 * cap, .2 * cap * R / e); left -= 1; held.add(s)
+            B["open"].append(dict(s=s, n=r["t"], kind="VCP", d=day, e=e, stop=g["stop"], s0=g["stop"], R=R, t2=round(e + 2 * R, 2), risk=round(risk), c=.0025, px=e, A=r["atr"], top=e, why="सिकुड़न " + " → ".join(f"{w:g}%" for w in r["w"]) + f", volume {g['pace']:.1f} गुना"))
+            S.log(f"परीक्षण खाता (नकली पैसा): VCP में {r['t']} खरीदा {e:,.2f}, stop {g['stop']:,.2f}", "trade")
     # ---------- Paper test book: world markets and shares outside F&O ----------
     def book(self):
-        B = self.E.s.get("lab") or dict(open=[], done=[]); n = mk.now(); day = n.date().isoformat(); held = {p["s"] for p in B["open"]}; T = [r for r in self.every.takes()[:60] if r["s"].endswith(".BO")] if mk.entry_ok(n) else []   # NSE shares trade in the main Paper account (scanner.wide)
+        B = self.E.s.get("lab") or dict(open=[], done=[]); n = mk.now(); day = n.date().isoformat(); held = {p["s"] for p in B["open"]}; T = [r for r in self.every.takes()[:60] if r["s"].endswith(".BO")] if mk.entry_ok(n) and not self.vcp.strict() else []   # NSE shares trade in the main Paper account (scanner.wide)
         watch = {r["s"] for r in T} | {p["s"] for p in B["open"] if p["s"] in ev.ALL and mk.is_open(n)}; Q = wd.spark(sorted(watch)) if watch else {}; Q.update(self.world.q); self.every.live = {s: round(q["px"], 2) for s, q in Q.items() if s in ev.ALL}; fresh = lambda q: q and time.time() - q["at"] < 1500
-        self.comm_book(B, n); held = {p["s"] for p in B["open"]}
+        self.comm_book(B, n); self.vcp_book(B, n, Q); held = {p["s"] for p in B["open"]}
         for p in list(B["open"]):
             q = Q.get(p["s"]); 
-            if p["kind"] not in ("Champion", "Commodity") and p.get("td") != day and self.trail(p): p["td"] = day
+            if p["kind"] not in ("Champion", "Commodity", "VCP") and p.get("td") != day and self.trail(p): p["td"] = day
             if not fresh(q): continue
-            x = q["px"]; p["px"] = x; why = "stop" if x <= p["stop"] else "9 दिन के औसत के नीचे बंद" if p.get("out") and mk.is_open(n) else "40 सत्र पूरे" if p["kind"] != "Commodity" and (n.date() - dt.date.fromisoformat(p["d"])).days >= 57 else None
+            x = q["px"]; p["px"] = x; why = "stop" if x <= p["stop"] else "9 दिन के औसत के नीचे बंद" if p.get("out") and mk.is_open(n) else "समय पूरा" if p["kind"] != "Commodity" and (n.date() - dt.date.fromisoformat(p["d"])).days >= (87 if p["kind"] == "VCP" else 57) else None
             if why: r = (x - p["e"] - p["c"] * p["e"]) / p["R"]; B["open"].remove(p); B["done"].append(dict(p, x=x, xd=day, r=round(r, 2), pnl=round(r * p["risk"]), why=why)); self.E.s.log(f"परीक्षण खाता: {p['n']} बंद, {round(r * p['risk']):+,} रुपये (नकली)")
         today = sum(p["d"] == day and p["kind"] != "Champion" for p in B["open"] + B["done"]); cap = self.E.capital(); wn = sum(p["kind"] == "दुनिया" for p in B["open"]); lost = sum(p["pnl"] for p in B["done"] if p["xd"] == day)
         for r in [*T, *sorted((dict(x, n=x["n"]) for x in self.world.rows.values() if x.get("take")), key=lambda x: -x["odds"]["new"])]:

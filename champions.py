@@ -43,7 +43,9 @@ class Champions:
             if r["sec"]: G.setdefault(r["sec"], []).append(r)
         sec = sorted((dict(n=k, lead=round(100 * sum(r["k"] == "lead" for r in z) / len(z)), of=len(z), hot=sum(r["hot"] for r in z)) for k, z in G.items() if len(z) >= 5), key=lambda x: (-x["lead"], -x["hot"])); S = dict(n=len(A), lead=round(100 * lead), lag=round(100 * sum(r["k"] == "lag" for r in A) / len(A)), top=sum(r["px"] > r["e21"] for r in top), sec=sec)
         strong = {x["n"] for x in sec if x["lead"] >= S["lead"] + 5}
-        for r in A: r["secok"] = r["sec"] in strong
+        for r in A:
+            r["secok"] = r["sec"] in strong; z = self.H.vcp.L.get(r["s"]) if self.H.vcp.day == day else None   # one strict VCP definition for the whole app
+            r["vcp"], r["lv"], r["st"] = bool(z), z and z["lv"], z and r2(max(z["low"] - .1 * z["atr"], z["lv"] - 2 * z["atr"]))
         K = [r for r in A if r["ready"] or r["vcp"] or r["ur"] or r["weak"] or r["hot"] and r["k"] == "lead"]; self.R, self.day, self.at, self.sum, self.L = {r["s"]: r for r in K}, day, time.time(), S, {}; self.E.s.set("champ", dict(r=K, d=day, at=self.at, sum=S)); self.E.s.log(f"Champion सूची: {sum(r['ready'] for r in K)} मज़बूत शेयर, {sum(r['vcp'] for r in K)} VCP")
     def market(self):
         """NIFTY above its 9 and 21 day averages. The pullback earned +0.16 with it and +0.06 without it."""
@@ -73,7 +75,7 @@ class Champions:
         for s, x in sorted(self.L.items(), key=lambda z: (not self.R[z[0]].get("secok"), -max(self.R[z[0]]["m1"], self.R[z[0]]["m3"]))):
             r = self.R[s]
             if left <= 0: break
-            if not x["all"] or s in held or self.H.world.bad(r["t"]): continue
+            if not x["all"] or s in held or self.H.vcp.strict() and not self.H.vcp.has(s) or self.H.world.bad(r["t"]): continue
             e, st = x["px"], x["stop_px"]; R = e - st; risk = min(cap * (.0015 if cold else .0025), .2 * cap * R / e); left -= 1; held.add(s)
             B["open"].append(dict(s=s, n=r["t"], kind="Champion", d=day, e=e, stop=st, s0=st, R=R, t2=round(e + 2 * R, 2), risk=round(risk), c=.004, px=e, td=day, why="9 EMA तक लौटकर वापस ऊपर (Luk)")); S.log(f"परीक्षण खाता (नकली पैसा): {r['t']} खरीदा {e:,.2f}, stop {st:,.2f}, Champion pullback")
         S.set("lab", B)

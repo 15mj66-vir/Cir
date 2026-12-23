@@ -330,6 +330,7 @@ class Engine:
     def guard(self, p, m):
         """Risk Guardian: the last word before any new entry."""
         if self.s.get("kill"): raise Refuse("Kill switch चालू है")
+        if json.loads(p["inst"])["kind"] == "EQ" and self.hub.vcp.strict() and not self.hub.vcp.has(p["symbol"]): raise Refuse("VCP नहीं बना, इसलिए इस शेयर में खरीद नहीं")
         f = self.forecast(p["strategy"], json.loads(p["inst"]))
         if not f["ok"] and self.s.get("forecast_gate", True): raise Refuse("नुकसान का अनुमान, इसलिए सौदा नहीं: " + f["why"])
         if self.s.get("safe"): raise Refuse("ऐप ने गड़बड़ पकड़ी है; ठीक होने तक नई खरीद बंद")
