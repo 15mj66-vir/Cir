@@ -43,7 +43,7 @@ async def head(r, nxt):
     return x
 @app.get("/health")
 def health():
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err=list(E.err), chain=bool(E.optv)), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err=list(E.err), chain=bool(E.optv), micro=E.ml.health()), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
