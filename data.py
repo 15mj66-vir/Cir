@@ -135,8 +135,8 @@ class Quotes:
 class Options:
     """NIFTY chain: NSE's live chain, else the official closing file."""
     def __init__(self): self.c = {}; self.eod = None
-    def expiries(self):
-        X = [dt.datetime.strptime(x, "%d-%b-%Y").date() for x in nse("option-chain-contract-info", symbol="NIFTY")["expiryDates"]]; return [x for x in X if x > now().date()]
+    def expiries(self, today=False):
+        X = [dt.datetime.strptime(x, "%d-%b-%Y").date() for x in nse("option-chain-contract-info", symbol="NIFTY")["expiryDates"]]; self.known = X; return [x for x in X if x > now().date() or today and x == now().date()]
     def chain(self, e, age=60):
         k = self.c.get(e)
         if k and time.time() - k["got"] < age: return k
@@ -147,6 +147,14 @@ class Options:
                 if y and y.get("strikePrice"): C[(float(y["strikePrice"]), cp)] = dict(p=float(y["lastPrice"] or 0), bid=float(y.get("buyPrice1") or 0), ask=float(y.get("sellPrice1") or 0), oi=float(y["openInterest"] or 0), ch=float(y["changeinOpenInterest"] or 0), v=float(y["totalTradedVolume"] or 0), iv=float(y.get("impliedVolatility") or 0))
         if len(C) < 20: raise RuntimeError("option chain ख़ाली")
         at = dt.datetime.strptime(j["timestamp"], "%d-%b-%Y %H:%M:%S").replace(tzinfo=IST).timestamp(); self.c = {k: v for k, v in self.c.items() if k >= now().date()}; self.c[e] = dict(C=C, S=float(j["underlyingValue"]), at=at, got=time.time()); return self.c[e]
+
+def candles():
+    """Closed 5-minute NIFTY candles of about 35 sessions, oldest first: (time, open, high, low, close)."""
+    j = chart("^NSEI", "60d", "5m"); q = j["indicators"]["quote"][0]; n = now().timestamp(); R = []
+    for i, t in enumerate(j["timestamp"]):
+        v = [q[k][i] for k in ("open", "high", "low", "close")]; d = dt.datetime.fromtimestamp(t, IST)
+        if None not in v and dt.time(9, 15) <= d.time() < dt.time(15, 30) and t + 300 <= n: R.append((d, *v))
+    return R
 
 def events():
     """{symbol: [(date, purpose)]} of results and board meetings in the coming days."""

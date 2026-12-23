@@ -42,7 +42,7 @@ async def head(r, nxt):
     return x
 @app.get("/health")
 def health():
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err=list(E.err)), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err=list(E.err), chain=bool(E.optv)), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -75,6 +75,7 @@ async def do(r: Request):
         elif a == "review": E.setc(reviewed=bool(v)); S.log("owner", "Drawdown की समीक्षा की")
         elif a == "close":
             p = next((p for p in S.pos("MAIN", "OPEN") if p["id"] == int(v)), None)
+            if not p: p = next((p for p in S.pos("OPT", "OPEN") if p["id"] == int(v)), None)
             if not p: raise HTTPException(404, "यह पोज़ीशन खुली नहीं है")
             p["flag"] = 6; S.put(p); S.log("owner", f"{p['label']} बंद करने का आदेश")
         else: raise HTTPException(400, "अनजान आदेश")

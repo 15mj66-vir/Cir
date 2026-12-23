@@ -21,7 +21,7 @@ def review(t, A, P):
     e, s, sd, m, lot = t["entry"], t["stop"], t["side"], t.get("mult", 1), t.get("lot", 1); per = (e - s) * sd * m; cost = e * m * t["cost"]
     H = halts(A); ok("Kill Switch", not A["paused"] and not A["emergency"], "चालू" if not (A["paused"] or A["emergency"]) else "नई एंट्री बंद")
     ok("Pre-Trade / डेटा", not t.get("bad"), t.get("bad") or "भाव ताज़ा और सही"); ok("Stop Loss", 0 < per / (e * m) <= CAP + 1e-9, f"stop {abs(e - s) / e * 100:.1f}% दूर, सीमा {CAP * 100:.0f}%")
-    budget = L["trade"] * (.5 if A["dd"] >= WARN or A.get("vix", 0) > 25 else 1) * t.get("scale", 1); room = min(L["open"] - open_risk(P), L["day"] + min(0, A["day"]), L["week"] + min(0, A["week"])); b = min(budget, room) - t.get("fixed", 0)
+    budget = L["trade"] * (.5 if A["dd"] >= WARN or A.get("vix", 0) > 25 else 1) * t.get("scale", 1); room = min(L["open"] - open_risk(P) - A.get("optrisk", 0), L["day"] + min(0, A["day"]), L["week"] + min(0, A["week"])); b = min(budget, room) - t.get("fixed", 0)
     ok("Portfolio Exposure", room >= .3 * budget, f"खुला जोखिम ₹{open_risk(P):,.0f} / सीमा ₹{L['open']:,.0f}"); ok("कुल पोज़ीशन", len(P) < L["maxpos"], f"{len(P)} / {L['maxpos']}")
     same = [p for p in P if p.get("sector") and p.get("sector") == t.get("sector")]; hi = max([t["corr"](p) for p in P if p["mkt"] == t["mkt"]] or [0]); ok("Correlation", len(same) < 3 and hi < .8, f"इसी सेक्टर में {len(same)}, सबसे ज़्यादा मेल {hi:.2f}")
     ok("Liquidity", t.get("turn", 1e12) >= 1e8, f"रोज़ का कारोबार ₹{t.get('turn', 0) / 1e7:,.0f} करोड़" if t.get("turn") else "MCX का सक्रिय contract")

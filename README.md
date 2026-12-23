@@ -8,3 +8,6 @@ Rules (owner, 24 Dec 2026): at most Rs 1,000 planned loss per share with charges
 `model.json` holds the model and its walk-forward test: 2,295 NSE shares (364 since delisted), 2013-2026, trained each year on earlier years only. `quant.py` is shared by the test and the app. Tests: `python -m pytest tests`.
 
 Environment: `IAT_DATA` (volume), `IAT_SETUP` (one-time key for creating the password).
+
+## Options (`opt.py`, `intraday.py`)
+NIFTY only, always hedged. Auto trade (paper): expiry-day pullback debit spread (ATM bought, 200 points further sold), at least 50 points of room, exit at a 780 rupee loss, zone break or 15:14. All Greeks, chain, strategies with payoff on the options screen. Results in `model.json` come from replaying this same code over real 1-minute prices, Nov 2021 to Nov 2026.
