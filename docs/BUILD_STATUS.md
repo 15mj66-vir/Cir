@@ -52,3 +52,15 @@ Last updated: 2026-12-23 (run 11 exact-head follow-up)
 6. Continue market-data licensing/freshness, completed-bar strategy runtime, realistic costs, deterministic replay and unbiased OOS/walk-forward validation.
 
 No runtime code was changed in this documentation increment. No PR was merged and no broker or live execution action occurred.
+
+
+## Exact-head follow-up — 2026-12-23 12:45 IST
+
+- PR #97 remains open/Draft, targets main, and is currently reported mergeable=true. No merge was performed.
+- Current PR #97 head: `1cfe47151b5251792f32f4332757f06c31a55a28`.
+- Exact-head Push run #1942 (ID 51263857193) succeeded; Pull Request run #1943 (ID 51263865113) succeeded.
+- Both runs have three successful jobs: test (3.11), test (3.13), and crewai. Both Python jobs executed Ruff and the configured pytest command with `--cov-fail-under=90`; CrewAI executed `tests/test_crewai_adapter.py -rs`. Exact test counts and coverage percentages were not returned.
+- PR #78 itself remains a separate older stacked head with its two recorded failures; do not label that PR green from another branch's result.
+- PR #87's branch head `3f7f00408b72993d55a958e4e10ccf86abed08ea` has successful Push run #1858 (ID 50932935990). The PR description records 428 passed, 1 skipped and 93.97% coverage on Python 3.11 and 3.13, plus one CrewAI test. This branch is based on PR #78 and contains the shared-artifact lifecycle and directional-veto regression work; it is branch evidence, not mainline integration. A matching pull_request-event run for this SHA was not returned.
+- PR #89 remains open/Draft on a separate dependency branch. Do not port its changes blindly: PR #87's successful branch already records the shared artifact-store lifecycle regression. Reconcile ancestry before any cherry-pick or duplicate patch.
+- No runtime source changed in this increment. No PR was merged; no broker orders or live trading were enabled.
