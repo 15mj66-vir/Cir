@@ -70,6 +70,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - PR #92 reports 2019–2026 walk-forward results on ₹20 lakh: terminal equity ₹32.8 lakh, CAGR 6.4%, maximum drawdown 15.5%, Sharpe 0.87; Nifty buy-and-hold CAGR 12.7%, drawdown 36.3%. The PR explicitly discloses survivorship bias because today's Nifty 50 constituents were used for every historical year. These results must not be treated as unbiased evidence of a production edge.
 - The main-branch `docs/BUILD_STATUS.md` still has a 2026-12-21 snapshot and lists obsolete PR states. This PR updates the branch copy only; main remains unchanged until an authorized merge.
 
+## Research Guardian and SQLite exact-head checks
+
+- PR #91 head `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b` has Push run #1791 (ID 50844524572) with all three jobs successful: Python 3.11, Python 3.13 and CrewAI. The retrieved job summary does not expose warning counts or full pytest output; therefore the connection fix is CI-tested, but quantitative ResourceWarning reduction and cancellation-specific closure are not yet established.
+- PR #78 head `f848369b04ef97e7a42d25fa356a1a31b877d93a` has Push run #1765 (ID 50733902784): both Python jobs failed the configured pytest coverage-gate step; CrewAI passed. Do not call the current PR #78 head green.
+- PR #87 head `3f7f00408b72993d55a958e4e10ccf86abed08ea` has Push run #1858 (ID 50932935990) with all three jobs successful. This is a regression branch result, not integrated Risk Guardian proof.
+
 ## SQLite warning status
 
 - PR #91 replaces SQLite connection transaction contexts with explicit closing behavior using contextlib.closing.
@@ -78,8 +84,8 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 ## Next sequence
 
-1. Verify PR #91 current head and exact Push/PR CI; inspect logs for warning reduction and cancellation/error closure. It is stacked on PR #90's branch, so integration requires the dependency chain to be validated.
-2. Revalidate PR #78/#87 current heads, including Risk Guardian freshness, directional conflicts, injected-clock propagation, worker lifecycle and idempotent handoff.
+1. Inspect full PR #91 run #1791 logs and add explicit cancellation/error connection-close assertions; the three jobs passed but warning counts were not exposed in the summary. It is stacked on PR #90's branch, so integration requires the dependency chain to be validated.
+2. Fix PR #78's two Python coverage-gate failures at its exact head; keep PR #87's successful regression result separate from integrated pipeline evidence.
 3. Integrate governed specialist orchestration into mainline without duplicating existing PR #6 / PR #70 architecture.
 4. Verify independent Risk Guardian veto and provenance/conflict classification across the actual pipeline.
 5. Verify immutable human YES/NO approval, replay protection, kill switch, margin/liquidity gates and audit trail end-to-end.
