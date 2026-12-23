@@ -2,7 +2,7 @@
 No broker, key or token is reachable from here. The risk limits are applied by this file, not by the agents: 0.5% of the account per trade, 1.5% a day, 20% in one position, stops never move back."""
 import csv, io, datetime as dt, json, math, threading, time, traceback, concurrent.futures as cf
 import numpy as np, requests
-import data as D, guests as GU, quant as Q
+import data as D, guests as GU, microsig as MS, quant as Q
 from broker import charges
 START, RISK, DAY, MAXP, CAP = 2_000_000.0, .005, .015, 10, .20
 SLIP = .001; PRIOR = 20
@@ -14,6 +14,8 @@ def roster(M):
     R["ml"] = dict(n="ML चुनाव", d="शेयर", w="सब संकेतों में से ML के ऊपर के 5%", p=dict(n=M["bt"]["n"], win=M["bt"]["win"], pf=M["bt"]["pf"], r=.33))
     for k, n in (("supertrend_long", "कमोडिटी Supertrend"), ("d55_long", "कमोडिटी 55-दिन"), ("d20_long", "कमोडिटी 20-दिन")): R["c_" + k] = dict(n=n, d="कमोडिटी", w="सोना, चाँदी और कच्चे तेल में तेज़ी का साथ", p=M["com"][k]["all"])
     for k in GU.NAMES: R[k] = dict(n=GU.NAMES[k], d="बाहर से", w=f"{GU.WHAT[k]} ({GU.FROM[k]} का तरीका)", p=GU.TEST[k])
+    for k in MS.NAMES: R[k] = dict(n=MS.NAMES[k], d="सूक्ष्म लैब", w=MS.WHAT[k], p=MS.TEST[k])
+    R["micro"] = dict(n="सूक्ष्म टीम (Order Flow)", d="सूक्ष्म लैब", w="शिकारी को मिला मौका तभी लेना जब order book भी ख़रीद की तरफ़ हो और नाज़ुक न हो", p=None)
     R["oi"] = dict(n="OI Buildup", d="Futures डेटा", w="भाव और open interest साथ बढ़ें तो शेयर ख़रीद", p=None)
     R["opt"] = dict(n="Index Option", d="ऑप्शन", w="NIFTY और BANKNIFTY के ट्रेंड की दिशा में spread; नुकसान पहले से बँधा, फ़ायदा कम से कम दोगुना", p=None)
     R["fno"] = dict(n="F&O शिकारी", d="ऑप्शन", w="F&O शेयर में ऊपर या नीचे की तेज़ चाल पर spread; गिरते बाज़ार में भी मौका", p=None)
@@ -42,7 +44,7 @@ def live_signals(f, q, n):
 
 class Arena:
     def __init__(self, E, M, score=None):
-        self.E, self.s, self.M = E, E.s, M; self.R = roster(M); self.lock = threading.RLock(); self.q = {}; self.hot = []; self.scan = None; self.beat = 0; self.err = {}; self.fo = {}; self.score = score; self.feats = {}; self.bar = self.q80 = 9.; self.ix = None; self.tr = []; self.oc = {}; self.sig = {}
+        self.E, self.s, self.M = E, E.s, M; self.R = roster(M); self.lock = threading.RLock(); self.q = {}; self.hot = []; self.scan = None; self.beat = 0; self.err = {}; self.fo = {}; self.score = score; self.feats = {}; self.bar = self.q80 = 9.; self.ix = None; self.tr = []; self.oc = {}; self.sig = {}; self.mno = set(); self.Rs = None
     # ---------- accounts ----------
     def P(self, st="OPEN"): return self.s.pos("ARENA", st)
     def books(self):
@@ -106,7 +108,7 @@ class Arena:
                 if r["score"] >= S["bar"] and len(plan["ml"]) < 5 and all(y["s"] != r["s"] for y in plan["ml"]): plan["ml"].append(x)
             self.gu = []
             try:
-                self.gu = GU.rows(S, H); self.err.pop("बाहर से आए एजेंट", None)
+                self.gu = GU.rows(S, H) + MS.rows(S, H); self.err.pop("बाहर से आए एजेंट", None)
                 for r in sorted((r for r in self.gu if r["t"] == last), key=lambda r: -r["score"]):
                     if len(plan[r["k"]]) < 3: plan[r["k"]].append(dict(s=r["s"], c=r["c"], a=r["a"], why=r["why"]))
             except Exception as e: self.err["बाहर से आए एजेंट"] = type(e).__name__
@@ -132,7 +134,7 @@ class Arena:
                 e = f["o"][i + 1] * 1.001; st = float(Q.first_stop(f, i, e)); top = f["hh250"][i]
                 if st >= f["o"][i + 1] or abs(f["o"][i + 1] - x["c"]) > x["a"] or top > e and (top - e) / (e - st) < (2 if k == "hunter" else 1): continue
                 n.append(x["s"]); X = Q.EXIT["EQ"]; _, px, w, _ = Q.walk(1, f["o"], f["h"], f["l"], f["c"], f["atr"], f["e20"], f["ll10"], i + 1, e, st, .001, X["trail"], X["be"], X["slow"], X["hold"]); G.setdefault(k, []).append((px * .9987 - e * 1.0013) / (e - st))
-        z = lambda v: dict(n=len(v), win=round(100 * sum(a > 0 for a in v) / len(v)), avg=round(sum(v) / len(v), 2), pf=round(sum(a for a in v if a > 0) / (-sum(a for a in v if a < 0) or 1e-9), 2), best=round(max(v), 1), worst=round(min(v), 1))
+        self.Rs = G; z = lambda v: dict(n=len(v), win=round(100 * sum(a > 0 for a in v) / len(v)), avg=round(sum(v) / len(v), 2), pf=round(sum(a for a in v if a > 0) / (-sum(a for a in v if a < 0) or 1e-9), 2), best=round(max(v), 1), worst=round(min(v), 1))
         self.s.set("arena_test", dict(a=H.days[252].isoformat(), b=H.days[-1].isoformat(), rows=sorted((dict(k=k, n_=self.R[k]["n"], **z(v)) for k, v in G.items() if v), key=lambda x: -x["avg"])))
     def check(self):
         """Tests on the running app, on its own numbers."""
@@ -172,7 +174,7 @@ class Arena:
         for s, v in F.items():
             v.sort(); a = v[0]; oi, ch = sum(z[3] for z in v[:2]), sum(z[4] for z in v[:2])
             if a[2] and oi > ch > -oi: R.append(dict(s=s, p=100 * (a[1] / a[2] - 1), oi=100 * ch / (oi - ch), basis=100 * (a[1] / a[5] - 1) if a[5] else 0))
-        self.fo = dict(day=day.isoformat(), F=R, N=N, L=L)
+        self.fo = dict(day=day.isoformat(), F=R, N=N, L=L, S=next((v[0][5] for s, v in F.items() if s == "NIFTY"), None))
         for r in sorted(R, key=lambda r: -r["oi"]):
             f = S["feats"].get(r["s"])
             if f and r["p"] > 1 and r["oi"] > 4 and f["c"][-1] > f["e50"][-1] and len(plan["oi"]) < 3: plan["oi"].append(dict(s=r["s"], c=float(f["c"][-1]), a=float(f["atr"][-1]), why=f"भाव {r['p']:+.1f}%, OI {r['oi']:+.1f}%: नई ख़रीद जुड़ रही है"))
@@ -255,6 +257,16 @@ class Arena:
             if st == "completed": self.say("enter", f"A2A टीम के {yes} एजेंट {x['s']} पर सहमत हैं। {x['px']:,.0f} पर ख़रीद रहे हैं, stop {x['st']:,.0f}।", s=x["s"], x=x)
             L.insert(0, dict(id=i, s=x["s"], at=time.time(), st=st, w=w, m=M)); new = True
         if new: self.s.set("arena_a2a", L[:40])
+    def micro(self, n, B):
+        """The hunter's opportunities again, but only those the order book confirms: the two accounts show whether the book adds anything."""
+        L = getattr(self.E, "ml", None); d = n.date().isoformat(); done = [p["sym"] for p in self.P() + self.P("CLOSED") if p["agent"] == "micro" and p["day"] == d]
+        if not L or not dt.time(9, 35) <= n.time() <= dt.time(15, 0): return
+        for x in self.hot:
+            if len(done) >= 5: break
+            if x["s"] in done or x["room"] is not None and x["room"] < 2 or x["sc"] < 100 * self.q80: continue
+            ok, w = L.confirm(x["s"]); i = f"{d}:{x['s']}"
+            if ok is False and i not in self.mno: self.mno.add(i); self.note("skip", f"{self.R['micro']['n']}: {x['s']} नहीं लिया, {w}")
+            if ok and self.buy("micro", "EQ", x["s"], x["s"], x["px"], x["st"], x["a"], f"{x['n']}; {w}", B, scale=1 if x["ok"] else .5) is None: done.append(x["s"])
     def chief(self, n, B):
         """Follows only new trades of the agents whose record, tests included, is best."""
         T = set(self.best(B)); mine = {p.get("src") for p in self.P() + self.P("CLOSED") if p["agent"] == "chief"}; d = n.date().isoformat()
@@ -326,7 +338,7 @@ class Arena:
         """Daily features of an index, finished days only."""
         K = self.__dict__.setdefault("_ix", {}); k = K.get(y)
         if not k or k[0] != n.date():
-            try: x = D.daily(y, "2y"); i = [j for j, d in enumerate(x[0]) if d < n.date()]; k = K[y] = (n.date(), Q.features(*(a[i] for a in x[1:5]), np.ones(len(i))))
+            try: nm = {"^NSEBANK": "NIFTY BANK", "NIFTY_FIN_SERVICE.NS": "NIFTY FINANCIAL SERVICES"}.get(y); up = min(D.last_done(n), n.date() - dt.timedelta(1)); x = D.index(y, nm, up) if nm else D.daily(y, "2y"); i = [j for j, d in enumerate(x[0]) if d < n.date()]; k = K[y] = (n.date(), Q.features(*(a[i] for a in x[1:5]), np.ones(len(i))))
             except Exception: return None
         return k[1]
     def trends(self):
@@ -364,7 +376,7 @@ class Arena:
             if eq and dt.time(9, 16) <= n.time() < dt.time(11, 0): self.morning(n, B)
             if mc and dt.time(9, 5) <= n.time() < dt.time(22, 30): self.commod(n, B)
             if eq and self.feats: self.hunt(n, B)
-            if eq: self.a2a(n, B)
+            if eq: self.a2a(n, B); self.micro(n, B)
             if eq or mc: self.chief(n, B)
             if eq:
                 try: self.option(n, B); self.err.pop("option chain", None)

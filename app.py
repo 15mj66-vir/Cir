@@ -100,6 +100,7 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     if k == "desk": return out(E.desk.view())
     if k == "lib": return out(L.summary() | dict(audit=dict(v=VERDICT, rows=AUDIT)))
     if k == "find": return out(dict(n=0, rows=[]) if L.off() else L.search(q[:80], lib[:8], dept[:40], bool(ok), max(0, min(page, 700))))
+    if k == "micro": return out(E.ml.view())
     if k == "check": return out(A.check())
     raise HTTPException(404, "नहीं मिला")
 @app.post("/api/agents")

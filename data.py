@@ -105,6 +105,19 @@ def daily(sym, rng="2y"):
         R.append((dt.datetime.fromtimestamp(t, IST).date(), v[0], max(v), min(v), v[3], float(q["volume"][i] or 0)))
     return [r[0] for r in R], *[np.array([r[k] for r in R], float) for k in range(1, 6)], j["meta"]
 
+def index_day(d):
+    """NSE's own closing file of all indices for one day: {name: (open, high, low, close)}."""
+    r = requests.get(f"https://nsearchives.nseindia.com/content/indices/ind_close_all_{d:%d%m%Y}.csv", headers=H, timeout=20); r.raise_for_status(); out = {}
+    for x in csv.DictReader(io.StringIO(r.text)):
+        try: out[x["Index Name"].strip().upper()] = tuple(float(x[k]) for k in ("Open Index Value", "High Index Value", "Low Index Value", "Closing Index Value"))
+        except (ValueError, KeyError, AttributeError): pass
+    return out
+def index(sym, name, upto, rng="2y"):
+    """Daily bars of an index. Yahoo is sometimes days late, so missing last days are filled from NSE's file; a gap that cannot be filled is an error, not old data."""
+    ds, o, h, l, c, v, _ = daily(sym, rng); k = [i for i, d in enumerate(ds) if d <= upto]; R = [(ds[i], o[i], h[i], l[i], c[i]) for i in k]; d = R[-1][0]
+    while (d := next_day(d)) <= upto: R.append((d, *index_day(d)[name]))
+    return [r[0] for r in R], *[np.array([r[i] for r in R], float) for i in range(1, 5)]
+
 COM = {  # Yahoo symbol: name, rupee unit factor from the world contract, unit text, MCX lot in those units, round-trip cost, margin
     "GC=F": ("Gold", 10 / 31.1034768, "₹/10 ग्राम", .1, .0008, .10, "Gold Petal (1 ग्राम)"), "SI=F": ("Silver", 1000 / 31.1034768, "₹/किलो", 1.0, .0012, .18, "Silver Micro (1 किलो)"),
     "CL=F": ("Crude Oil", 1.0, "₹/बैरल", 10.0, .0014, .35, "Crude Mini (10 बैरल)"), "HG=F": ("Copper", 2.20462, "₹/किलो", 2500.0, .0012, .10, "Copper (2,500 किलो)"), "NG=F": ("Natural Gas", 1.0, "₹/mmBtu", 250.0, .003, .25, "NatGas Mini (250)")}

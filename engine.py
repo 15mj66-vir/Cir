@@ -1,7 +1,7 @@
 """The autonomous loop: data > scan > committee > Risk Guardian > paper order > monitoring > exit > audit > learning. It runs on the server day and night; no screen has to be open."""
 import datetime as dt, json, math, threading, time, traceback
 import numpy as np
-import agents as AG, arena as AR, desk as DK, data as D, quant as Q, rank, risk as RK
+import agents as AG, arena as AR, desk as DK, data as D, microlab as ML, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
 import opt
@@ -16,10 +16,10 @@ class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
         self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
-        self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder)
+        self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")
         D.HOL.update(self.s.get("holidays") or [])
-        if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start()
+        if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start(); threading.Thread(target=self.ml.run, daemon=True, name="books").start(); threading.Thread(target=self.ml.runslow, daemon=True, name="micro").start()
     # ---------- account ----------
     def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False), **(self.s.get("cfg") or {})}
     def setc(self, **k): self.s.set("cfg", {**self.cfg(), **k})
@@ -92,7 +92,7 @@ class Engine:
         for p in self.open():
             f = cuts.get(p["sym"]) if p["mkt"] == "EQ" else None
             if f: self.split(p, f)
-        dates, o, h, l, c, v, _ = D.daily("^NSEI"); k = sum(d <= self.H.days[-1] for d in dates); o, h, l, c = (x[:k] for x in (o, h, l, c)); self.nf = Q.features(o, h, l, c, np.ones(len(c)))
+        _, o, h, l, c = D.index("^NSEI", "NIFTY 50", self.H.days[-1]); self.nf = Q.features(o, h, l, c, np.ones(len(c)))
         S = rank.scan(self.H); names = {s: j for j, s in enumerate(self.H.names)}; g = {}
         for s in S["feats"]:
             x = S["RS"][names[s], -1]
