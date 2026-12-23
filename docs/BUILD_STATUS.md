@@ -127,3 +127,16 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - PR #1933: https://github.com/15mj66-vir/Cir/actions/runs/51226874133
 - Push #1930: https://github.com/15mj66-vir/Cir/actions/runs/51217006123
 - PR #1931: https://github.com/15mj66-vir/Cir/actions/runs/51217014059
+
+
+## Latest run 11 follow-up — 2026-12-23
+
+- Re-fetched the PR #97 branch copy of this ledger. The main-branch copy remains an older 2026-12-21 snapshot; this draft branch does not change main.
+- Exact commit checked: `d37cf455c2ae73babf8c2f37cc86fe12c3932f31`.
+- Push run #1936 (ID 51236370697) and Pull Request run #1937 (ID 51236377927) both completed successfully.
+- Retrieved individual job records for both runs: `test (3.11)`, `test (3.13)`, and `crewai` all completed with success in each workflow.
+- Both Python jobs executed Ruff and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`; CrewAI executed `pytest tests/test_crewai_adapter.py -rs`.
+- Exact test counts, coverage percentages and warning totals were not present in the retrieved job-step summaries. No numerical results are inferred.
+- PR #78 remains open/Draft. Its recorded exact-head Push run #1765 had both Python pytest coverage-gate steps fail; CrewAI passed. PR #87's later green run is a separate stacked branch result and does not erase PR #78's failure.
+- PR #91 remains open/Draft. Its recorded Push run #1791 passed all three jobs, but retrieved summaries do not prove quantitative ResourceWarning reduction or explicit cancellation-path closure.
+- No runtime source changed in this increment. No PR was merged. No live orders, broker execution, credentials, billing or deployment actions occurred.
