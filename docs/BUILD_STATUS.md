@@ -75,3 +75,22 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## CI checkpoint reconciliation — 2026-12-23
+
+This section records newly retrieved GitHub Actions evidence and does not imply that the PR branch has been merged into main.
+
+- PR #96 remains open and draft. Its PR body identifies head branch `chatgpt/gm-isb-mainline-selective-port-2026-12-22`; the prior ledger entry in this main-branch file predates that work and must not be treated as the current repository-wide status.
+- Commit `d9568ea814f242aec0612dc77819d7897bd03013` has a successful Push workflow #1925 (run ID 51196554637) and successful Pull Request workflow #1926 (run ID 51196569881).
+- Both runs contain three successful jobs: Python 3.11, Python 3.13 and CrewAI adapter. Both Python jobs completed Ruff and the configured pytest command `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`. CrewAI adapter test completed successfully.
+- Exact test counts and coverage percentages were not exposed in the retrieved job metadata for these runs; do not infer them from earlier commits.
+- The PR #96 body still records earlier exact-head source evidence at `add07b3beeb05366da050aae026d51bb5a9406e4`: 307 passed, 1 skipped, 90.14% coverage on Python 3.11 and 3.13. This is a distinct checkpoint, not the count for `d9568ea...`.
+- PR #91 remains open/draft and documents a proposed explicit SQLite connection-close correction. Current exact-head CI and warning-count reduction have not been retrieved in this run; no resolution claim is made.
+- No PR was merged, no live broker route was used, and no paper validation was performed.
+
+### Evidence links
+- Push #1925: https://github.com/15mj66-vir/Cir/actions/runs/51196554637
+- PR #1926: https://github.com/15mj66-vir/Cir/actions/runs/51196569881
+- GM-ISB PR #96: https://github.com/15mj66-vir/Cir/pull/96
+- SQLite PR #91: https://github.com/15mj66-vir/Cir/pull/91
