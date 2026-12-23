@@ -323,7 +323,7 @@ def test_option_counts_max_loss():
 
 def test_demand_zone_is_recent():
     import trailing as tl;t0=T0-dt.timedelta(days=10);v=[110,108,106,104,102,100,102,104,106,108,110,112,114,112,110,109,111,113,115,117,119,121]
-    b=bars_(v,t0);f=lambda n,op,last:tl.demand(b[:n],t0+dt.timedelta(hours=op),112,2,last)
+    b=bars_(v,t0);f=lambda n,op,last:tl.demand(b[:n],t0+dt.timedelta(hours=op),112,last)
     assert f(12,11,112)==99      # the zone before entry
     assert f(20,11,117)==99      # newer low not confirmed yet
     assert f(21,11,119)==108     # confirmed five candles later: stop follows

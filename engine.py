@@ -496,7 +496,7 @@ class Engine:
                 try: seen[y] = mk.hourly(y)
                 except Exception: seen[y] = None
             if not seen[y] or not seen[y][0]: continue
-            bars, spot = seen[y]; k, up = (5, True) if eq else rule; since = dt.datetime.fromtimestamp(t["opened"], mk.IST); lv = trailing.demand(bars, since, self.avg(t), t["atr"], t["last"] or spot, k) if eq else trailing.index_level(bars, k, up, since, spot)
+            bars, spot = seen[y]; k, up = (5, True) if eq else rule; since = dt.datetime.fromtimestamp(t["opened"], mk.IST); lv = trailing.demand(bars, since, self.avg(t), t["last"] or spot, k) if eq else trailing.index_level(bars, k, up, since, spot)
             out[t["id"]] = dict(level=lv, up=up, spot=spot, at=time.time())
         self.zone = out
 
