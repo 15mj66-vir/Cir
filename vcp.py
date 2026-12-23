@@ -59,4 +59,4 @@ class Vcp:
         s = sym if sym.endswith((".NS", ".BO")) else sym + ".NS"; return s in self.L
     def view(self):
         import market as mk
-        return dict(on=self.strict(), day=self.day, n=self.n, fresh=self.day == mk.last_done().isoformat(), test=TEST, list=sorted((dict(r, **(self.now.get(s) or {})) for s, r in self.L.items()), key=lambda r: (r["lv"] - r["px"]) / r["atr"]))
+        return dict(on=self.strict(), day=self.day, n=self.n, fresh=self.day == mk.last_done().isoformat(), test=TEST, list=sorted((dict(r, road=judge(r, r["lv"] * 1.0005, 9e18)["room"] >= 2, **(self.now.get(s) or {})) for s, r in self.L.items()), key=lambda r: (r["lv"] - r["px"]) / r["atr"]))
