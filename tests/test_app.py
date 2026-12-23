@@ -73,7 +73,7 @@ def test_size_within_half_percent():
 def test_no_buy_without_yes(): prop();tick();assert not S.q('SELECT * FROM trades')
 def test_paper_buy_stop_exit():
     i=prop();E.decide(i,True);tick();t=tr();assert t['status']=='open' and t['mode']=='paper' and not F.placed
-    F.px=94;tick();t=tr();assert t['status']=='closed' and t['exit_reason']=='Stop-loss' and -13500<t['pnl']<-9000
+    F.px=94;tick();t=tr();assert t['status']=='closed' and t['exit_reason']=='नुकसान शुरू होते ही काटा' and -13500<t['pnl']<-9000   # a sudden gap can still jump over the cut
 def test_double_yes():
     i=prop();E.decide(i,True)
     with pytest.raises(Refuse):E.decide(i,True)
@@ -252,7 +252,7 @@ def opt_(strat,ml=100,leg='x'):
     inst=dict(kind='OPT',key='NSE_FNO:5',legs=[dict(g=1,key='NSE_FNO:5',label=leg)],tick=.05,lot=65,expiry='2026-12-31',name='P',ml=ml,mp=3*ml,und='NIFTY')
     return S.x("INSERT INTO proposals(symbol,strategy,signal_date,ref,atr,stop,qty,risk,reason,status,created,expires,inst) VALUES('NIFTY',?,'x',100,0,50,130,7000,'','new',?,?,?)",strat,time.time(),time.time()+999,json.dumps(inst)).lastrowid
 def test_option_stop_follows_premium_and_zone():
-    E.decide(opt_('vix_low_put'),True);tick();F.opt=140;tick();t=tr();assert abs(t['stop']-(t['peak']-50))<.1
+    E.decide(opt_('vix_low_put'),True);tick();F.opt=140;tick();t=tr();assert E.avg(t)<t['stop']<E.avg(t)+3   # profit was big enough: the stop waits at cost
     E.zone={t['id']:dict(level=25100.0,up=False,spot=25200,at=time.time())};tick();assert tr()['status']=='closed' and tr()['exit_reason']=='Supply zone टूटा';E.zone={}
 def test_auto_live_needs_consent():
     c=TestClient(A.app);tok='z'*40;S.x('INSERT INTO sessions VALUES(?,?)',A.sha(tok),time.time()+99);c.cookies.set('mm',tok);h={'X-MM':'1'}
@@ -281,7 +281,7 @@ def test_zones_reads_live_bars(monkeypatch):
     monkeypatch.setattr(mk,'hourly',lambda y:(b,23950.0));E.decide(opt_('vix_low_put'),True);tick();S.x("UPDATE trades SET opened=?",(T0-dt.timedelta(days=5)).timestamp());E.zones();z=E.zone[tr()['id']];assert z['up'] is False and z['level']>z['spot'];E.zone={}
 
 def test_short_swing_keeps_seven_days_and_long_ones_run_again():
-    assert st_.STOCKS_ON and set(st_.ACTIVE)==set(st_.OPTIONS) and st_.group('iron_fly')=='POS' and st_.group('vix_low_put')=='SWING' and st_.group('noise_break')=='INTRA'
+    assert not st_.STOCKS_ON and set(st_.ACTIVE)==set(st_.OPTIONS) and st_.group('iron_fly')=='POS' and st_.group('vix_low_put')=='SWING' and st_.group('noise_break')=='INTRA'
     E.decide(opt_('vix_low_put'),True);tick();S.x("UPDATE trades SET opened=?",(T0-dt.timedelta(days=7)).timestamp());clock[0]=T0.replace(hour=15,minute=6);t=tr();i=json.loads(t['inst'])
     assert E.exit_reason(t,i,100,clock[0])=='7 दिन की सीमा' and E.exit_reason(dict(t,opened=T0.timestamp()),i,100,clock[0]) is None
 def test_intraday_closes_same_day_and_model_is_paper_only():
@@ -330,7 +330,7 @@ def test_demand_zone_is_recent():
     assert f(21,18,119)==108     # formed before entry, confirmed after it: used too
     assert f(21,11,107)==99      # price already below it: not used
 def test_profit_lock_share():
-    E.decide(prop(),True);tick();t=tr();a=E.avg(t);r=a-t['init_stop'];F.px=a+.4*r;tick();assert tr()['stop']==t['init_stop']
+    E.decide(prop(),True);tick();t=tr();a=E.avg(t);r=a-t['init_stop'];F.px=a+.15*r;tick();assert tr()['stop']==E.cut_at(t,json.loads(t['inst']))<a
     F.px=a+.8*r;tick();s=tr()['stop'];assert s>a and E.kept(tr(),json.loads(t['inst']))>0;F.px=a+.6*r;tick();assert tr()['status']=='open' and tr()['stop']==s   # never goes back
     F.px=s-.05;tick();assert tr()['status']=='closed' and tr()['pnl']>0 and tr()['exit_reason']=='Trailing stop'
 def test_profit_lock_option():
@@ -338,3 +338,15 @@ def test_profit_lock_option():
     F.opt=s-1;tick();assert tr()['status']=='closed' and tr()['pnl']>0
 def test_lock_never_sells_at_once():
     import trailing as tl;assert tl.lock_stop(90,100,90,120,105,.3,.5)==90 and tl.lock_stop(90,100,90,120,112,.3,.5)==110 and tl.lock_stop(115,100,90,120,118,.3,.5)==115
+
+def test_loss_is_cut_at_once():
+    E.decide(prop(),True);tick();t=tr();a=E.avg(t);tick();assert tr()['status']=='open' and abs(tr()['stop']-(a-.5))<.1   # a quarter of the 2-point ATR
+    F.px=a-.2;tick();assert tr()['status']=='open';F.px=a-.7;tick();t=tr();assert t['status']=='closed' and t['exit_reason']=='नुकसान शुरू होते ही काटा'
+def test_profit_turning_to_loss_is_cut():
+    E.decide(prop(),True);tick();a=E.avg(tr());F.px=a+1.3;tick();s=tr()['stop'];assert s>a;F.px=s-.05;tick();t=tr();assert t['status']=='closed' and t['pnl']>-300 and t['exit_reason']=='Trailing stop'   # near zero: only the gap between two quotes is lost
+def test_structure_break_exits():
+    import trailing as tl;t0=T0-dt.timedelta(days=10);b=bars_([100,101,103,105,104,102,104,106,108,107,109],t0);assert tl.structure(b,t0,109)==101 and tl.structure(b[:7],t0,104) is None and tl.structure(b,t0,100.5) is None
+    E.decide(prop(),True);tick();F.px=102;tick();i=tr()['id'];E.zone={i:dict(level=None,up=True,spot=102,at=time.time(),choch=101.7)};tick();assert abs(tr()['stop']-101.7)<.06
+    F.px=101.6;tick();t=tr();assert t['status']=='closed' and t['pnl']>0 and t['exit_reason']=='Structure टूटा (CHoCH)';E.zone={}
+def test_option_loss_cut():
+    E.decide(opt_('vix_low_put'),True);tick();t=tr();a,r=E.avg(t),E.avg(t)-t['init_stop'];F.opt=a-.15*r;tick();assert tr()['status']=='open';F.opt=a-.35*r;tick();assert tr()['exit_reason']=='नुकसान शुरू होते ही काटा'

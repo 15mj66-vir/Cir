@@ -497,23 +497,28 @@ class Engine:
                 except Exception: seen[y] = None
             if not seen[y] or not seen[y][0]: continue
             bars, spot = seen[y]; k, up = (5, True) if eq else rule; since = dt.datetime.fromtimestamp(t["opened"], mk.IST); lv = trailing.demand(bars, since, self.avg(t), t["last"] or spot, k) if eq else trailing.index_level(bars, k, up, since, spot)
-            out[t["id"]] = dict(level=lv, up=up, spot=spot, at=time.time())
+            out[t["id"]] = dict(level=lv, up=up, spot=spot, at=time.time(), choch=trailing.structure(bars, since, t["last"] or spot) if eq else None)
         self.zone = out
 
+    def cut_at(self, t, inst): return tick(trailing.cut_stop(self.avg(t), t["init_stop"], t["atr"] or 0, inst["kind"] == "EQ"), inst["tick"], True)
     def kept(self, t, inst):
         """Result after charges if the stop is hit exactly at its price."""
         q = t["bought"] - t["sold"]; out = cost(inst, "SELL", t["stop"], q) if inst["kind"] == "EQ" else t["costs"]
         return t["sell_value"] - t["buy_value"] + t["stop"] * q - t["costs"] - out
     def locked(self, t, inst, c):
         """Stop after the profit lock; charges for both sides count as part of the buying price."""
-        a = self.avg(t); q = t["bought"] - t["sold"] or 1; fee = t["costs"] / q + (cost(inst, "SELL", c, q) / q if inst["kind"] == "EQ" else t["costs"] / q)
-        return trailing.lock_stop(t["stop"], a, t["init_stop"], t["peak"] or c, c, fee, trailing.LOCK[inst["kind"]])
+        a = self.avg(t); q = t["bought"] - t["sold"] or 1; fee = t["costs"] / q + (cost(inst, "SELL", c, q) / q + .001 * c if inst["kind"] == "EQ" else t["costs"] / q)
+        s = trailing.turn_stop(t["stop"], a, t["init_stop"], t["atr"] or 0, inst["kind"] == "EQ", t["peak"] or c, c, fee)
+        return trailing.lock_stop(s, a, t["init_stop"], t["peak"] or c, c, fee, trailing.LOCK[inst["kind"]])
     def follow(self, t, inst, c):
         """Stop follows the live price. It only ever tightens."""
-        z = self.zone.get(t["id"]) or {}; old = t["stop"]
+        z = self.zone.get(t["id"]) or {}; old = self.cut_at(t, inst)
+        if old > t["stop"]: t["stop"] = old; self.s.update("trades", t["id"], stop=old)
+        old = t["stop"]
         if inst["kind"] == "EQ":
             s = self.bars.get(t["symbol"]); a = s.ind["atr"][-1] if s and s.ind["atr"][-1] == s.ind["atr"][-1] else t["atr"]
             new = tick(trailing.zone_stop(old, z.get("level"), a, c), inst["tick"], False)
+            if (z.get("choch") or 0) > new and z["choch"] < c: new = tick(z["choch"], inst["tick"], False)
         else: new = round(trailing.premium_stop(old, self.avg(t), t["peak"], inst["ml"], *st.OPTIONS[t["strategy"]]["trail"]), 2)
         new = max(new, tick(self.locked(t, inst, c), inst["tick"], False))
         if new <= old: return
@@ -521,6 +526,9 @@ class Engine:
         if t["mode"] == "manual" and inst["kind"] == "EQ" and new >= told * 1.005: self.s.set(f"told{t['id']}", new); self.alert(f"{inst['name']}: stop ऊपर गया, नया stop ₹{new:,.2f}। Dhan में भी बदल दें।")
 
     def exit_reason(self, t, inst, c, n):
+        if c <= t["stop"] and t["stop"] > t["init_stop"] and t["stop"] <= self.cut_at(t, inst): return "नुकसान शुरू होते ही काटा"
+        ch = (self.zone.get(t["id"]) or {}).get("choch")
+        if c <= t["stop"] and ch and abs(t["stop"] - ch) <= 2 * inst["tick"]: return "Structure टूटा (CHoCH)"
         if c <= t["stop"]: return "Trailing stop" if t["stop"] > t["init_stop"] else "Stop-loss"
         if inst.get("scan") and t["bars"] <= 2 and n.time() >= dt.time(15, 10) and c < inst["scan"]["level"] - .25 * inst["scan"]["atr"]: return "Breakout फेल: भाव वापस अंदर आया"
         if inst["kind"] == "EQ":

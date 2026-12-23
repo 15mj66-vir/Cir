@@ -9,7 +9,7 @@ def state_of(last, avg, stop, init, old, pnl=None):
     """One plain word for the condition of an open trade."""
     if old: return "ताज़ा भाव नहीं मिल रहा", "wait"
     if stop >= avg: return "मुनाफ़ा सुरक्षित: stop खरीद भाव से ऊपर आ चुका", "good"
-    if last - stop < .25 * (avg - init): return "ख़तरा: stop के बहुत पास, टूटते ही ऐप काट देगा", "bad"
+    if last - stop < .25 * (avg - stop): return "ख़तरा: stop के बहुत पास, टूटते ही ऐप काट देगा", "bad"
     g = last - avg if pnl is None else pnl   # after costs
     return ("मुनाफ़े में", "good") if g > 0 else ("नुकसान में, stop के ऊपर", "bad") if g < 0 else ("बराबरी पर", "wait")
 class Watch:

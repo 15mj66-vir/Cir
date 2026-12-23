@@ -98,7 +98,7 @@ BULL, UP, DOWN, ANY = ("strong_bull",), ("strong_bull", "bull"), ("bear", "stron
 WHEN = {BULL: "तेज़ बढ़त", UP: "बढ़त", DOWN: "गिरावट", ANY: "तेज़ गिरावट छोड़कर हर समय"}
 # One exit for every stock rule (see trailing.py): stop under the recent demand zone, moving up with each new zone, up to 120 sessions.
 T = M = S = dict(hold=120)
-VERSION = 7   # raise when rules change: forces a fresh scan
+VERSION = 8   # raise when rules change: forces a fresh scan
 MIN_RR = 2.0   # owner's rule: lower limit 1:2 (setting: 1:1.5 or 1:2); no upper limit, any bigger reward is welcome
 # rule, base, market condition, exit profile: same numbers as in the tests
 RULES = {
@@ -217,7 +217,9 @@ MAX_DAYS = 7
 SWING = dict(vix_low_put=(64, 47, 3.01, 3.39, 2.18, 2.27), vix_low_spread=(62, 55, 2.08, 2.83, 2.32, 2.49), thrust_call=(24, 46, 3.11, 2.3, 3.89, 3.11), fear_call=(23, 39, 3.14, 3.33, 1.19, 1.91), call_backspread=(21, 29, 4.11, 1.85, 1.5, 2.98), put_calendar=(27, 41, 2.12, 1.33, 1.53, 2.36), wide_strangle=(45, 20, 6.67, 1.81, 1.41, 1.55))
 for k, (n, w, r, a, b, sx) in SWING.items(): OPTIONS[k]["test"] = dict(n=n, win=w, rr=r, first=dict(pf=a), second=dict(pf=b), sensex_all=sx, years="2024-2026"); OPT_RR[k] = r
 ACTIVE = list(OPTIONS)
-STOCKS_ON = True
+# 23 Dec 2026 (owner): "close whatever is making a loss". With the quick exits no share rule was profitable on hourly prices, Jan 2024 - Dec 2026
+# (1,852 trades, average -0.39% each), so new share entries from these rules are paused. Open share trades keep their stops and exits.
+STOCKS_ON = False
 def group(k): return "INTRA" if k in INTRA else "SWING" if k in SWING else "POS"
 def vix_rank(s): w = s.close[-250:]; return sum(x <= w[-1] for x in w) / len(w)
 

@@ -72,9 +72,9 @@ def test_never_live():
     ready(); p = break_()[0]
     with pytest.raises(Exception, match="परीक्षण"): E.guard(p, "live")
 def test_failed_breakout_is_cut_the_same_day():
-    ready(); break_(); tick(); clock[0] = T0.replace(hour=15, minute=11); F.px = 98.8; F.age = 0; E.quotes = {}; E.dhan._q = 0; E.tick(); t = S.q("SELECT * FROM trades")[0]; assert t["status"] == "closed" and "Breakout" in t["exit_reason"]
+    ready(); break_(); tick(); clock[0] = T0.replace(hour=15, minute=11); F.px = 98.8; F.age = 0; E.quotes = {}; E.dhan._q = 0; E.tick(); t = S.q("SELECT * FROM trades")[0]; assert t["status"] == "closed" and t["exit_reason"] == "नुकसान शुरू होते ही काटा"
 def test_stop_cuts_at_once():
-    ready(); break_(); tick(); F.px = 94.; tick(); t = S.q("SELECT * FROM trades")[0]; assert t["status"] == "closed" and t["exit_reason"] == "Stop-loss"
+    ready(); break_(); tick(); F.px = 94.; tick(); t = S.q("SELECT * FROM trades")[0]; assert t["status"] == "closed" and t["exit_reason"] == "नुकसान शुरू होते ही काटा"
 def test_stop_only_rises_with_new_daily_zones():
     ready(); break_(); tick(); s = series(); i = len(s) - 8
     for j in range(8): s.dates[i + j] = dt.datetime.now(mk.IST).date() + dt.timedelta(days=j)   # eight sessions after entry, a swing low in the middle
