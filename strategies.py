@@ -133,6 +133,9 @@ RULES["scan_break"] = dict(fn=lambda s, i: False, base="AI संभावना
 _n = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tested.json")))
 _s = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "scan_model.json")))["test"]
 _n["scan_break"] = dict(_s, over_random=.2, atr=dict(rr=_s["rr"], w=_s["w"], l=_s["l"]))
+import five as _five
+RULES[_five.KIND] = dict(fn=lambda s, i: False, base="VCP", when=ANY, hold=40, trial=True, name="VCP के 5 चुने शेयर (सब रोक से छूट)", why="आपके कहने पर: 5 सबसे अच्छे VCP शेयर बिना किसी रोक के, सिर्फ़ Paper में।")
+_n[_five.KIND] = _five.TEST
 for k, v in RULES.items(): v["test"] = _n[k]; v.setdefault("trial", False); v["when_text"] = WHEN[v["when"]]
 REJECTED = {k: v for k, v in _t.items() if k not in RULES and k not in ("momentum_rsi", "swing_100d_breakout", "relative_strength")}
 

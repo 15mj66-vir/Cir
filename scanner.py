@@ -33,7 +33,7 @@ def ewm(x, a):
     return r
 def span(x, n): return ewm(x, 2 / (n + 1))
 
-def chart(sym, upto):
+def chart(sym, upto, least=260):
     """Two years of closed daily bars."""
     y = sym if sym in COMM or sym.startswith("^") else sym + ".NS"; j = mk._chart(y, "2y", "1d"); q = j["indicators"]["quote"][0]; s = Series(sym, [], [], [], [], [], [])
     for i, t in enumerate(j["timestamp"]):
@@ -41,7 +41,7 @@ def chart(sym, upto):
         if None in (o, h, l, c) or min(o, h, l, c) <= 0 or d > upto or (s.dates and d <= s.dates[-1]): continue
         s.dates.append(d); s.open.append(o); s.high.append(max(o, h, c)); s.low.append(min(o, l, c)); s.close.append(c); s.volume.append(float(v or 0))
     if sym not in COMM and s.dates and s.dates[-1] < upto: mk._fill(s, sym, upto)
-    if len(s) < 260 or sym not in COMM and s.dates[-1] != upto: raise ValueError(sym)
+    if len(s) < least or sym not in COMM and s.dates[-1] != upto: raise ValueError(sym)
     return s
 
 def base(s):
@@ -176,14 +176,14 @@ class Scanner:
     def merge(self):
         """The engine trails stops from its own daily bars; add the scanner's stocks to them."""
         for t in self.E.open_trades():
-            if t["strategy"] != "scan_break": continue
+            if t["strategy"] not in ("scan_break", "vcp_five"): continue
             x = self.B[t["symbol"]]["ser"] if t["symbol"] in self.B else self.series(t["symbol"])
             if x: self.E.bars[t["symbol"]] = x
     def series(self, s):
         """Daily bars of a share outside F&O that was bought from the all-NSE list."""
         C = self.__dict__.setdefault("_sr", {}); k = (s, mk.last_done())
         if k not in C:
-            try: x = chart(s, k[1]); base(x); C[k] = x
+            try: x = chart(s, k[1], 200); base(x); C[k] = x   # shares listed about a year ago trade too
             except Exception: return None
         return C[k]
     def wide(self, n):
@@ -262,7 +262,7 @@ class Scanner:
             if x.get("bad") != bad: x["bad"] = bad; ev = E.hub.world.event(s); x["why"] = ev or "ताज़ी बुरी ख़बर: " + bad[:90]; E.s.log(f"{u['name']}: शर्तें पास थीं, पर खरीद रोकी: {ev or 'बुरी ख़बर'}", "learn")
             return
         if E.s.one("SELECT 1 FROM proposals WHERE strategy='scan_break' AND symbol=? AND signal_date=?", s, day) or E.s.one("SELECT COUNT(*) c FROM proposals WHERE strategy='scan_break' AND signal_date=? AND status<>'blocked'", day)["c"] >= PER_DAY: return
-        inst = dict(kind="EQ", key="NSE_EQ:" + u["id"], tick=u["tick"], lot=1, name=u["name"], scan=dict(all="u" in x, new=x.get("new"), level=x["level"], wall=x["wall"], p=x["p"], hit=x["hit"], lose=x["lose"], ev=x["ev"], tier=x["tier"] * self.trust(), range=x["range"], atr=x["atr"])); stop = math.floor(x["stop"] / u["tick"]) * u["tick"]
+        inst = dict(kind="EQ", key="NSE_EQ:" + u["id"], tick=u["tick"], lot=1, name=u["name"], scan=dict(all="u" in x, new=x.get("new"), level=x["level"], wall=x["wall"], p=x["p"], hit=x["hit"], lose=x["lose"], ev=x["ev"], tier=x["tier"] * self.trust(), range=x["range"], atr=x["atr"]), **({"wide": 1} if V.has(s) else {})); stop = math.floor(x["stop"] / u["tick"]) * u["tick"]
         f = E.forecast("scan_break", inst)
         if not f["ok"] and E.s.get("forecast_gate", True): x["why"] = "नुकसान का अनुमान: " + f["why"]; return
         q = E.size(inst, px, stop, .005 * E.capital() * x["tier"] * self.trust() * (E.factor("scan_break") or 0)); rr = E.rr(inst, "scan_break", px, stop, max(q, 1))

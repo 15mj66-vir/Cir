@@ -2,7 +2,8 @@
 No AI model is in this path; every exit is a fixed rule. All state lives in the database, so a restart resumes."""
 import datetime as dt, json, math, os, threading, time, uuid
 import learn, market as mk, quant, radar, strategies as st
-import trailing, intraday, livefeed, scanner, hub
+import five, trailing, intraday, livefeed, scanner, hub
+import numpy as np
 from dhan import Dhan, DhanError, Unknown, FINAL
 
 RISK, DAY_LOSS, MAX_POS, MAX_OPEN_RISK, MAX_NOTIONAL, MAX_TOTAL = 0.005, 0.015, 10, 0.05, 0.20, 1.0
@@ -335,6 +336,10 @@ class Engine:
     def guard(self, p, m):
         """Risk Guardian: the last word before any new entry."""
         if self.s.get("kill"): raise Refuse("Kill switch चालू है")
+        if json.loads(p["inst"]).get("free"):   # five.py: the owner's order, paper money only
+            if m != "paper": raise Refuse("यह सौदा सिर्फ़ Paper के लिए है")
+            if any(t["symbol"] == p["symbol"] for t in self.open_trades(m)): raise Refuse("इसका सौदा पहले से खुला है")
+            return
         if json.loads(p["inst"])["kind"] == "EQ" and self.hub.vcp.strict() and not self.hub.vcp.has(p["symbol"]): raise Refuse("VCP नहीं बना, इसलिए इस शेयर में खरीद नहीं")
         f = self.forecast(p["strategy"], json.loads(p["inst"]))
         if not f["ok"] and self.s.get("forecast_gate", True): raise Refuse("नुकसान का अनुमान, इसलिए सौदा नहीं: " + f["why"])
@@ -434,16 +439,16 @@ class Engine:
         if px is None: self.s.update("proposals", p["id"], note="ताज़ा भाव का इंतज़ार"); return
         c = self.net(inst, px)
         if inst["kind"] == "EQ":
-            if abs(c - p["ref"]) > p["atr"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव ₹{c:,.2f} हो गया, योजना से दूर। खरीद नहीं हुई।"); return
-            stop = p["stop"] if inst.get("scan") else self.stop_for(p["symbol"], c, p["atr"], inst["tick"]) or p["stop"]
+            if abs(c - p["ref"]) > p["atr"] and not inst.get("free"): self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव ₹{c:,.2f} हो गया, योजना से दूर। खरीद नहीं हुई।"); return
+            stop = p["stop"] if inst.get("scan") or inst.get("free") else self.stop_for(p["symbol"], c, p["atr"], inst["tick"]) or p["stop"]
             if c <= stop: self.s.update("proposals", p["id"], status="blocked", note="भाव stop से नीचे आ गया"); return
-            qty = min(p["qty"], self.size(inst, c, stop, RISK * self.capital() * self.factor(p["strategy"]) * (inst.get("scan") or {}).get("tier", 1))); take = None
+            qty = min(p["qty"] if not inst.get("free") else 10 ** 9, self.size(inst, c, stop, RISK * self.capital() * (1 if inst.get("free") else self.factor(p["strategy"])) * (inst.get("scan") or {}).get("tier", 1))); take = None
         else:
             if abs(c - p["ref"]) > .15 * inst["ml"]: self.s.update("proposals", p["id"], status="blocked", note="भाव बहुत बदल गया"); self.alert(f"{name}: भाव बदल गया। खरीद नहीं हुई।"); return
             d = c - p["ref"]; ml = inst["ml"] + d; sf = inst.get("sf", .5); stop = round(c - sf * ml, 2); take = None if p["take"] is None else round(p["take"] + d, 2)
             per = sf * ml * inst["lot"] + 2 * cost(inst, "BUY", px, inst["lot"]); qty = min(p["qty"], int(RISK * self.factor(p["strategy"]) * self.capital() // per) * inst["lot"])
         qty = min(qty, int(self.room(m) / (c if inst["kind"] == "EQ" else ml)) // inst["lot"] * inst["lot"])   # total positions stay within 100% of capital
-        if qty >= 1 and self.rr(inst, p["strategy"], c, stop, qty) < st.MIN_RR: self.s.update("proposals", p["id"], status="blocked", note=f"Risk-reward 1:{st.MIN_RR:g} से कम है, इसलिए सौदा नहीं"); return
+        if qty >= 1 and not inst.get("free") and self.rr(inst, p["strategy"], c, stop, qty) < st.MIN_RR: self.s.update("proposals", p["id"], status="blocked", note=f"Risk-reward 1:{st.MIN_RR:g} से कम है, इसलिए सौदा नहीं"); return
         if qty < 1: self.s.update("proposals", p["id"], status="blocked", note="जोखिम या कुल पोज़ीशन की सीमा में एक भी शेयर/lot नहीं आता"); return
         if m == "live" and c * qty * 1.003 > (self.dhan.funds() if self.dhan else 0):
             f = self.dhan.funds(); qty = int(f / (c * 1.003)) // inst["lot"] * inst["lot"]
@@ -547,6 +552,7 @@ class Engine:
     def cut_at(self, t, inst):
         """Loss begins here. A trade is bought at the ask and valued at the bid, so its first bid is the starting line, not the price paid."""
         a = self.avg(t); eq = inst["kind"] == "EQ"
+        if inst.get("wide") and t.get("mode") == "paper": return t["init_stop"]   # VCP needs its own room: no cut at once
         if t.get("mode") != "paper": return tick(trailing.cut_stop(a, t["init_stop"], t["atr"] or 0, eq), inst["tick"], True)
         s = trailing.cut_stop(a, t["init_stop"], t["atr"] or 0, eq, trailing.CUT_PAPER)   # paper: at once
         if t.get("day_ref") is not None: s = max(t["init_stop"], s - max(0, a - t["day_ref"]))
@@ -575,6 +581,10 @@ class Engine:
         return s if self.trending(t, inst) else trailing.lock_stop(s, a, t["init_stop"], t["peak"] or c, c, fee, trailing.LOCK[inst["kind"]])
     def follow(self, t, inst, c):
         """Stop follows the live price. It only ever tightens."""
+        if inst.get("wide") and t["mode"] == "paper":   # daily swing lows are handled in trail()
+            new = tick(five.even(t["stop"], self.avg(t), t["init_stop"], t["peak"] or c, c), inst["tick"], False)
+            if new > t["stop"]: t["stop"] = new; self.s.update("trades", t["id"], stop=new)
+            return
         z = self.zone.get(t["id"]) or {}; old = self.cut_at(t, inst)
         if old > t["stop"]: t["stop"] = old; self.s.update("trades", t["id"], stop=old)
         old = t["stop"]
@@ -595,6 +605,9 @@ class Engine:
         if c <= t["stop"] and ch and abs(t["stop"] - ch) <= 2 * inst["tick"]: return "Trend टूटा (CHoCH)"
         if c <= t["stop"]: return "मुनाफ़ा ऊपर से घटा: trailing stop" if t["mode"] == "paper" and t["stop"] > self.avg(t) else "Trailing stop" if t["stop"] > t["init_stop"] else "Stop-loss"
         if inst.get("scan") and t["bars"] <= 2 and n.time() >= dt.time(15, 10) and c < inst["scan"]["level"] - .25 * inst["scan"]["atr"]: return "Breakout फेल: भाव वापस अंदर आया"
+        if inst.get("wide") and t["mode"] == "paper" and t["bars"] >= 2 and n.time() >= dt.time(15, 10):
+            s = self.bars.get(t["symbol"]); e = scanner.span(np.array(s.close, float), 20)[-1] if s and len(s.close) >= 60 else None
+            if e and c < e: return "Momentum कमज़ोर: भाव 20 दिन के औसत के नीचे"
         if inst["kind"] == "EQ":
             return "समय पूरा" if t["bars"] >= st.RULES[t["strategy"]]["hold"] and n.time() >= dt.time(15, 10) else None
         z = self.zone.get(t["id"])
@@ -821,14 +834,14 @@ class Engine:
             try:
                 n = mk.now()
                 if time.time() - slow > 300:
-                    slow = time.time(); self.keep_token(); self.live_feed()
+                    slow = time.time(); self.keep_token(); self.live_feed(); five.place(self)
                     if not self.server_ip or n.minute < 5: self.find_ip()
                     if self.s.get("scan_day") != mk.last_done(n).isoformat() or not self.bars or self.s.get("rules_v") != st.VERSION: self.scan()
                     with self.lock: self.trail(); learn.detect(self)
                     if self.s.get("review_day") != self.s.get("scan_day"): learn.review(self); self.s.set("review_day", self.s.get("scan_day"))
                 if mk.entry_ok(n) and n.time() >= dt.time(9, 30) and time.time() - getattr(self, "_o", 0) > 300: self._o = time.time(); self.scan_options()
                 if mk.entry_ok(n): self.intra(n)
-                if mk.is_open(n) and time.time() - getattr(self, "_z", 0) > 60: self._z = time.time(); self.zones(); self.restart_trail()
+                if mk.is_open(n) and time.time() - getattr(self, "_z", 0) > 60: self._z = time.time(); self.sc.merge(); self.zones(); self.restart_trail()
                 self.tick(); self.cut_losers()
                 if time.time() - getattr(self, "_lk", 0) > (45 if mk.is_open(n) else 900):
                     self._lk = time.time()
