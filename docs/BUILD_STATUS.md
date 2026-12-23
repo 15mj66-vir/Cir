@@ -82,3 +82,24 @@ Last updated: 2026-12-23 (run 12 exact-head verification)
 - 500 logical specialist roles are staged, not all active.
 - No SEBI or broker compliance approval is implied.
 - Keep implementation PRs Draft/Open; no merge without explicit user approval.
+
+
+## Run 13 — exact-head correction (2026-12-23 18:48 IST)
+
+This section supersedes the stale PR #97 head references above. The earlier sections are retained as historical evidence.
+
+- Live PR #97 metadata: open, Draft, base `main`, head branch `chatgpt/ledger-reconcile-ci-2026-12-23`, exact head `cb1828f1ee3466196a07cf002b7036f8f504dd8a`. Do not merge without explicit user approval.
+- Exact-head Push workflow #1954 (run ID `51330970756`) completed successfully.
+- Exact-head Pull Request workflow #1955 (run ID `51330980363`) completed successfully.
+- Each run has three successful jobs: Python 3.11, Python 3.13 and CrewAI. Both Python jobs completed Ruff and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`; CrewAI completed `pytest tests/test_crewai_adapter.py -rs`.
+- Job-step metadata does not expose pytest pass/skip totals or exact coverage percentages. Do not infer those metrics.
+- PR #97's earlier parent-only CI statement is superseded: #1954/#1955 validate exact head `cb1828f1...`.
+- PR #78 remains open/Draft and is stacked on PR #70. Its PR description records the stale-evidence/directional/retry/provenance hardening scope. PR #87 is stacked on PR #78; its latest recorded successful Push evidence is branch-only. PR #89 is a separate dependent shared-artifact-store correction. Compare merge bases and changed paths before any transplant; do not duplicate store injection.
+- This run made no runtime code changes, no merges and no broker/API actions. Research Guardian combined integration, SQLite cancellation/exception verification, human approval replay, licensed-data validation and paper/OOS validation remain outstanding.
+
+## Evidence classification
+
+- Documentation CI tested: exact PR #97 head `cb1828f1...`, Push #1954 and PR #1955, all six jobs successful.
+- Research Guardian: branch-level regressions exist; unified mainline integration not established.
+- GM-ISB: CI evidence on its own branch is not paper validation or profitability evidence.
+- Paper-validated: no sustained paper-validation evidence established by this run.
