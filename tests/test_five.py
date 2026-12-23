@@ -38,3 +38,10 @@ def test_buys_at_market_price():
 def test_status_lines(capsys):
     setup_(); S.set("auto_paper", True); five.place(E); E._five = None; five.tell(E); assert capsys.readouterr().out.count("order new") == 5
     S.x("UPDATE proposals SET expires=?", time.time() + 999); tick(); five.tell(E); assert capsys.readouterr().out.count(" open qty") == 5; five.tell(E); assert not capsys.readouterr().out
+
+def test_loss_is_at_most_one_percent_of_the_money_invested():
+    setup_(px=100., stop=92.); S.set("auto_paper", True); five.place(E); S.x("UPDATE proposals SET expires=?", time.time() + 999); F.px = 100.; tick(); t = S.one("SELECT * FROM trades WHERE symbol='MEESHO'")
+    q = t["bought"]; assert 99 < t["stop"] < 99.6 and json.loads(t["inst"])["pat"] == 92. and q < .005 * E.capital() / 7.9   # tighter stop, not more shares
+    F.px = t["stop"] + .15; tick(); assert S.one("SELECT status s FROM trades WHERE id=?", t["id"])["s"] == "open"
+    F.px = t["stop"] + .05; tick(); x = S.one("SELECT * FROM trades WHERE id=?", t["id"]); assert x["status"] == "closed" and x["exit_reason"] == "Stop-loss" and -.0115 * t["buy_value"] < x["pnl"] < -.008 * t["buy_value"]
+def test_nearer_pattern_stop_is_kept(): assert five.cap(99.5, 100., 100, lambda s: 20) == 99.5 and five.cap(90., 100., 100, lambda s: 20) == pytest.approx(99.25, abs=.01)

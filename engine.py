@@ -453,9 +453,10 @@ class Engine:
         if m == "live" and c * qty * 1.003 > (self.dhan.funds() if self.dhan else 0):
             f = self.dhan.funds(); qty = int(f / (c * 1.003)) // inst["lot"] * inst["lot"]
             if qty < 1: self.s.update("proposals", p["id"], status="blocked", note="Dhan में पैसा कम है"); self.alert(f"{name}: Dhan में पैसा कम है।"); return
+        if inst.get("wide") and m == "paper": inst["pat"] = stop; stop = tick(five.cap(stop, c * 1.0005, qty, lambda s: cost(inst, "BUY", c, qty) + cost(inst, "SELL", s, qty)), inst["tick"], True)   # at most 1% of the money in this share; the quantity stays as planned
         self.s.update("proposals", p["id"], status="done")
         cur = self.s.x("""INSERT INTO trades(proposal_id,symbol,strategy,mode,status,qty,atr,stop,init_stop,inst,take,opened,trail_day)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""", p["id"], p["symbol"], p["strategy"], m, "entering", qty, p["atr"], stop, stop, p["inst"], take, time.time(), p["signal_date"])
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""", p["id"], p["symbol"], p["strategy"], m, "entering", qty, p["atr"], stop, stop, json.dumps(inst), take, time.time(), p["signal_date"])
         self.s.update("trades", cur.lastrowid, ctx=json.dumps(learn.context(self.s.get("market") or {})))
         t = self.s.one("SELECT * FROM trades WHERE id=?", cur.lastrowid)
         if m == "paper":
@@ -582,7 +583,7 @@ class Engine:
     def follow(self, t, inst, c):
         """Stop follows the live price. It only ever tightens."""
         if inst.get("wide") and t["mode"] == "paper":   # daily swing lows are handled in trail()
-            new = tick(five.even(t["stop"], self.avg(t), t["init_stop"], t["peak"] or c, c), inst["tick"], False)
+            new = tick(five.even(t["stop"], self.avg(t), inst.get("pat") or t["init_stop"], t["peak"] or c, c), inst["tick"], False)
             if new > t["stop"]: t["stop"] = new; self.s.update("trades", t["id"], stop=new)
             return
         z = self.zone.get(t["id"]) or {}; old = self.cut_at(t, inst)
