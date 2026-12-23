@@ -333,7 +333,7 @@ def agents_get(k, q):
 @app.get("/api/agents/{k}")
 async def agents_(k: str, req: Request):
     user(req, False)
-    if k not in ("arena", "desk", "lib", "find", "check"): raise HTTPException(404, "नहीं मिला")
+    if k not in ("arena", "desk", "lib", "find", "check", "micro"): raise HTTPException(404, "नहीं मिला")
     q = tuple(sorted((a, req.query_params[a][:80]) for a in ("q", "lib", "dept", "ok", "page") if a in req.query_params)) if k == "find" else (); return await ask(lambda: agents_get(k, q))
 @app.get("/api/watch")
 def watch_(req: Request):
