@@ -99,3 +99,15 @@ This section supersedes stale PR-state statements above where the live GitHub me
 - Both Python jobs completed Ruff and the configured coverage-gated pytest command (`--cov-fail-under=90`); the CrewAI job completed its adapter pytest command. Exact test counts and coverage percentages were not exposed in the job-step summaries.
 - This validates the documentation-only PR #103 head, not the full trading hub, provider connectivity, broker integration, or paper trading.
 - PR #103 remains Draft/open; no merge.
+
+
+## Exact-head CI verification — PR #103 evidence commit — 2026-12-25 04:47 IST
+
+- Exact commit checked: `3e684c0371a94a20b2b7d2d63811c7668e87d7c8`.
+- Push run #2038 (ID `51676657044`) completed successfully. Jobs `test (3.11)`, `test (3.13)`, and `crewai` all concluded success.
+- Pull Request run #2039 (ID `51676662100`) completed successfully. Jobs `test (3.11)`, `test (3.13)`, and `crewai` all concluded success.
+- Both Python jobs completed Ruff and the configured pytest coverage gate (`--cov-fail-under=90`); the CrewAI job completed `tests/test_crewai_adapter.py -rs`. Exact test counts and coverage percentages were not exposed by the job-step summaries.
+- This is CI evidence for the documentation-only PR #103 branch; it is not full-system integration or paper validation.
+- Mainline inspection confirmed `SQLiteUsageBudget` already uses `contextlib.closing` around its short-lived connections. The prior provider-gateway test shown on main uses the in-memory `UsageBudget`, so the remaining SQLite ResourceWarning must not be attributed to that test without further evidence.
+- PR #91 specifically changes `SQLiteTaskQueue` connection contexts from transaction-only context managers to explicit `closing(...)`. Its PR description records a reduction from 617 Python 3.13 warnings to 10, with residual unclosed-database ResourceWarnings still outstanding. Do not call the warning fully fixed; inspect exact current PR #91 head and warning-producing stack before another source change.
+- No new runtime code was changed in this run. No PR was merged, no branch force-pushed, and no broker/live execution action was taken.
