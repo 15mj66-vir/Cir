@@ -16,7 +16,7 @@ def state(f, c, h, l, j=-1):
     if not S and abs(e20 - e50) < .5 * a and hh - ll < 5 * a: S.append("दायरा")
     return S, dict(hh=hh, ll=ll, t=1 if u else -1 if w else 0, a=float(a))
 class Both:
-    def __init__(self, E): self.E = E; self.X = []; self.at = 0; self.mc = None; self.lock = threading.RLock(); self.say_ = {}
+    def __init__(self, E): self.E = E; self.X = []; self.at = 0; self.mc = None; self.lock = threading.RLock(); self.net = dict(ok=0, bad=0, why=None)
     @property
     def A(self): return self.E.arena
     # ---------- evidence ----------
@@ -81,7 +81,13 @@ class Both:
     # ---------- one hedged trade ----------
     def chain(self, s):
         """Live NSE chain. SENSEX and BANKEX premiums are worked out from the index and India VIX, because BSE gives no feed to this app; such trades are marked."""
-        if s not in BSE: return self.A.chain(s, lo=8)          # as tested: at least eight days to expiry
+        if s not in BSE:
+            for k in range(2):
+                try: c = self.A.chain(s, lo=8); self.net["ok"] += 1; return c          # as tested: at least eight days to expiry
+                except Exception as e:
+                    self.net["bad"] += 1; self.net["why"] = type(e).__name__
+                    if k: raise
+                    time.sleep(1.5)
         n = D.now(); q = self.quote(s); step, lot = BSE[s]
         if not q: raise ValueError("भाव नहीं")
         e = n.date() + dt.timedelta(8)
@@ -174,6 +180,7 @@ class Both:
         if not r: return False, "यह F&O या MCX की सूची में नहीं है"
         if r.get("no") or not r["live"]: return False, "अभी इसका चालू भाव नहीं है, बाज़ार खुला हो तब बोलें"
         c = next((c for c in r["C"] if c["d"] == di), None) or dict(st="आपका आदेश", d=di, side="CALL" if di > 0 else "PUT", k=f"आपका आदेश|{'CE' if di > 0 else 'PE'}|-", g="t"); return self.take(r, c, "आपका आदेश", True)
+    def health(self): return dict(names=len(self.X), live=sum(bool(r.get("live")) for r in self.X), age=int(time.time() - self.at) if self.at else None, chain=self.net, open=sum(p["agent"] == "both" for p in self.E.s.pos("ARENA", "OPEN")))
     def view(self):
         P = [p for p in self.E.s.pos("ARENA", "OPEN") if p["agent"] == "both"]; C = [p for p in self.E.s.pos("ARENA", "CLOSED") if p["agent"] == "both"][::-1]; f = lambda p: dict(id=p["id"], n=p["label"], d=p.get("side") or p.get("dir"), pnl=round(p["pnl"] if "pnl" in p else self.A.pnl(p)), why=p["why"], day=p["day"], xw=p.get("xw"), R=p.get("R"), ml=p.get("ml") or p["r0"], est=p.get("est"), pre=p.get("pre"), flag=bool(p.get("flag"))); b = self.book()
         return dict(at=self.at, rows=self.X, strong=getattr(self, "strong", None), open=[f(p) for p in P], done=[f(p) for p in C[:20]], eq=b["eq"], ask=bool(self.E.cfg().get("ask_first")), pend=self.E.pending(), ev=[dict(k=k, **{x: v[x] for x in ("n", "win", "avg", "pf", "parts")}) for k, v in EV["opt"].items()], span=EV["span"], off=self.A.off())
