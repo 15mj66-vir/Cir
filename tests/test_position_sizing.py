@@ -117,6 +117,7 @@ def test_stale_instrument_master_is_rejected():
             today=today,
         )
 
+
 def test_future_dated_cost_schedule_is_rejected():
     today = date(2026, 12, 20)
     master, costs = make_inputs(today)
@@ -176,3 +177,37 @@ def test_sell_request_uses_conservative_round_trip_costs():
     decision = evaluate_risk(request)
     assert decision.allowed
     assert decision.estimated_loss <= 10_000
+
+
+def test_buy_and_sell_mirrored_prices_have_equal_conservative_costs():
+    today = date(2026, 12, 20)
+    master, costs = make_inputs(today)
+    buy = build_cost_aware_risk_request(
+        capital=2_000_000,
+        instrument_id="NIFTY-FUT",
+        lot_size=25,
+        entry_price=25000,
+        stop_price=24900,
+        side=Side.BUY,
+        instrument_master=master,
+        costs=costs,
+        today=today,
+    )
+    sell = build_cost_aware_risk_request(
+        capital=2_000_000,
+        instrument_id="NIFTY-FUT",
+        lot_size=25,
+        entry_price=24900,
+        stop_price=25000,
+        side=Side.SELL,
+        instrument_master=master,
+        costs=costs,
+        today=today,
+    )
+    buy_decision = evaluate_risk(buy)
+    sell_decision = evaluate_risk(sell)
+    assert buy.estimated_cost_per_unit == pytest.approx(sell.estimated_cost_per_unit)
+    assert buy_decision.quantity == sell_decision.quantity
+    assert buy_decision.estimated_loss == pytest.approx(sell_decision.estimated_loss)
+    assert buy_decision.estimated_loss <= 10_000
+    assert sell_decision.estimated_loss <= 10_000
