@@ -86,3 +86,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Prior PR #101 head `5de4605fd167137acae53ccb32a2a6e92db983b8` has successful Push run #2013 (51622603320) and Pull Request run #2014 (51622611415); all three jobs in each workflow passed, including Ruff and coverage-gated pytest on Python 3.11/3.13 and CrewAI adapter test.
 - PR #76 remains Draft/open and unmerged; its standalone Push/PR workflow discrepancy is being superseded by this mainline-based port, not by duplicating the SQLite module.
 - Port validation is pending. No paper validation, live execution, broker orders, deployment or compliance approval is claimed.
+
+## Cost-aware sizing exact-head CI and SELL regression — 2026-12-25 00:05 IST
+
+- On PR #102 head `60cbe51a902b6d7a59f91920be45e9e44c4eafb9`, Push run #2021 (ID `51633098167`) and Pull Request run #2022 (ID `51633103554`) both completed successfully.
+- Each run had three successful jobs: Python 3.11, Python 3.13 and CrewAI.
+- Both Python jobs completed dependency installation, `ruff check src tests`, and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`. Job metadata confirms command success; it does not expose test counts or exact coverage percentage.
+- CrewAI job completed `pytest tests/test_crewai_adapter.py -rs` successfully.
+- Added `test_sell_request_uses_conservative_round_trip_costs` to `tests/test_position_sizing.py`, checking SELL-side stop geometry, conservative round-trip fee/spread/slippage calculation and the ₹10,000 planned-risk decision boundary.
+- Follow-up commit: `809ff331f2aeb6b073f77fce5f1cfad9692960b2`. Its exact-head Push and PR workflows were not yet returned at this check; do not extend the prior green CI result to this commit.
+- PR #102 remains Draft/open. No merge, paper validation, broker integration or live execution is claimed.
