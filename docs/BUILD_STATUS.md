@@ -419,3 +419,36 @@ This section records a fresh authenticated GitHub connector inspection. It super
 
 ### Safety
 ₹20,00,000 simulated paper capital only. Planned per-trade risk ceiling 0.5% including estimated costs; not a realized-loss guarantee. Missing/stale/unauthorized data fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit. No live orders, deployment, paid subscriptions, billing/account/credential changes or PR merge. 500 logical roles are not 500 active agents or distinct foundation models.
+
+## 2026-12-24 17:49 IST — scheduled engineering run 11
+
+### Current verified checkpoint
+- Default branch remains `main`; latest main commit observed in repository commit search is `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- PR #76 remains Draft/open, head now `f2b14183458cd3acd12bc1e7088f8924aa6d5d18`; no merge performed.
+- PR #99 remains Draft/open, head `12ed38e72986cb555a0332ef15e3640867c917fe`.
+- PR #98 remains open/non-draft and broad (1,136 commits, 288 changed files); no wholesale integration.
+
+### PR #76 cost-aware sizing validation
+- Exact-head PR workflow Run #1994 (ID `51543792213`) on prior head `dbf46300869fd858728a38a5b40e0c873c66f751` completed successfully: Python 3.11, Python 3.13 and CrewAI jobs passed. Both Python jobs ran Ruff and the configured 90%-coverage-gated pytest command.
+- The earlier Run #1993 failure remains in history; Run #1994 is a later successful rerun, not a reason to erase the failure record.
+- Source audit confirms the PR's cost-aware request includes fixed round-trip brokerage/GST, directional taxes, exchange charges/GST, spread and slippage; instrument lot/tick and freshness checks; and the existing deterministic risk evaluator.
+- Added two focused fail-closed regression tests in `tests/test_position_sizing.py`: future-dated cost schedules and negative `max_cost_age_days`.
+- New commit: `f2b14183458cd3acd12bc1e7088f8924aa6d5d18`.
+- Exact-head Push CI lookup immediately after commit returned no run yet. Do not claim the new tests have passed until the run appears and all required jobs succeed.
+- PR #76 is still Draft/open. GitHub currently reports mergeable=false; no rebase, force-push or merge was performed.
+
+### Documentation branch CI
+- PR #99 head `12ed38e72986cb555a0332ef15e3640867c917fe` has Push workflow Run #2001 (ID `51573984224`) completed with conclusion success.
+- This validates the documentation branch commit only, not trading runtime integration or paper execution.
+- This run's new ledger update is a separate commit and requires its own exact-head CI.
+
+### Remaining engineering work
+1. Inspect the new PR #76 Push workflow once GitHub schedules it; investigate and fix any failure without weakening tests.
+2. Resolve PR #76's current mainline mergeability/dependency state only through a reviewed, non-destructive branch update; keep Draft/open.
+3. Continue SQLite connection-owner investigation and do not suppress remaining ResourceWarnings.
+4. Extract the canonical 500-role registry into a small main-based branch with its schema, duplicate-ID, permission, runtime-disabled and simulator-only tests; do not transplant PR #98 wholesale.
+5. Complete governed coordinator provenance/conflict tests, independent Risk Guardian veto, and hash-bound human YES/NO plus immutable audit integration.
+6. Keep strategy/backtest evidence separate from paper validation; point-in-time universe and licensed historical options/MCX data remain outstanding.
+
+### Safety
+₹20,00,000 simulated paper capital only. Planned per-trade maximum risk 0.5% including estimated costs; not a guarantee of realized loss. Stale/missing/unauthorized data fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit. No live orders, deployment, publishing, paid subscriptions, billing/account/credential changes or PR merge. 500 logical roles are not 500 active agents or distinct foundation models.
