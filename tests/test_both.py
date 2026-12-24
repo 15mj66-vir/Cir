@@ -39,3 +39,10 @@ def test_assessment_matches_hand_sums(E):
 def test_assessment_screen(E):
     setup(E, False, 95.); row(E); v = E.pre.view("SBIN", -1); t = [r for r in v["rows"] if r["take"]]; assert len(t) == 1 and t[0]["k"] == "hedge" and t[0]["rr"] >= 2 and t[0]["ml"] <= 10000 and any(r["uL"] for r in v["rows"]); r = next(r for r in E.both.X if r["s"] == "SBIN"); pid, w = E.both.enter(r, r["C"][0]); p = next(p for p in E.s.pos("ARENA", "OPEN") if p["id"] == pid); assert abs(p["pre"]["ml"] - p["ml"]) < 2 and abs(p["pre"]["mg"] - p["mg"]) < 2 and "Break-even" in w
     assert E.pre.view("AAA", 1)["rows"][0]["ml"] <= 1001
+
+def test_structure_break_ends_a_trade_and_the_opposite_side_is_looked_at(E):
+    import train as T
+    A = E.arena; assert T.BASE["brk"]; setup(E, False, 95.); row(E); p = dict(agent="both", mkt="OPT", sym="SBIN", label="x", dir=-1, lvl=95., a0=2., legs=[[1, -1, 95.], [-1, -1, 90.]]); E.both.quote = lambda s: dict(p=97.5); E.clock.t = E.clock.t.replace(hour=15, minute=5); assert A.broke(p)
+    E.both.quote = lambda s: dict(p=96.5); assert not A.broke(p); n = len(E.s.pos("ARENA", "OPEN")); assert not E.both.flip(p) and len(E.s.pos("ARENA", "OPEN")) == n and "उल्टी तरफ़" in E.s.get("arena_log")[0]["t"]
+def test_opposite_is_taken_when_it_passed_and_once_a_day(E):
+    seen = []; E.both.X = [dict(s="SBIN", n="SBIN", live=True, C=[dict(d=-1, g="g", form="buy", side="PUT")])]; E.both.take = lambda r, c, tag, q=False: (seen.append(c["d"]) or True, ""); p = dict(sym="SBIN", dir=1, label="x"); assert E.both.flip(p) and not E.both.flip(p) and seen == [-1]

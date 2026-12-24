@@ -4,7 +4,8 @@ import datetime as dt, hashlib, json, os, re, threading, time, traceback
 import numpy as np
 import data as D
 HERE = os.path.dirname(os.path.abspath(__file__)); Z = {k: v for k, v in np.load(os.path.join(HERE, "train.npz")).items()}; DAYS = [str(x) for x in Z["D"]]; EV = json.load(open(os.path.join(HERE, "evid.json")))["opt"]
-OPTS = ("both", "fno", "opt"); BASE = dict(off=False, side=0, buy=True, sell=True, trial=False, max=2, t0=930, t1=1510, cut=100, brk=False, win=55, risk=.5)
+# brk is the owner's order of 25 Dec 2026: a trade ends when the structure behind it breaks. Judged near the close, one ATR past the level: closer stops lost more in the same retest (research/exit_2026-12-25).
+OPTS = ("both", "fno", "opt"); BASE = dict(off=False, side=0, buy=True, sell=True, trial=False, max=2, t0=930, t1=1510, cut=100, brk=True, win=55, risk=.5)
 # 25 Dec 2026: compression, breakout, breakdown, reversal and retest, both directions, were run on NSE's real option premiums (July 2024 to 24 Dec 2026, about 280 F&O names) as hedged bought pairs of 1:2 and 1:1 and as hedged sales. Kept: a gain in each of three periods, 100 trades or more, and a gain in 2024, 2025 and 2026 with position limits.
 BD, RT, FAKE = "ब्रेकडाउन, volume के साथ", "रीटेस्ट, नीचे", "रिवर्सल: नकली ब्रेकआउट"; FORM = ("buy", "itm", "sell"); WORD = dict(buy="PUT ख़रीद, 1:2", itm="PUT ख़रीद, 1:1", sell="CALL बिक्री, हेज के साथ")
 PLAN = [(BD, "sell", True), (RT, "itm", True), (BD, "itm", True), (FAKE, "buy", None)]          # in order of choice; True: only while more than half of the F&O names are above their 50-day average
@@ -26,7 +27,7 @@ def leave(i, r):
     """How a stored trade ends under these rules: (result in risks, day, reason). Seen once a day, at the close."""
     a, b = Z["o"][i], Z["o"][i + 1]; top = 0; cut = r["cut"] / 100; g = 0.; rr = float(Z["rr"][i])
     for j in range(a, b):
-        g = Z["g"][j] / 1000; top = max(top, g); w = "expiry से पहले बंद" if Z["left"][j] <= 1 else "नुकसान की सीमा" if cut < 1 and g < -cut else "लक्ष्य के पास" if g >= .85 * rr else "ऊपर से 40% फ़ायदा लौटा" if rr >= 1.5 and top > .6 and g < .6 * top else "setup टूटा" if r["brk"] and Z["lv"][j] < -5 else None
+        g = Z["g"][j] / 1000; top = max(top, g); w = "expiry से पहले बंद" if Z["left"][j] <= 1 else "नुकसान की सीमा" if cut < 1 and g < -cut else "लक्ष्य के पास" if g >= .85 * rr else "ऊपर से 40% फ़ायदा लौटा" if rr >= 1.5 and top > .6 and g < .6 * top else "setup टूटा" if r["brk"] and Z["lv"][j] < -10 else None
         if w: return g, int(Z["pd"][j]), w
     return g, int(Z["pd"][b - 1]), "डेटा यहीं तक"
 def _grades():

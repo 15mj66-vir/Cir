@@ -190,8 +190,8 @@ class Both:
         if bad: return None, bad
         legs = p.get("legs") or [[1, di, p["K"]], [-1, di, p["K2"]]]; ch = self.chain(s); c0, S = ch["C"], ch["S"]; T = OP.years(dt.date.fromisoformat(p["e"])); K0 = p["K"]; cp = legs[0][1]; x0 = c0[K0, cp]; v = OP.iv((x0["bid"] + x0["ask"]) / 2, S, K0, T, cp) or .2; import assess as AS
         a = AS.assess([tuple(l) for l in legs], [c0[k, x]["ask" if g > 0 else "bid"] for g, x, k in legs], S, p["lot"], T, v, p["fee"], c.get("win"))
-        with A.lock: pid = self.E.s.addpos(dict(pre={k: a[k] for k in ("ml", "mg", "uL", "uG", "rr", "be", "pop", "ev", "dd", "run")}, agent="both", mkt="OPT", sym=s, label=p["label"], legs=legs, lvl=c.get("lvl"), a0=c.get("a"), sell=bool(c.get("sell")), dir=di, exp=p["e"], e=p["net"], q=p["lot"], stop=0, s0=0, best=p["net"], n=0, atr=0, px=p["net"], fee=p["fee"], gap0=sum((c0[k, x]["ask"] - c0[k, x]["bid"]) for _, x, k in legs) * p["lot"], ml=p["ml"], mg=p["mg"], r0=p["ml"], day=n.date().isoformat(), last=None, at=time.time(), ek=c["k"], est=p["est"], why=f"{why}; {p['words']}; ज़्यादा से ज़्यादा नुकसान ₹{p['ml']:,.0f}, फ़ायदा ₹{p['mg']:,.0f}", unit="यूनिट"), "ARENA", "OPEN")
-        return pid, f"{r['n']}: {c['st']}। {p['words']}। {AS.short(a)}।" + (" यह भाव अनुमान से है।" if p["est"] else "")
+        with A.lock: pid = self.E.s.addpos(dict(pre={k: a[k] for k in ("ml", "mg", "uL", "uG", "rr", "be", "pop", "ev", "dd", "run")}, agent="both", mkt="OPT", sym=s, label=p["label"], legs=legs, lvl=c.get("lvl"), a0=c.get("a"), S0=round(S, 2), sell=bool(c.get("sell")), dir=di, exp=p["e"], e=p["net"], q=p["lot"], stop=0, s0=0, best=p["net"], n=0, atr=0, px=p["net"], fee=p["fee"], gap0=sum((c0[k, x]["ask"] - c0[k, x]["bid"]) for _, x, k in legs) * p["lot"], ml=p["ml"], mg=p["mg"], r0=p["ml"], day=n.date().isoformat(), last=None, at=time.time(), ek=c["k"], est=p["est"], why=f"{why}; {p['words']}; ज़्यादा से ज़्यादा नुकसान ₹{p['ml']:,.0f}, फ़ायदा ₹{p['mg']:,.0f}", unit="यूनिट"), "ARENA", "OPEN")
+        return pid, f"{r['n']}: {c['st']}। {p['words']}। " + (f"शेयर ₹{S:,.1f} पर एंट्री, structure का stop ₹{c['lvl'] - di * c['a']:,.1f}। " if c.get("lvl") and c.get("a") else "") + f"{AS.short(a)}।" + (" यह भाव अनुमान से है।" if p["est"] else "")
     def future(self, r, c, bud, b, why):
         s, di = r["s"], c["d"]
         if s == "NG=F": return None, "Natural Gas की रणनीति टेस्ट में फ़ेल है"
@@ -243,6 +243,15 @@ class Both:
             w = "अनुमानित भाव वाला सौदा, अब ऐसे सौदे बंद हैं" if p.get("est") or p["mkt"] == "COM" else "मालिक का आदेश: पुराने नियम वाले सारे सौदे बंद" if p["agent"] in ("both", "fno", "opt") else None
             if w and not p.get("flag"): p["flag"] = w; self.E.s.put(p)
         self.E.s.set("both_tidy", 1)
+    def flip(self, p):
+        """After a broken structure the opposite side is looked at at once, and taken only when it is itself a setup that passed the retest."""
+        s, di = p["sym"], -p["dir"]; nm = "ऊपर" if di > 0 else "नीचे"; F = self.E.s.get("both_flip") or []; i = f"{D.now().date()}:{s}"
+        if i in F: return False          # one turn a day for a name, never to and fro
+        self.E.s.set("both_flip", ([i] + F)[:60]); r = next((x for x in self.X if x["s"] == s and not x.get("no") and x["live"]), None); c = r and next((c for c in r["C"] if c["d"] == di and c["g"] == "g" and c.get("form")), None)
+        if not c: self.A.note("skip", f"{p['label']} का structure टूटा। उल्टी तरफ़ ({nm}) देखी, पर वहाँ जाँच में पास कोई setup नहीं है, इसलिए नहीं लिया"); return False
+        tag = f"{p['label']} का structure टूटने पर उल्टी तरफ़"
+        if self.E.cfg().get("ask_first"): self.E.propose(f"{r['n']} में structure टूटा। उल्टी तरफ़ {c['side']} लूँ?", lambda: self.take(r, c, tag, True)); return True
+        return self.take(r, c, tag)[0]
     def take(self, r, c, tag, quiet=False):
         pid, w = self.enter(r, c, tag)
         if not pid: self.A.note("skip", f"दोनों तरफ़: {r['n']} {c['side']} नहीं लिया, {w}"); return False, w
@@ -258,7 +267,7 @@ class Both:
         """Where an option trade's result comes from: the charges and the bid-ask gap paid at the start, and the move since."""
         g = p["pnl"] if "pnl" in p else self.A.pnl(p); m = p.get("gap0"); return dict(fee=round(-p["fee"]), gap=None if m is None else round(-m), move=round(g + p["fee"] + (m or 0)), cut=round(-p["ml"] * self.E.train.rule(p["agent"])["cut"] / 100))
     def view(self):
-        P = [p for p in self.E.s.pos("ARENA", "OPEN") if p["agent"] == "both"]; C = [p for p in self.E.s.pos("ARENA", "CLOSED") if p["agent"] == "both"][::-1]; f = lambda p: dict(id=p["id"], n=p["label"], d=p.get("side") or p.get("dir"), pnl=round(p["pnl"] if "pnl" in p else self.A.pnl(p)), why=p["why"], day=p["day"], xw=p.get("xw"), R=p.get("R"), ml=p.get("ml") or p["r0"], est=p.get("est"), cause=self.cause(p) if p.get("mkt") == "OPT" else None, pre=p.get("pre"), flag=bool(p.get("flag")), fw=p.get("flag")); b = self.book()
+        P = [p for p in self.E.s.pos("ARENA", "OPEN") if p["agent"] == "both"]; C = [p for p in self.E.s.pos("ARENA", "CLOSED") if p["agent"] == "both"][::-1]; f = lambda p: dict(id=p["id"], n=p["label"], d=p.get("side") or p.get("dir"), pnl=round(p["pnl"] if "pnl" in p else self.A.pnl(p)), why=p["why"], day=p["day"], xw=p.get("xw"), R=p.get("R"), ml=p.get("ml") or p["r0"], est=p.get("est"), cause=self.cause(p) if p.get("mkt") == "OPT" else None, pre=p.get("pre"), S0=p.get("S0"), stop=round(p["lvl"] - p["dir"] * p["a0"], 1) if p.get("lvl") and p.get("a0") else None, tgt=round(.85 * p["mg"]) if p.get("mg") else None, flag=bool(p.get("flag")), fw=p.get("flag")); b = self.book()
         return dict(at=self.at, rows=self.X, strong=getattr(self, "strong", None), open=[f(p) for p in P], done=[f(p) for p in C[:20]], eq=b["eq"], ask=bool(self.E.cfg().get("ask_first")), pend=self.E.pending(), ev=[dict(k=k, **{x: v[x] for x in ("n", "win", "avg", "pf", "parts")}) for k, v in EV["opt"].items()], span=EV["span"], off=self.A.off())
 def RK_():
     from arena import RISK

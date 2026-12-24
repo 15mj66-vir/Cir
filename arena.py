@@ -340,7 +340,7 @@ class Arena:
     def broke(self, p):
         """The price is back on the wrong side of its 20-day average: the reason for the trade is gone."""
         q = self.E.both.quote(p["sym"])
-        if p.get("lvl") and p.get("a0"): return bool(q and (q["p"] - p["lvl"]) * p["dir"] < -.5 * p["a0"] and D.now().time() >= dt.time(15, 0))          # judged near the close, as in the test
+        if p.get("lvl") and p.get("a0"): return bool(q and (q["p"] - p["lvl"]) * p["dir"] < -p["a0"] and D.now().time() >= dt.time(15, 0))          # judged near the close, as in the test
         f = self.E.both.feats(p["sym"], D.now()); return bool(q and f is not None and (q["p"] - float(f["e20"][-1])) * p["dir"] < -.25 * float(f["atr"][-1]))
     def option(self, n, B):
         d = n.date().isoformat(); T = {}
@@ -360,7 +360,11 @@ class Arena:
                 continue
             if p.get("dd") != d: p["dd"] = d; p["dpnl"] = self.pnl(p)
             p["px"] = v; p["best"] = max(p["best"], v); g = self.pnl(p); top = (p["best"] - p["e"]) * p["q"]; w = p["flag"] if p.get("flag") else "expiry से पहले बंद" if (ex - n.date()).days <= 1 else "नुकसान की सीमा, आगे नहीं रुके" if self.E.train.rule(p["agent"])["cut"] < 100 and g < -self.E.train.rule(p["agent"])["cut"] / 100 * p["ml"] else "लक्ष्य के पास, फ़ायदा ले लिया" if p.get("mg") and g >= .85 * p["mg"] else "setup टूटा" if self.E.train.rule(p["agent"])["brk"] and self.broke(p) else "ट्रेंड पलटा" if T.get(p["sym"], 0) == -p["dir"] else "ऊपर से 40% फ़ायदा लौटा" if top > .6 * p["ml"] and g < .6 * top and not (p.get("mg") and p["mg"] < 1.5 * p["ml"]) else None
-            if w: self.sell(p, v, w)
+            if w:
+                self.sell(p, v, w)
+                if w == "setup टूटा" and p["agent"] == "both" and not self.off():
+                    try: self.E.both.flip(p)
+                    except Exception as e: self.err["उल्टी तरफ़"] = type(e).__name__
             else: self.s.put(p)
         if self.off() or not dt.time(9, 30) <= n.time() < dt.time(14, 45): return
         done = self.s.get("arena_opt") or {}; done = done if done.get("d") == d else dict(d=d, x=[]); O = self.P()

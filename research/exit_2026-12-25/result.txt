@@ -1,0 +1,3 @@
+Retest of the exit on the four setups in train.PLAN (train.run, 12 orders of picking), ₹ over Jul 2024 - 24 Dec 2026, average loss in units of the largest loss:
+no exit on structure 236,907 / 0.80; level + 1 ATR 199,264 / 0.71; + 0.5 ATR 142,547 / 0.63; at the level 59,918 / 0.50; cut at 50% of the loss 171,162; cut at 25% 16,010
+Opposite 1:2 trade after a broken structure (average, 2024-25 / 2026): broken fall -> CALL -0.020 / -0.093; broken rise -> PUT +0.135 / +0.058
