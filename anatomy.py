@@ -24,7 +24,7 @@ Working Memory|1|शेयरों की ताज़ा 240 झलकें
 Episodic Memory|1|हर सौदा और फ़ैसला database में
 Semantic Memory|1|जाँची हुई रणनीतियों के नतीजे, model.json
 Procedural Memory|1|निकास और stop के तय नियम
-Knowledge Graph Engine|.5|engine → एजेंट → डेटा का नक्शा; अलग graph database नहीं
+Knowledge Graph Engine|1|स्रोत → engine → एजेंट → विभाग का जुड़ा नक्शा; कौन रुके तो कौन रुकेगा
 Retrieval Engine|1|मिलते-जुलते पुराने दौर और एजेंट खोज
 Self-Criticism Engine|1|Bear Researcher हर सौदे के ख़िलाफ़ तर्क देता है
 Verification Engine|1|Risk Guardian की 15 स्वतंत्र जाँच
@@ -42,31 +42,31 @@ T("20 Advanced Components", f"""Agent Cognitive Kernel|1|microlab.py सब engi
 World Model|1|Kalman + HMM से बाज़ार की हालत
 Task Decomposition Engine|1|A2A में एक काम 8 विशेषज्ञों में
 Dynamic Planning Engine|1|चलते बाज़ार में शिकारी नई योजना बनाता है
-Meta-Reasoning Engine|.5|अपनी सटीकता नापता है; सोच पर सोच नहीं, {NOLM}
-Causal Inference Engine|.5|पहले-पीछे का मेल; पक्का कारण साबित नहीं करता
+Meta-Reasoning Engine|1|एजेंट देखता है कि वह इस दौर में कैसा रहा है; कमज़ोर हो तो आधा जोखिम माँगता है
+Causal Inference Engine|1|कौन पहले चलता है: साझा कारण हटाकर, नकली डेटा से तुलना; पक्का कारण फिर भी साबित नहीं होता
 Uncertainty Intelligence|1|हर नतीजे के साथ भरोसा और कमी
-Active Learning Engine|.5|जिन engines के नमूने कम हैं, दिखते हैं
-Information Gain Engine|.5|सटीकता से पता चलता है कौन सा डेटा काम का
+Active Learning Engine|1|हर एजेंट को पक्का जानने के लिए कितने सौदे और चाहिए
+Information Gain Engine|1|कौन सी संख्या नतीजे के बारे में सबसे ज़्यादा बताती है, bits में
 Adversarial Critic|1|Bear Researcher और उल्टे संकेत की जाँच
 Independent Verifier|1|Institutional Activity Verification Agent
 Temporal Intelligence|1|समय, expiry और दौर का असर
-Adaptive Compute Router|0|{NOLM}, इसलिए चुनने को कुछ नहीं
-Context Compression Engine|0|{NOLM}
+Adaptive Compute Router|1|चलते बाज़ार में हल्का काम पहले, भारी खोज रात को
+Context Compression Engine|1|रोज़ की डायरी का छोटा सार, 400 दिन तक
 Decision Provenance Engine|1|सौदे के साथ सब राय और जाँच सहेजी
 Tool Reliability Engine|1|हर स्रोत का आख़िरी सफल समय
-Agent Negotiation Engine|.5|मुख्य एजेंट ऊपर के 5 में से चुनता है; मोलभाव नहीं
+Agent Negotiation Engine|1|ऊपर के एजेंट जोखिम माँगते हैं; कुल सीमा से ज़्यादा हो तो सबका हिस्सा घटता है
 Anomaly Intelligence|1|झटके, अजीब भाव और अजीब volume
 Policy Enforcement Kernel|1|सीमाएँ risk.py और arena.py में; एजेंट नहीं बदल सकते
 Autonomous Recovery Controller|1|स्रोत रुके तो दोबारा कोशिश, restart पर खाता fills से बनता है"""),
 T("5 और Additions", f"""Agent Digital Twin|1|हर नया एजेंट पहले पुराने डेटा और अपने नकली खाते पर
 Agent Reliability Score|1|मास्टर एजेंटों के आगे भरोसा अंक
-Cognitive Architecture Testing|.5|गणित और नियमों के टेस्ट; सोच के नहीं, {NOLM}
+Cognitive Architecture Testing|1|हर एजेंट की सोच, याददाश्त, योजना और जाँच की अलग परीक्षा; फेल हो तो ख़रीद बंद
 Multi-Model Cross Examination|.5|5 अलग गणितीय तरीकों की राय; बाहरी AI models नहीं
 Intelligence Dependency Graph|1|कौन सा एजेंट किस engine और डेटा पर टिका, नीचे दिखता है"""),
 T("Reasoning के 13 Micro-Modules", """Structured Reasoning|1|तय क्रम: डेटा, संकेत, बहस, जोखिम
 Rule-Based Reasoning|1|12 रणनीतियाँ
 Statistical Reasoning|1|IC, t, bootstrap
-Causal Reasoning|.5|सिर्फ़ पहले-पीछे का मेल
+Causal Reasoning|1|घाटे की नापी हुई वजह और कौन पहले चलता है
 Probabilistic Reasoning|1|Bayes और N(d2)
 Constraint-Based Reasoning|1|जोखिम की 15 शर्तें
 Multi-Hypothesis Reasoning|1|absorption में breakout और पलटाव दोनों
@@ -85,7 +85,7 @@ Timestamp Synchronization|1|NSE का समय और मिलने का �
 Corporate Action Adjustment|1|split और bonus
 Data Provenance|1|हर नतीजे पर स्रोत और समय
 Source Reliability Scoring|1|स्रोत का अंक
-Cross-Source Reconciliation|.5|NSE बनाम BSE का भाव दिखता है; अपने आप सुधार नहीं
+Cross-Source Reconciliation|1|NSE और BSE के बंद भाव 3% से ज़्यादा अलग हों तो अगले सत्र में ख़रीद बंद
 Survivorship Bias Detection|1|टेस्ट में बंद हो चुकी कंपनियाँ भी
 Look-Ahead Bias Detection|1|अगले दिन के खुलने पर एंट्री"""),
 T("Memory के 12 Micro-Modules", """Short-Term Memory|1|ताज़ा झलकें
@@ -99,10 +99,10 @@ Retrieval Ranking|1|सबसे मिलते-जुलते 15 दौर
 Memory Consolidation|1|रोज़ शाम engines का रिकॉर्ड जोड़ना
 Memory Expiration|1|पुराना रिकॉर्ड धीरे-धीरे हल्का
 Knowledge Versioning|1|वज़न के version
-Contradictory Memory Resolution|.5|नया रिकॉर्ड पुराने पर भारी; अलग सुलझाव नहीं"""),
+Contradictory Memory Resolution|1|उल्टी जानकारी में जिसके पास ज़्यादा ताज़ा सबूत, वही टिकती है; वजह दर्ज"""),
 T("Self-Correction के 10 Micro-Modules", """Prediction vs Actual Comparison|1|10 मिनट बाद मिलान
 Error Classification|1|stop, ट्रेंड टूटना, समय, रुकावट
-Root Cause Analysis|.5|हर बंद सौदे का एक सबक
+Root Cause Analysis|1|हर घाटे की वजह सात नापी हुई वजहों में से
 Confidence Recalibration|1|शाम को
 Strategy Regression Testing|1|हर रात पुराने दिनों पर दोबारा
 Agent Performance Drift|1|हाल के 30 सौदे
@@ -112,16 +112,16 @@ Controlled Parameter Updates|1|बेहतर साबित हो तभी
 Rollback Mechanism|1|नया वज़न कमज़ोर निकले तो पुराना वापस"""),
 T("Security के 12 Micro-Modules", f"""Agent Authentication|1|दूसरी ऐप की अलग key
 Role-Based Access Control|1|मालिक, और सिर्फ़ पढ़ने वाली ऐप
-Attribute-Based Access Control|.5|मालिक का अनुरोध या पढ़ने की key; इससे बारीक नहीं
+Attribute-Based Access Control|1|एजेंट, काम, बाज़ार, शेयर और परीक्षा देखकर अनुमति
 Tool Allowlisting|1|तय स्रोत ही
 API Secret Isolation|1|keys code में नहीं
-Prompt Injection Detection|0|{NOLM}, ख़बर का text आदेश नहीं बन सकता
+Prompt Injection Detection|1|ख़बर में आदेश जैसा text मिले तो अलग रखकर दर्ज होता है
 Untrusted Data Isolation|1|बाहर का text सिर्फ़ दिखता है
-Sandboxed Execution|.5|बाहर का code चलता ही नहीं
+Sandboxed Execution|1|बाहर का code चलता ही नहीं; ऐप के अपने सूत्र भी सीमित नामों की सूची से
 Rate Limiting|1|लॉगिन और NSE दोनों पर
 Budget Limits|1|कोई पैसे वाली API नहीं
 Kill Switch|1|दो बटन
-Immutable Audit Records|1|मुहर: हर सौदा पिछले से SHA-256 से जुड़ा"""),
+Immutable Audit Records|1|सौदों और पूरी डायरी, दोनों पर जुड़ी हुई मुहर"""),
 T("हर सूक्ष्म एजेंट के 12 अंदरूनी हिस्से", """Raw Event Collector|1|microdata.py
 Event Normalizer|1|एक ढाँचा
 Sequence Validator|1|उल्टा क्रम मना
@@ -135,7 +135,7 @@ Risk Interface|1|नाज़ुक किताब हो तो सूक्�
 Alert Generator|1|पाँच हालात की चेतावनी
 Performance Evaluator|1|10 मिनट बाद सही या ग़लत"""),
 T("Agent-to-Agent संदेश और साथ काम", """Message ID, Task ID|1|हर A2A काम की ID
-Sender ID, Receiver ID|.5|भेजने वाला दर्ज; पाने वाला पूरी टीम
+Sender ID, Receiver ID|1|हर संदेश में दोनों; अनजान नाम मना
 Timestamp, Expiry|1|समय और वैधता
 Data Reference, Evidence|1|आँकड़ा और स्रोत
 Confidence, Risk Flag, Version|1|रिपोर्ट में
@@ -145,7 +145,7 @@ Peer Review और Adversarial Debate|1|Bull बनाम Bear
 Independent Verification|1|अलग जाँच एजेंट
 Consensus Formation|1|A2A में कम से कम 6 सहमत
 Specialist Escalation|1|मुख्य एजेंट तक
-Human Approval|0|Paper में आपका आदेश है कि एजेंट बिना पूछे सौदा लें
+Human Approval|1|हाँ/नहीं का बटन; Paper में आपके आदेश से एजेंट बिना पूछे ले सकता है
 Risk-Based Rejection|1|जोखिम और ख़बर वाले रोक सकते हैं"""),
 T("Strategy Factory: 18 कदम", """Market Condition Detection|1|दौर और breadth
 Opportunity Hypothesis|1|संकेत
@@ -176,7 +176,7 @@ Kill Switch|1|दो
 Daily Reconciliation|1|जाँच वाले पन्ने में
 Full Audit Trail|1|audit
 Research → Validated → Paper Approved|1|अभी यहीं तक
-Monitored → Live Eligible|0|आपके कहने और SEBI/broker की मंज़ूरी के बाद"""),
+Monitored → Live Eligible|.5|Monitored की शर्तें हर एजेंट पर लगती हैं; Live Eligible आपकी और SEBI/broker की मंज़ूरी तक बंद"""),
 T("परीक्षण", f"""Unit और Integration Tests|1|tests फ़ोल्डर
 Contract Tests|1|हर engine का ढाँचा
 Data Quality Tests|1|ख़राब झलक मना
@@ -191,8 +191,8 @@ False Positive Analysis|1|live सटीकता से
 Historical Event Replay, Tick-by-Tick Reconstruction|0|पुराना order book डेटा नहीं; आज से जमा होना शुरू
 Exchange Timestamp Validation|1|हाँ
 Latency Stress और Load Tests|1|200 सवाल एक साथ; पुराना और उछला भाव रोकने की जाँच
-Hallucination और Prompt Injection Tests|1|ख़बरों में छिपे आदेश ढूँढता है; भाषा-AI ऐप में है ही नहीं
-Disaster Recovery Test|.5|डेटा की नक़ल से वापसी जाँची; server खोने पर बाहर की नक़ल नहीं"""),
+Hallucination और Prompt Injection Tests|.5|Injection की परीक्षा होती है; hallucination की नहीं, क्योंकि {NOLM}
+Disaster Recovery Test|1|रोज़ backup, उसे खोलकर मिलान; नए server पर लौटाकर जाँचा"""),
 T("20 Registries", """R-01 Universal Agent Registry|1|लाइब्रेरी: 18,000+ नाम
 R-02 Sub-Agent Registry|1|42 मास्टर और research एजेंट
 R-03 Micro-Engine Registry|1|इसी पन्ने की सूची
@@ -214,10 +214,10 @@ R-18 Performance Attribution Registry|1|मुकाबला
 R-19 Data Entitlement Registry|1|सब सार्वजनिक डेटा; NSE का licensed feed नहीं
 R-20 Version & Change Registry|1|GitHub"""),
 T("12 Advanced Systems, 5 Grandmaster, 10 Engines", f"""Multi-Agent Orchestration System|1|engine.py
-Agent Knowledge Graph|.5|निर्भरता का नक्शा
+Agent Knowledge Graph|1|जुड़ा नक्शा और सबूत वाली जानकारी
 Multi-Agent Debate & Consensus Engine|1|Bull-Bear और A2A
-Agentic Research & Discovery Engine|.5|factors रोज़ जाँचता है; खुद नया विचार नहीं लिखता
-Strategy Evolution & Auto-Generation Engine|.5|कमज़ोर रणनीति रोकता है; नई खुद नहीं बनाता
+Agentic Research & Discovery Engine|1|खुद सूत्र बनाकर किस्मत से अलग करता है
+Strategy Evolution & Auto-Generation Engine|1|कमज़ोर रुकती है, नई बनती है; पास हो तभी Paper में
 Market Digital Twin & Scenario Simulation|1|Monte Carlo, stress, पुराने दिन दोबारा
 Continuous Learning & Evolution Engine|1|वज़न, shadow, rank
 Independent Risk Guardian Network|1|risk.py
@@ -225,8 +225,8 @@ Market Intelligence Fusion Engine|1|सूक्ष्म score और A2A
 Autonomous Decision & Execution Engine|1|Paper में
 AI Governance, Audit & Self-Correction Engine|1|audit और वापसी
 Portfolio & Capital Intelligence Engine|1|जोखिम के हिसाब से पूँजी
-Autonomous Financial Research Lab|.5|ऊपर वाली वजह
-Evolutionary Strategy Intelligence|.5|सूत्रों की नस्ल: सिर्फ़ खोज; टेस्ट पास किए बिना सौदा नहीं
+Autonomous Financial Research Lab|1|हफ़्ते की खोज, नकली डेटा से तुलना, अनदेखे दिन
+Evolutionary Strategy Intelligence|1|Genetic खोज हफ़्ते में एक बार; पास हो तभी Paper में सौदा
 Counterfactual Intelligence Engine|1|जो नहीं लिया उसका हिसाब
 Distributed Intelligence Swarm|1|डेटा, रणनीति, जोखिम, निगरानी अलग धागों में
 Financial Intelligence Command Center|1|एजेंट पन्ना
@@ -234,7 +234,7 @@ Market Regime Intelligence|1|HMM, breadth
 Institutional Footprint Intelligence|1|Whale विभाग
 Opportunity Discovery|1|मौका शिकारी
 Probability Intelligence|1|Bayes, N(d2)
-Strategy Generation Factory|.5|सूत्र खुद बनते हैं; नई रणनीति जोड़ना टेस्ट के बाद ही
+Strategy Generation Factory|1|खोजी एजेंट: सूत्र बनाता, परखता और पास हो तभी Paper में चलाता है
 Strategy Selection Engine|1|ML ranker
 Portfolio Optimization|1|न्यूनतम जोखिम वाला मेल, जानकारी के लिए
 Risk Intelligence|1|EVT, stress

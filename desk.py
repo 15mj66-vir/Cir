@@ -2,6 +2,8 @@
 import datetime as dt, email.utils, html, math, re, threading, time
 import numpy as np, requests
 import data as D, risk as RK, quant as Q, library as LB
+from cortex import injected
+HELD = {}
 FEEDS = (("Economic Times", "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms"), ("Mint", "https://www.livemint.com/rss/markets"), ("BusinessLine", "https://www.thehindubusinessline.com/markets/feeder/default.rss"), ("Google", "https://news.google.com/rss/search?q=Nifty+OR+Sensex+when:1d&hl=en-IN&gl=IN&ceid=IN:en"))
 POS = re.compile(r"\b(?:surge|soar|jump|rall|gain|rise|rose|climb|record high|beat|upgrade|strong|rebound|recover|rate cut|eases|boost)", re.I); NEG = re.compile(r"\b(?:fall|fell|slump|crash|plunge|tumble|drop|declin|sink|slid|loss|downgrade|probe|fraud|default|sell-?off|weak|war |attack|tariff|rate hike|fear|warn)", re.I)
 BIG = re.compile(r"\b(?:RBI|Fed|SEBI|GDP|inflation|CPI|rate (?:cut|hike)|crude|war|tariff|budget|FII|FPI)", re.I)
@@ -16,6 +18,7 @@ def news():
             try: at = email.utils.parsedate_to_datetime(f("pubDate")).timestamp()
             except Exception: continue
             t = f("title")[:200]; k = " ".join(sorted(re.findall(r"[a-z]{4,}", t.lower()))[:7])
+            if injected(t): HELD[t[:120]] = dict(at=time.time(), src=src, w=injected(t)); continue
             if t and k not in seen and time.time() - at < 129600: seen.add(k); out.append(dict(t=t, at=at, src=src, s=tone(t)))
     return sorted(out, key=lambda x: -x["at"])
 def iv(p, S, K, T, cp):
@@ -37,6 +40,8 @@ class Desk:
             time.sleep(300)
     def step(self):
         self.N = news() or self.N
+        cx = getattr(self.E, "cx", None)
+        for t in [t for t in HELD if cx]: x = HELD.pop(t); cx.bad.append(dict(t=t, **x)); self.E.s.log("security", f"ख़बर में आदेश जैसा text मिला, अलग रखा: {x['w']}")
         try: self.fii = D.nse("fiidiiTradeReact")
         except Exception: pass
         self.V = self.build(); self.at = time.time()

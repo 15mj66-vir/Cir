@@ -82,9 +82,9 @@ FORM = dict(lead="हर संकेत z = (x − औसत) ÷ σ, tanh स�
     shock="असर = 10 दिन की चाल − वैसे ही शेयरों की; |x| > 3σ और volume > 3 गुना", stay="बचे स्तर = |आज के भाव ∩ पिछले भाव| ÷ 5; वापसी ≥ घटी मात्रा − हुए सौदे", loop="rank मेल(5 दिन की चाल, अगले हफ़्ते का कारोबार) और उल्टा", phase="z = चाल ÷ (σ√n), चार समय-सीमाओं पर", bench="8 सवाल: |IC|√n > 2, पहले > साथ, दोनों आधे, दोनों हालत, ख़र्च के बाद t > 1.5, पुष्टि, नक़ल < 0.85, सस्ता")
 WHY = {k: v for v, L in {
     "PDF में सिर्फ़ नाम है; क्या नापना है यह नहीं लिखा": "Universal Financial Intelligence; Market Causal Superintelligence; Autonomous Financial Operating System; Causal Portfolio Intelligence",
-    "ऐप में कोई भाषा-AI नहीं, इसलिए यह काम ही नहीं है": "Memory Reliability Scorer; MCP",
+    "ऐप में कोई भाषा-AI नहीं, इसलिए यह काम ही नहीं है": "MCP",
     "Quantum computer चाहिए; अभी फ़ायदा साबित नहीं": "Quantum Computing",
-    "यह आदत के नियम हैं, कंप्यूटर का tool नहीं; Discipline Journal इन्हें नापता है": "Terry Potter के नियम", "ऐप का मालिक एक ही है, इसलिए अलग-अलग लोगों के अधिकार की ज़रूरत नहीं": "Attribute-Based Access Control",
+    "यह आदत के नियम हैं, कंप्यूटर का tool नहीं; Discipline Journal इन्हें नापता है": "Terry Potter के नियम", 
     "बाज़ार खुलने से पहले का volume मुफ़्त में सिर्फ़ 9:08 की auction से मिलता है": "Pre-market Scan", "हर कंपनी के नतीजे के दिन का पुराना option भाव चाहिए": "Post-Earnings IV Flush", "Shareholding की तिमाही फ़ाइल जोड़नी होगी; रोज़ नहीं बदलती": "Promoter Activity Tracker; Mutual Fund Activity Tracker",
     "यह paid platform है; इसका काम ऐप अपने गणित से, 5 स्तर की book पर करता है": "BMLL Level 3; OneTick; Bookmap; ATAS; Quantower; dxFeed; TrendSpider; Optuma; TradingView; OrderFlowMetrics; OrderFlowkit; Dhan DEXT T3; FactSet; Bloomberg; LSEG TORA; Kpler Financial Flows"}.items() for k in L.split("; ")}
 DEF = dict(d="यह डेटा मुफ़्त में नहीं मिलता: NSE का order-level feed या paid स्रोत", g="GPU या बड़ी library चाहिए; जहाँ हो सका, वही काम ऐप अपने गणित से अलग नाम से करता है", b="असली broker जुड़ने पर चालू होगा", x="अभी नहीं बना", t="नई रणनीतियाँ")
