@@ -121,7 +121,7 @@ Sandboxed Execution|.5|बाहर का code चलता ही नहीं
 Rate Limiting|1|लॉगिन और NSE दोनों पर
 Budget Limits|1|कोई पैसे वाली API नहीं
 Kill Switch|1|दो बटन
-Immutable Audit Records|.5|ऐप से मिटता नहीं; database की अलग मुहर नहीं"""),
+Immutable Audit Records|1|मुहर: हर सौदा पिछले से SHA-256 से जुड़ा"""),
 T("हर सूक्ष्म एजेंट के 12 अंदरूनी हिस्से", """Raw Event Collector|1|microdata.py
 Event Normalizer|1|एक ढाँचा
 Sequence Validator|1|उल्टा क्रम मना
@@ -150,7 +150,7 @@ Risk-Based Rejection|1|जोखिम और ख़बर वाले रो�
 T("Strategy Factory: 18 कदम", """Market Condition Detection|1|दौर और breadth
 Opportunity Hypothesis|1|संकेत
 Strategy Family Selection|1|ML score
-Mathematical Formula Generation|.5|सूत्र मेरे लिखे; ऐप खुद नया सूत्र नहीं बनाता
+Mathematical Formula Generation|1|ऐप खुद सूत्र बनाकर अनदेखे दिनों पर परखता है
 Entry Rule Construction|1|अगला खुला भाव
 Exit Rule Construction|1|ट्रेंड टूटने पर
 Stop Loss Calculation|1|ढाँचा और ATR
@@ -190,9 +190,9 @@ Queue Fill Simulation|1|limit order की नकल
 False Positive Analysis|1|live सटीकता से
 Historical Event Replay, Tick-by-Tick Reconstruction|0|पुराना order book डेटा नहीं; आज से जमा होना शुरू
 Exchange Timestamp Validation|1|हाँ
-Latency Stress और Load Tests|.5|देरी नापी जाती है; भारी बोझ की जाँच नहीं
-Hallucination और Prompt Injection Tests|0|{NOLM}
-Disaster Recovery Test|.5|restart जाँचा; पूरे server के खोने की नहीं"""),
+Latency Stress और Load Tests|1|200 सवाल एक साथ; पुराना और उछला भाव रोकने की जाँच
+Hallucination और Prompt Injection Tests|1|ख़बरों में छिपे आदेश ढूँढता है; भाषा-AI ऐप में है ही नहीं
+Disaster Recovery Test|.5|डेटा की नक़ल से वापसी जाँची; server खोने पर बाहर की नक़ल नहीं"""),
 T("20 Registries", """R-01 Universal Agent Registry|1|लाइब्रेरी: 18,000+ नाम
 R-02 Sub-Agent Registry|1|42 मास्टर और research एजेंट
 R-03 Micro-Engine Registry|1|इसी पन्ने की सूची
@@ -226,7 +226,7 @@ Autonomous Decision & Execution Engine|1|Paper में
 AI Governance, Audit & Self-Correction Engine|1|audit और वापसी
 Portfolio & Capital Intelligence Engine|1|जोखिम के हिसाब से पूँजी
 Autonomous Financial Research Lab|.5|ऊपर वाली वजह
-Evolutionary Strategy Intelligence|0|Genetic खोज नहीं जोड़ी: पुराने डेटा पर रट लेने का ख़तरा बहुत है
+Evolutionary Strategy Intelligence|.5|सूत्रों की नस्ल: सिर्फ़ खोज; टेस्ट पास किए बिना सौदा नहीं
 Counterfactual Intelligence Engine|1|जो नहीं लिया उसका हिसाब
 Distributed Intelligence Swarm|1|डेटा, रणनीति, जोखिम, निगरानी अलग धागों में
 Financial Intelligence Command Center|1|एजेंट पन्ना
@@ -234,7 +234,7 @@ Market Regime Intelligence|1|HMM, breadth
 Institutional Footprint Intelligence|1|Whale विभाग
 Opportunity Discovery|1|मौका शिकारी
 Probability Intelligence|1|Bayes, N(d2)
-Strategy Generation Factory|.5|ऊपर वाली वजह
+Strategy Generation Factory|.5|सूत्र खुद बनते हैं; नई रणनीति जोड़ना टेस्ट के बाद ही
 Strategy Selection Engine|1|ML ranker
 Portfolio Optimization|1|न्यूनतम जोखिम वाला मेल, जानकारी के लिए
 Risk Intelligence|1|EVT, stress

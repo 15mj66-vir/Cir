@@ -252,6 +252,8 @@ import deep as DP                                              # the second set 
 TOOLS += DP.TOOLS; SLOW |= DP.SLOW
 import wide as WD                                             # the third set, for the names left over
 TOOLS += WD.TOOLS; SLOW |= WD.SLOW
+import extra as EX                                              # five more, and a formula for every tool
+TOOLS += EX.TOOLS; SLOW |= EX.SLOW
 class Center:
     def __init__(self, E): self.E = E; self.R = E.s.get("intel") or {}; self.at = 0; self.key = None; self.err = {}; self.lock = threading.Lock()
     def run(self):
@@ -269,7 +271,7 @@ class Center:
             for k, n, w, f in sorted(TOOLS, key=lambda t: t[0] == "court"):
                 o = self.R.get(k)
                 if F and self.at and not every and k in SLOW and k != "lead" and o and o.get("st") == "ok" and o.get("hr") == hour: R[k] = o; continue
-                r = dict(k=k, n=n, w=w, at=time.time(), hr=hour); t0 = time.time()
+                r = dict(k=k, n=n, w=w, fx=EX.FORM.get(k), at=time.time(), hr=hour); t0 = time.time()
                 try:
                     if not F: raise Wait(bad)
                     z = f(F); r.update(st="ok", v=None if z[0] is None else round(clip(z[0]), 2), say=z[1], rows=z[2], line=z[3])
