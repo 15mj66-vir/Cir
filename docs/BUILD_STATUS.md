@@ -220,3 +220,31 @@ This section supersedes earlier status statements in this file where the live Gi
 - PR #98 remains open and non-draft. Its broad branch is not a safe wholesale integration; focused registry extraction with schema/permission/runtime-eligibility tests remains outstanding.
 - No source/runtime code changed in this run. No PR merged, no deployment, no live broker order and no credential/account/billing changes.
 - Preserve ₹20,00,000 simulated paper-only capital; planned risk ceiling 0.5% per trade including estimated costs (not a realized-loss guarantee); stale/missing/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit evidence. 500 logical roles are not 500 active agents or distinct foundation models.
+
+## 2026-12-24 09:48 IST — scheduled engineering checkpoint
+
+### Verified current mainline and recent history
+- Default branch remains `main`; latest commit search returned `834c564aa7eb2eef394357f808e52e5f7d4abe38` dated 2026-12-21 17:32 UTC.
+- Mainline `docs/BUILD_STATUS.md` still has stale statements describing PR #86 as draft/open and saying no PR has merged. Do not rely on those lines without reconciliation.
+- PR #92 is **merged** into main at `834c564aa7eb2eef394357f808e52e5f7d4abe38`. It adds Department 21 Money Making Intelligence. Its own PR description explicitly flags survivorship bias (today's Nifty 50 constituents used historically), and its reported walk-forward CAGR 6.4% is below Nifty buy-and-hold 12.7%, although reported drawdown is lower. This is not evidence of a superior money-making strategy or a proven edge.
+- PR #86's current metadata must be treated separately from the older ledger statement; reconcile its merged state and merge commit from the current PR record before asserting status.
+- PR #99 is still open/draft and its engineering-ledger branch is not mainline. Latest retrieved mainline file SHA is `935b6001920264f9e9ef24e585d7ad18f01ad494`.
+
+### Latest exact-head CI
+- Commit `f7dfb18aea0520330ba0e2c219afa32fc04bfc28` has Push workflow run #1980 (ID `51499148898`) completed successfully.
+- This validates the documentation commit's workflow only; it does not validate runtime integration, strategy profitability or paper trading.
+
+### Current PR evidence sampled
+- PR #91: open, Draft, mergeable; head `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`, base `chatgpt/starlette-httpx2-testclient-r17`. Its CI passed, but the ledger records 10 warnings and remaining SQLite ResourceWarnings. No warning-free claim.
+- PR #98: open, non-draft, 1,136 commits and 288 files in its current PR metadata; still too broad for safe wholesale integration. Extract registry-only code from a main-based branch after reviewing dependency closure.
+- PR #99: open/draft; keep its documentation updates distinct from mainline until merged with explicit approval.
+- PR #92: merged; Department 21 is now in mainline. Audit its survivorship-bias limitation and compare its OOS return against benchmark before any promotion to a decision engine.
+
+### Next bounded work
+1. Reconcile the ledger's stale PR #86/merge statements using exact PR and merge commit metadata.
+2. Audit Department 21 evidence JSON and tests for data lineage, survivorship bias, costs and reproducibility; keep it research/advisory only.
+3. Keep SQLite warning reduction separate from successful CI; inspect the remaining ResourceWarning owner.
+4. Keep 500-role registry extraction focused and disabled-by-default.
+
+### Evidence boundary and safety
+₹20,00,000 simulated paper capital only. Planned per-trade risk ceiling 0.5% including estimated costs; this is not a realized-loss guarantee. Stale/missing/unauthorized data must fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and audit trail. No live broker orders, deployment, paid subscriptions, account/credential changes or PR merge. 500 logical roles are not 500 active agents.
