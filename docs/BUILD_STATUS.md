@@ -345,3 +345,26 @@ This section records a fresh authenticated GitHub connector inspection. It super
 - PR #76's latest source diff still includes cost-aware spread/slippage, brokerage/tax/fee estimation, instrument lot/tick/freshness checks and focused tests. Its example rates are illustrative, not verified broker tariffs. No live order or paper execution path is added.
 - Next: verify exact-head CI for `dbf4630...`; if green, inspect mergeability blockers and keep PR draft/open. Continue SQLite ResourceWarning allocation/closure work separately; do not suppress warnings. Continue PR #98 registry extraction only from a reviewed main-based slice, not wholesale.
 - Safety unchanged: ₹20,00,000 simulated paper capital only; planned per-trade risk ceiling 0.5% including estimated costs, not a realized-loss guarantee; missing/stale/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit. No live broker orders, deployment, paid subscriptions, billing/account/credential changes or PR merge.
+
+
+## 2026-12-24 14:44 IST — scheduled run 11: PR #76 dependency failure
+
+### Exact-head CI result
+- Fresh GitHub lookup for commit `dbf46300869fd858728a38a5b40e0c873c66f751` returned Push workflow run #1993 (ID `51543784719`) with conclusion `failure`.
+- Python 3.11 and Python 3.13 both passed `ruff check src tests` but failed during pytest collection. CrewAI adapter job passed.
+- Both pytest logs report `ModuleNotFoundError: No module named 'akhand_arth.execution_state_snapshot'` while importing `tests/test_sqlite_execution_state_provider.py`.
+- The previous syntax defect is fixed. The remaining failure is a branch dependency/source-availability problem, not a lint failure.
+- The test file was re-fetched from commit `dbf4630...`; it imports `SQLiteExecutionStateProvider` and contains three intact tests. No assertions were weakened or removed.
+- PR #86 is confirmed closed/merged at merge commit `f683dd58e4dd3c6046ecfd0959d8e958c8caf51b`. However, the attempted fetch of `src/akhand_arth/execution_state_snapshot.py` from main returned 404. Do not assume the merged dependency is available at that path on the current main tree. Before changing PR #76, inspect PR #86's actual changed paths and the current main tree. Do not copy a duplicate module or silently remove the test.
+- PR #76 remains Draft/open. Do not merge. The correct next step is to reconcile the module's canonical path and dependency/branch ancestry; if it is a required PR #86 artifact missing from main, determine why from merge commit tree before proposing a source change.
+
+### Other current evidence
+- Open PR search confirms #99 (Draft), #76 (Draft), #98 (open/non-draft), #97 (Draft), #96 (Draft), #95 (Draft), #93/#94, #91/#90 and other earlier work remain open in the retrieved inventory.
+- PR #98 remains unsuitable for wholesale integration; keep registry extraction separate and main-based.
+- Public web search returned general GitHub workflow guidance, not an authoritative result for this private project. Connected GitHub API evidence above is authoritative for this repository.
+- No new runtime code change was made in this run. No new commit was created beyond the already existing `dbf4630...` source correction. This ledger update records the newly discovered test-collection blocker only.
+
+### Safety
+- ₹20,00,000 simulated paper capital only; planned per-trade risk ceiling 0.5% including estimated costs, not a realized-loss guarantee.
+- Missing/stale/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit.
+- No live orders, deployment, paid subscriptions, billing/account/credential changes or PR merge.
