@@ -1,7 +1,7 @@
 import os, re, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import catalog as CT, extra as T, intel as IC
+import intel as IC, catalog as CT, extra as T                                       # intel first: the tool sets lean on it
 G = lambda s: np.random.default_rng(s)
 def test_extra_never_orders_or_moves_a_limit(): t = open(T.__file__).read(); assert not re.search(r"\.buy\(|addpos|\.send\(|setc\(|\.place\(|RK\.\w+\s*=[^=]", t)
 def test_shock_study_finds_a_planted_drift_and_does_not_look_ahead():
