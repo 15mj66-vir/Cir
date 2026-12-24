@@ -23,6 +23,7 @@ def roster(M):
     R["both"] = dict(n="दोनों तरफ़", d="CALL और PUT", w="हर F&O शेयर, सूचकांक, SENSEX और MCX में ऊपर या नीचे की चाल पर, हालत देखकर चुनी strategy; option सौदे हेज के साथ और कम से कम 1:2", p=None)
     R["hunter"] = dict(n="मौका शिकारी", d="Live", w="चलते बाज़ार में हर मिनट सब शेयर और कमोडिटी में बनती स्थिति पकड़ना", p=None)
     R["a2a"] = dict(n="A2A टीम", d="Agent-to-Agent", w="एजेंट आपस में काम सौंपते हैं; खोजी, चार्ट, volume, OI, ताक़त, बाज़ार, ख़बर और जोखिम वाले सहमत हों तभी सौदा", p=None)
+    R["evo"] = dict(n="खोजी एजेंट", d="खुद बनाया", w="हफ़्ते में एक बार ख़ुद नए सूत्र बनाकर जाँचता है; सूत्र पास हो तभी सौदा, नहीं तो ख़ाली बैठता है", p=None)
     R["chief"] = dict(n="मुख्य एजेंट", d="Master", w="जिन एजेंटों का रिकॉर्ड सबसे अच्छा है, उन्हीं के सौदे लेना", p=None)
     return R
 def frac(n):
@@ -69,18 +70,25 @@ class Arena:
             if p and time.time() - p["at"] < 60: k.update(pid=p["id"], yn=1)
         L = self.s.get("arena_ev") or []; i = (L[0]["id"] if L else 0) + 1; self.s.set("arena_ev", ([dict(id=i, at=time.time(), kind=kind, say=text, **k)] + L)[:40]); return i
     # ---------- one trade ----------
-    def buy(self, k, mkt, sym, label, px, stop, atr, why, B, lot=1, mar=1., unit="शेयर", src=None, cost=.0036, scale=1., top=None):
+    def buy(self, k, mkt, sym, label, px, stop, atr, why, B, lot=1, mar=1., unit="शेयर", src=None, cost=.0036, scale=1., top=None, dry=False):
         """The limits decide the quantity. Returns the reason when nothing is bought."""
         b = B[k]; O = [p for p in self.P() if p["agent"] == k]; e = px * (1 + (SLIP if mkt == "EQ" else .0005)); per = e - stop
+        cx = getattr(self.E, "cx", None); no = cx.may(k, "paper_buy", mkt, sym) if cx and not dry else None
+        if no: return no
         if b["day"] <= -DAY * START: return "आज की 1.5% नुकसान सीमा पूरी"
         if len(O) >= MAXP or any(p["sym"] == sym for p in O): return "जगह नहीं या पहले से है"
         if not 0 < per / e <= .15: return "stop सही नहीं"
         if top and top > e and (top - e) / per < 1: return f"ऊपर की रुकावट ₹{top:,.1f} तक फ़ायदा जोखिम से कम (1R से नीचे)"
         q = math.floor(min((RISK * scale * b["eq"]) / (per + e * cost), CAP * b["eq"] / (e * mar), (b["eq"] - b["used"]) / (e * mar)) / lot) * lot
         if q <= 0: return "एक लॉट भी 0.5% जोखिम में नहीं आता"
+        if dry: return None
         q = round(q, 6); fee = charges("EQ" if mkt == "EQ" else "COM", 1, q * e); d = D.now().date().isoformat()
-        self.s.addpos(dict(agent=k, mkt=mkt, sym=sym, label=label, e=e, q=q, stop=stop, s0=stop, best=e, n=0, atr=atr, px=e, fee=fee, day=d, last=None, at=time.time(), why=why, mar=mar, unit=unit, src=src, r0=per * q), "ARENA", "OPEN"); b["open"] += 1; b["used"] += q * e * mar; self.note("trade", f"{self.R[k]['n']}: {label} ख़रीदा, ₹{e:,.1f}, stop ₹{stop:,.1f}। {why}"); return None
+        self.s.addpos(dict(agent=k, mkt=mkt, sym=sym, label=label, e=e, q=q, stop=stop, s0=stop, best=e, n=0, atr=atr, px=e, fee=fee, day=d, last=None, at=time.time(), why=why, mar=mar, unit=unit, src=src, r0=per * q, **self.stamp(sym, px, atr)), "ARENA", "OPEN"); b["open"] += 1; b["used"] += q * e * mar; self.note("trade", f"{self.R[k]['n']}: {label} ख़रीदा, ₹{e:,.1f}, stop ₹{stop:,.1f}। {why}"); return None
+    def stamp(self, sym, px, atr):
+        """The state of the market at entry, kept with the trade: later the cause of a loss and the record in each regime are read from it."""
+        i = self.E.Q.c.get("^NSEI") or {}; f = self.feats.get(sym); cx = getattr(self.E, "cx", None); return dict(ix0=i.get("p"), reg=cx.regime() if cx else None, ext=round((px - float(f["e20"][-1])) / atr, 2) if f is not None and atr else None)
     def sell(self, p, px, why):
+        p["ix1"] = (self.E.Q.c.get("^NSEI") or {}).get("p")
         x = px * (1 - p.get("side", 1) * (SLIP if p["mkt"] == "EQ" else .0005 if p["mkt"] == "COM" else 0)); p["fee"] += charges("EQ" if p["mkt"] == "EQ" else "COM", -1, p["q"] * x) if p["mkt"] != "OPT" else 0; p["px"] = x; p["pnl"] = self.pnl(p); p["R"] = round(p["pnl"] / p["r0"], 2) if p["r0"] else 0; p["status"] = "CLOSED"; p["xw"] = why; p["xd"] = D.now().date().isoformat(); p["closed"] = time.time(); self.s.put(p)
         if p["agent"] in ("hunter", "fno", "both"): t = f"{p['label']} से निकल गया। {'फ़ायदा' if p['pnl'] > 0 else 'नुकसान'} {abs(p['pnl']):,.0f} रुपये। वजह: {why}।"; self.say("exit", t, s=p["label"]); self.E.note(f"बाहर: {p['label']}", t)
         self.note("trade", f"{self.R[p['agent']]['n']}: {p['label']} बेचा, {'फ़ायदा' if p['pnl'] > 0 else 'नुकसान'} ₹{abs(p['pnl']):,.0f} ({p['R']:+.1f}R)। {why}")
@@ -118,6 +126,8 @@ class Arena:
                 for r in sorted((r for r in self.gu if r["t"] == last), key=lambda r: -r["score"]):
                     if len(plan[r["k"]]) < 3: plan[r["k"]].append(dict(s=r["s"], c=r["c"], a=r["a"], why=r["why"]))
             except Exception as e: self.err["बाहर से आए एजेंट"] = type(e).__name__
+            try: plan["evo"] = self.E.cx.picks(S, H) if getattr(self.E, "cx", None) else []
+            except Exception as e: self.err["खोजी एजेंट"] = type(e).__name__
             try: self.census(day, S, H); self.err.pop("पूरे बाज़ार की गिनती", None)
             except Exception as e: self.err["पूरे बाज़ार की गिनती"] = type(e).__name__
             try: self.replay(S, H)
@@ -152,6 +162,7 @@ class Arena:
     def census(self, day, S, H):
         """Every share of NSE and BSE at the close. Shares too thin to leave again are read and counted, never bought."""
         N = [x for x in D.bhav(day) or [] if x["ISIN"].startswith(("INE", "IN9"))]; r = requests.get(f"https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{day:%Y%m%d}_F_0000.CSV", headers={**D.H, "Referer": "https://www.bseindia.com/"}, timeout=40); r.raise_for_status(); B = [x for x in csv.DictReader(io.StringIO(r.text)) if x.get("ISIN", "").startswith(("INE", "IN9"))]
+        if getattr(self.E, "cx", None): self.E.cx.recon(N, B, day)
         own = {x["ISIN"] for x in N}; only = [x for x in B if x["ISIN"] not in own]; A = N + only; g = lambda x, k: float(x[k] or 0); U = {x["ISIN"]: x for x in A}; ch = [g(x, "ClsPric") / g(x, "PrvsClsgPric") - 1 for x in U.values() if g(x, "PrvsClsgPric") and g(x, "ClsPric")]; ok = 0
         for x in sorted(only, key=lambda x: -g(x, "TtlTrfVal"))[:40]:
             if g(x, "TtlTrfVal") < 5e7: break
@@ -269,6 +280,7 @@ class Arena:
             if not veto and yes >= 6: w = self.buy("a2a", "EQ", x["s"], x["s"], x["px"], x["st"], x["a"], f"{yes} एजेंट सहमत: {x['n']}", B) or "सौदा लिया"; st = "completed" if w == "सौदा लिया" else "rejected"
             if st == "completed": self.say("enter", f"A2A टीम के {yes} एजेंट {x['s']} पर सहमत हैं। {x['px']:,.0f} पर ख़रीद रहे हैं, stop {x['st']:,.0f}।", s=x["s"], x=x)
             L.insert(0, dict(id=i, s=x["s"], at=time.time(), st=st, w=w, m=M)); new = True
+            if getattr(self.E, "cx", None): self.E.cx.talk(i, x["s"], M, st, w)
         if new: self.s.set("arena_a2a", L[:40])
     def micro(self, n, B):
         """The hunter's opportunities again, but only those the order book confirms: the two accounts show whether the book adds anything."""
@@ -283,10 +295,12 @@ class Arena:
     def chief(self, n, B):
         """Follows only new trades of the agents whose record, tests included, is best."""
         T = set(self.best(B)); mine = {p.get("src") for p in self.P() + self.P("CLOSED") if p["agent"] == "chief"}; d = n.date().isoformat()
+        cx = getattr(self.E, "cx", None); G = {z["k"]: z["got"] for z in cx.bids(B)} if cx else {}
         for p in sorted((p for p in self.P() if p["agent"] in T and p["agent"] != "both" and p["day"] == d and p["id"] not in mine and p["mkt"] != "OPT"), key=lambda p: -B[p["agent"]]["rank"]):
             q = self.quote(p)
             if not q or q["p"] <= p["stop"] or q["p"] > p["e"] + .5 * p["atr"]: continue
-            c = D.COM.get(p["sym"]); self.buy("chief", p["mkt"], p["sym"], p["label"], q["p"], p["stop"], p["atr"], f"{self.R[p['agent']]['n']} का सौदा, जो अभी ऊपर के 5 में है", B, lot=c[3] if c else 1, mar=p["mar"], unit=p["unit"], src=p["id"], cost=c[4] if c else .0036)
+            if G.get(p["agent"], 1.) <= 0: continue
+            c = D.COM.get(p["sym"]); self.buy("chief", p["mkt"], p["sym"], p["label"], q["p"], p["stop"], p["atr"], f"{self.R[p['agent']]['n']} का सौदा, जो अभी ऊपर के 5 में है", B, lot=c[3] if c else 1, mar=p["mar"], unit=p["unit"], src=p["id"], cost=c[4] if c else .0036, scale=min(1., G.get(p["agent"], 1.)))
     def chain(self, sym, e=None, lo=5):
         """Live chain of an index or a share, with its expiry list."""
         k = self.oc.get((sym, e or lo))
@@ -304,6 +318,8 @@ class Arena:
         """A debit spread: the largest loss is known at the start and within 0.5%; the largest gain is at least twice that."""
         LOT = (self.fo.get("L") or {}).get(sym) or (65 if sym == "NIFTY" else 0)
         if not LOT: return "लॉट की जानकारी नहीं"
+        cx = getattr(self.E, "cx", None); no = cx.may(k, "paper_buy", "OPT", sym) if cx else None
+        if no: return no
         if B[k]["day"] <= -DAY * START: return "आज की 1.5% नुकसान सीमा पूरी"
         c = self.chain(sym); C, S = c["C"], c["S"]; bud = RISK * B[k]["eq"]; Z = []; Ks = sorted(K for K, cp in C if cp == di and abs(K / S - 1) < .08)
         for K in Ks:
@@ -314,7 +330,7 @@ class Arena:
                 if net > 0 and ml <= bud and mg >= 2 * ml: Z.append((round(abs(K - S) / S, 3), -mg / ml, K, K2, net, fee, ml, mg))
         if not Z: return "₹10,000 जोखिम और 1:2 में कोई spread नहीं मिला"
         _, _, K, K2, net, fee, ml, mg = min(Z); t = "CE" if di > 0 else "PE"; lb = f"{sym} {K:g}/{K2:g} {t} {c['e']:%d-%m}"
-        self.s.addpos(dict(agent=k, mkt="OPT", sym=sym, label=lb, legs=[[1, di, K], [-1, di, K2]], dir=di, exp=c["e"].isoformat(), e=net, q=LOT, stop=0, s0=0, best=net, n=0, atr=0, px=net, fee=fee, ml=ml, r0=ml, day=D.now().date().isoformat(), last=None, at=time.time(), why=f"{why}; ज़्यादा से ज़्यादा नुकसान ₹{ml:,.0f}, फ़ायदा ₹{mg:,.0f}", unit="यूनिट"), "ARENA", "OPEN"); B[k]["open"] += 1; B[k]["used"] += ml; self.note("trade", f"{self.R[k]['n']}: {lb} spread लिया, अधिकतम नुकसान ₹{ml:,.0f}। {why}")
+        self.s.addpos(dict(agent=k, mkt="OPT", sym=sym, label=lb, legs=[[1, di, K], [-1, di, K2]], dir=di, exp=c["e"].isoformat(), e=net, q=LOT, stop=0, s0=0, best=net, n=0, atr=0, px=net, fee=fee, ml=ml, r0=ml, day=D.now().date().isoformat(), last=None, at=time.time(), why=f"{why}; ज़्यादा से ज़्यादा नुकसान ₹{ml:,.0f}, फ़ायदा ₹{mg:,.0f}", unit="यूनिट", **self.stamp(sym, S, 0)), "ARENA", "OPEN"); B[k]["open"] += 1; B[k]["used"] += ml; self.note("trade", f"{self.R[k]['n']}: {lb} spread लिया, अधिकतम नुकसान ₹{ml:,.0f}। {why}")
         if k == "fno": u = f"देखिए, {sym} {'ऊपर' if di > 0 else 'नीचे'} टूट रहा है। {lb.split(' ', 1)[1]} spread ले रहा हूँ। ज़्यादा से ज़्यादा नुकसान {ml:,.0f} रुपये।"; self.say("enter", u, s=lb); self.E.note("F&O शिकारी: " + sym, u + " (नकली पैसा)")
         return None
     def option(self, n, B):
