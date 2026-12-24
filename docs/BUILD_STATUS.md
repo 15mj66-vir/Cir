@@ -89,3 +89,13 @@ This section supersedes stale PR-state statements above where the live GitHub me
 - PR #98 remains a staged catalogue of 500 logical specialist roles, not 500 active agents or distinct foundation models.
 - Mainline source integration, provider connectivity, licensed market-data entitlement, full-host SQLite lifecycle integration, paper validation and independent end-to-end Risk Guardian validation remain outstanding.
 - Safety remains unchanged: ₹20,00,000 simulated paper capital only; planned risk <=0.5% per trade including estimated costs, not a realized-loss guarantee; stale/missing/unauthorized data fail closed; every paper proposal requires explicit human YES/NO; kill switch, margin/liquidity checks and audit trail remain mandatory. No live order, credential/account, billing, subscription, deployment or publishing action was taken.
+
+
+## Exact-head CI verification — PR #103 — 2026-12-25 03:45 IST
+
+- PR #103 head at verification: `13b789dd7b05da956f2499b4c81e01cc52be06be`.
+- Push workflow run #2036 (ID `51668650380`) completed successfully; jobs `test (3.11)`, `test (3.13)`, and `crewai` all concluded success.
+- Pull Request workflow run #2037 (ID `51668664608`) completed successfully; jobs `test (3.11)`, `test (3.13)`, and `crewai` all concluded success.
+- Both Python jobs completed Ruff and the configured coverage-gated pytest command (`--cov-fail-under=90`); the CrewAI job completed its adapter pytest command. Exact test counts and coverage percentages were not exposed in the job-step summaries.
+- This validates the documentation-only PR #103 head, not the full trading hub, provider connectivity, broker integration, or paper trading.
+- PR #103 remains Draft/open; no merge.
