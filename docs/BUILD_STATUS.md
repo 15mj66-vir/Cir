@@ -75,3 +75,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## Cost-aware sizing mainline port — 2026-12-24 22:48 IST
+
+- Created draft PR #102 from current main (`834c564aa7eb2eef394357f808e52e5f7d4abe38`).
+- Ported five paths from PR #76: `src/akhand_arth/costs.py`, `src/akhand_arth/position_sizing.py`, `tests/test_position_sizing.py`, `config/costs.example.json`, and `docs/COST_AWARE_POSITION_SIZING.md`.
+- Canonical `src/akhand_arth/execution_state_snapshot.py` remains inherited from main; no duplicate was added.
+- New PR #102 head before this ledger refresh: `d7782fc7a976113965a88ed9eb2b8e4abd744279`. This ledger update creates a new head and requires fresh exact-head CI.
+- Prior PR #101 head `5de4605fd167137acae53ccb32a2a6e92db983b8` has successful Push run #2013 (51622603320) and Pull Request run #2014 (51622611415); all three jobs in each workflow passed, including Ruff and coverage-gated pytest on Python 3.11/3.13 and CrewAI adapter test.
+- PR #76 remains Draft/open and unmerged; its standalone Push/PR workflow discrepancy is being superseded by this mainline-based port, not by duplicating the SQLite module.
+- Port validation is pending. No paper validation, live execution, broker orders, deployment or compliance approval is claimed.
