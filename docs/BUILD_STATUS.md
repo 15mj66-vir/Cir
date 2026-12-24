@@ -105,3 +105,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Source commit: `767a4af11266a4290eda263464865072432e3c53`.
 - Exact-head CI for this new source commit is pending. Earlier successful runs #2027/#2028 validate parent head `c4f5f2156f8de064568110659662d3c6185da06c` only.
 - PR #102 remains Draft/open and unmerged. No paper validation or broker execution is claimed.
+
+
+## Cost-aware sizing mirrored-side parity exact-head CI — 2026-12-25 01:45 IST
+
+- Current PR #102 head at verification: 8399a8eeefb7bdca3cf41b68dbd280175d0bcd41 (11 commits, 6 changed files, base main at 834c564aa7eb2eef394357f808e52e5f7d4abe38).
+- Push run #2031 (ID 51651402206) and Pull Request run #2032 (ID 51651410200) both completed successfully on that exact head.
+- Each workflow had three successful jobs: Python 3.11, Python 3.13 and CrewAI. Both Python jobs completed Ruff and the configured pytest command with the 90% coverage floor; CrewAI adapter pytest passed.
+- The exact head includes the mirrored BUY/SELL parity regression committed as 767a4af11266a4290eda263464865072432e3c53 and subsequent ledger update. This closes the prior pending-CI status for that regression.
+- PR #102 remains Draft/open, unmerged, and currently reports mergeable=true. No merge was performed.
+- CI validates this cost-sizing branch only. SQLite full-host lifecycle integration, licensed broker charge calibration, paper execution and independent Risk Guardian end-to-end validation remain outstanding.
