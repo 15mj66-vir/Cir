@@ -75,3 +75,36 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## Live evidence reconciliation — 2026-12-24 19:44 IST
+
+This section supersedes older status statements above where later PR metadata or exact-head workflow evidence differs. It does not change runtime behavior.
+
+### PR #76 — cost-aware sizing
+- Current open PR metadata: Draft/open; branch `chatgpt/cost-aware-sizing-2026-12-20`; latest observed head `f2b14183458cd3acd12bc1e7088f8924aa6d5d18`.
+- Push workflow run #2003 (ID `51583629400`): completed failure. The two Python test jobs failed during collection with `ModuleNotFoundError: akhand_arth.execution_state_snapshot`; Ruff passed; CrewAI passed.
+- Pull-request workflow run #2004 (ID `51583634159`): completed success; Python 3.11, Python 3.13 and CrewAI jobs passed. This is merge-ref CI evidence and does not prove standalone branch buildability.
+- Canonical `src/akhand_arth/execution_state_snapshot.py` exists on current main (blob `bd149940dd6dde3afb935c4a4141bd61dfd334f2`) but is absent from the PR #76 branch at the inspected ref. Do not duplicate the module or remove tests. Reconcile the branch dependency with the mainline canonical source, then require both Push and PR workflows to pass on the resulting exact head.
+- PR description validation text is stale relative to these later runs; use run metadata above.
+
+### Current work inventory
+- PR #99: Draft/open; documentation reconciliation. Its description records earlier PR #91 and #97 evidence, but current exact-head CI must be checked independently.
+- PR #98: Open, non-draft; governed registry for 500 logical specialist roles. This is a staged role registry, not 500 active agents or 500 distinct foundation models.
+- PR #96: Draft/open selective GM-ISB mainline port. Its description records 307 passed, 1 skipped, 90.14% coverage on its earlier exact head and later green documentation CI; newest head still requires its own CI.
+- PR #93/#94: Draft/open strategy implementation and required-confirmation isolation; research/backtest only, not profitability or paper validation.
+- PR #78/#87/#89: Draft/open research pipeline hardening work; stacked dependencies remain and must not be treated as mainline integration.
+- PR #91: Draft/open SQLite lifecycle work. Earlier exact-head CI passed 429 tests, 1 skipped, 93.97% coverage, but Python 3.13 reported 10 warnings including unclosed database ResourceWarnings. Connection closure on success, error and cancellation remains to be demonstrated.
+
+### Evidence levels and next gates
+- Implemented source, exact-head CI-tested, mainline integration-tested and paper-validated are separate statuses.
+- No strategy is claimed profitable. Survivorship-free, representative licensed-data OOS/walk-forward validation remains outstanding.
+- No live NSE/BSE/MCX feed entitlement or broker order integration is verified.
+- Continue with the highest-priority foundation task: reconcile PR #76 dependency without duplication and obtain green Push + PR CI; independently investigate SQLite connection ownership and warning regression.
+
+### Safety invariants
+- ₹20,00,000 simulated paper capital only; planned per-trade risk ceiling 0.5% including estimated costs, not a realized-loss guarantee.
+- Stale, missing or unauthorized market data must fail closed.
+- Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit evidence.
+- No live orders, credentials/account changes, paid subscriptions, billing changes, publishing, deployment or PR merge without separate explicit authorization.
+- No SEBI or broker compliance approval is implied.
