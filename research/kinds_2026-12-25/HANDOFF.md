@@ -6,3 +6,5 @@ Owner's compression idea (long rest, then an upward break with volume, trailing 
 The >50% rule stops 30 of 31 agents. The 95 measuring tools are shown on screen but mostly do not feed the agents' entries: next job.
 
 02:28 IST: he decides on his own trades. A failed risk assessment is a warning with a yes/no question (take(sure=True)), not a block. Rs 2,000 planned loss stays a hard limit. Agents acting on their own still never take such trades.
+
+02:30 IST, owner's order of analysis before any entry: (1) market state and direction, (2) the structure that fits it: hedged pair, condor, butterfly, straddle, strangle, (3) largest loss and largest gain known beforehand, loss Rs 1,000 to 2,000, gain at least twice the loss, (4) chance of profit above 50%, 60-65% preferred, on that side, (5) only then enter. To do: add bought straddle and strangle and hedged iron butterfly to deal.py; show these five steps with a tick or cross for every trade; the chance from today's premiums and the tested win rate must be shown as two separate numbers.
