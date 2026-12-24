@@ -256,12 +256,18 @@ import extra as EX                                              # five more, and
 TOOLS += EX.TOOLS; SLOW |= EX.SLOW
 import free as FR                                              # the fourth set: names that waited for paid data, done with free data
 TOOLS += FR.TOOLS; SLOW |= FR.SLOW; EX.FORM.update(FR.FORM)
+def trim():
+    """Give the memory of a finished round back to the server, which has under 1 GB."""
+    import ctypes, gc
+    gc.collect()
+    try: ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError): pass
 class Center:
     def __init__(self, E): self.E = E; self.R = E.s.get("intel") or {}; self.at = 0; self.key = None; self.err = {}; self.lock = threading.Lock()
     def run(self):
         time.sleep(75)
         while True:
-            try: self.build()
+            try: self.build(); trim()
             except Exception as e: self.err["build"] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
             time.sleep(120 if D.nse_open() else 600)
     def build(self, every=False):

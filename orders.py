@@ -98,7 +98,7 @@ class Watch:
     def run(self):
         time.sleep(240)
         while True:
-            try: self.R = lab(*record()); self.s.set("orders", self.R); self.err = None
+            try: self.R = lab(*record()); import intel; intel.trim(); self.s.set("orders", self.R); self.err = None
             except Exception as e: self.err = f"{type(e).__name__}: {e}"[:120]
             time.sleep(GAP)
     def start(self): threading.Thread(target=self.run, daemon=True, name="orders").start(); return self
