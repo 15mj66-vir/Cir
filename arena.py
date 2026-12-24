@@ -23,6 +23,7 @@ def roster(M):
     R["both"] = dict(n="दोनों तरफ़", d="CALL और PUT", w="हर F&O शेयर, सूचकांक, SENSEX और MCX में ऊपर या नीचे की चाल पर, हालत देखकर चुनी strategy; option सौदे हेज के साथ और कम से कम 1:2", p=None)
     R["hunter"] = dict(n="मौका शिकारी", d="Live", w="चलते बाज़ार में हर मिनट सब शेयर और कमोडिटी में बनती स्थिति पकड़ना", p=None)
     R["a2a"] = dict(n="A2A टीम", d="Agent-to-Agent", w="एजेंट आपस में काम सौंपते हैं; खोजी, चार्ट, volume, OI, ताक़त, बाज़ार, ख़बर और जोखिम वाले सहमत हों तभी सौदा", p=None)
+    R["evo"] = dict(n="मशीनी सूत्र", d="नई रणनीति", w="रणनीति के कारखाने का वही सूत्र, जो अनदेखे दिनों की कड़ी परीक्षा पास करे; पास न हो तो कोई सौदा नहीं", p=None)
     R["chief"] = dict(n="मुख्य एजेंट", d="Master", w="जिन एजेंटों का रिकॉर्ड सबसे अच्छा है, उन्हीं के सौदे लेना", p=None)
     return R
 def frac(n):
@@ -127,6 +128,8 @@ class Arena:
                 for r in sorted((r for r in self.gu if r["t"] == last), key=lambda r: -r["score"]):
                     if len(plan[r["k"]]) < 3: plan[r["k"]].append(dict(s=r["s"], c=r["c"], a=r["a"], why=r["why"]))
             except Exception as e: self.err["बाहर से आए एजेंट"] = type(e).__name__
+            try: import intel; plan["evo"] = intel.FR.picks(self.s, S, H); self.err.pop("मशीनी सूत्र", None)
+            except Exception as e: self.err["मशीनी सूत्र"] = type(e).__name__
             try: self.census(day, S, H); self.err.pop("पूरे बाज़ार की गिनती", None)
             except Exception as e: self.err["पूरे बाज़ार की गिनती"] = type(e).__name__
             try: self.replay(S, H)

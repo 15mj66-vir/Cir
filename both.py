@@ -1,7 +1,7 @@
 """Both sides: every F&O share, every index with options, SENSEX, BANKEX and MCX, ready for a rise (CALL) and for a fall (PUT).
 The market condition of each name picks the strategy by what that strategy earned on NSE's real closing premiums (evid.json) and by its own finished trades since. Every option trade is hedged: one leg bought, one sold, so the largest loss is known before entry, and the largest gain must be at least twice that."""
 import datetime as dt, json, os, threading, time
-import numpy as np, broker, data as D, opt as OP, quant as Q, risk as RK, train as TR
+import numpy as np, broker, bsefo as BF, data as D, opt as OP, quant as Q, risk as RK, train as TR
 from broker import charges
 HERE = os.path.dirname(os.path.abspath(__file__)); EV = json.load(open(os.path.join(HERE, "evid.json"))); UPS, DNS = ("ऊपर टूटा", "ऊपर के ट्रेंड में वापसी", "ऊपर टूटा, ट्रेंड बिना"), ("नीचे टूटा", "नीचे के ट्रेंड में वापसी", "नीचे टूटा, ट्रेंड बिना")
 IDX = dict(NIFTY=("NIFTY 50", "^NSEI"), BANKNIFTY=("BANK NIFTY", "^NSEBANK"), FINNIFTY=("FIN NIFTY", "NIFTY_FIN_SERVICE.NS"), MIDCPNIFTY=("MIDCAP NIFTY", "NIFTY_MID_SELECT.NS"), NIFTYNXT50=("NIFTY NEXT 50", "^NSMIDCP"), SENSEX=("SENSEX", "^BSESN"), BANKEX=("BANKEX", "BSE-BANK.BO"))
@@ -90,7 +90,7 @@ class Both:
         return out
     # ---------- one hedged trade ----------
     def chain(self, s):
-        """Live NSE chain. SENSEX and BANKEX premiums are worked out from the index and India VIX, because BSE gives no feed to this app; such trades are marked."""
+        """Live NSE chain. BSE gives no free live chain, so SENSEX and BANKEX premiums are the volatility of BSE's own last closes, strike by strike, carried by the live index and India VIX; such trades are marked."""
         if s not in BSE:
             for k in range(2):
                 try: c = self.A.chain(s, lo=8); self.net["ok"] += 1; return c          # as tested: at least eight days to expiry
@@ -100,6 +100,8 @@ class Both:
                     time.sleep(1.5)
         n = D.now(); q = self.quote(s); step, lot = BSE[s]
         if not q: raise ValueError("भाव नहीं")
+        z = self.bse(s); L = [dt.date.fromisoformat(x) for x, q_ in sorted(z["exp"].items()) if len(q_["smile"]) > 4] if z else []; L = [x for x in L if (x - n.date()).days >= 8]
+        if L: return dict(C=self.model(s, L[0], q["p"]), S=q["p"], e=L[0], got=time.time(), est=True, lot=z["exp"][L[0].isoformat()]["lot"])
         e = self.expiry(s, n.date() + dt.timedelta(8))
         return dict(C=self.model(s, e, q["p"]), S=q["p"], e=e, got=time.time(), est=True)
     @staticmethod
@@ -112,16 +114,21 @@ class Both:
                 while not D.tday(z): z -= dt.timedelta(1)
                 if z >= a: return z
             e += dt.timedelta(1)
+    def bse(self, s): x = BF.day(D.last_done(D.now())); return x and x[1].get(s)
     def model(self, s, e, S):
-        T = OP.years(e); v = (self.E.vix or 14) / 100 * (1.15 if s == "BANKEX" else 1.); step = BSE[s][0]; at = round(S / step) * step; C = {}
+        T = OP.years(e); v = (self.E.vix or 14) / 100 * (1.15 if s == "BANKEX" else 1.); step = BSE[s][0]; at = round(S / step) * step; C = {}; z = self.bse(s); q = z and z["exp"].get(e.isoformat()); vx = self.E.vix or 0; old = self.vix0() if q else 0; k = min(1.5, max(.67, vx / old)) if vx and old else 1.
         for i in range(-70, 71):
-            for cp in (1, -1): p = OP.price(S, at + i * step, T, v, cp); C[at + i * step, cp] = dict(bid=round(max(p * .985 - .5, 0), 2), ask=round(p * 1.015 + .5, 2))
+            w = (q and BF.vol(q, at + i * step, S, T) or 0) * k or v
+            for cp in (1, -1): p = OP.price(S, at + i * step, T, w, cp); C[at + i * step, cp] = dict(bid=round(max(p * .985 - .5, 0), 2), ask=round(p * 1.015 + .5, 2))
         return C
+    def vix0(self):
+        """India VIX at the close that the file belongs to: between then and now only this has moved the volatility."""
+        x = self.E.Q.c.get("^INDIAVIX") or {}; return x.get("prev") if D.nse_open() else self.E.vix
     def plan(self, s, di, budget):
         """The hedged pair nearest to the price whose gain is at least twice its loss, within the money allowed. (plan, reason)"""
         L = self.A.fo.get("L") or {}; lot = BSE[s][1] if s in BSE else L.get(s)
         if not lot: return None, "लॉट की जानकारी नहीं"
-        c = self.chain(s); C, S = c["C"], c["S"]; Z = []; Ks = sorted(K for K, cp in C if cp == di and abs(K / S - 1) < .08); big = 0
+        c = self.chain(s); lot = c.get("lot") or lot; C, S = c["C"], c["S"]; Z = []; Ks = sorted(K for K, cp in C if cp == di and abs(K / S - 1) < .08); big = 0
         for K in Ks:
             for K2 in Ks:
                 w = (K2 - K) * di; x, y = C[K, di], C[K2, di]

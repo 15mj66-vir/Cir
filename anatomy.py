@@ -61,7 +61,7 @@ Autonomous Recovery Controller|1|स्रोत रुके तो दोब�
 T("5 और Additions", f"""Agent Digital Twin|1|हर नया एजेंट पहले पुराने डेटा और अपने नकली खाते पर
 Agent Reliability Score|1|मास्टर एजेंटों के आगे भरोसा अंक
 Cognitive Architecture Testing|1|हर एजेंट की सोच, याददाश्त, योजना और जाँच की अलग परीक्षा; फेल हो तो ख़रीद बंद
-Multi-Model Cross Examination|.5|5 अलग गणितीय तरीकों की राय; बाहरी AI models नहीं
+Multi-Model Cross Examination|1|5 छोटे neural network और सीधी रेखा वाला model एक-दूसरे से जिरह करते हैं; बाहरी AI models नहीं
 Intelligence Dependency Graph|1|कौन सा एजेंट किस engine और डेटा पर टिका, नीचे दिखता है"""),
 T("Reasoning के 13 Micro-Modules", """Structured Reasoning|1|तय क्रम: डेटा, संकेत, बहस, जोखिम
 Rule-Based Reasoning|1|12 रणनीतियाँ
@@ -99,7 +99,7 @@ Retrieval Ranking|1|सबसे मिलते-जुलते 15 दौर
 Memory Consolidation|1|रोज़ शाम engines का रिकॉर्ड जोड़ना
 Memory Expiration|1|पुराना रिकॉर्ड धीरे-धीरे हल्का
 Knowledge Versioning|1|वज़न के version
-Contradictory Memory Resolution|.5|नया रिकॉर्ड पुराने पर भारी; अलग सुलझाव नहीं"""),
+Contradictory Memory Resolution|1|BIC से जाँच: बदलाव असली है तो नई याद, वरना पूरा रिकॉर्ड"""),
 T("Self-Correction के 10 Micro-Modules", """Prediction vs Actual Comparison|1|10 मिनट बाद मिलान
 Error Classification|1|stop, ट्रेंड टूटना, समय, रुकावट
 Root Cause Analysis|1|हर घाटे की वजह सात नापी हुई वजहों में से
@@ -125,7 +125,7 @@ Immutable Audit Records|1|हर रिकॉर्ड पर जुड़ी �
 T("हर सूक्ष्म एजेंट के 12 अंदरूनी हिस्से", """Raw Event Collector|1|microdata.py
 Event Normalizer|1|एक ढाँचा
 Sequence Validator|1|उल्टा क्रम मना
-State Reconstruction Engine|.5|5 स्तर की किताब; हर order वाली नहीं
+State Reconstruction Engine|1|fills से सौदों की किताब दोबारा; order book झलकों से, हर order वाली नहीं
 Feature Extractor|1|flow()
 Pattern Recognition|1|absorption, sweep, iceberg जैसे निशान
 Statistical Model|1|micromath.py
@@ -188,10 +188,11 @@ Duplicate Order Prevention Test|1|हाँ
 Out-of-Sample, Regime, Cost और Slippage Testing|1|जो दिन के भाव से जाँचा जा सकता है
 Queue Fill Simulation|1|limit order की नकल
 False Positive Analysis|1|live सटीकता से
-Historical Event Replay, Tick-by-Tick Reconstruction|0|पुराना order book डेटा नहीं; आज से जमा होना शुरू
+Historical Event Replay|1|अपनी रिकॉर्ड की हुई झलकों से, 28 दिसंबर 2026 से
+Tick-by-Tick Reconstruction|0|हर order की पुरानी फ़ाइल NSE पैसे लेकर देता है
 Exchange Timestamp Validation|1|हाँ
 Latency Stress और Load Tests|1|20 साथ चलते धागों पर जाँचा; देरी नापी जाती है
-Hallucination और Prompt Injection Tests|.5|Injection की परीक्षा होती है; hallucination की नहीं, क्योंकि {NOLM}
+Hallucination और Prompt Injection Tests|1|नकली हुक्म की परीक्षा, और दिखाए नंबर दूसरे स्रोत से मिलाना; {NOLM}
 Disaster Recovery Test|1|रोज़ backup, उसे खोलकर मिलान; नए server पर लौटाकर जाँचा"""),
 T("20 Registries", """R-01 Universal Agent Registry|1|लाइब्रेरी: 18,000+ नाम
 R-02 Sub-Agent Registry|1|42 मास्टर और research एजेंट
@@ -216,8 +217,8 @@ R-20 Version & Change Registry|1|GitHub"""),
 T("12 Advanced Systems, 5 Grandmaster, 10 Engines", f"""Multi-Agent Orchestration System|1|engine.py
 Agent Knowledge Graph|1|स्रोत से विभाग तक का जुड़ा नक्शा
 Multi-Agent Debate & Consensus Engine|1|Bull-Bear और A2A
-Agentic Research & Discovery Engine|.5|factors रोज़ जाँचता है; खुद नया विचार नहीं लिखता
-Strategy Evolution & Auto-Generation Engine|.5|कमज़ोर रणनीति रोकता है; नई खुद नहीं बनाता
+Agentic Research & Discovery Engine|1|रणनीति का कारखाना: रोज़ नए सूत्र, कड़ी परीक्षा, पास हो तभी paper खाता
+Strategy Evolution & Auto-Generation Engine|1|रणनीति का कारखाना: रोज़ नए सूत्र, कड़ी परीक्षा, पास हो तभी paper खाता
 Market Digital Twin & Scenario Simulation|1|Monte Carlo, stress, पुराने दिन दोबारा
 Continuous Learning & Evolution Engine|1|वज़न, shadow, rank
 Independent Risk Guardian Network|1|risk.py
@@ -225,8 +226,8 @@ Market Intelligence Fusion Engine|1|सूक्ष्म score और A2A
 Autonomous Decision & Execution Engine|1|Paper में
 AI Governance, Audit & Self-Correction Engine|1|audit और वापसी
 Portfolio & Capital Intelligence Engine|1|जोखिम के हिसाब से पूँजी
-Autonomous Financial Research Lab|.5|ऊपर वाली वजह
-Evolutionary Strategy Intelligence|.5|सूत्रों की नस्ल: सिर्फ़ खोज; टेस्ट पास किए बिना सौदा नहीं
+Autonomous Financial Research Lab|1|रणनीति का कारखाना: रोज़ नए सूत्र, कड़ी परीक्षा, पास हो तभी paper खाता
+Evolutionary Strategy Intelligence|1|रणनीति का कारखाना: रोज़ नए सूत्र, कड़ी परीक्षा, पास हो तभी paper खाता
 Counterfactual Intelligence Engine|1|जो नहीं लिया उसका हिसाब
 Distributed Intelligence Swarm|1|डेटा, रणनीति, जोखिम, निगरानी अलग धागों में
 Financial Intelligence Command Center|1|एजेंट पन्ना
@@ -234,7 +235,7 @@ Market Regime Intelligence|1|HMM, breadth
 Institutional Footprint Intelligence|1|Whale विभाग
 Opportunity Discovery|1|मौका शिकारी
 Probability Intelligence|1|Bayes, N(d2)
-Strategy Generation Factory|.5|सूत्र खुद बनते हैं; नई रणनीति जोड़ना टेस्ट के बाद ही
+Strategy Generation Factory|1|रणनीति का कारखाना: रोज़ नए सूत्र, कड़ी परीक्षा, पास हो तभी paper खाता
 Strategy Selection Engine|1|ML ranker
 Portfolio Optimization|1|न्यूनतम जोखिम वाला मेल, जानकारी के लिए
 Risk Intelligence|1|EVT, stress

@@ -208,6 +208,7 @@ class Train:
                 self.E.err.pop("ट्रेनिंग", None)
             except Exception as e: self.E.err["ट्रेनिंग"] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
             time.sleep(15)
+    def health(self): st = self.s.get("train_run") or {}; O = self.s.pos("ARENA", "OPEN"); return dict(day=st.get("i"), n=st.get("n"), pas=st.get("pas"), open=len(O), closing=sum(bool(p.get("flag")) for p in O))
     def view(self):
         E = self.E; A = E.arena; R = self.rules(); st = self.s.get("train_run") or {}; P = self.s.get("train_plan"); n = D.now(); B = A.books(); r = self.rule("both"); i = st.get("i", 0); T = self.total()
         if P: P = {**P, "day": min(P["days"], (n.date() - dt.date.fromisoformat(P["a"])).days + 1), "over": n.date().isoformat() > P["b"], "gain": T - P["eq"]}

@@ -1,12 +1,12 @@
 """Web server: sign-in, the screen's data, the owner's controls. No route can send an order to a real broker; no such code exists in this app."""
 import base64, hashlib, hmac, json, os, secrets, threading, time
 from fastapi import Body, FastAPI, Request, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization as sz
 from engine import Engine, M
-import catalog as CT, voice as VO
+import catalog as CT, free as FR, voice as VO
 from guests import AUDIT, V as VERDICT
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.environ.get("IAT_DATA", "/data"); SETUP = os.environ.get("IAT_SETUP", "")
 def notify(t, b): threading.Thread(target=_push, args=(t, b), daemon=True).start()
@@ -44,7 +44,7 @@ async def head(r, nxt):
     return x
 @app.get("/health")
 def health():
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, both=E.both.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), both=E.both.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -148,6 +148,18 @@ def backup(r: Request):
     """The owner's own copy of all records, without password or sign-in data. The feed key does not open this."""
     user(r); p = E.cx.backup(); return FileResponse(p, media_type="application/octet-stream", filename=f"Intelligent-AI-Trading-{time.strftime('%Y-%m-%d')}.db")
 FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "pre.js": ("pre.js", "text/javascript"), "control.js": ("control.js", "text/javascript"), "both.js": ("both.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+@app.post("/mcp/{key}")
+async def mcp(key: str, r: Request):
+    if not secrets.compare_digest(key.encode(), FR.door(S).encode()): raise HTTPException(404, "नहीं मिला")
+    b = await r.body()
+    if len(b) > 20000: raise HTTPException(413)
+    try: m = json.loads(b)
+    except ValueError: raise HTTPException(400)
+    if not isinstance(m, dict): raise HTTPException(400)
+    x = FR.mcp(E.ic, m)
+    if x is None: return Response(status_code=202)
+    if m.get("method") == "tools/call": S.set("mcp_n", (S.get("mcp_n") or 0) + 1)
+    return JSONResponse(x)
 @app.get("/{p}")
 def files(p: str):
     if p not in FILES: raise HTTPException(404, "नहीं मिला")
