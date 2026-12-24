@@ -96,3 +96,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Added `test_sell_request_uses_conservative_round_trip_costs` to `tests/test_position_sizing.py`, checking SELL-side stop geometry, conservative round-trip fee/spread/slippage calculation and the ₹10,000 planned-risk decision boundary.
 - Follow-up commit: `809ff331f2aeb6b073f77fce5f1cfad9692960b2`. Its exact-head Push and PR workflows were not yet returned at this check; do not extend the prior green CI result to this commit.
 - PR #102 remains Draft/open. No merge, paper validation, broker integration or live execution is claimed.
+
+
+## Cost-aware sizing mirrored-side parity regression — 2026-12-25 00:47 IST
+
+- Added `test_buy_and_sell_mirrored_prices_have_equal_conservative_costs` to `tests/test_position_sizing.py`.
+- The test mirrors BUY entry/stop prices into a SELL entry/stop pair and asserts equal conservative per-unit costs, lot counts and planned-loss estimates, with both decisions at or below the ₹10,000 planned-risk ceiling.
+- Source commit: `767a4af11266a4290eda263464865072432e3c53`.
+- Exact-head CI for this new source commit is pending. Earlier successful runs #2027/#2028 validate parent head `c4f5f2156f8de064568110659662d3c6185da06c` only.
+- PR #102 remains Draft/open and unmerged. No paper validation or broker execution is claimed.
