@@ -116,3 +116,38 @@ def test_stale_instrument_master_is_rejected():
             costs=costs,
             today=today,
         )
+
+def test_future_dated_cost_schedule_is_rejected():
+    today = date(2026, 12, 20)
+    master, costs = make_inputs(today)
+    costs = costs.model_copy(update={"as_of": today + timedelta(days=1)})
+    with pytest.raises(SizingInputError, match="future"):
+        build_cost_aware_risk_request(
+            capital=2_000_000,
+            instrument_id="NIFTY-FUT",
+            lot_size=25,
+            entry_price=25000,
+            stop_price=24900,
+            side=Side.BUY,
+            instrument_master=master,
+            costs=costs,
+            today=today,
+        )
+
+
+def test_negative_cost_schedule_age_limit_is_rejected():
+    today = date(2026, 12, 20)
+    master, costs = make_inputs(today)
+    with pytest.raises(SizingInputError, match="maximum cost age"):
+        build_cost_aware_risk_request(
+            capital=2_000_000,
+            instrument_id="NIFTY-FUT",
+            lot_size=25,
+            entry_price=25000,
+            stop_price=24900,
+            side=Side.BUY,
+            instrument_master=master,
+            costs=costs,
+            today=today,
+            max_cost_age_days=-1,
+        )
