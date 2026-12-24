@@ -116,7 +116,7 @@ async def agents_do(r: Request):
         except ValueError as e: raise HTTPException(400, str(e))
     else: raise HTTPException(400, "अनजान आदेश")
     return dict(ok=True)
-FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "app.css": ("app.css", "text/css"), "icon-mask.png": ("icon-mask.png", "image/png"), "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
 @app.get("/{p}")
 def files(p: str):
     if p not in FILES: raise HTTPException(404, "नहीं मिला")

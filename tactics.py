@@ -64,9 +64,9 @@ def signals(f, rs, g, k, sr, br, osc, st):
 
 # ---------- the test's result and the agent that joined ----------
 JOIN = dict(mstate=dict(n=386, win=38, r=.27, pf=1.50, y="2018–26", rk=.15))
-ALL = [["mstate", 386, .27, 1.50, 2.83, .15, 1], ["pillar", 60, .36, 1.60, 1.22, .23, 0], ["thrust", 463, .16, 1.27, 1.84, -.04, 0], ["luk", 486, .14, 1.22, 1.51, -.02, 0], ["leader", 488, .10, 1.18, 1.34, .06, 0], ["yzvol", 233, .06, 1.09, .45, -.23, 0], ["epivot", 280, .03, 1.05, .25, -.08, 0], ["luk21", 743, .02, 1.05, .43, -.07, 0]]
-WHY = dict(mstate="चारों शर्तें पूरी; पर सादे मोमेंटम (+0.22R) से बढ़त छोटी है", pillar="8 साल में सिर्फ़ 60 सौदे, भरोसे के लिए कम", thrust="2024 से घाटे में", luk="भरोसे का स्तर कम, 2024 से घाटे में", leader="PF और भरोसे का स्तर शर्त से कम", yzvol="random चुनाव जैसा, 2024 से घाटे में", epivot="random चुनाव जैसा", luk21="जल्दी निकलने से नतीजा और कमज़ोर")
-def table(): return dict(a="जून 2018", b="दिसंबर 2026", rows=[[NAMES[r[0]], *r[1:], WHY[r[0]], WHAT[r[0]]] for r in ALL])
+ALL = [["mstate", 386, .27, 1.50, 2.83, .15, 1], ["pillar", 60, .36, 1.60, 1.22, .23, 0], ["thrust", 463, .16, 1.27, 1.84, -.04, 0], ["retest", 546, .18, 1.30, 2.22, .15, 0], ["luk", 486, .14, 1.22, 1.51, -.02, 0], ["leader", 488, .10, 1.18, 1.34, .06, 0], ["yzvol", 233, .06, 1.09, .45, -.23, 0], ["third", 486, .10, 1.17, 1.31, -.08, 0], ["epivot", 280, .03, 1.05, .25, -.08, 0], ["luk21", 743, .02, 1.05, .43, -.07, 0]]
+WHY = dict(retest="नतीजा अच्छा और 2024 के बाद भी फ़ायदे में, पर भरोसे का स्तर शर्त (2.5) से कम", third="आधा 3R पर बेचने से नतीजा सुधरा नहीं", mstate="चारों शर्तें पूरी; पर सादे मोमेंटम (+0.22R) से बढ़त छोटी है", pillar="8 साल में सिर्फ़ 60 सौदे, भरोसे के लिए कम", thrust="2024 से घाटे में", luk="भरोसे का स्तर कम, 2024 से घाटे में", leader="PF और भरोसे का स्तर शर्त से कम", yzvol="random चुनाव जैसा, 2024 से घाटे में", epivot="random चुनाव जैसा", luk21="जल्दी निकलने से नतीजा और कमज़ोर")
+def table(): return dict(a="जून 2018", b="दिसंबर 2026", rows=[dict(n=NAMES[k], trades=n, avg=r, pf=pf, t=t, recent=rk, **{'pass': bool(p)}, why=WHY[k], what=WHAT[k]) for k, n, r, pf, t, rk, p in ALL])
 def rows(S, H, sector=None):
     """Signals of the rule that joined, in the ranker's row form; the score is far below zero so no ML rule takes them for its own."""
     N = {s: j for j, s in enumerate(H.names)}; M = S.get("mk") or market(S["C"], S["U"], S["RS"], [(sector or {}).get(s) for s in H.names]); S["mk"] = M; out = []

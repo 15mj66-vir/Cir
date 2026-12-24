@@ -1,4 +1,4 @@
-"""The intelligence centre: seventeen measuring tools from the owner's 1,457 screenshots of 24 Dec 2026 (GM-UFIOS V4 to V75, Martin Luk, Tito Adhikary, Money Making V7).
+"""The intelligence centre: twenty measuring tools from the owner's 1,457 screenshots of 24 Dec 2026 (GM-UFIOS V4 to V75, Martin Luk, Tito Adhikary, Money Making V7).
 Each tool computes on real data or says what it is waiting for. A tool that claims to look ahead carries its own past record beside the reading. None of them can place an order or change a risk limit."""
 import collections, datetime as dt, json, math, os, threading, time, traceback
 import numpy as np
@@ -64,6 +64,39 @@ def survive(B, look=30):
     S = 1.; out = []
     for t in range(1, look + 1): n = sum(a >= t for a, _ in T); d = sum(a == t and h for a, h in T); S *= 1 - d / n if n else 1; out.append(1 - S)
     return out, len(T)
+def bocpd(x, lam=60):
+    """Bayesian online change-point (Adams-MacKay, normal data, unknown mean and spread). Returns today's chance that the regime is under ten days old and the likeliest age."""
+    x = (np.asarray(x) - np.mean(x)) / np.std(x); m, k, a, b = (np.array([v]) for v in (0., 1., 1., 1.)); R = np.array([1.]); lg = np.vectorize(math.lgamma)
+    for v in x:
+        s2 = b * (k + 1) / (a * k); p = np.exp(lg(a + .5) - lg(a) - .5 * np.log(2 * np.pi * a * s2) - (a + .5) * np.log(1 + (v - m) ** 2 / (2 * a * s2))); g = R * p; R = np.r_[g.sum() / lam, g * (1 - 1 / lam)][:300]; R /= R.sum(); b2 = b + k * (v - m) ** 2 / (2 * (k + 1)); m, k, a, b = np.r_[0, (k * m + v) / (k + 1)][:300], np.r_[1, k + 1][:300], np.r_[1, a + .5][:300], np.r_[1, b2][:300]
+    return float(R[:10].sum()), int(R.argmax())
+def adwin(x, d=.01):
+    """Longest recent window whose mean is not proved different from what came before it (adaptive window)."""
+    x = np.asarray(x, float); i = 0; n = len(x)
+    while True:
+        w = x[i:]; m = len(w); cut = 0
+        for c in range(20, m - 20, 5):
+            a, b = w[:c], w[c:]; h = 1 / (1 / c + 1 / (m - c)); e = (2 / h * w.var() * math.log(2 * math.log(m) / d)) ** .5 + 2 / (3 * h) * math.log(2 * math.log(m) / d)
+            if abs(a.mean() - b.mean()) > e: cut = c
+        if not cut: return m
+        i += cut
+def sprt(r, mu, a=.05, b=.2):
+    """Wald's running test on trades: is the average above zero (mu) or not."""
+    r = np.asarray(r); s = max(r.std(), 1e-9); L = float(np.sum(mu / s ** 2 * (r - mu / 2))); return L, math.log((1 - b) / a), math.log(b / (1 - a))
+def hrp(R):
+    """Hierarchical risk parity weights (single linkage, recursive halves)."""
+    n = len(R); V = np.cov(R); c = np.corrcoef(R); d = np.sqrt(np.maximum(.5 * (1 - c), 0)); G = [[i] for i in range(n)]
+    while len(G) > 1: i, j = min(((i, j) for i in range(len(G)) for j in range(i)), key=lambda z: min(d[a, b] for a in G[z[0]] for b in G[z[1]])); g = G[j] + G[i]; G = [q for k, q in enumerate(G) if k not in (i, j)] + [g]
+    w = np.ones(n); S = [G[0]]
+    def var(k): v = 1 / np.diag(V)[k]; v /= v.sum(); return float(v @ V[np.ix_(k, k)] @ v)
+    while S:
+        k = S.pop()
+        if len(k) < 2: continue
+        a, b = k[:len(k) // 2], k[len(k) // 2:]; f = 1 - var(a) / (var(a) + var(b)); w[a] *= f; w[b] *= 1 - f; S += [a, b]
+    return w / w.sum()
+def kernel(r):
+    """Realised kernel (Parzen weights): daily variance from one-minute returns with quote noise removed."""
+    n = len(r); H = max(1, int(round(3.5 * n ** .4 * .3))); g = lambda h: float(r[h:] @ r[:n - h]); p = lambda x: 1 - 6 * x * x + 6 * x ** 3 if x <= .5 else 2 * (1 - x) ** 3; return max(g(0) + 2 * sum(p(h / (H + 1)) * g(h) for h in range(1, H + 1)), 0)
 # ---------- facts shared by the tools ----------
 class Facts:
     def __init__(self, E, x):
@@ -108,14 +141,14 @@ def t_move(F):
     k, why = phase(F); st = F.M["st"]; mk = F.M["mk"]; n = len(st); s = st[-1]; up = F.M["osc"] > 0; sd = np.std(mk[-250:]) * 5 ** .5; J = [t for t in range(60, n - 5) if st[t] == s and up[t] == up[-1]]
     if len(J) < 30: J = [t for t in range(60, n - 5) if st[t] == s]
     y = np.array([mk[t + 1:t + 6].sum() for t in J]); al = np.array([mk[t + 1:t + 6].sum() for t in range(60, n - 5)]); p = lambda v: ((v > .5 * sd).mean() * 100, (v < -.5 * sd).mean() * 100) if len(v) else (0, 0); (a, b), (a0, b0) = p(y), p(al); ind = len(J) // 5
-    return clip((a - b) / 100 - (a0 - b0) / 100), f"चरण: {PH[k]}। अगले 5 दिन: ऊपर {a:.0f}%, नीचे {b:.0f}%, दायरा {100 - a - b:.0f}%", [["चरण", f"{PH[k]}: {why}"], ["ऊपर जाने की संभावना", f"{a:.0f}% (आम दिन {a0:.0f}%)"], ["नीचे जाने की संभावना", f"{b:.0f}% (आम दिन {b0:.0f}%)"], ["दायरे में", f"{100 - a - b:.0f}%"], ["बराबर की चाल मानी", f"±{.5 * sd * 100:.1f}% (सब शेयरों का औसत)"], ["ऐसे कितने दिन मिले", f"{len(J)}, स्वतंत्र लगभग {ind}"], ["भरोसा", "कम" if ind < 30 else "बीच का"]], None
+    return clip((a - b) / 100 - (a0 - b0) / 100), f"चरण: {PH[k]}। अगले 5 दिन: ऊपर {a:.0f}%, नीचे {b:.0f}%, दायरा {100 - a - b:.0f}%", [["चरण", f"{PH[k]}: {why}"], ["ऊपर जाने की संभावना", f"{a:.0f}% (आम दिन {a0:.0f}%)"], ["नीचे जाने की संभावना", f"{b:.0f}% (आम दिन {b0:.0f}%)"], ["दायरे में", f"{100 - a - b:.0f}%"], ["बराबर की चाल मानी", f"±{.5 * sd * 100:.1f}% (सब शेयरों का औसत)"], ["ऐसे कितने दिन मिले", f"{len(J)}, स्वतंत्र लगभग {ind}"], ["भरोसा", "कम" if ind < 30 else "बीच का"]], None, None, None, dict(phase=k, up=round(a), dn=round(b), few=ind < 30)
 def lead(F):
     """The twenty LI indicators: today's value and, where daily history exists, how well each did in the past."""
     M, r = F.M, F.M["mk"]; n = len(r); o = M["osc"]; a50 = np.nan_to_num(F.ma(50), nan=50); a20 = np.nan_to_num(F.ma(20), nan=50); lv = np.cumprod(1 + r); C, U = F.C, F.U; V = np.nan_to_num(F.H.X[4]).astype(float); T = np.nan_to_num(F.H.X[5]).astype(float); tot = (T * U).sum(0); vol = Q.roll_std(r, 10); v60 = Q.sma(np.nan_to_num(vol), 60); z = lambda x, w=60: np.nan_to_num((x - Q.sma(np.nan_to_num(x), w)) / np.maximum(Q.roll_std(np.nan_to_num(x), w), 1e-9)); sg_ = np.sign(np.nan_to_num(lv / Q.ema(lv, 20) - 1)); sq = np.nan_to_num(1 - vol / np.maximum(v60, 1e-9)); da = lambda x, k: x - Q.shift(x, k); ill = Q.sma(np.abs(r) / np.maximum(tot, 1), 5); B = {}
     B["LI-001"] = np.tanh(o / 40) * (vol > v60); B["LI-002"] = np.clip(sq, 0, 1) * np.sign(o); B["LI-006"] = np.tanh(np.nan_to_num(da(a20, 5)) / 15); B["LI-007"] = np.tanh(z(vol)) * sg_; B["LI-013"] = sg_ * (np.sign(a50 - 50) == sg_) * .8; ex = (np.nan_to_num(da(lv, 20)) > 0) & (np.nan_to_num(da(a50, 10)) < -5); ex2 = (np.nan_to_num(da(lv, 20)) < 0) & (np.nan_to_num(da(a50, 10)) > 5); B["LI-014"] = ex2 * 1. - ex * 1.; B["LI-015"] = np.where(np.sign(o) != sg_, np.sign(o), 0) * np.minimum(1, np.abs(o) / 40); B["LI-012"] = np.tanh(z(tot)) * np.sign(r) * (np.abs(r) > np.nan_to_num(vol)); B["LI-019"] = np.nan_to_num(B["LI-006"] + B["LI-013"] + np.tanh(o / 40)) / 3; B["LI-016"] = -np.clip(z(vol) / 3 + z(ill) / 3, 0, 1); B["LI-018"] = np.zeros(n)
     past = {k: ahead(v, r) for k, v in B.items() if k not in ("LI-018",)}; bk = F.x.fd.b and (F.x.F or F.x.old) or {}; av = lambda g: float(np.mean([g(m) for m in bk.values()])) if bk else None; old = " (आख़िरी सत्र)" if bk and not F.x.F else ""
     s = M["st"][60:]; _, P, Hh, _ = matrix(s); tr = 1 - P[s[-1], s[-1]]; R = []
-    def ad(k, n_, v, w, st="ok"): R.append(dict(id=k, n=n_, v=None if v is None else round(clip(v), 2), w=w, st=st, past=past.get(k)))
+    def ad(k, n_, v, w, st="ok"): R.append(dict(id=k, n=n_, v=None if v is None else round(clip(v), 2) + 0., w=w, st=st, past=past.get(k)))
     def day(k, n_, w): ad(k, n_, B[k][-1], w)
     def bok(k, n_, g, w): v = av(g); ad(k, n_, v, w + old if v is not None else "बाज़ार खुलने पर, 9:15 के बाद", "ok" if v is not None else "wait")
     def tri(k, n_, f):
@@ -132,14 +165,17 @@ def lead(F):
     tri("LI-010", "Gamma Regime", gam)
     def foot(): R_ = getattr(F.x.L, "M", {}).get("whale") or []; ok = [q for q in R_ if q["rel"] > 0]; v = float(np.mean([q["v"] for q in ok])) if ok else None; return (v, f"{len(ok)} Whale एजेंटों की औसत राय; नाम कभी नहीं, सिर्फ़ निशान")
     tri("LI-011", "Institutional Footprint", foot); day("LI-012", "Breakout Quality", "बड़ी चाल बड़े कारोबार के साथ हो"); day("LI-013", "Trend Continuation", "ट्रेंड और 50 DMA की भागीदारी एक तरफ़"); day("LI-014", "Trend Exhaustion", "भाव चढ़े पर शेयर साथ छोड़ें, या उल्टा"); day("LI-015", "Reversal Early Warning", "भागीदारी ट्रेंड से उल्टी मुड़े"); day("LI-016", "Market Fragility", "उतार-चढ़ाव और पतली liquidity साथ बढ़ें"); bok("LI-017", "Price Impact Acceleration", lambda m: -min(1, m["sp"] / 15), "spread के हिसाब से भाव हिलाना कितना आसान")
-    ad("LI-018", "State Transition Risk", None, f"कल हालत बदलने की संभावना {tr * 100:.0f}%"); day("LI-019", "Full-Move Probability", "भागीदारी, ट्रेंड और thrust का जोड़"); g = [p for p in past.values() if p and p["hit"] is not None]; ad("LI-020", "Forecast Reliability", None, f"जिनका इतिहास है उनमें {sum(p['hit'] > p['base'] + 5 for p in g)} / {len(g)} ही आम दिनों से 5% बेहतर निकले" if g else "इतिहास कम है"); return sorted(R, key=lambda q: q["id"])
+    ad("LI-018", "State Transition Risk", None, f"कल हालत बदलने की संभावना {tr * 100:.0f}%"); day("LI-019", "Full-Move Probability", "भागीदारी, ट्रेंड और thrust का जोड़"); g = [p for p in past.values() if p and p["hit"] is not None]; ad("LI-020", "Forecast Reliability", None, f"{len(g)} संकेतों का इतिहास है; {sum(p['hit'] > 50 + 100 / p['n'] ** .5 for p in g)} पक्के तौर पर सिक्का उछालने से बेहतर निकले" if g else "इतिहास कम है"); return sorted(R, key=lambda q: q["id"])
 def t_lead(F):
     L = lead(F); F.x.m["lead"] = L; ok = [z for z in L if z["st"] == "ok" and z["v"] is not None]; v = float(np.mean([z["v"] for z in ok])) if ok else 0; return v, f"{sum(z['st'] == 'ok' for z in L)} / 20 चालू; कुल झुकाव {v:+.2f}", [], None, None, L
 def t_iv(F):
     v = F.x.w("^INDIAVIX"); d = sorted(v); a = np.array([v[k] for k in d], float)[-250:]; rk = 100 * (a[-1] - a.min()) / max(a.max() - a.min(), 1e-9); y = ranges(F.o, F.h, F.l, F.c)["Yang-Zhang"][-1]; R = [["IV Rank (1 साल)", f"{rk:.0f}"], ["IV Percentile", f"{pct(a):.0f}%"], ["India VIX बनाम असली चाल", f"{a[-1]:.1f}% / {y:.1f}%"], ["Option महँगे या सस्ते", "महँगे" if a[-1] > y * 1.25 else "सस्ते" if a[-1] < y * .95 else "ठीक"]]
-    try: o = F.x.surf(); q = o[min(1, len(o) - 1)]; R += [["Put skew (3% नीचे बनाम ऊपर)", f"{MC.skew(q) * 100:+.1f}%"], ["IV की ढलान (पास से दूर)", f"{o[0]['atm'] * 100:.1f}% → {o[min(3, len(o) - 1)]['atm'] * 100:.1f}%"]]
+    try: o = F.x.surf(); q = o[min(1, len(o) - 1)]; R += [["Put skew (3% नीचे बनाम ऊपर)", f"{MC.skew(q) * 100:+.1f}%"], *higher(q), ["IV की ढलान (पास से दूर)", f"{o[0]['atm'] * 100:.1f}% → {o[min(3, len(o) - 1)]['atm'] * 100:.1f}%"]]
     except Wait: R += [["Skew और ढलान", "F&O की फ़ाइल शाम को"]]
     return None, f"IV Rank {rk:.0f}: option {R[3][1]} हैं", R, spark(a)
+def higher(o):
+    """Speed (change of gamma for a 100-point move) and colour (change of gamma in one day) of the at-the-money option."""
+    s0 = o["F"] * math.exp(-.06 * o["T"]); g = lambda S, T: X.greeks(S, o["a"], T, o["atm"], 1)["gamma"]; b = g(s0, o["T"]); return [["Speed: 100 पॉइंट पर Gamma का बदलाव", f"{100 * (g(s0 + 100, o['T']) / b - 1):+.1f}%"], ["Colour: एक दिन में Gamma का बदलाव", f"{100 * (g(s0, max(o['T'] - 1 / 365, 1e-4)) / b - 1):+.1f}%"]]
 def t_ladder(F):
     A = F.E.account(); d = A["dd"]; f = 0 if d >= RK.HALT and not A["reviewed"] else .5 if d >= RK.WARN else 1; T = max(0, A["peak"] - A["eq"]) if "peak" in A else d * A["eq"]; return None, f"खाता अपने ऊँचे से {d * 100:.1f}% नीचे; अगला सौदा {f * 100:.0f}% मात्रा में", [["0% से 2% गिरावट", "पूरी मात्रा"], ["2% से 3%", "आधी मात्रा"], ["3% या ज़्यादा", "नए सौदे बंद, आपकी समीक्षा तक"], ["अभी", f"{d * 100:.1f}%, यानी {f * 100:.0f}% मात्रा"], ["पूरा वापस आने को चाहिए", f"{100 * (1 / (1 - min(d, .99)) - 1):.1f}% बढ़त"]], None
 def closed(E): return E.s.pos("MAIN", "CLOSED") + E.s.pos("ARENA", "CLOSED")
@@ -181,6 +217,24 @@ def t_group(F):
     j = np.where(F.U[:, -1])[0]; G = F.M["G"][:, -1]; N = F.H.names; S = collections.defaultdict(list); [S[SEC.get(N[i])].append((float(G[i]), N[i])) for i in j if SEC.get(N[i])]; R = sorted(((np.mean([g for g, _ in v]), sum(g >= .9 for g, _ in v), k, v) for k, v in S.items() if len(v) >= 5), key=lambda z: -z[0])
     if not R: raise Wait("सेक्टर की सूची आ रही है")
     return None, f"महीने भर में सबसे आगे {R[0][2]}, सबसे पीछे {R[-1][2]}", [[k, f"{g * 100:.0f}/100; ऊपर के 10% में {n}: " + ", ".join(s for _, s in sorted(v, reverse=True)[:3])] for g, n, k, v in R[:7]] + [["सेक्टर का पता", f"{sum(bool(SEC.get(N[i])) for i in j)} / {len(j)} शेयर"]], None
+def t_change(F):
+    v = np.log(np.maximum(F.h / F.l - 1, 1e-5))[-400:]; p, age = bocpd(v); w = adwin(v); al = page_hinkley((v - v.mean()) / v.std()); return None, f"उतार-चढ़ाव का मौजूदा दौर {age} दिन पुराना; नया दौर शुरू होने की संभावना {p * 100:.0f}%", [["BOCPD: 10 दिन के भीतर नया दौर", f"{p * 100:.0f}%"], ["BOCPD: दौर की उम्र", f"{age} दिन"], ["ADWIN: कितने दिन एक जैसे", str(w)], ["Page-Hinkley: पिछली चेतावनी", f"{len(v) - 1 - al[-1]} दिन पहले" if al else "नहीं"]], None
+def t_intra(F):
+    A = F.x.m1; k = np.floor((A[:, 0] + 19800) / 86400); D_ = [A[k == d] for d in np.unique(k)]; D_ = [d for d in D_ if len(d) > 200]
+    if not D_: raise Wait("1 मिनट के भाव आ रहे हैं")
+    d = D_[-1]; c = d[:, 3]; r = np.diff(np.log(c)); y = 252 ** .5 * 100; q = lambda m: float(np.sum(np.diff(np.log(c[::m])) ** 2)) ** .5 * y; tw = np.cumsum(c) / np.arange(1, len(c) + 1); dev = (c - tw) / max((c - tw).std(), 1e-9); bv = math.pi / 2 * float(np.abs(r[1:]) @ np.abs(r[:-1])); rv = float(r @ r); J = np.where(np.abs(r) > 4 * np.sqrt(max(bv / len(r), 1e-12)))[0]; cl = sum(b - a <= 10 for a, b in zip(J, J[1:]))
+    def area(z): h, e = np.histogram((z[:, 1] + z[:, 2]) / 2, 30); o = np.argsort(-h); m = np.cumsum(h[o]) <= .7 * h.sum(); g = o[m] if m.any() else o[:1]; return e[g.min()], e[g.max() + 1]
+    R = [["Realized Kernel (शोर हटाकर)", f"{kernel(r) ** .5 * y:.1f}% सालाना"], ["Volatility Signature: 1, 5, 15 मिनट", " / ".join(f"{q(m):.1f}%" for m in (1, 5, 15))], ["Local Variance: पहला और आख़िरी घंटा", f"{np.sum(r[:60] ** 2) ** .5 * 100:.2f}% / {np.sum(r[-60:] ** 2) ** .5 * 100:.2f}%"], ["अचानक उछाल (Jump)", f"{len(J)}, जिनमें {cl} पास-पास"], ["दिन के औसत भाव से दूरी", f"{dev[-1]:+.1f}σ"]]
+    a = area(d); hi, lo = d[:, 1], d[:, 2]; n = len(d) // 2; fb = hi[n:].max() > hi[:n].max() * 1.0002 and c[-1] < hi[:n].max(); fs = lo[n:].min() < lo[:n].min() * .9998 and c[-1] > lo[:n].min(); R.append(["Failed Auction / Stop Hunt", "ऊपर टूटकर लौटा" if fb else "नीचे टूटकर लौटा" if fs else "नहीं"])
+    if len(D_) > 1: b = area(D_[-2]); R.append(["Value Area", f"{a[0]:,.0f} – {a[1]:,.0f}; कल से " + ("ऊपर खिसका" if a[0] + a[1] > b[0] + b[1] + 2 * (b[1] - b[0]) * .25 else "नीचे खिसका" if a[0] + a[1] < b[0] + b[1] - 2 * (b[1] - b[0]) * .25 else "लगभग वहीं")])
+    mv = np.mean([[np.abs(np.diff(np.log(z[i:i + 60, 3]))).mean() * 1e4 if len(z) > i + 30 else np.nan for i in range(0, 360, 60)] for z in D_], 0); R.append(["दिन का सबसे तेज़ घंटा", f"{('9:15', '10:15', '11:15', '12:15', '1:15', '2:15')[int(np.nanargmax(mv))]} से ({len(D_)} दिन का औसत)"]); return None, f"NIFTY के 1 मिनट के भाव से: असली उतार-चढ़ाव {kernel(r) ** .5 * y:.1f}% सालाना", R, spark(c[::4], 100)
+def t_port(F):
+    nm, r = F.x.core(); w = hrp(r); iv = 1 / r.std(1); iv /= iv.sum(); b = F.r[-250:]; v95, v99 = -np.quantile(b, .05) * 100, -np.quantile(b, .01) * 100; es = -b[b <= np.quantile(b, .05)].mean() * 100; R = [["NIFTY का Value at Risk, 1 दिन", f"95%: {v95:.1f}%, 99%: {v99:.1f}%"], ["उससे बुरे दिनों का औसत (CVaR)", f"{es:.1f}%"], ["HRP के हिसाब से वज़न", ", ".join(f"{nm[i]} {w[i] * 100:.0f}%" for i in np.argsort(-w)[:4])], ["Risk Parity के हिसाब से", ", ".join(f"{nm[i]} {iv[i] * 100:.0f}%" for i in np.argsort(-iv)[:4])]]
+    P = [float(p["R"]) for p in closed(F.E) if p.get("R") is not None]
+    if len(P) >= 20:
+        a = np.array(P); k = a.mean() / max(a.var(), 1e-9); L, hi, lo = sprt(a, .2); R += [["चौथाई Kelly, अपने सौदों से", f"{max(0, 25 * k):.1f}% (सीमा फिर भी 0.5%)"], ["SPRT: क्या बढ़त साबित हुई", "हाँ" if L > hi else "नहीं, बढ़त नहीं है" if L < lo else f"अभी पता नहीं ({len(P)} सौदे)"]]
+    else: R.append(["Kelly और SPRT", f"20 बंद सौदों के बाद; अभी {len(P)}"])
+    return None, f"100 में से 5 दिन NIFTY {v95:.1f}% से ज़्यादा गिर सकता है", R, None
 CTRL = [("सौदा रोकने का बटन (Kill Switch)", 1, "दो बटन चालू: नई एंट्री रोकें, सब बंद करें"), ("हर order का रिकॉर्ड (Audit Trail)", 1, "हर order, कारण और समय server पर दर्ज"), ("जोखिम की जाँच, order से पहले (RMS)", 1, "15 जाँच; एक भी फ़ेल हो तो सौदा नहीं"), ("Position सीमा", 1, "एक शेयर में ₹1 लाख, कुल 15 पोज़ीशन"), ("रणनीति के version का रिकॉर्ड", 1, "हर बदलाव Git में; सूक्ष्म लैब के वज़न के version अलग"), ("एक सेकंड में 10 order से कम (TOPS)", 2, ""), ("Order-to-Trade Ratio", 2, ""), ("Algo ID और exchange registration", 0, "असली broker से जुड़ने पर broker देगा"), ("Static IP", 0, "broker API के लिए ज़रूरी; अभी server का IP तय नहीं"), ("OAuth, 2FA और रोज़ का logout", 0, "broker के लॉगिन पर लागू"), ("API key अलग-अलग", 0, "ऐप में कोई broker key नहीं"), ("Vendor empanelment / Research Analyst", 0, "सिर्फ़ तब, जब algo दूसरों को बेचें"), ("Spoofing, layering, wash trade से बचाव", 1, "ऐप नकली order नहीं लगाता और अपने ही सौदे के सामने order नहीं रखता"), ("Insider trading से बचाव", 1, "सिर्फ़ सार्वजनिक डेटा इस्तेमाल होता है"), ("डेटा का license", 0, "अभी सार्वजनिक NSE/Yahoo डेटा, निजी इस्तेमाल; असली algo के लिए broker feed चाहिए")]
 def t_comp(F):
     q = F.E.s.q("SELECT CAST(at AS INTEGER) s, COUNT(*) n FROM orders GROUP BY s ORDER BY n DESC LIMIT 1"); m = q[0]["n"] if q else 0; a = F.E.s.one("SELECT COUNT(*) n, SUM(CASE WHEN filled>0 THEN 1 ELSE 0 END) f FROM orders"); n, f = a["n"] or 0, a["f"] or 0; R = []; ok = no = 0
@@ -190,9 +244,9 @@ def t_comp(F):
         ok += k == 1; no += k == 0; R.append([nm, ("✓ " if k else "असली broker पर: ") + w])
     return None, f"{ok} नियम अभी लागू, {no} असली broker जुड़ने पर लागू होंगे", R, None
 def t_audit(F):
-    p = sum(r[-1] for r in TC.ALL); return None, f"24 दिसंबर की जाँच: {len(TC.ALL)} नई रणनीतियों में {p} पास", [["भविष्य झाँकना (Look-Ahead)", "संकेत बंद भाव पर, ख़रीद अगले दिन के खुले भाव पर"], ["बंद हो चुके शेयर (Survivorship)", "टेस्ट में शामिल"], ["खर्च और slippage", "हर सौदे में कटे"], ["कई बार कोशिश (Data Snooping)", "नियम टेस्ट से पहले लिखे; 8 एक साथ थे, इसलिए शर्त कड़ी (t 2.5)"], ["Random से मुकाबला", "5 random चुनाव और सादे मोमेंटम, दोनों से बेहतर होना ज़रूरी"], ["Champion-Challenger", "नया एजेंट 20 सौदों के बराबर पुराने रिकॉर्ड के साथ रैंक होता है"], ["बाकी कमी", "जिस दौर पर जाँचा, वह बीत चुका है; असली परीक्षा आगे के सौदे हैं"]], None
-TOOLS = [("lead", "20 Leading Indicators", "बाज़ार की चाल से पहले के संकेत, हर एक के पुराने रिकॉर्ड के साथ", t_lead), ("move", "Full-Move Engine", "चाल किस चरण में है और अगले 5 दिन की नापी हुई संभावना", t_move), ("breadth", "Breadth Lab", "कितने शेयर बाज़ार के साथ हैं", t_breadth), ("state", "Market State Map", "बाज़ार की हालत और उसके बदलने की संभावना", t_state), ("vol", "Volatility Lab", "उतार-चढ़ाव पाँच तरीकों से और कल का अनुमान", t_vol), ("conf", "Uncertainty Gate", "कल का दायरा, नापे हुए भरोसे के साथ", t_conf), ("group", "लीडर समूह", "किस सेक्टर में सबसे मज़बूत शेयर इकट्ठे हैं", t_group), ("iv", "IV Lab", "Option महँगे हैं या सस्ते", t_iv), ("flow", "Information Flow", "कौन सा बाज़ार NIFTY से पहले सूचना देता है", t_flow), ("season", "Seasonality", "दिन और महीने का असर, सच में है या नहीं", t_season), ("dis", "मॉडलों का मतभेद", "सब engines एक बात कह रहे हैं या बँटे हुए हैं", t_dis), ("fill", "Order Survival", "Limit order पूरा होने की संभावना", t_fill), ("mark", "Markout", "ख़रीद के बाद भाव किधर गया", t_mark), ("journal", "Discipline Journal", "अपने सौदों की आदतें और गलतियाँ", t_journal), ("ladder", "Drawdown Ladder", "खाता गिरे तो मात्रा अपने आप घटे", t_ladder), ("comp", "Compliance Guardian", "SEBI और NSE के नियमों की सूची", t_comp), ("audit", "Research Auditor", "रणनीति की जाँच ईमानदार थी या नहीं", t_audit)]
-SLOW = {"flow", "vol", "season", "lead", "breadth", "group", "conf", "move", "state"}
+    p = sum(r[-1] for r in TC.ALL); return None, f"24 दिसंबर की जाँच: {len(TC.ALL)} नई रणनीतियों में {p} पास", [["भविष्य झाँकना (Look-Ahead)", "संकेत बंद भाव पर, ख़रीद अगले दिन के खुले भाव पर"], ["बंद हो चुके शेयर (Survivorship)", "टेस्ट में शामिल"], ["खर्च और slippage", "हर सौदे में कटे"], ["कई बार कोशिश (Data Snooping)", "नियम टेस्ट से पहले लिखे; 10 एक साथ थे, इसलिए शर्त कड़ी (t 2.5)"], ["Random से मुकाबला", "5 random चुनाव और सादे मोमेंटम, दोनों से बेहतर होना ज़रूरी"], ["Champion-Challenger", "नया एजेंट 20 सौदों के बराबर पुराने रिकॉर्ड के साथ रैंक होता है"], ["बाकी कमी", "जिस दौर पर जाँचा, वह बीत चुका है; असली परीक्षा आगे के सौदे हैं"]], None
+TOOLS = [("lead", "20 Leading Indicators", "बाज़ार की चाल से पहले के संकेत, हर एक के पुराने रिकॉर्ड के साथ", t_lead), ("move", "Full-Move Engine", "चाल किस चरण में है और अगले 5 दिन की नापी हुई संभावना", t_move), ("breadth", "Breadth Lab", "कितने शेयर बाज़ार के साथ हैं", t_breadth), ("state", "Market State Map", "बाज़ार की हालत और उसके बदलने की संभावना", t_state), ("vol", "Volatility Lab", "उतार-चढ़ाव पाँच तरीकों से और कल का अनुमान", t_vol), ("conf", "Uncertainty Gate", "कल का दायरा, नापे हुए भरोसे के साथ", t_conf), ("group", "लीडर समूह", "किस सेक्टर में सबसे मज़बूत शेयर इकट्ठे हैं", t_group), ("iv", "IV Lab", "Option महँगे हैं या सस्ते", t_iv), ("flow", "Information Flow", "कौन सा बाज़ार NIFTY से पहले सूचना देता है", t_flow), ("change", "Change-Point Lab", "नया दौर कब शुरू हुआ", t_change), ("intra", "दिन के भीतर की नाप", "1 मिनट के भाव से शोर, उछाल और value area", t_intra), ("port", "Portfolio गणित", "VaR, HRP, Kelly और बढ़त का सबूत", t_port), ("season", "Seasonality", "दिन और महीने का असर, सच में है या नहीं", t_season), ("dis", "मॉडलों का मतभेद", "सब engines एक बात कह रहे हैं या बँटे हुए हैं", t_dis), ("fill", "Order Survival", "Limit order पूरा होने की संभावना", t_fill), ("mark", "Markout", "ख़रीद के बाद भाव किधर गया", t_mark), ("journal", "Discipline Journal", "अपने सौदों की आदतें और गलतियाँ", t_journal), ("ladder", "Drawdown Ladder", "खाता गिरे तो मात्रा अपने आप घटे", t_ladder), ("comp", "Compliance Guardian", "SEBI और NSE के नियमों की सूची", t_comp), ("audit", "Research Auditor", "रणनीति की जाँच ईमानदार थी या नहीं", t_audit)]
+SLOW = {"change", "port", "flow", "vol", "season", "lead", "breadth", "group", "conf", "move", "state"}
 class Center:
     def __init__(self, E): self.E = E; self.R = E.s.get("intel") or {}; self.at = 0; self.key = None; self.err = {}; self.lock = threading.Lock()
     def run(self):
@@ -209,17 +263,22 @@ class Center:
             R = {}; hour = int(time.time() // 3600)
             for k, n, w, f in TOOLS:
                 o = self.R.get(k)
-                if F and not every and k in SLOW and k != "lead" and o and o.get("st") == "ok" and o.get("hr") == hour: R[k] = o; continue
+                if F and self.at and not every and k in SLOW and k != "lead" and o and o.get("st") == "ok" and o.get("hr") == hour: R[k] = o; continue
                 r = dict(k=k, n=n, w=w, at=time.time(), hr=hour)
                 try:
                     if not F: raise Wait(bad)
                     z = f(F); r.update(st="ok", v=None if z[0] is None else round(clip(z[0]), 2), say=z[1], rows=z[2], line=z[3])
                     if len(z) > 4 and z[4]: r["grid"] = z[4]
-                    if len(z) > 5: r["li"] = z[5]
+                    if len(z) > 5 and z[5]: r["li"] = z[5]
+                    if len(z) > 6: r.update(z[6])
                     self.err.pop(k, None)
                 except Wait as e: r.update(st="wait", say=str(e), rows=[])
                 except Exception as e: r.update(st="err", say=f"हिसाब रुका: {type(e).__name__}", rows=[]); self.err[k] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
                 R[k] = json.loads(json.dumps(r, default=float).replace("NaN", "null").replace("Infinity", "null"))
             self.R = R; self.at = time.time(); E.s.set("intel", R)
     def health(self): c = collections.Counter(r["st"] for r in self.R.values()); return dict(tools=dict(c), age=int(time.time() - self.at) if self.at else None, stopped=sorted(self.err))
+    def brief(self):
+        """What the home screen shows of the market: phase, state and the measured chances of the next five days."""
+        m, s = self.R.get("move") or {}, self.R.get("state") or {}
+        return dict(phase=m.get("phase"), up=m.get("up"), dn=m.get("dn"), few=m.get("few"), state=s["rows"][0][1] if s.get("st") == "ok" else None, at=m.get("at")) if m.get("st") == "ok" and m.get("up") is not None else None
     def view(self): import catalog as CT; return dict(at=self.at, rows=[self.R[k] for k, *_ in TOOLS if k in self.R], test=TC.table(), cat=CT.count())
