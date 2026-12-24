@@ -74,7 +74,11 @@ rs = lambda x: lakh(x) + " रुपये"
 BUY = r"खरीदो|खरीदें|खरीदिए|खरीदना है|खरीद (लो|दो|कर|ले|डालो|लीजिए|करो)|खरीदले|ले लो|लेलो|(?<!\S)buy(?!\S)|बाय कर|(ट्रेड|ऑर्डर|सौदा|पोजीशन) (लो|लगाओ|लगा दो|ले लो|बनाओ)"
 SELL = r"बेचो|बेचें|बेचिए|बेच (दो|डालो|दे|दीजिए|कर|लो)|बेचना है|निकलो|निकल जाओ|निकाल दो|एग्जिट|(?<!\S)exit(?!\S)|(?<!\S)sell(?!\S)|सेल कर|काट दो|काटो|बंद (कर|करो|करें|कीजिए)"
 ASKS = ("क्या", "क्यों", "कब", "कौन", "कैसा", "कैसी", "कितन", "चाहिए", "या नहीं", "सकते", "सकता", "ठीक रहेगा", "should", "why", "what")
-HELP = [("आज का हिसाब बताओ", "फ़ायदा, नुकसान और पूँजी"), ("क्या चल रहा है", "खुले सौदे"), ("आज ट्रेड क्यों नहीं लिया", "वजह"), ("आज के मौके बताओ", "सबसे ऊपर के शेयर"), ("रिलायंस ख़रीदो", "नकली पैसे से ख़रीद"), ("रिलायंस के 10 शेयर ख़रीदो", "मात्रा के साथ"), ("रिलायंस बेच दो", "सौदा बंद"), ("रिलायंस का स्टॉप 1200 करो", "stop ऊपर करना"), ("रिलायंस मत ख़रीदो", "आज के लिए छोड़ना"), ("रिलायंस कैसा है", "शेयर की हालत"), ("नई ख़रीद रोक दो", "नई एंट्री बंद"), ("फिर से चालू करो", "नई एंट्री चालू"), ("सब सौदे बंद करो", "पहले हाँ पूछेगा"), ("बाज़ार कैसा है", "दिशा और हालत"), ("ऑप्शन का हाल बताओ", "NIFTY का सौदा")]
+HELP = [("शेयरों की सूची", [("सबसे ऊपर कौन से शेयर हैं", "आज सबसे ज़्यादा चढ़े"), ("सबसे नीचे कौन से शेयर हैं", "आज सबसे ज़्यादा गिरे"), ("ऑल टाइम हाई पर कौन से शेयर हैं", "अपने सबसे ऊँचे भाव पर"), ("ऑल टाइम लो पर कौन से शेयर हैं", "अपने सबसे निचले भाव पर"), ("टॉप 100 शेयर दिखाओ", "Nifty 100"), ("लार्ज कैप के मल्टीबैगर दिखाओ", "3 गुना हो चुके"), ("मिड कैप के मल्टीबैगर दिखाओ", "3 गुना हो चुके"), ("स्मॉल कैप के मल्टीबैगर दिखाओ", "3 गुना हो चुके"), ("मल्टीबैगर बनने की दौड़ में कौन से शेयर हैं", "गारंटी नहीं"), ("यूनिकॉर्न शेयर दिखाओ", "listed स्टार्टअप")]),
+    ("बाज़ार", [("बाज़ार कैसा है", "दिशा और हालत"), ("आज के मौके बताओ", "ऐप की जाँच में आगे")]),
+    ("मेरा खाता", [("आज का हिसाब बताओ", "फ़ायदा, नुकसान, पूँजी"), ("क्या चल रहा है", "खुले सौदे"), ("आज ट्रेड क्यों नहीं लिया", "वजह"), ("ऑप्शन का हाल बताओ", "NIFTY का सौदा")]),
+    ("किसी भी शेयर के लिए", [("… कैसा है", "शेयर की हालत"), ("… ख़रीदो", "नकली पैसे से"), ("… के 10 शेयर ख़रीदो", "मात्रा के साथ"), ("… बेच दो", "सौदा बंद"), ("… मत ख़रीदो", "आज के लिए छोड़ना")]),
+    ("ऐप को चलाना", [("नई ख़रीद रोक दो", "नई एंट्री बंद"), ("फिर से चालू करो", "नई एंट्री चालू"), ("सब सौदे बंद करो", "पहले हाँ पूछेगा")])]
 TOOL = dict(court="सबूत अदालत राय", lead="लीडिंग leading", move="फुल मूव चरण", breadth="ब्रेडथ breadth", vol="वोलैटिलिटी volatility", iv="आईवी", dealer="गामा gamma डीलर", world="दुनिया अमेरिका विदेश ग्लोबल global", capital="सेक्टर एफआईआई fii डीआईआई पैसा कहां", false="फेक नकली ब्रेकआउट", scan="स्कैनर scanner", who="खिलाड़ी", season="सीजन", port="वीएआर", twin="डिजिटल ट्विन twin", attack="हमला", agents="रिपोर्ट कार्ड", journal="जर्नल journal", conf="दायरा", path="अनुमान")
 class Voice:
     def __init__(self, E): self.E = E; self.ask = None; self.done = {}; self.lock = threading.Lock()
@@ -99,7 +103,7 @@ class Voice:
         if re.fullmatch(r"(नहीं|नही|no|रहने दो|कैंसिल|cancel|मत करो|छोड़ो|छोडो)", t): return self.act("#no")
         self.ask = None
         if (has(t, "असली पैस", "असली ट्रेड", "लाइव ट्रेड") or word(t, "रियल", "real", "मोड")) : return dict(say="यह ऐप अभी सिर्फ़ नकली पैसे से चलता है और किसी ब्रोकर से जुड़ा नहीं है। असली ट्रेडिंग जुड़ने पर हर सौदे से पहले आपकी हाँ ज़रूरी होगी।")
-        if (buy or sell or has(t, "खरीद", "बेच")) and word(t, "अगर", "यदि", "जब", "तब", "कल", "परसों", "बाद में", "तक", "if", "when", "tomorrow"): return dict(say="शर्त वाला या बाद का आदेश मैं अभी नहीं ले सकता, इसलिए कुछ नहीं किया। जब चाहें तब सीधा बोलें, जैसे: रिलायंस ख़रीदो।")
+        if (buy or sell or has(t, "खरीद", "बेच")) and word(t, "अगर", "यदि", "जब", "तब", "कल", "परसों", "बाद में", "तक", "if", "when", "tomorrow"): return dict(say="शर्त वाला या बाद का आदेश मैं अभी नहीं ले सकता, इसलिए कुछ नहीं किया। जब लेना हो तब शेयर का नाम और ख़रीदो बोलें।")
         if has(t, "एजेंट") and not q:
             if re.search(r"चालू|शुरू|start", t): E.s.set("arena_off", False); return dict(say="एजेंटों के नए सौदे चालू हैं।", log=1)
             if no or re.search(r"बंद|रोक|stop", t): E.s.set("arena_off", True); return dict(say="एजेंटों के नए सौदे रोक दिए। उनके खुले सौदों की रखवाली चलती रहेगी।", log=1)
@@ -124,7 +128,7 @@ class Voice:
         if buy and not q:
             if com: return self.act(f"#buy:{com}:0")
             money = next((v for v, w in N if w.startswith(("रुप", "₹", "rs", "का", "के"))), 0) if has(t, "रुप", "rupee") else 0; k = next((v for v, w in N if w.startswith((norm("शेयर"), "share", "नग", "क्वांटिटी"))), N[0][0] if len(N) == 1 and not money and re.search(r"\d", t) else 0); s, G = find(t); c = f"#buy:SYM:{int(k)}:{int(money)}"
-            return self.act(c.replace("SYM", s)) if s else self.which(G, c) if G or rest(t) else dict(say="कौन सा शेयर? ऐसे बोलें: रिलायंस ख़रीदो।")
+            return self.act(c.replace("SYM", s)) if s else self.which(G, c) if G or rest(t) else dict(say="कौन सा शेयर? शेयर का नाम और फिर ख़रीदो बोलें।")
         return self.info(t, com)
     # ---------- acts ----------
     def act(self, c):
@@ -169,7 +173,7 @@ class Voice:
     def level(self, t, v):
         m = self.mine(); com = next((y for a, y in COM.items() if f" {a} " in f" {t} "), None); s, G = (com, []) if com else find(t, m)
         if not s and len(G := [x for x in G if x in m]) == 1: s = G[0]
-        if s not in m: return dict(say="मुख्य खाते में वह सौदा नहीं मिला जिसका stop बदलना है। ऐसे बोलें: रिलायंस का स्टॉप 1200 करो।")
+        if s not in m: return dict(say="मुख्य खाते में वह सौदा नहीं मिला जिसका stop बदलना है। शेयर का नाम, का स्टॉप, और नया भाव बोलें।")
         with self.E.lock:
             p = self.mine()[s]; mk = p.get("mark", p["entry"])
             if v <= p["stop"]: return dict(say=f"stop नीचे नहीं किया जा सकता। अभी {p['stop']:,.1f} है, आपने {v:,.1f} कहा। stop सिर्फ़ ऊपर जाता है।")
@@ -186,9 +190,36 @@ class Voice:
         if f is None: return f"{s} का पूरा हिसाब मेरे पास नहीं है, शायद कारोबार कम है।" + (f" भाव {q['p']:,.1f}।" if q else "")
         c = q["p"] if q and not bad else float(f["c"][-1]); up = [n for n, k in ((20, "e20"), (50, "e50"), (200, "e200")) if c > f[k][-1]]; j = E.H.names.index(s); r = float(E.S["RS"][j, -1]); m = self.mine().get(s); A = [E.arena.R[p["agent"]]["n"] for p in E.s.pos("ARENA", "OPEN") if p["sym"] == s]; ev = E.event(s); pl = next((x for x in (E.s.get("plan") or {}).get("rows", []) if x["s"] == s), None)
         return f"{s}: भाव {c:,.1f}" + (f", आज {100 * (c / q['prev'] - 1):+.1f}%" if q and q.get("prev") else "") + "। " + ("20, 50 और 200 दिन के औसत से ऊपर, ट्रेंड मज़बूत।" if len(up) == 3 else "तीनों बड़े औसत से नीचे, ट्रेंड कमज़ोर।" if not up else f"{' और '.join(map(str, up))} दिन के औसत से ऊपर, बाकी से नीचे।") + (f" ताक़त में {r * 100:.0f}% शेयरों से आगे।" if r == r else "") + (f" ऐप का score {pl['score'] * 100:.1f}, {'पास' if pl['pass'] else 'ज़रूरी से कम'}।" if pl else " आज ऐप की कोई रणनीति इसमें संकेत नहीं दे रही।") + (f" {ev}।" if ev else "") + (" मुख्य खाते में यह सौदा खुला है।" if m else "") + (f" {len(A)} एजेंटों के पास है।" if A else "")
+    def listed(self, t):
+        """Large, mid, small cap, unicorn, multibagger, all-time high and low: the same lists as the screen."""
+        u = "L" if has(t, "लार्ज", "large", "बडे शेयर", "बडी कंपनि") or re.search(r"(टॉप|top) (100|सौ|हंड्रेड)|nifty 100|निफ्टी 100", t) else "M" if re.search(r"मिड ?कैप|mid ?cap", t) else "S" if re.search(r"स्मॉल ?कैप|स्माल ?कैप|small ?cap", t) else "U" if has(t, "यूनिकॉर्न", "यूनिकार्न", "unicorn") else ""
+        m = bool(re.search(r"मल्टी ?बै[गक]र|मल्टी ?बेगर|multi ?bagger", t)); g = "" if not m else "race" if has(t, "दौड", "बनने", "होने", "बनेंगे", "बनेगा", "भविष्य", "next") else "mb"; at = bool(re.search(r"ऑल ?टाइम|आल ?टाइम|all ?time|लाइफ ?टाइम", t)); o = "atl" if at and re.search(r"(?<!\S)(लो|low|नीचे|निचले)(?!\S)", t) else "ath" if at else "dn" if has(t, "नीचे", "गिर") else "up"
+        if not (u or m or at): return None
+        R = self.E.lists.pick(u, g, "g" if g == "mb" and o == "up" else o); U = {"L": "टॉप 100", "M": "मिड कैप", "S": "स्मॉल कैप", "U": "यूनिकॉर्न", "": ""}[u]; h = " ".join(x for x in (U, {"mb": "मल्टीबैगर बन चुके", "race": "बनने की दौड़ में", "": ""}[g], {"ath": "ऑल टाइम हाई के पास", "atl": "ऑल टाइम लो के पास", "dn": "सबसे नीचे", "up": "" if g == "mb" else "सबसे ऊपर"}[o]) if x); from lists import ODDS as Z
+        w = f" ऐसे शेयरों में 100 में से {Z['ath']['newhi']:.0f} ने अगले 3 महीने में नया हाई बनाया, पर फ़ायदे में सिर्फ़ {Z['ath']['up3']:.0f} रहे।" if o == "ath" else f" ऐसे शेयरों में 100 में से {Z['atl']['newlo']:.0f} अगले 3 महीने में और नीचे गए।" if o == "atl" else f" पहले ऐसे 100 में से {Z['race']['dbl']:.0f} शेयर एक साल में दुगुने हुए और {Z['race']['half']:.0f} शेयर 30% या ज़्यादा गिरे। गारंटी नहीं।" if g == "race" else " यह बीता हुआ नतीजा है, आगे की गारंटी नहीं।" if g == "mb" else ""
+        if not R: return dict(say=f"{h}: अभी कोई शेयर नहीं मिला। पुराने भाव उतर रहे हों तो दो-तीन मिनट बाद पूछें।", go="stocks", sel=dict(u=u, g=g, o=o))
+        return dict(say=f"{h}: " + ", ".join(r["n"] for r in R[:3]) + "।" + w, lists=[dict(h=h, rows=[dict(s=r["s"], n=r["n"], p=r["p"], c=r["c"], t=f"3 साल में {r['g']} गुना" if g == "mb" and r["y"] >= 3 else f"{r['y']} साल में {r['g']} गुना" if g == "mb" else f"हाई ₹{r['hi']:,.0f}, {abs(r['dh'])}% नीचे" if o == "ath" else f"लो ₹{r['lo']:,.0f}, {r['dl']}% ऊपर" if o == "atl" else "") for r in R])], go="stocks", sel=dict(u=u, g=g, o=o))
+    def movers(self, up, dn, n=10):
+        """Today's biggest rises and falls among the shares that trade well; the last closed day when today's prices are not there."""
+        E = self.E; A = E.arena; F = (E.S or {}).get("feats") or {}; now = time.time(); L = [(q["p"] / q["prev"] - 1, s, q["p"]) for s, q in list(A.q.items()) if s in F and q.get("prev") and now - q["at"] < 900 and .75 < q["p"] / q["prev"] < 1.25]; w = "अभी"
+        if len(L) < 200: L = [(float(f["c"][-1] / f["c"][-2] - 1), s, float(f["c"][-1])) for s, f in F.items() if len(f["c"]) > 1 and f["c"][-2] > 0]; w = f"{E.H.days[-1]:%d-%m-%Y} के बंद भाव पर" if E.H.days else "पिछले बंद भाव पर"
+        if not L: return dict(say="शेयरों का भाव अभी आ रहा है। एक मिनट बाद पूछें।")
+        L.sort(); G = []
+        if up: G.append(("सबसे ऊपर", [x for x in L[::-1][:n] if x[0] > 0]))
+        if dn: G.append(("सबसे नीचे", [x for x in L[:n] if x[0] < 0]))
+        nm = lambda s: NAMES.get(s, s); return dict(say=f"{w} " + " ".join(f"{h}: " + ", ".join(f"{nm(s)} {abs(c) * 100:.1f}%" for c, s, _ in X[:3]) + "।" for h, X in G) + f" {len(L):,} अच्छे कारोबार वाले शेयरों में से।", lists=[dict(h=h, rows=[dict(s=s, n=nm(s), p=round(p, 2), c=round(c * 100, 2)) for c, s, p in X]) for h, X in G], go="stocks", sel=dict(u="", g="", o="up" if up else "dn"))
+    def names(self, t):
+        """Names for the search box while he types, and the words that are not the name."""
+        z = norm(t); W = set(rest(z)); q = "".join(rest(z)).upper(); s, G = find(z); F = (self.E.S or {}).get("feats") or {}
+        P = sorted((x for x in NAMES if len(q) > 1 and (x.startswith(q) or NAMES[x].upper().replace(" ", "").startswith(q))), key=lambda x: (x not in POP, x not in F, len(x)))
+        return dict(rows=[dict(s=x, n=NAMES[x]) for x in dict.fromkeys(([s] if s else []) + (G if not P else []) + P)][:6] if W else [], rest=" ".join(w for w in t.replace("…", " ").split() if norm(w) not in W))
     def info(self, t, com):
         E = self.E; A = E.account(); P = self.mine(); O = E.s.pos("ARENA", "OPEN"); pl = E.s.get("plan") or {}; ic = E.ic.R; go = None
         if has(t, "क्या बोल", "मदद", "help", "कमांड", "आदेश", "क्या क्या", "क्या कर सकते", "कैसे बोलूं"): return dict(say="आप मुझसे हिसाब, खुले सौदे, मौके और बाज़ार का हाल पूछ सकते हैं। शेयर ख़रीदने, बेचने, stop ऊपर करने और नई ख़रीद रोकने का आदेश भी दे सकते हैं।", help=1)
+        z = self.listed(t)
+        if z: return z
+        up = has(t, "ऊपर", "चढ", "बढे", "बढा", "गेनर", "gainer", "तेजी"); dn = has(t, "नीचे", "गिर", "टूटे", "लूजर", "loser", "मंदी")
+        if (up or dn) and not has(t, "एजेंट", "क्यों") and (has(t, "सबसे", "कौन", "टॉप", "top", "gainer", "loser", "गेनर", "लूजर") or word(t, "शेयर") and not find(t)[0]): return self.movers(up, dn)
         if has(t, "क्यों"):
             h = E.headline(A); D_ = [d for d in E.s.get("dec") or [] if time.time() - d["at"] < 86400][:3]; return dict(say=f"{h[0]}। {h[1]}" + (" ताज़ा फ़ैसले: " + "; ".join(f"{d.get('label', d['sym'])}: {d['why']}" for d in D_) + "।" if D_ else ""), go="home")
         if com:

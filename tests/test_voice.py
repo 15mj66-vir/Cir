@@ -36,10 +36,25 @@ def test_stop_only_goes_up(E):
 def test_skip_today(E): real(E); E.s.set("plan", plan(E, s="RELIANCE")); ask(E, "रिलायंस मत ख़रीदो"); spin(E, 100., 4); assert not E.open()
 def test_every_example_is_understood(E):
     real(E)
-    for t, _ in V.HELP: assert "समझ नहीं आया" not in ask(E, t)["say"], t
+    for t in [h[0].replace("…", "रिलायंस") for g in V.HELP for h in g[1]]: assert "समझ नहीं आया" not in ask(E, t)["say"], t
 def test_paper_never_waits_but_any_other_mode_does(E, monkeypatch):
     A = E.account(); A["dd"] = .05; A["reviewed"] = False; assert not RK.halts(A); real(E)
     monkeypatch.setattr(broker, "MODE", "real"); assert any("समीक्षा" in x for x in RK.halts(A)); ask(E, "रिलायंस ख़रीदो"); spin(E, 100., 4); assert not E.open() and not E.s.q("SELECT * FROM orders") and any(d["act"] == "मंज़ूरी चाहिए" for d in E.s.get("dec"))
 def test_paper_entry_is_taken_alone_and_announced(E): buy(E); assert any("AAA" in x["say"] for x in E.s.get("arena_ev"))
 def test_route_needs_login():
     import test_api as T; c = T.TestClient(T.app.app); assert c.post("/api/say", json=dict(t="हाल"), headers=T.H).status_code == 401 and c.get("/api/say").status_code == 401
+def test_help_names_no_share(): assert not any(V.find(V.norm(h[0]))[0] for g in V.HELP for h in g[1])
+def test_top_and_bottom(E):
+    x = E.S["feats"]["AAA"]; E.S["feats"] = {n: {**x, "c": np.array([100., 100 + k])} for n, k in (("SBIN", 5), ("ITC", 2), ("WIPRO", -4), ("INFY", -1))}
+    u = ask(E, "सबसे ऊपर कौन से शेयर हैं")["lists"]; assert len(u) == 1 and [r["s"] for r in u[0]["rows"]] == ["SBIN", "ITC"]
+    d = ask(E, "सबसे ज्यादा गिरे हुए शेयर बताओ")["lists"]; assert [r["s"] for r in d[0]["rows"]] == ["WIPRO", "INFY"]
+    assert len(ask(E, "सबसे ऊपर और सबसे नीचे के शेयर")["lists"]) == 2 and "lists" not in ask(E, "रिलायंस गिर रहा है क्या")
+def test_search_box(E): r = E.voice.names("टाटा स्ट ख़रीदो"); assert r["rest"] == "ख़रीदो"; assert E.voice.names("tata ste ख़रीदो")["rows"][0]["s"] == "TATASTEEL" and not E.voice.names(" ख़रीदो")["rows"]
+def test_lists(E):
+    import lists as LS; f = E.S["feats"]["AAA"]; mk = lambda *c: {**f, "c": np.array(c, float), "h": np.array(c, float), "l": np.array(c, float)}
+    E.S["feats"] = dict(RELIANCE=mk(100, 102), TCS=mk(100, 95)); E.s.set("lists", dict(at=E.clock.t.timestamp(), x=dict(RELIANCE=dict(hi=102, hid="2026-12", lo=10, lod="2005-01", b=25, bd="2023-12", m=200, last=102), TCS=dict(hi=300, hid="2024-01", lo=94, lod="2026-12", b=200, bd="2023-12", m=200, last=95))))
+    a = ask(E, "ऑल टाइम हाई पर कौन से शेयर हैं"); assert a["lists"][0]["rows"][0]["s"] == "RELIANCE" and "नया हाई" in a["say"]; assert ask(E, "ऑल टाइम लो पर कौन से शेयर हैं")["lists"][0]["rows"][0]["s"] == "TCS"
+    assert [r["s"] for r in ask(E, "लार्ज कैप के मल्टीबैगर दिखाओ")["lists"][0]["rows"]] == ["RELIANCE"]; assert ask(E, "स्मॉल कैप के मल्टीबैगर")["sel"] == dict(u="S", g="mb", o="up") and ask(E, "यूनिकॉर्न शेयर दिखाओ")["sel"]["u"] == "U"
+    E.s.set("lists", dict(at=1, x=dict(RELIANCE=dict(hi=900, hid="2020-01", lo=10, lod="2005-01", b=25, bd="2023-12", m=200, last=510)))); assert "hi" not in E.lists.rows()[0][0]      # a split seen by one feed only
+def test_cap_files():
+    import collections, lists as LS; c = collections.Counter(v[0] for v in LS.CAP.values()); assert c["L"] == 100 and c["M"] > 140 and c["S"] > 240 and set(LS.UNI) <= set(V.NAMES)

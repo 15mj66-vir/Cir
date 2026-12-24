@@ -4,7 +4,7 @@ import numpy as np
 import agents as AG, arena as AR, desk as DK, data as D, intel as IC, microlab as ML, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
-import opt, voice, broker
+import opt, voice, broker, lists
 START = 2_000_000.0; M = rank.M
 SECT = json.load(open(__file__.rsplit("/", 1)[0] + "/sector.json")) if "/" in __file__ else json.load(open("sector.json"))
 XW = {0: "stop loss लगा", 1: "ट्रेंड टूटा, stop के नीचे बंद", 2: "25 दिन में आगे नहीं बढ़ा", 3: "समय पूरा", 5: "आपातकालीन बंदी", 6: "आपने बंद किया"}
@@ -14,7 +14,7 @@ def greeks(S, K, T, v, cp):
 
 class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
-        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
+        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
         self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self); self.ic = IC.Center(self)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")
@@ -47,6 +47,7 @@ class Engine:
         n = D.now()
         if self.busy is None and self.need_eod(n) and self.every("eod", 600): self.busy = "eod"; threading.Thread(target=self._bg, args=(self.nightly,), daemon=True).start()
         if self.busy is None and self.every("com", 3600 if self.comf else 300): self.busy = "com"; threading.Thread(target=self._bg, args=(self.commodities,), daemon=True).start()
+        if self.every("lists", 900): self.lists.kick()
         if self.every("ev", 21600 if self.evok else 900): self.refresh()
         P = self.open(); eq = D.nse_open(n); mc = D.mcx_open(n); want = []
         if eq or self.every("idle", 900): want += ["^NSEI", "^INDIAVIX"] + [self.Q.key(p["mkt"], p["sym"]) for p in P if p["mkt"] == "EQ"] + [r["s"] + ".NS" for r in self.plan()[:6]]

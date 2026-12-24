@@ -40,7 +40,7 @@ def signin(res):
 @app.middleware("http")
 async def head(r, nxt):
     x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"})
-    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
+    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
     return x
 @app.get("/health")
 def health():
@@ -88,6 +88,10 @@ def say(r: Request, j: dict = Body(...)):
     same(r); user(r); return out(E.voice.run(j.get("t", ""), str(j.get("id", ""))[:40]))
 @app.get("/api/say")
 def say_help(r: Request): user(r); return dict(help=VO.HELP)
+@app.get("/api/lists")
+def share_lists(r: Request): user(r); return out(E.lists.view())
+@app.get("/api/names")
+def names(r: Request, q: str = ""): user(r); return E.voice.names(q[:80])
 @app.post("/api/push")
 async def push(r: Request):
     same(r); user(r); j = await r.json(); e = str(j.get("endpoint", ""))
@@ -122,7 +126,7 @@ async def agents_do(r: Request):
         except ValueError as e: raise HTTPException(400, str(e))
     else: raise HTTPException(400, "अनजान आदेश")
     return dict(ok=True)
-FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
 @app.get("/{p}")
 def files(p: str):
     if p not in FILES: raise HTTPException(404, "नहीं मिला")
