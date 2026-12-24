@@ -392,3 +392,30 @@ This section records a fresh authenticated GitHub connector inspection. It super
 - ₹20,00,000 simulated paper capital only; planned per-trade risk ceiling 0.5% including estimated costs, not a realized-loss guarantee.
 - Stale/missing/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit.
 - No live broker orders, deployment, paid subscriptions, billing/account/credential changes or PR merge. 500 logical roles are not 500 active agents or distinct foundation models.
+
+
+## 2026-12-24 16:48 IST — scheduled run 11: CI rerun and dependency ancestry recheck
+
+### Fresh GitHub evidence
+- Repository default branch remains `main` at `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- PR #76 remains Draft/open, unmerged, base `main` at base SHA `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`, head `dbf46300869fd858728a38a5b40e0c873c66f751`; GitHub currently reports mergeable=true.
+- PR #76 branch comparison against current main is `diverged`: branch has 8 commits ahead and 2 commits behind; merge base is `d21b93b9103a6aafa2ef53fe01c6a68274ae44cc`. Current main has exactly 2 commits after that merge base, including the merged Department 21 and SQLite safety changes. Do not force-update the branch or assume it is synchronized.
+- Canonical `src/akhand_arth/execution_state_snapshot.py` exists on main (blob `bd149940dd6dde3afb935c4a4141bd61dfd334f2`). The PR branch still needs a dependency-aware update/rebase before it can be considered current-main synchronized.
+
+### CI rerun evidence
+- A subsequent PR-associated Python CI run #1994 (ID `51543792213`) associated with commit `dbf46300869fd858728a38a5b40e0c873c66f751` completed successfully. All three jobs passed: CrewAI, Python 3.13 and Python 3.11. Both Python jobs completed Ruff and the configured pytest command with the 90% coverage gate. The workflow-run association does not by itself prove the PR branch has been rebased; preserve the 2-commit-behind comparison above.
+- Documentation commit `5bc6d9ab0d61b18ce770ee579a0c2085e45e0ab2` has Push workflow run #1999 (ID `51564445942`) completed successfully; all three jobs passed (CrewAI, Python 3.13, Python 3.11). This validates the documentation branch commit's configured CI, not runtime integration.
+- Earlier Run #1993 remains a failed run for the same commit. Record both outcomes; the later successful run is a separate successful attempt, not grounds to erase the failed run from history.
+
+### Cost-aware sizing source review
+- PR #76's six-file patch was re-read. It adds a dated cost schedule with spread and slippage, fail-closed instrument lot/tick/expiry/freshness checks, a RiskRequest composition boundary, and focused tests. Example charge rates remain illustrative, not verified broker tariffs.
+- No source file was modified in this run. No branch rewrite, force push, merge, deployment or broker action was performed.
+
+### Next bounded work
+1. Update/rebase PR #76 onto current main using a reviewed non-destructive GitHub operation, then rerun CI on the resulting branch head; do not duplicate the SQLite snapshot module or weaken tests.
+2. Audit cost schedule completeness and directional cost accounting, then add tests for missing/invalid/future schedules and cost ceiling boundaries.
+3. Continue SQLite ResourceWarning ownership investigation separately from PR #76 dependency synchronization.
+4. Keep PR #98 unmerged; its 1,136-commit / 288-file scope is not a focused registry integration.
+
+### Safety
+₹20,00,000 simulated paper capital only. Planned per-trade risk ceiling 0.5% including estimated costs; not a realized-loss guarantee. Missing/stale/unauthorized data fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit. No live orders, deployment, paid subscriptions, billing/account/credential changes or PR merge. 500 logical roles are not 500 active agents or distinct foundation models.
