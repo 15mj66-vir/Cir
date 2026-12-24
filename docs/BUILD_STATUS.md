@@ -75,3 +75,17 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+## Live evidence reconciliation — 2026-12-25 02:47 IST
+
+This section supersedes stale PR-state statements above where the live GitHub metadata differs. The historical entries above are retained as historical records, not current status.
+
+- Mainline `docs/BUILD_STATUS.md` was fetched from `main`; its prior update date was 2026-12-21 and it did not include the later PR inventory.
+- Live GitHub search found PR #102 (cost-aware sizing mainline port), #101 (evidence ledger), #99, #98 (500 logical specialist-role registry), #97, #96 (GM-ISB selective mainline port), #95, #93, #87, #76, and other open work. PR #98 is open and not marked draft; PRs #102, #101, #96, #93, #87 and #76 are marked draft/open in the returned metadata.
+- Exact-head workflow lookup for commit `ccc78a7f53f89ff7c063cbd44afd3b2ad62246b4` returned Push run #2033 (ID 51659900420) and Pull Request run #2034 (ID 51659904224); both completed successfully. This is documentation/evidence commit CI, not proof of full-system integration.
+- The preceding cost-sizing source checkpoint `8399a8eeefb7bdca3cf41b68dbd280175d0bcd41` had previously recorded six successful jobs across Push #2031 and PR #2032, including Python 3.11, Python 3.13 and CrewAI. The mirrored BUY/SELL parity regression is included in that checkpoint.
+- The subsequent evidence commit `ccc78a7f53f89ff7c063cbd44afd3b2ad62246b4` records that prior exact-head evidence. Do not conflate documentation CI with a fresh source test.
+- PR #102's live search record still identifies it as Draft/open. Its current exact head and mergeability must be re-fetched before any integration action; no merge is authorized.
+- PR #98 remains a staged catalogue of 500 logical specialist roles, not 500 active agents or distinct foundation models.
+- Mainline source integration, provider connectivity, licensed market-data entitlement, full-host SQLite lifecycle integration, paper validation and independent end-to-end Risk Guardian validation remain outstanding.
+- Safety remains unchanged: ₹20,00,000 simulated paper capital only; planned risk <=0.5% per trade including estimated costs, not a realized-loss guarantee; stale/missing/unauthorized data fail closed; every paper proposal requires explicit human YES/NO; kill switch, margin/liquidity checks and audit trail remain mandatory. No live order, credential/account, billing, subscription, deployment or publishing action was taken.
