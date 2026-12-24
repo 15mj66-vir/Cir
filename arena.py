@@ -179,7 +179,7 @@ class Arena:
         R = []
         for s, v in F.items():
             v.sort(); a = v[0]; oi, ch = sum(z[3] for z in v[:2]), sum(z[4] for z in v[:2])
-            if a[2] and oi > ch > -oi: R.append(dict(s=s, p=100 * (a[1] / a[2] - 1), oi=100 * ch / (oi - ch), basis=100 * (a[1] / a[5] - 1) if a[5] else 0))
+            if a[2] and oi > ch > -oi: R.append(dict(s=s, p=100 * (a[1] / a[2] - 1), oi=100 * ch / (oi - ch), basis=100 * (a[1] / a[5] - 1) if a[5] else 0, roll=(sum(z[3] for z in v[1:3]) / max(1, sum(z[3] for z in v[:3])) if len(v) > 1 else None)))
         self.fo = dict(day=day.isoformat(), F=R, N=N, L=L, S=next((v[0][5] for s, v in F.items() if s == "NIFTY"), None))
         for r in sorted(R, key=lambda r: -r["oi"]):
             f = S["feats"].get(r["s"])

@@ -250,6 +250,8 @@ TOOLS = [("lead", "20 Leading Indicators", "बाज़ार की चाल 
 SLOW = {"change", "port", "flow", "vol", "season", "lead", "breadth", "group", "conf", "move", "state"}
 import deep as DP                                              # the second set uses the helpers above
 TOOLS += DP.TOOLS; SLOW |= DP.SLOW
+import wide as WD                                             # the third set, for the names left over
+TOOLS += WD.TOOLS; SLOW |= WD.SLOW
 class Center:
     def __init__(self, E): self.E = E; self.R = E.s.get("intel") or {}; self.at = 0; self.key = None; self.err = {}; self.lock = threading.Lock()
     def run(self):
@@ -267,7 +269,7 @@ class Center:
             for k, n, w, f in sorted(TOOLS, key=lambda t: t[0] == "court"):
                 o = self.R.get(k)
                 if F and self.at and not every and k in SLOW and k != "lead" and o and o.get("st") == "ok" and o.get("hr") == hour: R[k] = o; continue
-                r = dict(k=k, n=n, w=w, at=time.time(), hr=hour)
+                r = dict(k=k, n=n, w=w, at=time.time(), hr=hour); t0 = time.time()
                 try:
                     if not F: raise Wait(bad)
                     z = f(F); r.update(st="ok", v=None if z[0] is None else round(clip(z[0]), 2), say=z[1], rows=z[2], line=z[3])
@@ -277,7 +279,7 @@ class Center:
                     self.err.pop(k, None)
                 except Wait as e: r.update(st="wait", say=str(e), rows=[])
                 except Exception as e: r.update(st="err", say=f"हिसाब रुका: {type(e).__name__}", rows=[]); self.err[k] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
-                R[k] = self.R[k] = json.loads(json.dumps(r, default=float).replace("NaN", "null").replace("Infinity", "null"))
+                r["ms"] = round(1000 * (time.time() - t0)); R[k] = self.R[k] = json.loads(json.dumps(r, default=float).replace("NaN", "null").replace("Infinity", "null"))
             self.R = R; self.at = time.time(); E.s.set("intel", R)
     def health(self): c = collections.Counter(r["st"] for r in self.R.values()); return dict(tools=dict(c), age=int(time.time() - self.at) if self.at else None, stopped=sorted(self.err))
     def brief(self):
