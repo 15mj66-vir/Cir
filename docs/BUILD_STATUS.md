@@ -75,3 +75,43 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## Cost-aware sizing mainline port — 2026-12-24 22:48 IST
+
+- Created draft PR #102 from current main (`834c564aa7eb2eef394357f808e52e5f7d4abe38`).
+- Ported five paths from PR #76: `src/akhand_arth/costs.py`, `src/akhand_arth/position_sizing.py`, `tests/test_position_sizing.py`, `config/costs.example.json`, and `docs/COST_AWARE_POSITION_SIZING.md`.
+- Canonical `src/akhand_arth/execution_state_snapshot.py` remains inherited from main; no duplicate was added.
+- New PR #102 head before this ledger refresh: `d7782fc7a976113965a88ed9eb2b8e4abd744279`. This ledger update creates a new head and requires fresh exact-head CI.
+- Prior PR #101 head `5de4605fd167137acae53ccb32a2a6e92db983b8` has successful Push run #2013 (51622603320) and Pull Request run #2014 (51622611415); all three jobs in each workflow passed, including Ruff and coverage-gated pytest on Python 3.11/3.13 and CrewAI adapter test.
+- PR #76 remains Draft/open and unmerged; its standalone Push/PR workflow discrepancy is being superseded by this mainline-based port, not by duplicating the SQLite module.
+- Port validation is pending. No paper validation, live execution, broker orders, deployment or compliance approval is claimed.
+
+## Cost-aware sizing exact-head CI and SELL regression — 2026-12-24 23:47 IST
+
+- On PR #102 head `60cbe51a902b6d7a59f91920be45e9e44c4eafb9`, Push run #2021 (ID `51633098167`) and Pull Request run #2022 (ID `51633103554`) both completed successfully.
+- Each run had three successful jobs: Python 3.11, Python 3.13 and CrewAI.
+- Both Python jobs completed dependency installation, `ruff check src tests`, and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`. Job metadata confirms command success; it does not expose test counts or exact coverage percentage.
+- CrewAI job completed `pytest tests/test_crewai_adapter.py -rs` successfully.
+- Added `test_sell_request_uses_conservative_round_trip_costs` to `tests/test_position_sizing.py`, checking SELL-side stop geometry, conservative round-trip fee/spread/slippage calculation and the ₹10,000 planned-risk decision boundary.
+- Follow-up commit: `809ff331f2aeb6b073f77fce5f1cfad9692960b2`. Its exact-head Push and PR workflows were not yet returned at this check; do not extend the prior green CI result to this commit.
+- PR #102 remains Draft/open. No merge, paper validation, broker integration or live execution is claimed.
+
+
+## Cost-aware sizing mirrored-side parity regression — 2026-12-25 00:47 IST
+
+- Added `test_buy_and_sell_mirrored_prices_have_equal_conservative_costs` to `tests/test_position_sizing.py`.
+- The test mirrors BUY entry/stop prices into a SELL entry/stop pair and asserts equal conservative per-unit costs, lot counts and planned-loss estimates, with both decisions at or below the ₹10,000 planned-risk ceiling.
+- Source commit: `767a4af11266a4290eda263464865072432e3c53`.
+- Exact-head CI for this new source commit is pending. Earlier successful runs #2027/#2028 validate parent head `c4f5f2156f8de064568110659662d3c6185da06c` only.
+- PR #102 remains Draft/open and unmerged. No paper validation or broker execution is claimed.
+
+
+## Cost-aware sizing mirrored-side parity exact-head CI — 2026-12-25 01:45 IST
+
+- Current PR #102 head at verification: 8399a8eeefb7bdca3cf41b68dbd280175d0bcd41 (11 commits, 6 changed files, base main at 834c564aa7eb2eef394357f808e52e5f7d4abe38).
+- Push run #2031 (ID 51651402206) and Pull Request run #2032 (ID 51651410200) both completed successfully on that exact head.
+- Each workflow had three successful jobs: Python 3.11, Python 3.13 and CrewAI. Both Python jobs completed Ruff and the configured pytest command with the 90% coverage floor; CrewAI adapter pytest passed.
+- The exact head includes the mirrored BUY/SELL parity regression committed as 767a4af11266a4290eda263464865072432e3c53 and subsequent ledger update. This closes the prior pending-CI status for that regression.
+- PR #102 remains Draft/open, unmerged, and currently reports mergeable=true. No merge was performed.
+- CI validates this cost-sizing branch only. SQLite full-host lifecycle integration, licensed broker charge calibration, paper execution and independent Risk Guardian end-to-end validation remain outstanding.
