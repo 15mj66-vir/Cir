@@ -208,3 +208,15 @@ This section supersedes earlier status statements in this file where the live Gi
 - No new source/runtime commit was made. PR #99 documentation branch CI is green at the exact head stated above.
 - No PR was merged, no deployment occurred, and no broker order was sent.
 - Preserve ₹20,00,000 simulated paper-only capital; planned risk ceiling 0.5% per trade including estimated costs (not a realized-loss guarantee); stale/missing/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit evidence. 500 logical roles are not 500 active agents or distinct foundation models.
+
+
+## 2026-12-24 08:47 IST — exact-head CI recheck
+
+- Re-read the current mainline ledger and open-PR inventory from GitHub. Mainline `docs/BUILD_STATUS.md` still has stale 2026-12-21 statements (including PR #86 described as unmerged); do not treat the PR #99 reconciliation branch as mainline.
+- Commit `5fdd4e1fe7bbd4b336d651906fc799474e1405a6` on `chatgpt/engineering-evidence-refresh-2026-12-24` has exact-head Push workflow run #1978 (ID `51490090007`) completed successfully.
+- Run #1978 jobs: Python 3.11, Python 3.13 and CrewAI all completed successfully. Both Python jobs ran Ruff and the configured pytest command with the 90% coverage gate; CrewAI ran `pytest tests/test_crewai_adapter.py -rs`. The connector's job-step metadata does not expose test totals or exact coverage percentages, so none are inferred.
+- This validates documentation-branch CI only. It does not establish runtime integration, licensed data connectivity, paper validation or profitability.
+- PR #91 remains stacked on PR #90; its 10-warning Python 3.13 run still contained unclosed-database ResourceWarnings. Issue #100 remains the tracking item; no warning suppression is accepted.
+- PR #98 remains open and non-draft. Its broad branch is not a safe wholesale integration; focused registry extraction with schema/permission/runtime-eligibility tests remains outstanding.
+- No source/runtime code changed in this run. No PR merged, no deployment, no live broker order and no credential/account/billing changes.
+- Preserve ₹20,00,000 simulated paper-only capital; planned risk ceiling 0.5% per trade including estimated costs (not a realized-loss guarantee); stale/missing/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit evidence. 500 logical roles are not 500 active agents or distinct foundation models.
