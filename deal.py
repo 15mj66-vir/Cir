@@ -58,6 +58,7 @@ class Deal:
             I = [r for r in B if r["ml"] and r["ml"] <= cap]; ok = bool(I); key = lambda r: (q <= 0 and w != "f" or (r["mg"] or 9e9) >= 2 * r["ml"], r["pop"], -r["ml"]); r = max(I, key=key) if I else min(B, key=lambda r: r["ml"] or 9e9); alt = sorted((x for x in B if x is not r), key=lambda x: (x["ml"], -(x["mg"] or 9e9)))[:8]
         nm = lambda l: ("ख़रीदें" if l[0] > 0 else "बेचें") + ": " + (f"{l[2]:g} का {'CALL' if l[1] > 0 else 'PUT'}" if l[1] else "Future")
         for x in [r] + alt: x["words"] = [f"{nm(l)}, ₹{p:,.2f}, {n} लॉट ({lot * n:,})" for l, p in zip(x["legs"], x["P"])]
+        for x in [r] + alt: x["bad"] = E.shield.assess(x, TR.KN.get(k))
         return dict(s=s, n=E.voice.name(s), k=k, kn=TR.KINDS[k], di=di, S=round(S, 2), lot=lot, lots=n, e=e.isoformat(), iv=round(100 * v, 1), cap=cap, ok=ok, r=r, alt=alt, hedged=h, rec=TR.KN.get(k), open=D.nse_open(), on=E.train.rule("both")[k])
     def take(self, s, k, n=1, legs=None):
         """The owner's own order: open it now with fake money. Returns (done, words)."""
@@ -70,6 +71,8 @@ class Deal:
         r = next((x for x in [m["r"]] + m["alt"] if legs and [[float(y) for y in l] for l in x["legs"]] == [[float(y) for y in l] for l in legs]), None if legs else m["r"])
         if not r: return False, "भाव बदल गया। सौदा दोबारा देखकर लें"
         if r["plan"] > m["cap"]: return False, f"इसमें नुकसान ₹{r['plan']:,} तक जा सकता है, आपकी सीमा ₹{m['cap']:,} है। नहीं लिया"
+        bad = E.shield.assess(r, m["rec"])
+        if bad: return False, "जोखिम की जाँच में फ़ेल, नहीं लिया: " + "; ".join(bad)
         if any(p["sym"] == s for p in E.shield.P): return False, "इस नाम में सौदा पहले से खुला है"
         no = E.train.may("both", "OPT", di, True) or E.shield.gate(s, di, r["plan"], r["mgn"], E.both.book())
         if no: return False, no

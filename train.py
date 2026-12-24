@@ -91,7 +91,7 @@ def clean(f, v):
         v = float(v)
         if f == "side": return int(v) if v in (-1, 0, 1) else None
         if f == "risk": return round(v, 2) if .05 <= v <= .5 else None
-        lo, hi = dict(cap=(1000, 10000), max=(0, 10), t0=(930, 1510), t1=(930, 1510), cut=(10, 100), win=(51, 90))[f]; return int(v) if lo <= v <= hi and (f not in ("t0", "t1") or v % 100 < 60) else None
+        lo, hi = dict(cap=(1000, 2000), max=(0, 10), t0=(930, 1510), t1=(930, 1510), cut=(10, 100), win=(51, 90))[f]; return int(v) if lo <= v <= hi and (f not in ("t0", "t1") or v % 100 < 60) else None
     except (KeyError, TypeError, ValueError): return None
 def both(ch):
     """buy and sell as one word: all bought pairs, or all option sales (switching on never switches on the unhedged ones)."""
@@ -165,7 +165,7 @@ class Train:
             K = self.kinds(c, rx, no)
             if K: X.update({k: not no for k in K}); continue
             if N and rx("नुकसान|घाटा|लॉस|loss|रिस्क|जोखिम", c) and max(N) >= 500:
-                v = clean("cap", max(N)); X.update(cap=v) if v is not None else bad.append("एक सौदे का नुकसान ₹1,000 से ₹10,000 के बीच बोलें"); continue
+                v = clean("cap", max(N)); X.update(cap=v) if v is not None else bad.append("एक सौदे में नुकसान ₹2,000 से ज़्यादा नहीं रख सकता, यह आपकी पक्की सीमा है"); continue
             if rx("परीक्षण|प्रयोग|एक्सपेरिमेंट|टेस्ट वाले", c): X["trial"] = not no; continue
             if rx("(मार्केट|बाजार|निफ्टी|nifty) (की|के|वाली)? ?(दिशा|साथ|तरफ|पीछे|खिलाफ|उल्टा|उल्टी|ट्रेंड|डायरेक्शन)", c): X["mkt"] = bool(rx("खिलाफ|उल्ट", c)) if no else not rx("शर्त हटा|बिना", c); continue
             if rx("जोखिम|रिस्क|risk", c) and (N or half):

@@ -23,6 +23,15 @@ class Shield:
             for p in self.P:
                 r = self.rets(p["sym"], 120)
                 if p["dir"] == di and di and r is not None and r.std() and np.corrcoef(a, r)[0, 1] > .8: return f"{p['sym']} का सौदा खुला है और दोनों लगभग साथ चलते हैं"
+    @staticmethod
+    def assess(r, rec=None):
+        """His rule of 25 Dec 2026: the risk is judged first, and a trade that is more likely to lose is not entered. r: the trade laid out at the present prices; rec: the tested record of its kind. Returns the reasons against it."""
+        W = []
+        if r.get("pop") is not None and r["pop"] <= 50: W.append(f"जीत की संभावना {r['pop']}%, यानी हारने की ज़्यादा या बराबर")
+        if r.get("ev") is not None and r["ev"] <= 0: W.append("खर्च काटकर इस भाव पर औसत नतीजा घाटे का")
+        if r.get("uL"): W.append("नुकसान की पक्की सीमा नहीं")
+        if rec is not None and not rec.get("ok"): W.append("पुराने असली भाव की जाँच में प्रॉफिट नहीं टिका")
+        return W
     # ---------- the open trades under a move ----------
     def move(self, p, r):
         """Gain or loss of one trade if its share moves by the ratio r tomorrow, never beyond the loss its hedge allows."""
