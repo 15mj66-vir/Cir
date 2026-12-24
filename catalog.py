@@ -2,8 +2,8 @@
 Status: i = one of the new measuring tools (intel.py), m = micro lab engine, whose exact name is the place, a = part of the app since before, t = tested on NSE prices, d = needs data the app does not have, g = needs a GPU or a large outside library, b = only matters once a real broker is connected, x = not built: a name without a method, or of too little use yet.
 A line is `group | default status and place : names`; `name@status:place` overrides the default. Places are tool keys of intel.TOOLS or plain words."""
 import re
-import anatomy as AN, catalog2 as C2, catalog3 as C3, micro as MC
-STAT = dict(i="चालू: नया", m="चालू: सूक्ष्म लैब", a="चालू: पहले से", t="टेस्ट हुआ", d="डेटा चाहिए", g="GPU / बड़ी library", b="असली broker पर", x="अभी नहीं बना")
+import anatomy as AN, catalog2 as C2, catalog3 as C3, catalog4 as C4, micro as MC
+STAT = dict(i="चालू: नया", m="चालू: सूक्ष्म लैब", a="चालू: पहले से", t="टेस्ट हुआ", d="डेटा चाहिए", g="GPU / बड़ी library", b="असली broker पर", x="अभी नहीं बना", c="चालू: Bitcoin के असली order पर", s="software नहीं लगा, वही काम अपने tool से")
 RAW = """
 Martin Luk की रणनीति | t:नई रणनीतियाँ : First Pullback to 9/21/50 EMA; Anchored VWAP Reclaim; Previous Candle High Trigger; Inside Bar Trigger; Episodic Pivot (EP); EP के बाद की वापसी; Leader Scan; Potent Scan; Pre-market Scan@d; Sector Cluster@i:group; Stop आधे ADR के भीतर; 9 EMA Exit; 21 EMA Exit; Partial Profit 3R पर@t:नई रणनीतियाँ; 25% Win Rate, बड़ा R@i:journal; Avoidable Loss का प्रतिशत@i:journal
 Tito Adhikary की रणनीति | t:नई रणनीतियाँ : VCP Breakout; Three Pillars (शेयर, सेक्टर, बाज़ार); Relative Strength; Post-Earnings IV Flush@d; +50% पर 25% बेचना@i:exits; +100% पर आधा बेचना@i:exits; Daily Circuit Breaker@a:जोखिम; Sector Rotation@i:group; IV Rank देखकर option ख़रीद@i:iv
@@ -68,7 +68,7 @@ def once(G):
         b = min(L, key=lambda r: (not own(r), "miatbdgx".index(r[1]))); X = [r for r in L if r is not b and not own(r)]; drop |= {id(r) for r in X}; cs = [m[0] for m in (code(r[0]) for r in [b] + X) if m]; base = b[0][len(code(b[0])[0]):].strip() if code(b[0]) else b[0]
         b[0] = " / ".join(dict.fromkeys(cs)) + " " + base if cs else base
     return [g for g in (dict(g, rows=[r for r in g["rows"] if id(r) not in drop]) for g in G) if g["rows"]]
-GROUPS = once(GROUPS)
+GROUPS = C4.apply(once(GROUPS))
 def count():
     c = {k: 0 for k in STAT}
     for g in GROUPS:

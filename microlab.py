@@ -26,7 +26,7 @@ class Lab:
     def step(self):
         n = D.now()
         if D.nse_open(n):
-            self.feed.books(); self.compute(); self.judge()
+            self.feed.books(); self.E.tape.add(self.feed.b); self.compute(); self.judge()
         elif self.F and n.time() >= D.dt.time(15, 32): self.evening()
     def compute(self):
         F = {}

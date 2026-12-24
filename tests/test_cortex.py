@@ -58,4 +58,4 @@ def test_no_double_entry_anywhere():
     import catalog as C, collections, intel as IC
     N = [r for g in C.GROUPS for r in g["rows"]]; own = lambda r: r[1] == "m" and r[0] == r[2]; H = collections.defaultdict(list); [H[C._key(r[0])].append(r) for r in N if len(C._key(r[0])) > 3]
     assert not [v for v in H.values() if len(v) > 1 and not all(own(r) for r in v)] and len({r[0] for r in N}) == len(N); assert len({t[0] for t in IC.TOOLS}) == len({t[1] for t in IC.TOOLS}) == len(IC.TOOLS)
-def test_cortex_does_not_repeat_other_tools(E): v = E.cx.view(); assert not {"evo", "lead", "clash", "dep"} & set(v) and "evo" not in E.arena.R
+def test_cortex_does_not_repeat_other_tools(E): v = E.cx.view(); assert not {"evo", "lead", "clash", "dep"} & set(v); n = [r["n"] for r in E.arena.R.values()]; assert len(set(n)) == len(n)       # the factory's one paper agent is `evo`; no name twice

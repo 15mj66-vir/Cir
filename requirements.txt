@@ -4,3 +4,5 @@ requests==2.34.2
 cryptography
 pywebpush==2.5.0
 numpy==2.3.5
+pypdf==7.4.2
+websockets==17.4

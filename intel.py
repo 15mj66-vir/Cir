@@ -254,6 +254,8 @@ import wide as WD                                             # the third set, f
 TOOLS += WD.TOOLS; SLOW |= WD.SLOW
 import extra as EX                                              # five more, and a formula for every tool
 TOOLS += EX.TOOLS; SLOW |= EX.SLOW
+import free as FR                                              # the fourth set: names that waited for paid data, done with free data
+TOOLS += FR.TOOLS; SLOW |= FR.SLOW; EX.FORM.update(FR.FORM)
 class Center:
     def __init__(self, E): self.E = E; self.R = E.s.get("intel") or {}; self.at = 0; self.key = None; self.err = {}; self.lock = threading.Lock()
     def run(self):
