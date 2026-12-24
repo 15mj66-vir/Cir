@@ -248,3 +248,7 @@ This section supersedes earlier status statements in this file where the live Gi
 
 ### Evidence boundary and safety
 ₹20,00,000 simulated paper capital only. Planned per-trade risk ceiling 0.5% including estimated costs; this is not a realized-loss guarantee. Stale/missing/unauthorized data must fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and audit trail. No live broker orders, deployment, paid subscriptions, account/credential changes or PR merge. 500 logical roles are not 500 active agents.
+
+### PR #86 exact merge reconciliation (verified 2026-12-24 09:48 IST)
+- PR #86 is closed and merged into `main`; merge commit `f683dd58e4dd3c6046ecfd0959d8e958c8caf51b`. This supersedes the stale 2026-12-21 statements above that call PR #86 draft/open or say no PR has merged.
+- The durable SQLite safety-state code is in mainline. Its exact-head CI evidence is documented above, but host integration and paper validation remain separate gates.
