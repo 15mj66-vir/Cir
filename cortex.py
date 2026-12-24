@@ -2,7 +2,7 @@
 Everything here can only refuse, shrink or report. It cannot place an order, raise a limit or hold up an exit."""
 import collections, datetime as dt, hashlib, json, math, os, re, sqlite3, threading, time, traceback, uuid
 import numpy as np
-import data as D, evolve as EV, micro as MC, quant as Q
+import data as D, micro as MC, quant as Q
 HERE = os.path.dirname(os.path.abspath(__file__)); OWNER, BUS_MAX = "मालिक", 4000
 
 # ---------- injection guard: outside text is read, never obeyed ----------
@@ -16,9 +16,9 @@ def markets(k, r): return {"COM"} if k.startswith("c_") else {"OPT"} if k in ("o
 
 # ---------- the 36 + 20 + 5 parts, by tier ----------
 UNIV = ["पहचान", "अनुमति", "संदेश", "याददाश्त", "जाँच", "सेहत", "रिकॉर्ड"]
-SPECIAL = {"शेयर": ["Candle", "Structure", "Trend", "Pattern"], "कमोडिटी": ["Trend", "रुपये में भाव", "MCX समय"], "ऑप्शन": ["Greeks", "IV", "Payoff"], "CALL और PUT": ["Greeks", "IV", "Payoff", "दोनों दिशा"], "सूक्ष्म लैब": ["Order Flow", "Liquidity"], "Futures डेटा": ["Open Interest", "Basis"], "Live": ["चलता भाव", "Volume की रफ़्तार", "ML score"], "Agent-to-Agent": ["बहस", "सहमति", "Veto"], "Master": ["मोलभाव", "Reliability", "पूँजी"], "बाहर से": ["बाहरी तरीका, अपना code"], "नई रणनीति": ["बाज़ार का दौर"], "खुद बनाया": ["सूत्र", "किस्मत की जाँच"]}
-DEPT = {"शेयर": "Technical Analysis", "कमोडिटी": "MCX Intelligence", "ऑप्शन": "Options Intelligence", "CALL और PUT": "Options Intelligence", "सूक्ष्म लैब": "Institutional Analysis", "Futures डेटा": "Futures Intelligence", "Live": "Execution Intelligence", "Agent-to-Agent": "Risk Guardian", "Master": "Capital Allocation", "बाहर से": "Strategy Generation", "नई रणनीति": "Strategy Generation", "खुद बनाया": "Strategy Generation"}
-FEEDS = {"शेयर": ("eod",), "कमोडिटी": ("world",), "ऑप्शन": ("chain", "eod"), "CALL और PUT": ("chain", "fo", "eod"), "सूक्ष्म लैब": ("book", "eod"), "Futures डेटा": ("fo", "eod"), "Live": ("m1", "eod"), "Agent-to-Agent": ("m1", "eod", "fo", "news"), "Master": ("own",), "बाहर से": ("eod",), "नई रणनीति": ("eod",), "खुद बनाया": ("eod",)}
+SPECIAL = {"शेयर": ["Candle", "Structure", "Trend", "Pattern"], "कमोडिटी": ["Trend", "रुपये में भाव", "MCX समय"], "ऑप्शन": ["Greeks", "IV", "Payoff"], "CALL और PUT": ["Greeks", "IV", "Payoff", "दोनों दिशा"], "सूक्ष्म लैब": ["Order Flow", "Liquidity"], "Futures डेटा": ["Open Interest", "Basis"], "Live": ["चलता भाव", "Volume की रफ़्तार", "ML score"], "Agent-to-Agent": ["बहस", "सहमति", "Veto"], "Master": ["मोलभाव", "Reliability", "पूँजी"], "बाहर से": ["बाहरी तरीका, अपना code"], "नई रणनीति": ["बाज़ार का दौर"]}
+DEPT = {"शेयर": "Technical Analysis", "कमोडिटी": "MCX Intelligence", "ऑप्शन": "Options Intelligence", "CALL और PUT": "Options Intelligence", "सूक्ष्म लैब": "Institutional Analysis", "Futures डेटा": "Futures Intelligence", "Live": "Execution Intelligence", "Agent-to-Agent": "Risk Guardian", "Master": "Capital Allocation", "बाहर से": "Strategy Generation", "नई रणनीति": "Strategy Generation"}
+FEEDS = {"शेयर": ("eod",), "कमोडिटी": ("world",), "ऑप्शन": ("chain", "eod"), "CALL और PUT": ("chain", "fo", "eod"), "सूक्ष्म लैब": ("book", "eod"), "Futures डेटा": ("fo", "eod"), "Live": ("m1", "eod"), "Agent-to-Agent": ("m1", "eod", "fo", "news"), "Master": ("own",), "बाहर से": ("eod",), "नई रणनीति": ("eod",)}
 STAGES = ["Research", "Validated", "Paper Approved", "Monitored", "Live Eligible"]
 CAUSE = dict(market="पूरा बाज़ार गिरा", gap="stop के नीचे खुला", chase="औसत से बहुत दूर जाकर ख़रीदा", cost="खर्च भारी पड़ा", giveback="फ़ायदा होकर लौट गया", nofollow="ख़रीद के बाद चाल ही नहीं बनी", normal="तय stop पर सामान्य नुकसान")
 def cause(p):
@@ -39,13 +39,6 @@ def mutual(x, y, k=4):
     ok = np.isfinite(x) & np.isfinite(y); x, y = x[ok], y[ok].astype(int); n = len(x)
     if n < 80: return None
     b = np.clip(np.searchsorted(np.quantile(x, np.linspace(0, 1, k + 1)[1:-1]), x, side="right"), 0, k - 1); H = np.zeros((k, 2)); np.add.at(H, (b, y), 1); P = H / n; q = P.sum(1, keepdims=True) @ P.sum(0, keepdims=True); m = P > 0; return max(0., float((P[m] * np.log2(P[m] / q[m])).sum()) - (k - 1) / (2 * n * math.log(2)))
-def leads(x, y, Z=None, lags=2, nulls=300, seed=3):
-    """Does x move before y, once y's own past and the common driver Z are taken out? The proof is against the same x shifted in time (a placebo), not against a table."""
-    x, y = np.asarray(x, float), np.asarray(y, float); n = len(y)
-    if n < 100: return None
-    L = lambda a, s=0: np.stack([np.roll(a, s)[lags - i - 1:n - i - 1] for i in range(lags)], 1); t = y[lags:]; base = [np.ones((n - lags, 1)), L(y)] + ([L(np.asarray(Z, float))] if Z is not None else []); B = np.hstack(base); rs = lambda A: float(((t - A @ np.linalg.lstsq(A, t, rcond=None)[0]) ** 2).sum()); r0 = rs(B); g = lambda s: 1 - rs(np.hstack([B, L(x, s)])) / r0
-    a = g(0); rng = np.random.default_rng(seed); N = [g(int(s)) for s in rng.integers(20, n - 20, nulls)]; return dict(gain=round(a, 4), p=round((1 + sum(v >= a for v in N)) / (nulls + 1), 3), n=n)
-
 class Router:
     """Decides which work may run now. The live market comes first; heavy research waits for the night and for a free processor."""
     def __init__(self): self.t = {}; self.wait = {}
@@ -60,8 +53,7 @@ class Cortex:
     def __init__(self, E, folder):
         self.E, self.s, self.folder = E, E.s, folder; self.lock = threading.RLock(); self.R = Router(); self.err = {}; self.bad = collections.deque(self.s.get("cx_bad") or [], maxlen=40); self.X = self.s.get("cx") or {}; self.at = 0; self.B = None
         self.s.d.executescript("""CREATE TABLE IF NOT EXISTS msgs(id TEXT PRIMARY KEY,frm TEXT,dst TEXT,task TEXT,at REAL,exp REAL,kind TEXT,body TEXT,ref TEXT,ev TEXT,conf REAL,risk INTEGER,ver TEXT);
-        CREATE INDEX IF NOT EXISTS msgs_task ON msgs(task); CREATE TABLE IF NOT EXISTS edges(id INTEGER PRIMARY KEY,a TEXT,rel TEXT,b TEXT,v REAL,n REAL,src TEXT,at REAL,st TEXT,why TEXT);
-        CREATE INDEX IF NOT EXISTS edges_a ON edges(a,rel,b); CREATE TABLE IF NOT EXISTS seal(id INTEGER PRIMARY KEY,upto INTEGER,n INTEGER,at REAL,h TEXT);"""); self.s.d.commit()
+        CREATE INDEX IF NOT EXISTS msgs_task ON msgs(task); CREATE TABLE IF NOT EXISTS seal(id INTEGER PRIMARY KEY,upto INTEGER,n INTEGER,at REAL,h TEXT);"""); self.s.d.commit()
         z = hashlib.sha256()
         for f in ("arena.py", "risk.py", "quant.py", "model.json"):
             try: z.update(open(os.path.join(HERE, f), "rb").read())
@@ -116,16 +108,6 @@ class Cortex:
         return out
     def award(self, k, B): return next((x["got"] for x in self.bids(B) if x["k"] == k), 0.)
     # ---------- knowledge graph ----------
-    def fact(self, a, rel, b, v, n, src):
-        """A finding with its weight. When it contradicts what is known, the one with more fresh evidence stays and the reason is written down."""
-        o = self.s.one("SELECT * FROM edges WHERE a=? AND rel=? AND b=? AND st='active' ORDER BY id DESC LIMIT 1", a, rel, b); t = time.time()
-        if o and abs(o["v"] - v) < 1e-9 and abs(o["n"] - n) < 1e-9: return o["id"]
-        why = ""
-        if o:
-            fresh = o["n"] * .5 ** ((t - o["at"]) / (90 * 86400)); clash = o["v"] * v < 0
-            if clash and fresh > n: self.s.x("INSERT INTO edges(a,rel,b,v,n,src,at,st,why) VALUES(?,?,?,?,?,?,?,'disputed',?)", a, rel, b, v, n, src, t, f"पुराना सबूत भारी: {fresh:.0f} के आगे {n:.0f}"); return o["id"]
-            why = f"पहले {o['v']:+.2f} ({o['n']:.0f} सबूत), अब {v:+.2f} ({n:.0f})" if clash else ""; self.s.x("UPDATE edges SET st='superseded' WHERE id=?", o["id"])
-        return self.s.x("INSERT INTO edges(a,rel,b,v,n,src,at,st,why) VALUES(?,?,?,?,?,?,?,'active',?)", a, rel, b, float(v), float(n), src, t, why)
     def graph(self):
         """Who depends on what: data source, engine, agent, department."""
         G = collections.defaultdict(set)
@@ -202,16 +184,6 @@ class Cortex:
         X = np.array(X, float); g = np.random.default_rng(5); out = []
         for i, nm in enumerate(("ML score", "दूसरों से ताक़त", "Volume", "उतार-चढ़ाव", "कारोबार", "Stop की दूरी", "बाज़ार की चौड़ाई")): m = mutual(X[:, i], X[:, -1]); z = [mutual(X[:, i], g.permutation(X[:, -1])) for _ in range(60)]; out.append(dict(n=nm, bits=round(1000 * m, 1), ok=bool(m > sorted(z)[-3])))
         return dict(n=len(X), rows=sorted(out, key=lambda x: -x["bits"]))
-    def causes(self):
-        W = self.E.ml.feed.world; N = {"ES=F": "अमेरिका (S&P)", "CL=F": "कच्चा तेल", "GC=F": "सोना", "INR=X": "डॉलर-रुपया", "^VIX": "अमेरिका का VIX", "^INDIAVIX": "India VIX", "^N225": "जापान", "^HSI": "हांगकांग", "DX-Y.NYB": "डॉलर index"}; out = []; x = MC.Ctx(self.E.ml); K = [k for k in N if k in W and k != "^NSEI"]
-        for k in K:
-            try:
-                d = sorted(set(W[k]) & set(W["^NSEI"]) & (set(W["ES=F"]) if k != "ES=F" and "ES=F" in W else set(W[k])))[-400:]; a, b, z = (np.diff(np.log([W[q][i] for i in d])) for q in (k, "^NSEI", "ES=F" if "ES=F" in W else k)); r = leads(a, b, None if k == "ES=F" or "ES=F" not in W else z)
-                if r: out.append(dict(n=N[k], **r))
-            except Exception: continue
-        lim = .05 / max(len(out), 1)
-        for r in out: r["ok"] = r["p"] <= lim
-        return dict(rows=sorted(out, key=lambda r: r["p"]), lim=round(lim, 4))
     # ---------- cross-source check ----------
     def recon(self, N, B, day):
         """The same share on NSE and BSE must close at nearly the same price. Where it does not, nobody buys it in the next session."""
@@ -263,22 +235,6 @@ class Cortex:
         try:
             ok = c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"; f = lambda q: [tuple(r) for r in c.execute(q)]; Z = ("SELECT COUNT(*) FROM fills", "SELECT book,status,COUNT(*) FROM pos GROUP BY 1,2 ORDER BY 1,2", "SELECT COUNT(*),COALESCE(MAX(id),0) FROM audit"); a = [f(q) for q in Z]; leak = c.execute("SELECT COUNT(*) FROM kv WHERE k IN ('pw','vapid')").fetchone()[0] + c.execute("SELECT COUNT(*) FROM sess").fetchone()[0]; pn = sum(json.loads(r[0]).get("pnl", 0) or 0 for r in c.execute("SELECT j FROM pos WHERE status='CLOSED'")); n = sum(x[2] for x in a[1]); return dict(ok=bool(ok and not leak), w=f"कॉपी खोलकर देखी: {n} पोज़ीशन, {a[0][0][0]} fills, बंद सौदों का जोड़ ₹{pn:,.0f}", size=os.path.getsize(p), at=time.time(), n=n, pnl=pn)
         finally: c.close()
-    # ---------- the inventor ----------
-    def invent(self, seed=None):
-        H = self.E.H; S = self.E.S
-        if S is None or len(H.days) < 380: return None
-        r = EV.lab(H.X, S["U"], seed=seed if seed is not None else int(H.days[-1].strftime("%y%m%d")), tick=lambda: time.sleep(.05)); r.update(day=H.days[-1].isoformat(), at=time.time(), days=len(H.days)); L = ([r] + (self.s.get("cx_evo") or []))[:20]; self.s.set("cx_evo", L); self.s.log("agents", f"खोजी एजेंट: {r.get('tried', 0):,} सूत्र जाँचे, नतीजा {r['w']}"); return r
-    def formula(self):
-        """The formula in force: the newest that passed, for at most 90 days."""
-        r = next((x for x in self.s.get("cx_evo") or [] if x.get("ok")), None); return r if r and EV.valid(r.get("T")) and time.time() - r["at"] < 90 * 86400 else None
-    def picks(self, S, H):
-        r = self.formula()
-        if not r: return []
-        out = []
-        for j in EV.today(r["T"], H.X, S["U"]):
-            f = S["feats"].get(H.names[j])
-            if f is not None and len(out) < 3: out.append(dict(s=H.names[j], c=float(f["c"][-1]), a=float(f["atr"][-1]), why="ऐप के खोजे सूत्र में सबसे ऊपर: " + r["say"][:80]))
-        return out
     # ---------- the loop ----------
     def part(self, k, f, heavy=False):
         try:
@@ -292,25 +248,15 @@ class Cortex:
         self.part("मुहर", self.seal)
         day = self.E.H.days[-1].isoformat() if self.E.H.days else None
         if full or day and X.get("deep") != day and self.E.S is not None:
-            for k, key, f in (("जानकारी का मूल्य", "info", self.info), ("कौन पहले चलता है", "lead", self.causes), ("मुहर की जाँच", "seal", self.verify), ("ज्ञान का नक्शा", "facts", self.learnfacts)):
+            for k, key, f in (("जानकारी का मूल्य", "info", self.info), ("मुहर की जाँच", "seal", self.verify)):
                 r = self.part(k, f)
                 if r is not None: X[key] = r
-            self.part("डायरी छोटी करना", self.compress); X["deep"] = day if (X.get("lead") or {}).get("rows") or full else None
+            self.part("डायरी छोटी करना", self.compress); X["deep"] = day
         if X.get("bk") != d and (full or n.hour >= 19 or n.hour < 8 or not X.get("rest")):
             r = self.part("backup", lambda: self.restore_test(self.backup()))
             if r: X["rest"] = r; X["bk"] = d
-        self.s.x("DELETE FROM msgs WHERE id NOT IN (SELECT id FROM msgs ORDER BY at DESC LIMIT ?)", BUS_MAX); self.s.x("DELETE FROM edges WHERE st!='active' AND at<?", time.time() - 180 * 86400)
+        self.s.x("DELETE FROM msgs WHERE id NOT IN (SELECT id FROM msgs ORDER BY at DESC LIMIT ?)", BUS_MAX)
         self.X = X; self.at = time.time(); self.s.set("cx", X); self.s.set("cx_bad", list(self.bad))
-        L = self.s.get("cx_evo") or []
-        if self.E.S is not None and (not L or time.time() - L[0]["at"] > 6 * 86400): self.part("नया सूत्र खोजना", self.invent, True)
-    def learnfacts(self):
-        for r in ((self.s.get("arena_test") or {}).get("rows") or []): self.fact(r["n_"], "पुराने भाव पर", "औसत R", r["avg"], r["n"], "replay")
-        G = collections.defaultdict(list)
-        for p in self.A.P("CLOSED"):
-            if p.get("reg"): G[self.A.R[p["agent"]]["n"] if p["agent"] in self.A.R else p["agent"], p["reg"]].append(p["R"])
-        for (a, g), v in G.items():
-            if len(v) >= 5: self.fact(a, "इस दौर में", g, round(float(np.mean(v)), 2), len(v), "live")
-        c = self.s.one("SELECT SUM(st='active') a,SUM(st='superseded') s,SUM(st='disputed') d FROM edges"); return dict(c) if c else None
     def run(self):
         time.sleep(90)
         while True:
@@ -321,5 +267,5 @@ class Cortex:
     def health(self): x = self.X.get("exam") or {}; r = list((x.get("rows") or {}).values()); return dict(age=int(time.time() - self.at) if self.at else None, agents=len(r), passed=sum(a["ok"] == a["n"] for a in r), err=sorted(self.err), seal=(self.X.get("seal") or {}).get("ok"), backup=(self.X.get("rest") or {}).get("ok"))
     def view(self):
         X = self.X; G = self.graph(); src = [dict(n=v[0], k=k, hit=len([y for y in self.impact("src:" + k, G) if y.startswith("ag:")]), eng=len([y for y in self.impact("src:" + k, G) if y.startswith("eng:")]), who=sorted(y[3:] for y in self.impact("src:" + k, G) if y.startswith("ag:"))[:12]) for k, v in MC.SRC.items() if k not in ("none", "rule")]
-        nodes = set(G) | {y for v in G.values() for y in v}; L = self.s.get("cx_evo") or []; dig = self.s.get("cx_dig") or {}
-        return dict(at=self.at, ver=self.ver, stages=STAGES, univ=UNIV, cards=X.get("cards") or [], dep=X.get("dep") or [], bids=X.get("bids") or [], exam={k: v for k, v in (X.get("exam") or {}).items() if k != "rows"}, info=X.get("info"), lead=X.get("lead"), seal=X.get("seal"), rest=X.get("rest"), rec=self.s.get("cx_rec"), evo=[{k: v for k, v in r.items() if k != "T"} for r in L[:6]], use=bool(self.formula()), src=sorted(src, key=lambda x: -x["hit"]), graph=dict(nodes=len(nodes), edges=sum(map(len, G.values())), **(X.get("facts") or {})), clash=self.s.q("SELECT a,rel,b,v,n,why,at,st FROM edges WHERE why!='' ORDER BY id DESC LIMIT 12"), msgs=self.s.q("SELECT frm,dst,task,at,exp,kind,body,ev,conf,risk,ver FROM msgs ORDER BY at DESC LIMIT 40"), nm=self.s.one("SELECT COUNT(*) n FROM msgs")["n"], bad=list(self.bad)[::-1][:10], dig=[dict(d=d, **v) for d, v in sorted(dig.items())[-10:][::-1]], router=self.R.view(), err=self.err)
+        nodes = set(G) | {y for v in G.values() for y in v}; dig = self.s.get("cx_dig") or {}
+        return dict(at=self.at, ver=self.ver, stages=STAGES, univ=UNIV, cards=X.get("cards") or [], bids=X.get("bids") or [], exam={k: v for k, v in (X.get("exam") or {}).items() if k != "rows"}, info=X.get("info"), seal=X.get("seal"), rest=X.get("rest"), rec=self.s.get("cx_rec"), src=sorted(src, key=lambda x: -x["hit"]), graph=dict(nodes=len(nodes), edges=sum(map(len, G.values()))), msgs=self.s.q("SELECT frm,dst,task,at,exp,kind,body,ev,conf,risk,ver FROM msgs ORDER BY at DESC LIMIT 40"), nm=self.s.one("SELECT COUNT(*) n FROM msgs")["n"], bad=list(self.bad)[::-1][:10], dig=[dict(d=d, **v) for d, v in sorted(dig.items())[-10:][::-1]], router=self.R.view(), err=self.err)

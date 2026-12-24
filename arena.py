@@ -23,7 +23,6 @@ def roster(M):
     R["both"] = dict(n="दोनों तरफ़", d="CALL और PUT", w="हर F&O शेयर, सूचकांक, SENSEX और MCX में ऊपर या नीचे की चाल पर, हालत देखकर चुनी strategy; option सौदे हेज के साथ और कम से कम 1:2", p=None)
     R["hunter"] = dict(n="मौका शिकारी", d="Live", w="चलते बाज़ार में हर मिनट सब शेयर और कमोडिटी में बनती स्थिति पकड़ना", p=None)
     R["a2a"] = dict(n="A2A टीम", d="Agent-to-Agent", w="एजेंट आपस में काम सौंपते हैं; खोजी, चार्ट, volume, OI, ताक़त, बाज़ार, ख़बर और जोखिम वाले सहमत हों तभी सौदा", p=None)
-    R["evo"] = dict(n="खोजी एजेंट", d="खुद बनाया", w="हफ़्ते में एक बार ख़ुद नए सूत्र बनाकर जाँचता है; सूत्र पास हो तभी सौदा, नहीं तो ख़ाली बैठता है", p=None)
     R["chief"] = dict(n="मुख्य एजेंट", d="Master", w="जिन एजेंटों का रिकॉर्ड सबसे अच्छा है, उन्हीं के सौदे लेना", p=None)
     return R
 def frac(n):
@@ -126,8 +125,6 @@ class Arena:
                 for r in sorted((r for r in self.gu if r["t"] == last), key=lambda r: -r["score"]):
                     if len(plan[r["k"]]) < 3: plan[r["k"]].append(dict(s=r["s"], c=r["c"], a=r["a"], why=r["why"]))
             except Exception as e: self.err["बाहर से आए एजेंट"] = type(e).__name__
-            try: plan["evo"] = self.E.cx.picks(S, H) if getattr(self.E, "cx", None) else []
-            except Exception as e: self.err["खोजी एजेंट"] = type(e).__name__
             try: self.census(day, S, H); self.err.pop("पूरे बाज़ार की गिनती", None)
             except Exception as e: self.err["पूरे बाज़ार की गिनती"] = type(e).__name__
             try: self.replay(S, H)
@@ -190,7 +187,7 @@ class Arena:
         R = []
         for s, v in F.items():
             v.sort(); a = v[0]; oi, ch = sum(z[3] for z in v[:2]), sum(z[4] for z in v[:2])
-            if a[2] and oi > ch > -oi: R.append(dict(s=s, p=100 * (a[1] / a[2] - 1), oi=100 * ch / (oi - ch), basis=100 * (a[1] / a[5] - 1) if a[5] else 0))
+            if a[2] and oi > ch > -oi: R.append(dict(s=s, p=100 * (a[1] / a[2] - 1), oi=100 * ch / (oi - ch), basis=100 * (a[1] / a[5] - 1) if a[5] else 0, roll=(sum(z[3] for z in v[1:3]) / max(1, sum(z[3] for z in v[:3])) if len(v) > 1 else None)))
         self.fo = dict(day=day.isoformat(), F=R, N=N, L=L, S=next((v[0][5] for s, v in F.items() if s == "NIFTY"), None))
         for r in sorted(R, key=lambda r: -r["oi"]):
             f = S["feats"].get(r["s"])

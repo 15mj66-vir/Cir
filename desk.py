@@ -98,4 +98,4 @@ class Desk:
             ("Portfolio Intelligence", "पोर्टफोलियो", [("Correlation", cor), ("Diversification", lambda: (0, f"{len({p.get('sector') for p in P})} सेक्टर में {len(P)} पोज़ीशन"))]),
             ("Audit & Compliance", "नियम और रिकॉर्ड", [("SEBI Rules", lambda: (0, "Paper ऐप; असली ऑर्डर से पहले broker की Algo-ID और static IP ज़रूरी")), ("Logs", lambda: (0, f"{s.one('SELECT COUNT(*) n FROM audit')['n']:,} घटनाएँ दर्ज")), ("Permissions", lambda: (0, "एजेंटों को सिर्फ़ नकली खाते का अधिकार; broker का code इस ऐप में नहीं"))])]
         return [dict(k=k, n=n, a=[dict(n=a, **t(f)) for a, f in S]) for k, n, S in D_]
-    def view(self): V = self.V or []; return dict(at=self.at, depts=V, total=sum(len(d["a"]) for d in V), live=sum(a["ok"] for d in V for a in d["a"]), err=self.err)
+    def view(self): cx = getattr(self.E, "cx", None); H = {x["n"]: x["rev"] for x in (cx.X.get("dep") or [])} if cx else {}; V = [{**d, "rev": H.get(d["n"])} for d in self.V or []]; return dict(at=self.at, depts=V, total=sum(len(d["a"]) for d in V), live=sum(a["ok"] for d in V for a in d["a"]), err=self.err)

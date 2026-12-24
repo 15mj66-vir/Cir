@@ -43,7 +43,7 @@ World Model|1|Kalman + HMM से बाज़ार की हालत
 Task Decomposition Engine|1|A2A में एक काम 8 विशेषज्ञों में
 Dynamic Planning Engine|1|चलते बाज़ार में शिकारी नई योजना बनाता है
 Meta-Reasoning Engine|1|एजेंट देखता है कि वह इस दौर में कैसा रहा है; कमज़ोर हो तो आधा जोखिम माँगता है
-Causal Inference Engine|1|कौन पहले चलता है: साझा कारण हटाकर, नकली डेटा से तुलना; पक्का कारण फिर भी साबित नहीं होता
+Causal Inference Engine|1|"कारण की जाँच" tool: बाकी बाज़ार रोककर एक का असर; पक्का कारण फिर भी साबित नहीं होता
 Uncertainty Intelligence|1|हर नतीजे के साथ भरोसा और कमी
 Active Learning Engine|1|हर एजेंट को पक्का जानने के लिए कितने सौदे और चाहिए
 Information Gain Engine|1|कौन सी संख्या नतीजे के बारे में सबसे ज़्यादा बताती है, bits में
@@ -66,7 +66,7 @@ Intelligence Dependency Graph|1|कौन सा एजेंट किस engin
 T("Reasoning के 13 Micro-Modules", """Structured Reasoning|1|तय क्रम: डेटा, संकेत, बहस, जोखिम
 Rule-Based Reasoning|1|12 रणनीतियाँ
 Statistical Reasoning|1|IC, t, bootstrap
-Causal Reasoning|1|घाटे की नापी हुई वजह और कौन पहले चलता है
+Causal Reasoning|1|हर घाटे की नापी हुई वजह
 Probabilistic Reasoning|1|Bayes और N(d2)
 Constraint-Based Reasoning|1|जोखिम की 15 शर्तें
 Multi-Hypothesis Reasoning|1|absorption में breakout और पलटाव दोनों
@@ -99,7 +99,7 @@ Retrieval Ranking|1|सबसे मिलते-जुलते 15 दौर
 Memory Consolidation|1|रोज़ शाम engines का रिकॉर्ड जोड़ना
 Memory Expiration|1|पुराना रिकॉर्ड धीरे-धीरे हल्का
 Knowledge Versioning|1|वज़न के version
-Contradictory Memory Resolution|1|उल्टी जानकारी में जिसके पास ज़्यादा ताज़ा सबूत, वही टिकती है; वजह दर्ज"""),
+Contradictory Memory Resolution|.5|नया रिकॉर्ड पुराने पर भारी; अलग सुलझाव नहीं"""),
 T("Self-Correction के 10 Micro-Modules", """Prediction vs Actual Comparison|1|10 मिनट बाद मिलान
 Error Classification|1|stop, ट्रेंड टूटना, समय, रुकावट
 Root Cause Analysis|1|हर घाटे की वजह सात नापी हुई वजहों में से
@@ -150,7 +150,7 @@ Risk-Based Rejection|1|जोखिम और ख़बर वाले रो�
 T("Strategy Factory: 18 कदम", """Market Condition Detection|1|दौर और breadth
 Opportunity Hypothesis|1|संकेत
 Strategy Family Selection|1|ML score
-Mathematical Formula Generation|1|खोजी एजेंट हफ़्ते में एक बार ख़ुद नए सूत्र बनाता है
+Mathematical Formula Generation|1|ऐप खुद सूत्र बनाकर अनदेखे दिनों पर परखता है
 Entry Rule Construction|1|अगला खुला भाव
 Exit Rule Construction|1|ट्रेंड टूटने पर
 Stop Loss Calculation|1|ढाँचा और ATR
@@ -214,10 +214,10 @@ R-18 Performance Attribution Registry|1|मुकाबला
 R-19 Data Entitlement Registry|1|सब सार्वजनिक डेटा; NSE का licensed feed नहीं
 R-20 Version & Change Registry|1|GitHub"""),
 T("12 Advanced Systems, 5 Grandmaster, 10 Engines", f"""Multi-Agent Orchestration System|1|engine.py
-Agent Knowledge Graph|1|जुड़ा नक्शा और सबूत वाली जानकारी
+Agent Knowledge Graph|1|स्रोत से विभाग तक का जुड़ा नक्शा
 Multi-Agent Debate & Consensus Engine|1|Bull-Bear और A2A
-Agentic Research & Discovery Engine|1|खुद सूत्र बनाकर किस्मत से अलग करता है
-Strategy Evolution & Auto-Generation Engine|1|कमज़ोर रुकती है, नई बनती है; पास हो तभी Paper में
+Agentic Research & Discovery Engine|.5|factors रोज़ जाँचता है; खुद नया विचार नहीं लिखता
+Strategy Evolution & Auto-Generation Engine|.5|कमज़ोर रणनीति रोकता है; नई खुद नहीं बनाता
 Market Digital Twin & Scenario Simulation|1|Monte Carlo, stress, पुराने दिन दोबारा
 Continuous Learning & Evolution Engine|1|वज़न, shadow, rank
 Independent Risk Guardian Network|1|risk.py
@@ -225,8 +225,8 @@ Market Intelligence Fusion Engine|1|सूक्ष्म score और A2A
 Autonomous Decision & Execution Engine|1|Paper में
 AI Governance, Audit & Self-Correction Engine|1|audit और वापसी
 Portfolio & Capital Intelligence Engine|1|जोखिम के हिसाब से पूँजी
-Autonomous Financial Research Lab|1|हफ़्ते की खोज, नकली डेटा से तुलना, अनदेखे दिन
-Evolutionary Strategy Intelligence|1|Genetic खोज; 2017–26 में 35 बार चलाई, एक भी सूत्र पास नहीं, इसलिए अभी सौदा नहीं
+Autonomous Financial Research Lab|.5|ऊपर वाली वजह
+Evolutionary Strategy Intelligence|.5|सूत्रों की नस्ल: सिर्फ़ खोज; टेस्ट पास किए बिना सौदा नहीं
 Counterfactual Intelligence Engine|1|जो नहीं लिया उसका हिसाब
 Distributed Intelligence Swarm|1|डेटा, रणनीति, जोखिम, निगरानी अलग धागों में
 Financial Intelligence Command Center|1|एजेंट पन्ना
@@ -234,7 +234,7 @@ Market Regime Intelligence|1|HMM, breadth
 Institutional Footprint Intelligence|1|Whale विभाग
 Opportunity Discovery|1|मौका शिकारी
 Probability Intelligence|1|Bayes, N(d2)
-Strategy Generation Factory|1|खोजी एजेंट
+Strategy Generation Factory|.5|सूत्र खुद बनते हैं; नई रणनीति जोड़ना टेस्ट के बाद ही
 Strategy Selection Engine|1|ML ranker
 Portfolio Optimization|1|न्यूनतम जोखिम वाला मेल, जानकारी के लिए
 Risk Intelligence|1|EVT, stress
