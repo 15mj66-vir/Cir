@@ -1,4 +1,4 @@
-"""Ten-year test of tactics.py. Fixed before the first run: eight rules are tried at once (two more, retest and third, followed in a second round under the same bar), so the bar is t above 2.5 (not 2), Profit Factor 1.2 or more, better than each of five random pickers and better than the plain momentum rule."""
+"""Ten-year test of tactics.py. Fixed before the first run: eight rules are tried at once (two more, retest and third, followed in a second round under the same bar; router, quiet, liqx, rangex and closer in a third round where the bar is t above 3), so the bar is t above 2.5 (not 2), Profit Factor 1.2 or more, better than each of five random pickers and better than the plain momentum rule."""
 import sys,time,json,numpy as np
 sys.path[:0]=['../..','.'];import quant as Q,rank,micromath as X,tactics as K
 z=np.load("panel.npz")
