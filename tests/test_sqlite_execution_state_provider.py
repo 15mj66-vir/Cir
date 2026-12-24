@@ -67,4 +67,3 @@ def test_provider_marks_recovery_unready_after_checkpoint_degradation(tmp_path):
     state = provider()
     assert not state.recovery_ready
     assert state.recovery_version == 3
-}
