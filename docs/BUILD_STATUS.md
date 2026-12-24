@@ -368,3 +368,27 @@ This section records a fresh authenticated GitHub connector inspection. It super
 - ₹20,00,000 simulated paper capital only; planned per-trade risk ceiling 0.5% including estimated costs, not a realized-loss guarantee.
 - Missing/stale/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit.
 - No live orders, deployment, paid subscriptions, billing/account/credential changes or PR merge.
+
+## 2026-12-24 15:49 IST — scheduled run 11: PR #76 branch dependency reconciliation
+
+### Fresh connected GitHub evidence
+- Repository 15mj66-vir/Cir is public; default branch is main. PR #76 is Draft/open, unmerged, and currently reports mergeable=true; head is dbf46300869fd858728a38a5b40e0c873c66f751, base is main.
+- PR #76 exact-head Push Run #1993 (ID 51543784719) completed with failure. Python 3.11 and 3.13 passed Ruff but failed pytest collection; CrewAI adapter passed. The failing import is from akhand_arth.execution_state_snapshot import SQLiteExecutionStateProvider.
+- Rechecked the file at the exact PR #76 head: src/akhand_arth/execution_state_snapshot.py returns 404. Rechecked current main and PR #86 merge commit f683dd58e4dd3c6046ecfd0959d8e958c8caf51b: the canonical module exists at that path, blob SHA bd149940dd6dde3afb935c4a4141bd61dfd334f2. The test file exists at PR #76 head and has three intact tests.
+- Therefore the earlier claim that the module was missing from main was incorrect. The precise cause is that the PR #76 push-tested branch head does not contain the dependency already present on current main. Its base merge-base is older; the push workflow validates the branch head rather than a synthesized merge with main.
+- pyproject.toml uses setuptools package discovery under src, so no explicit module allow-list is excluding the file on main.
+- Do not duplicate execution_state_snapshot.py, delete the test, or weaken assertions. Correct resolution is to update/rebase PR #76's branch with current main (or recreate a clean main-based branch carrying only PR #76's six-file diff) and rerun exact-head CI. The available GitHub connector does not expose a safe branch-update/rebase action in this run; no branch rewrite was attempted.
+
+### SQLite queue follow-up
+- PR #91 remains Draft/open and is stacked on PR #90, not main. Its exact-head run #1790 passed all three jobs, but Python 3.13 reported 10 warnings including remaining unclosed-database ResourceWarnings. Keep warning ownership investigation open; do not suppress warnings.
+- The main-based execution snapshot module and the queue connection lifecycle patch are distinct issues; do not conflate them.
+
+### Actions and validation
+- No runtime source file was changed in this run. No duplicate module was added.
+- The bounded next action is a dependency-aware rebase/recreation of PR #76, followed by Python 3.11/3.13 Ruff + pytest/coverage and CrewAI exact-head CI. Current connector capabilities did not provide a safe rebase operation; this does not require Floot or another AI coding tool.
+- Public web search did not find an authoritative result for this repository; authenticated connected GitHub evidence above was used for repository facts.
+
+### Safety
+- ₹20,00,000 simulated paper capital only; planned per-trade risk ceiling 0.5% including estimated costs, not a realized-loss guarantee.
+- Stale/missing/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit.
+- No live broker orders, deployment, paid subscriptions, billing/account/credential changes or PR merge. 500 logical roles are not 500 active agents or distinct foundation models.
