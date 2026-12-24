@@ -1,0 +1,6 @@
+import pickle,numpy as np
+BD="ब्रेकडाउन, volume के साथ"; RT="रीटेस्ट, नीचे"; FB="रिवर्सल: नकली ब्रेकआउट"; KD={"buy":0,"itm":1,.03:2}
+R=[r for r in pickle.load(open('/home/claude/w/R4.pkl','rb')) if 'n20' in r and r['ml']<=10000 and (r['k']=="buy" or r['st']==BD and r['k'] in("itm",.03) or r['st']==RT and r['k']=="itm")]
+R.sort(key=lambda r:(r['d'],r['s'])); D=sorted({r['d'] for r in R}|{p[0] for r in R for p in r['path']}); S=sorted({r['s'] for r in R}); ST=sorted({r['st'] for r in R}); di={d:i for i,d in enumerate(D)}
+o=np.cumsum([0]+[len(r['path']) for r in R]); A=np.array
+np.savez_compressed('/home/claude/cir/train.npz',D=A(D),S=A(S),ST=A(ST),d=A([di[r['d']] for r in R],np.int16),s=A([S.index(r['s']) for r in R],np.int16),st=A([ST.index(r['st']) for r in R],np.int8),di=A([r['di'] for r in R],np.int8),kind=A([KD[r['k']] for r in R],np.int8),strong=A([r['br']>.5 for r in R]),ml=A([round(r['ml']) for r in R],np.int16),rr=A([r['rr'] for r in R],np.float16),K=A([r['K'] for r in R],np.float32),K2=A([r['K2'] for r in R],np.float32),o=o.astype(np.int32),pd=A([di[p[0]] for r in R for p in r['path']],np.int16),g=A([min(round(p[1]*1000),32000) for r in R for p in r['path']],np.int16),lv=A([np.clip(round(p[2]*10),-127,127) for r in R for p in r['path']],np.int8),left=A([min(p[4],99) for r in R for p in r['path']],np.int8)); print(len(R),o[-1],len(D))

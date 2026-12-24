@@ -72,6 +72,7 @@ def test_charges_are_taken(): assert 250 < broker.charges("EQ", 1, 2e5) + broker
 def test_no_real_broker_code():
     d = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); s = "".join(open(os.path.join(d, f)).read().lower() for f in os.listdir(d) if f.endswith(".py")); assert not any(w in s for w in ("api.dhan", "kite.trade", "smartapi", "upstox.com"))
 def test_commodity_trades_in_whole_lots(E):
+    E.setc(est_ok=True)          # the engine still works on commodity prices once a real MCX price is connected
     n = 300; x = np.linspace(100000, 108000, n); f = Q.features(x, x * 1.006, x * .994, x, np.ones(n)); f["st"][-1] = 1; f["st"][-2] = -1; E.comf = {"GC=F": ([dt.date(2026, 12, 26)] * n, f)}; E.s.set("plan", {}); t = E.clock.t.timestamp()
     def q(p): E.Q.c.update({"GC=F": dict(p=p / 90 / D.COM["GC=F"][1], at=E.clock.t.timestamp(), prev=p / 90 / D.COM["GC=F"][1], got=0, hi=None, lo=None, vol=0), "INR=X": dict(p=90., at=E.clock.t.timestamp(), prev=90., got=0)})
     for _ in range(5): E.clock.go(seconds=20); q(108000.); E.tick()
@@ -100,8 +101,9 @@ def test_arena_stop_climbs_and_books_reconcile(E):
 def test_arena_day_limit_and_old_price(E):
     A = arena(E); aq(A, 100., age=2000); A.morning(D.now(), A.books()); assert not A.P(); aq(A, 100.); B = A.books(); B["momentum"]["day"] = -30001.; A.morning(D.now(), B); assert {p["agent"] for p in A.P()} == {"break55"}
 def test_trade_with_less_than_one_risk_of_room_is_refused(E):
-    A = arena(E); w = A.buy("ml", "EQ", "AAA", "AAA", 100., 95., 2., "t", A.books(), top=103.); assert "1R" in w and not A.P(); assert A.buy("ml", "EQ", "AAA", "AAA", 100., 95., 2., "t", A.books(), top=112.) is None
+    A = arena(E); w = A.buy("ml", "EQ", "AAA", "AAA", 100., 95., 2., "t", A.books(), top=103.); assert "1:2" in w and not A.P(); assert A.buy("ml", "EQ", "AAA", "AAA", 100., 95., 2., "t", A.books(), top=112.) is None
 def test_spread_loss_is_bounded(E, monkeypatch):
+    E.train.put(["opt", "fno"], dict(trial=True), "x")
     A = arena(E); A.fo = dict(L=dict(NIFTY=65)); e = dt.date(2027, 1, 5); S = 25500.; K = [S + 50 * i for i in range(-20, 21)]; px = lambda k: max(2., 180 * np.exp(-(k - S) / 260))
     monkeypatch.setattr(A, "chain", lambda s, x=None: dict(C={(k, c): dict(bid=px(k) * .99, ask=px(k) * 1.01) for k in K for c in (1, -1)}, S=S, e=e)); w = A.spread("opt", "NIFTY", 1, "t", A.books()); assert w is None; p = A.P()[0]; g = (p["legs"][1][2] - p["legs"][0][2] - p["e"]) * 65; assert p["ml"] <= 10000 and g >= 2 * p["ml"] * .95
 def test_library_judges_and_never_runs(tmp_path):

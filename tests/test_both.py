@@ -27,7 +27,7 @@ def test_question_expires(E): i = E.propose("x", lambda: (True, "")); E.clock.go
 def test_short_future_earns_when_it_falls(E):
     A = E.arena; p = dict(agent="both", mkt="COM", sym="GC=F", label="Gold", side=-1, e=100., q=10., stop=104., s0=104., best=100., n=0, atr=2., px=100., fee=0., day="2026-12-28", last=None, at=1, why="", mar=.1, unit="g", r0=40.); p["id"] = E.s.addpos(p, "ARENA", "OPEN"); p = E.s.pos("ARENA", "OPEN")[0]
     A.two(p, 90.); assert A.pnl(p) == 100 and p["stop"] == 94.; A.two(p, 95.); assert p["status"] == "CLOSED" and p["pnl"] > 0
-def test_judge_moves_with_own_trades(E): k = "नीचे टूटा|PE|S"; a = E.both.judge("नीचे टूटा", "PE", True, {}); b = E.both.judge("नीचे टूटा", "PE", True, {k: [-1.] * 30}); assert a["g"] == "g" and b["avg"] < a["avg"] and b["g"] == "b"
+def test_judge_moves_with_own_trades(E): k = "नीचे टूटा|PE|S"; a = E.both.judge("नीचे टूटा", "PE", True, {}); b = E.both.judge("नीचे टूटा", "PE", True, {k: [-1.] * 30}); assert a["g"] == "t" and b["avg"] < a["avg"] and b["g"] == "b"
 def test_voice_sides(E):
     setup(E, False, 95.); row(E); E.voice.act = lambda c: dict(say=c); h = lambda t: E.voice.run(t)["say"]
     assert h("एसबीआई का पुट लो") == "#side:SBIN:-1" and h("निफ्टी का कॉल लो") == "#side:NIFTY:1" and h("बैंक निफ्टी का पुट ख़रीदो") == "#side:BANKNIFTY:-1" and h("सेंसेक्स का पुट लगाओ") == "#side:SENSEX:-1"; assert not h("निफ्टी का पुट मत लो").startswith("#side"); assert "PUT" in h("पुट साइड के शेयर दिखाओ"); h("मुझसे पहले पूछो"); assert E.cfg()["ask_first"]; h("बिना पूछे लो") ; h("अब पहले मत पूछो"); assert not E.cfg()["ask_first"]

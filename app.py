@@ -40,7 +40,7 @@ def signin(res):
 @app.middleware("http")
 async def head(r, nxt):
     x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"})
-    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/pre.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
+    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/control.js", "/pre.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
     return x
 @app.get("/health")
 def health():
@@ -121,6 +121,7 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     if k == "check": return out(A.check())
     if k == "intel": return out(E.ic.view())
     if k == "both": return out(E.both.view())
+    if k == "train": return out(E.train.view())
     if k == "catalog": return out(CT.view(E.ml.R))
     raise HTTPException(404, "नहीं मिला")
 @app.post("/api/agents")
@@ -129,6 +130,12 @@ async def agents_do(r: Request):
     if a == "arena": S.set("arena_off", not j.get("v")); S.log("owner", "एजेंट मुकाबला: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "lib": S.set("lib_off", not j.get("v")); S.log("owner", "एजेंट लाइब्रेरी " + ("चालू" if j.get("v") else "बंद"))
     elif a == "ask_first": E.setc(ask_first=bool(j.get("v"))); S.log("owner", "सौदे से पहले पूछना " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "train_off": S.set("train_off", not j.get("v")); S.log("owner", "पुराने भाव पर अभ्यास " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "rule":
+        import train as TR
+        k, f = str(j.get("k", "*")), str(j.get("f", "")); v = TR.clean(f, j.get("v"))
+        if k != "*" and k not in E.arena.R or v is None: raise HTTPException(400, "यह मान सीमा से बाहर है")
+        E.train.put([k], {f: v}, "बटन से"); return dict(ok=True, say=TR.say(f, v))
     elif a == "answer": return dict(ok=True, say=E.answer(int(j.get("id") or 0), bool(j.get("v"))))
     elif a == "undo": return dict(ok=True, say=E.undo(int(j.get("id") or 0)))
     elif a == "pick":
@@ -140,7 +147,7 @@ async def agents_do(r: Request):
 def backup(r: Request):
     """The owner's own copy of all records, without password or sign-in data. The feed key does not open this."""
     user(r); p = E.cx.backup(); return FileResponse(p, media_type="application/octet-stream", filename=f"Intelligent-AI-Trading-{time.strftime('%Y-%m-%d')}.db")
-FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "pre.js": ("pre.js", "text/javascript"), "both.js": ("both.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "pre.js": ("pre.js", "text/javascript"), "control.js": ("control.js", "text/javascript"), "both.js": ("both.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
 @app.get("/{p}")
 def files(p: str):
     if p not in FILES: raise HTTPException(404, "नहीं मिला")
