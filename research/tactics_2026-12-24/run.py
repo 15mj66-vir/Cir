@@ -54,3 +54,29 @@ for k in sorted(S):
     if len(R)<5:print(k,len(R));continue
     d=X.metrics(R);p={a:X.metrics([q for t,q in b if x<=H.days[t]<y] or [0]) for a,x,y in P};res[k]=dict(n=d['n'],win=round(100*d['win']),r=round(d['exp'],3),pf=round(d['pf'],2),t=round(d['t'],2),dd=round(d['dd'],1),**{a:[round(v['exp'],2),round(v['pf'],2),v['n']] for a,v in p.items()});print(k,res[k],flush=True)
 json.dump(dict(a=H.days[600],b=H.days[-1],rows=res),open('res.json','w'));print(time.time()-t0)
+# ---------- adversarial test of the rule that joined (GM-UFIOS V20), run after the comparison above ----------
+def full(k,late=0,slip=.001,trail=None,lo=1.2,gap=0.,shift=0):
+    """The book of rule k with one thing made worse: later entry, dearer fills, another trail, another stop floor, or a gap through every stop."""
+    held={};out=[]
+    for t in D:
+        held={j:x for j,x in held.items() if x>t};w=0
+        for s,j in sorted(S[k].get(t-late,[]),reverse=True):
+            if w>=3 or len(held)>=10:break
+            if j in held:continue
+            f=F.get(j);i=pos[j].get(t) if f else None
+            if i is None or i<252 or i+1>=len(f['c']):continue
+            e=f['o'][i+1]*(1+slip);st=float(Q.first_stop(f,i,e,lo=lo));top=f['hh250'][i]
+            if st>=f['o'][i+1] or abs(f['o'][i+1]-f['c'][i])>f['atr'][i] or top>e and (top-e)/(e-st)<1:continue
+            x,px,_,_=Q.walk(1,f['o'],f['h'],f['l'],f['c'],f['atr'],f['e20'],f['ll10'],i+1,e,st,slip,trail or EX['trail'],EX['be'],EX['slow'],EX['hold'])
+            if px<e:px*=1-gap
+            held[j]=int(f['ix'][x]);out.append((t,(px*.9987-e*1.0013)/(e-st)));w+=1
+    return out
+m=lambda b:(lambda d:[d['n'],round(d['exp'],3),round(d['pf'],2)])(X.metrics([r for _,r in b] or [0]))
+def attack(k):
+    b=full(k);R=np.array([r for _,r in b]);T=np.array([t for t,_ in b]);A={'आम हालत':m(b),'Slippage चार गुना':m(full(k,slip=.004)),'एक दिन देर से ख़रीद':m(full(k,late=1)),'हर घाटे पर 2% का gap':m(full(k,gap=.02)),'Trailing stop 20% पास':m(full(k,trail=EX['trail']*.8)),'Trailing stop 20% दूर':m(full(k,trail=EX['trail']*1.2)),'सबसे अच्छे 5% सौदे हटाए':m([(0,r) for r in np.sort(R)[:int(len(R)*.95)]])}
+    g=np.random.default_rng(3);A['हर तीसरा सौदा छूटा']=m([(0,r) for r in R[g.random(len(R))>.33]]);yr=np.array([int(str(H.days[t])[:4]) for t in T]);Y={int(y):m([(0,r) for r in R[yr==y]]) for y in sorted(set(yr))};dd=[]
+    for _ in range(2000):
+        z=np.cumsum(g.permutation(R));dd.append((np.maximum.accumulate(np.r_[0,z])[1:]-z).max())
+    n=len(R);s=R.std();sr=R.mean()/s;sk=((R-R.mean())**3).mean()/s**3;ku=((R-R.mean())**4).mean()/s**4;N=15;import statistics as Z;q=Z.NormalDist();v=1/n;s0=v**.5*((1-.5772)*q.inv_cdf(1-1/N)+.5772*q.inv_cdf(1-1/(N*2.71828)));ds=q.cdf((sr-s0)*(n-1)**.5/max(1e-9,1-sk*sr+(ku-1)/4*sr*sr)**.5)
+    return dict(rows=A,years=Y,dd=[round(float(np.quantile(dd,a)),1) for a in(.5,.95)],dsr=round(float(ds),2),n=n)
+out={k:attack(k) for k in('mstate','base_momentum')};json.dump(out,open('../../attack.json','w'),ensure_ascii=False);print(json.dumps(out,ensure_ascii=False))

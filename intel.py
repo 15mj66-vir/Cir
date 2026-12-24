@@ -244,9 +244,11 @@ def t_comp(F):
         ok += k == 1; no += k == 0; R.append([nm, ("✓ " if k else "असली broker पर: ") + w])
     return None, f"{ok} नियम अभी लागू, {no} असली broker जुड़ने पर लागू होंगे", R, None
 def t_audit(F):
-    p = sum(r[-1] for r in TC.ALL); return None, f"24 दिसंबर की जाँच: {len(TC.ALL)} नई रणनीतियों में {p} पास", [["भविष्य झाँकना (Look-Ahead)", "संकेत बंद भाव पर, ख़रीद अगले दिन के खुले भाव पर"], ["बंद हो चुके शेयर (Survivorship)", "टेस्ट में शामिल"], ["खर्च और slippage", "हर सौदे में कटे"], ["कई बार कोशिश (Data Snooping)", "नियम टेस्ट से पहले लिखे; 10 एक साथ थे, इसलिए शर्त कड़ी (t 2.5)"], ["Random से मुकाबला", "5 random चुनाव और सादे मोमेंटम, दोनों से बेहतर होना ज़रूरी"], ["Champion-Challenger", "नया एजेंट 20 सौदों के बराबर पुराने रिकॉर्ड के साथ रैंक होता है"], ["बाकी कमी", "जिस दौर पर जाँचा, वह बीत चुका है; असली परीक्षा आगे के सौदे हैं"]], None
+    p = sum(r[-1] for r in TC.ALL); return None, f"24 दिसंबर की जाँच: {len(TC.ALL)} नई रणनीतियों में {p} पास", [["भविष्य झाँकना (Look-Ahead)", "संकेत बंद भाव पर, ख़रीद अगले दिन के खुले भाव पर"], ["बंद हो चुके शेयर (Survivorship)", "टेस्ट में शामिल"], ["खर्च और slippage", "हर सौदे में कटे"], ["कई बार कोशिश (Data Snooping)", "नियम टेस्ट से पहले लिखे; 15 आज़माए गए, इसलिए शर्त कड़ी (t 2.5, तीसरे दौर में 3)"], ["Random से मुकाबला", "5 random चुनाव और सादे मोमेंटम, दोनों से बेहतर होना ज़रूरी"], ["Champion-Challenger", "नया एजेंट 20 सौदों के बराबर पुराने रिकॉर्ड के साथ रैंक होता है"], ["बाकी कमी", "जिस दौर पर जाँचा, वह बीत चुका है; असली परीक्षा आगे के सौदे हैं"]], None
 TOOLS = [("lead", "20 Leading Indicators", "बाज़ार की चाल से पहले के संकेत, हर एक के पुराने रिकॉर्ड के साथ", t_lead), ("move", "Full-Move Engine", "चाल किस चरण में है और अगले 5 दिन की नापी हुई संभावना", t_move), ("breadth", "Breadth Lab", "कितने शेयर बाज़ार के साथ हैं", t_breadth), ("state", "Market State Map", "बाज़ार की हालत और उसके बदलने की संभावना", t_state), ("vol", "Volatility Lab", "उतार-चढ़ाव पाँच तरीकों से और कल का अनुमान", t_vol), ("conf", "Uncertainty Gate", "कल का दायरा, नापे हुए भरोसे के साथ", t_conf), ("group", "लीडर समूह", "किस सेक्टर में सबसे मज़बूत शेयर इकट्ठे हैं", t_group), ("iv", "IV Lab", "Option महँगे हैं या सस्ते", t_iv), ("flow", "Information Flow", "कौन सा बाज़ार NIFTY से पहले सूचना देता है", t_flow), ("change", "Change-Point Lab", "नया दौर कब शुरू हुआ", t_change), ("intra", "दिन के भीतर की नाप", "1 मिनट के भाव से शोर, उछाल और value area", t_intra), ("port", "Portfolio गणित", "VaR, HRP, Kelly और बढ़त का सबूत", t_port), ("season", "Seasonality", "दिन और महीने का असर, सच में है या नहीं", t_season), ("dis", "मॉडलों का मतभेद", "सब engines एक बात कह रहे हैं या बँटे हुए हैं", t_dis), ("fill", "Order Survival", "Limit order पूरा होने की संभावना", t_fill), ("mark", "Markout", "ख़रीद के बाद भाव किधर गया", t_mark), ("journal", "Discipline Journal", "अपने सौदों की आदतें और गलतियाँ", t_journal), ("ladder", "Drawdown Ladder", "खाता गिरे तो मात्रा अपने आप घटे", t_ladder), ("comp", "Compliance Guardian", "SEBI और NSE के नियमों की सूची", t_comp), ("audit", "Research Auditor", "रणनीति की जाँच ईमानदार थी या नहीं", t_audit)]
 SLOW = {"change", "port", "flow", "vol", "season", "lead", "breadth", "group", "conf", "move", "state"}
+import deep as DP                                              # the second set uses the helpers above
+TOOLS += DP.TOOLS; SLOW |= DP.SLOW
 class Center:
     def __init__(self, E): self.E = E; self.R = E.s.get("intel") or {}; self.at = 0; self.key = None; self.err = {}; self.lock = threading.Lock()
     def run(self):
@@ -261,7 +263,7 @@ class Center:
             try: F = Facts(E, MC.Ctx(E.ml)); bad = None
             except Wait as e: F, bad = None, str(e)
             R = {}; hour = int(time.time() // 3600)
-            for k, n, w, f in TOOLS:
+            for k, n, w, f in sorted(TOOLS, key=lambda t: t[0] == "court"):
                 o = self.R.get(k)
                 if F and self.at and not every and k in SLOW and k != "lead" and o and o.get("st") == "ok" and o.get("hr") == hour: R[k] = o; continue
                 r = dict(k=k, n=n, w=w, at=time.time(), hr=hour)
@@ -274,7 +276,7 @@ class Center:
                     self.err.pop(k, None)
                 except Wait as e: r.update(st="wait", say=str(e), rows=[])
                 except Exception as e: r.update(st="err", say=f"हिसाब रुका: {type(e).__name__}", rows=[]); self.err[k] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
-                R[k] = json.loads(json.dumps(r, default=float).replace("NaN", "null").replace("Infinity", "null"))
+                R[k] = self.R[k] = json.loads(json.dumps(r, default=float).replace("NaN", "null").replace("Infinity", "null"))
             self.R = R; self.at = time.time(); E.s.set("intel", R)
     def health(self): c = collections.Counter(r["st"] for r in self.R.values()); return dict(tools=dict(c), age=int(time.time() - self.at) if self.at else None, stopped=sorted(self.err))
     def brief(self):

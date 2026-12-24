@@ -104,7 +104,7 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     if k == "micro": return out(E.ml.view())
     if k == "check": return out(A.check())
     if k == "intel": return out(E.ic.view())
-    if k == "catalog": return out(CT.view())
+    if k == "catalog": return out(CT.view(E.ml.R))
     raise HTTPException(404, "नहीं मिला")
 @app.post("/api/agents")
 async def agents_do(r: Request):

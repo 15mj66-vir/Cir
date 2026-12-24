@@ -34,9 +34,15 @@ def test_catalogue_claims_are_true():
             if s == "i": assert p in T, n
             if s == "m": assert p in MC.INDEX, n
             if s == "a": assert p, n
-    assert seen == CT.count()["n"] > 550
+    assert seen == CT.count()["n"] > 1100
 def test_nothing_here_can_order_or_move_a_limit():
-    for f in ("intel.py", "tactics.py", "catalog.py"): t = open(os.path.join(os.path.dirname(IC.__file__), f)).read(); assert not re.search(r"\.buy\(|addpos|\.send\(|setc\(|RK\.\w+\s*=[^=]", t), f
+    for f in ("intel.py", "deep.py", "tactics.py", "catalog.py"): t = open(os.path.join(os.path.dirname(IC.__file__), f)).read(); assert not re.search(r"\.buy\(|addpos|\.send\(|setc\(|RK\.\w+\s*=[^=]", t), f
 def test_missing_data_is_a_wait_not_a_number(tmp_path):
     class E: pass
     e = E(); e.s = store.Store(str(tmp_path)); e.S = e.nf = None; e.H = E(); e.arena = E(); e.ml = E(); e.ml.E = e; e.ml.feed = E(); e.ml.F = {}; e.ml.Fold = {}; c = IC.Center(e); c.build(); assert {r["st"] for r in c.R.values()} == {"wait"} and c.brief() is None and len(c.view()["rows"]) == len(IC.TOOLS)
+
+def test_every_tool_has_a_place_on_the_screen():
+    js = open(os.path.join(os.path.dirname(IC.__file__), "web", "intel.js")).read(); g = js[js.index("const G="):js.index("const dir=")]; assert set(re.findall(r'"([a-z]+)"', g)) == {t[0] for t in IC.TOOLS}
+def test_simulated_market_stays_sane():
+    """Calm days stay calm, a thin book makes the same news worse, and nothing explodes."""
+    import deep as DP; a = [DP.sim(2, 1, 3, seed=s)[0] for s in range(8)]; low = lambda **k: np.median([DP.sim(2, 1, 3, seed=s, shock=-150., **k)[0].min() for s in range(8)]); n = low(); t = low(thin=.25, mm=.3); assert np.median([x.min() for x in a]) > -300 and -2500 < t <= n * 1.0 < -100
