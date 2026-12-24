@@ -4,7 +4,7 @@ import numpy as np
 import agents as AG, arena as AR, desk as DK, data as D, intel as IC, microlab as ML, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
-import opt, voice, broker, lists
+import opt, voice, broker, lists, both, assess
 START = 2_000_000.0; M = rank.M
 SECT = json.load(open(__file__.rsplit("/", 1)[0] + "/sector.json")) if "/" in __file__ else json.load(open("sector.json"))
 XW = {0: "stop loss लगा", 1: "ट्रेंड टूटा, stop के नीचे बंद", 2: "25 दिन में आगे नहीं बढ़ा", 3: "समय पूरा", 5: "आपातकालीन बंदी", 6: "आपने बंद किया"}
@@ -14,15 +14,39 @@ def greeks(S, K, T, v, cp):
 
 class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
-        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
+        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
         self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self); self.ic = IC.Center(self)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")
         D.HOL.update(self.s.get("holidays") or [])
-        if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start(); threading.Thread(target=self.ml.run, daemon=True, name="books").start(); threading.Thread(target=self.ml.runslow, daemon=True, name="micro").start(); threading.Thread(target=self.ic.run, daemon=True, name="intel").start()
+        if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.sides, daemon=True, name="sides").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start(); threading.Thread(target=self.ml.run, daemon=True, name="books").start(); threading.Thread(target=self.ml.runslow, daemon=True, name="micro").start(); threading.Thread(target=self.ic.run, daemon=True, name="intel").start()
     # ---------- account ----------
-    def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False), **(self.s.get("cfg") or {})}
+    def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False, ask_first=False), **(self.s.get("cfg") or {})}
     def setc(self, **k): self.s.set("cfg", {**self.cfg(), **k})
+    # ---------- his yes and no ----------
+    def propose(self, text, go, sec=300):
+        """Ask before the trade; nothing is bought until his yes. The question ends after five minutes, because the price has moved by then."""
+        i = int(time.time() * 1000) % 10 ** 9
+        while i in self.asks: i += 1
+        self.asks[i] = dict(id=i, t=text, go=go, till=time.time() + sec); self.arena.say("ask", text, ask=i, till=time.time() + sec); self.note("हाँ या नहीं?", text); return i
+    def pending(self): n = time.time(); self.asks = {k: v for k, v in self.asks.items() if v["till"] > n}; return [dict(id=v["id"], t=v["t"], till=v["till"]) for v in self.asks.values()]
+    def answer(self, i, yes):
+        self.pending(); a = self.asks.pop(int(i), None)
+        if not a: return "यह सवाल पुराना हो गया, कोई सौदा नहीं हुआ।"
+        self.s.log("owner", ("हाँ: " if yes else "नहीं: ") + a["t"][:150])
+        if not yes: return "ठीक है, यह सौदा नहीं लिया।"
+        r = a["go"](); ok, w = r if isinstance(r, tuple) else (bool(r), ""); return ("सौदा ले लिया। " if ok else "सौदा नहीं हुआ: ") + (w or ("" if ok else "जाँच में शर्त अब पूरी नहीं है।"))
+    def undo(self, pid):
+        """His no after a paper trade was taken at once: it is closed at the next price."""
+        p = next((p for p in self.s.pos("ARENA", "OPEN") + self.s.pos("MAIN", "OPENING") + self.s.pos("MAIN", "OPEN") if p["id"] == int(pid)), None)
+        if not p: return "यह सौदा पहले ही बंद है।"
+        p["flag"] = "आपने नहीं कहा" if "agent" in p else 6; self.s.put(p); self.s.log("owner", f"नहीं: {p['label']} बंद करने का आदेश"); return f"{p['label']} बंद कर रहा हूँ।"
+    def live_price(self, s): r = next((x for x in self.both.X if x["s"] == s), None); return bool(r and r.get("live"))
+    def sides(self):
+        while True:
+            try: self.both.tick(D.now()); self.err.pop("दोनों तरफ़", None)
+            except Exception as e: self.err["दोनों तरफ़"] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
+            time.sleep(60)
     def open(self): return self.s.pos("MAIN", "OPENING") + self.s.pos("MAIN", "OPEN") + self.s.pos("MAIN", "CLOSING")
     def account(self):
         P = self.open(); C = self.s.pos("MAIN", "CLOSED"); real = sum(p["pnl"] for p in C); un = sum((p.get("mark", p["entry"]) - p["entry"]) * p["side"] * p["have"] + p.get("booked", 0) - p["fees"] for p in P if p["have"] or p.get("booked")); used = sum(p["entry"] * p["have"] * p["margin"] for p in P); OP = self.s.pos("OPT", "OPEN"); real += sum(p["pnl"] for p in self.s.pos("OPT", "CLOSED")); un += sum(p["pnl"] for p in OP); used += sum(p["full"] for p in OP)
@@ -176,11 +200,20 @@ class Engine:
     def submit(self, key, t, sym, strat, sname, score, ag, atr, label=None):
         A = self.account(); qty, C = RK.review(t, A, self.open()); qty = round(qty, 6); label = label or sym; no = [c for c in C if not c["ok"]]
         if not qty: self.decide(key, sym, "VETO", "Risk Guardian: " + "; ".join(f"{c['n']}: {c['w']}" for c in no[:2]), ag=ag, checks=C, label=label); return False
-        if broker.needs_yes() and not t.get("yes"): self.decide(key, sym, "मंज़ूरी चाहिए", "Paper के बाहर हर सौदे से पहले मालिक की हाँ ज़रूरी है", ag=ag, checks=C, label=label); return False
+        if (broker.needs_yes() or self.cfg()["ask_first"] and strat != "owner") and not t.get("yes"):
+            old = next((x for x in self.s.get("dec") or [] if x["key"] == key), None)
+            if not old or old["act"] != "मंज़ूरी चाहिए":
+                self.decide(key, sym, "मंज़ूरी चाहिए", "सौदे से पहले आपकी हाँ ज़रूरी है", ag=ag, checks=C, label=label)
+                def go():
+                    q, bad = self.Q.get(t["mkt"], sym, 600 if t["mkt"] == "EQ" else 1500)
+                    if not q or bad: return False, bad or "भाव नहीं मिला"
+                    with self.lock: return self.submit(key, {**t, "yes": 1, "entry": q["p"] * 1.001}, sym, strat, sname, score, ag, atr, label), ""
+                self.propose(f"{label} में ख़रीद का सौदा बन रहा है: {sname}, लगभग {t['entry']:,.1f} पर, stop {t['stop']:,.1f}। लूँ?", go)
+            return False
         p = dict(mkt=t["mkt"], sym=sym, label=label, side=1, qty=qty, have=0, entry=t["entry"], ref=t["entry"], stop=t["stop"], stop0=t["stop"], best=t["entry"], n=0, day=D.now().date().isoformat(), last=None, atr=atr, strat=strat, sname=sname, score=score, ag=ag, checks=C, fees=0, booked=0, margin=t.get("margin", 1), unit=t.get("unit", "शेयर"), sector=t.get("sector"), opened=time.time(), mark=t["entry"], risk=qty * (t["entry"] - t["stop"] + t["entry"] * t["cost"]), log=[[time.time(), "एंट्री का फ़ैसला", t["stop"]]])
         pid = self.s.addpos(p); self.s.set("in:" + key, pid); self.B.place(f"E{pid}", pid, t["mkt"], sym, 1, qty, sname)
         self.decide(key, sym, "ENTRY", f"{sname}: {qty:g} {p['unit']}, stop ₹{t['stop']:,.1f}, अधिकतम तय जोखिम ₹{p['risk']:,.0f}", ag=ag, checks=C, label=label); self.note(f"नई ख़रीद: {label}", f"₹{t['entry']:,.1f} पर, stop ₹{t['stop']:,.1f}")
-        if strat != "owner": self.arena.say("enter", f"मुख्य खाते में {label} ख़रीद रहा हूँ। {t['entry']:,.1f} पर, stop {t['stop']:,.1f}। वजह: {sname}।", s=sym)
+        if strat != "owner": self.arena.say("enter", f"मुख्य खाते में {label} ख़रीद रहा हूँ। {t['entry']:,.1f} पर, stop {t['stop']:,.1f}। वजह: {sname}। ठीक है? नहीं कहेंगे तो बंद कर दूँगा।", s=sym, pid=pid, yn=1)
         return True
     # ---------- orders, stops, exits ----------
     def sync(self, p):
