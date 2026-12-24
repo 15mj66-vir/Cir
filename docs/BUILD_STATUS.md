@@ -108,3 +108,16 @@ This section supersedes older status statements above where later PR metadata or
 - Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit evidence.
 - No live orders, credentials/account changes, paid subscriptions, billing changes, publishing, deployment or PR merge without separate explicit authorization.
 - No SEBI or broker compliance approval is implied.
+
+
+## Engineering checkpoint — 2026-12-24 21:43 IST
+
+- Connected GitHub repository inspection confirms main HEAD remains `834c564aa7eb2eef394357f808e52e5f7d4abe38`; repository default branch is `main`.
+- PR #76 remains Draft/open, unmerged, mergeable=true, head `f2b14183458cd3acd12bc1e7088f8924aa6d5d18`, base `main`. Push run #2003 (ID `51583629400`) failed in pytest on Python 3.11 and 3.13 after Ruff passed; the CrewAI job passed. PR merge-ref run #2004 (ID `51583634159`) passed all three jobs. Preserve this distinction.
+- Main contains the canonical `src/akhand_arth/execution_state_snapshot.py` (blob `bd149940dd6dde3afb935c4a4141bd61dfd334f2`). It must not be duplicated or made optional to hide the standalone branch failure.
+- PR #91 remains Draft/open, unmerged, head `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`, stacked on `chatgpt/starlette-httpx2-testclient-r17`; exact-head Push run #1791 (ID `50844524572`) passed. Its description documents deterministic SQLite task-queue connection closure; warning reduction and lifecycle regression remain to be independently confirmed.
+- PR #78 remains Draft/open and stacked on PR #70; PR #87 remains Draft/open and stacked on #78. Their branch CI evidence is not mainline integration.
+- PR #98 remains open, non-draft, mergeable=false; 1,136 commits and 288 changed files. Do not merge wholesale; extract a narrow registry slice only after dependency review.
+- PR #101 remains Draft/open and unmerged. Its exact-head Push run #2010 (ID `51602418492`) and Pull Request run #2011 (ID `51602427077`) both passed Python 3.11, Python 3.13 and CrewAI jobs. Documentation CI only.
+- A clean main-based port branch `chatgpt/cost-aware-sizing-mainline-port-2026-12-24` was created. The GitHub create-file connector returned HTTP 422 (`sha wasn't supplied`) before writing any source file; no runtime source change was committed. The connector limitation is recorded, and PR #76 was given a factual status comment (comment ID 8039114765).
+- Next: use Git Data blob/tree/commit operations or a local authenticated Git workflow to port the four cost-sizing files onto the main-based branch, preserve the canonical SQLite test, then require exact-head Push and PR CI. Separately inspect PR #91 warning evidence. Do not lower coverage, remove tests, merge, or enable live execution.
