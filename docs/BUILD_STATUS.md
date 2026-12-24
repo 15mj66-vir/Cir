@@ -144,3 +144,29 @@ This section supersedes older status statements above where PR metadata or exact
 2. Re-run Python 3.13 and compare warning counts at the exact new head.
 3. Extract only the canonical 500-role registry and validators from PR #98 into a separate main-based branch after reviewing all dependencies and tests.
 4. Keep 500 roles staged and disabled by default; registry presence is not runtime activation or readiness.
+
+
+## 2026-12-24 06:46 IST — GitHub connector recheck
+
+### Current repository checkpoint
+- Default branch: `main`.
+- Current mainline build-status file blob SHA: `dd96850ad71c3c10663a093298017b01c1535434` (PR branch file fetched separately; do not confuse blob SHA with commit SHA).
+- Current open PR inventory was re-read from GitHub. PR #99 remains Draft/open, based on main; PR #91 remains Draft/open but is stacked on PR #90; PR #98 remains open/non-draft and unmergeable.
+- GitHub reports PR #91 at head `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`, base `fa0d36c0d1c4428ba6dfdde4c9222f54e2892f90`, 5 commits, 3 changed files, 42 additions and 22 deletions, mergeable=true. Its changed files are only `docs/BUILD_STATUS.md`, `src/akhand_arth/sqlite_task_queue.py`, and `tests/test_sqlite_task_queue.py`.
+- PR #90 is itself stacked on PR #89. PR #91 therefore is not a main-based patch even though GitHub currently reports it mergeable against its immediate base. Do not transplant or merge it directly into main without dependency resolution.
+- Issue #100 exists and remains open as the SQLite lifecycle audit/acceptance checklist: https://github.com/15mj66-vir/Cir/issues/100.
+
+### SQLite evidence correction
+- PR #91 exact-head push Run #1790 (ID `50844508503`) passed Python 3.11, Python 3.13 and CrewAI adapter jobs.
+- PR #91's own body reports the prior PR #90 run #1783 had 617 warnings, including unclosed SQLite connections. PR #91's later exact-head run #1790 reports 10 warnings in Python 3.13, with remaining unclosed-database ResourceWarnings still present. This is a substantial warning-count reduction in that run, but not proof that every leak is resolved.
+- The current PR #91 diff changes 11 SQLiteTaskQueue connection contexts to `contextlib.closing` and updates direct connection contexts in its tests. It does not change schema or queue-state semantics.
+- The earlier reported `market_data.py:105` warning frame is not a changed file in PR #91. Do not attribute it to the task-queue patch without an allocation traceback. Keep ownership investigation open.
+- Required next checks: inspect full pytest warning output, add explicit close assertions on normal/error exits where not already covered, and determine whether any remaining warning belongs to this queue or a different connection owner. Do not suppress warnings.
+
+### 500-role registry boundary
+- PR #98 remains at head `6c07ac82c50ccf95625c263ed5273ada2f3c26d3`, base `main`, 1,136 commits and 288 changed files; GitHub reports mergeable=false. Keep it unmerged. A focused registry-only extraction is still required; do not imply 500 roles are active agents.
+
+### Validation and safety
+- No source/runtime tests were run by this connector-only inspection. No new CI result is claimed.
+- No PR was merged, no deployment occurred, and no broker order was placed.
+- Preserve ₹20,00,000 simulated paper-only capital, 0.5% planned per-trade risk including estimated costs (not a realized-loss guarantee), fail-closed data, human YES/NO approval, independent Risk Guardian veto, margin/liquidity checks, kill switch and audit trail.
