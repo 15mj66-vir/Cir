@@ -170,3 +170,41 @@ This section supersedes older status statements above where PR metadata or exact
 - No source/runtime tests were run by this connector-only inspection. No new CI result is claimed.
 - No PR was merged, no deployment occurred, and no broker order was placed.
 - Preserve ₹20,00,000 simulated paper-only capital, 0.5% planned per-trade risk including estimated costs (not a realized-loss guarantee), fail-closed data, human YES/NO approval, independent Risk Guardian veto, margin/liquidity checks, kill switch and audit trail.
+
+
+
+## 2026-12-24 07:46 IST — current checkpoint reconciliation
+
+This section supersedes earlier status statements in this file where the live GitHub PR metadata below conflicts.
+
+### Mainline and foundational PR reconciliation
+- Main remains at SHA `834c564aa7eb2eef394357f808e52e5f7d4abe38`; its CI push run #1971 (ID `51428485661`) completed successfully.
+- PR #86 is **merged**, not open: merged at 2026-12-21T17:31:51Z, merge commit `b7f35e33f48fd7b8ed35c0df5b59bc989c080544`. The older mainline ledger statement that PR #86 remains open is stale.
+- PR #2 (Phase 1), PR #5 (Phase 2), and PR #6 (Phase 3) remain Draft/open and unmerged at this checkpoint. Their source must not be described as integrated into main merely because the PRs exist.
+- PR #95 is also Draft/open and unmerged; its body is not evidence that PR #86 or #92 merged. PR #86's own live PR metadata confirms the merge; no equivalent merge claim is made here for PR #92.
+- Mainline `docs/BUILD_STATUS.md` is still the older 2026-12-21 file. This reconciliation is on PR #99 only and is not mainline state until separately reviewed and merged.
+
+### PR #99 exact-head CI
+- PR #99 head is `aeda68551fd5ce410fda9213111b1bd8e693af1e`, branch `chatgpt/engineering-evidence-refresh-2026-12-24`, Draft/open, base main.
+- Exact-head Push workflow run #1976 (ID `51480979268`) completed with conclusion `success`.
+- This verifies the documentation branch CI only; it does not validate runtime integration, provider connectivity, paper execution or trading performance.
+
+### PR #91 SQLite lifecycle
+- PR #91 remains Draft/open and is stacked on PR #90, not main. Current head `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`; base head `fa0d36c0d1c4428ba6dfdde4c9222f54e2892f90`.
+- Its exact-head Push workflow run #1791 (ID `50844524572`) completed successfully. The PR body reports the earlier Python 3.13 warning count fell from 617 to 10, but the later log still has unclosed-database ResourceWarnings. This is a substantial reduction, not a warning-free result.
+- PR #91 changes only the task-queue implementation, its tests and the build ledger. The remaining `market_data.py` warning frame is not fixed by this patch. Keep Issue #100 open for allocation-traceback/root-owner investigation and targeted success/exception/cancellation closure tests.
+- Do not transplant or merge PR #91 independently of its PR #90 base/dependency chain.
+
+### PR #98 registry-only audit findings
+- PR #98 is still open and non-draft, based on main, with 288 changed files in its full PR file listing. It remains unmergeable as a whole; no wholesale integration is approved.
+- The registry-specific files do contain a canonical `config/agent_registry.json`, a runtime registry module, versioned schemas and focused tests. The registry README states 20 departments × 25 roles and says all roles are on-demand definitions, not deployed workers.
+- `src/akhand_arth/agent_registry.py` distinguishes catalogue enablement from runtime worker deployment: loaded catalogue roles are instantiated with `enabled=False`, and `department_runtime_route` reports only three deterministic advisory handlers (Market Intelligence, Quantitative Research, Risk Management); other departments remain catalogue-only.
+- Registry tests assert 500 definitions, bounded cohort/dispatch, no broker order/live execution/risk override, duplicate/unknown/over-budget rejection and no activation by dispatch. Manifest tests separately enforce duplicate-ID/name/role checks, definition-only ineligibility, broker API permission denial and reservation of `paper_order` for the dedicated simulator.
+- Important governance caveat: the legacy catalogue JSON has `enabled: true` for role-definition scheduling and grants `paper_order: true` only to AAP-321. This is not live execution authority, but a focused extraction must preserve the separate runtime-disabled state and simulator-only permission, then add explicit tests for department counts, exact ID range, all forbidden permissions, and fail-closed manifest/runtime eligibility. Do not simply copy the JSON without its validator and tests.
+- The supplemental `registry/agent-registry.csv` is a 50-domain × 10-function taxonomy and is explicitly not a second runtime registry.
+
+### Validation boundary and safety
+- This run inspected repository files and PR metadata; it did not execute local pytest or runtime integration tests.
+- No new source/runtime commit was made. PR #99 documentation branch CI is green at the exact head stated above.
+- No PR was merged, no deployment occurred, and no broker order was sent.
+- Preserve ₹20,00,000 simulated paper-only capital; planned risk ceiling 0.5% per trade including estimated costs (not a realized-loss guarantee); stale/missing/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit evidence. 500 logical roles are not 500 active agents or distinct foundation models.
