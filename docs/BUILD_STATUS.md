@@ -304,3 +304,33 @@ This section supersedes earlier status statements in this file where the live Gi
 - Missing/stale/unauthorized data fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit evidence.
 - No live trading, broker orders, deployment, paid subscriptions, billing/account/credential changes or PR merge. 500 logical roles are not 500 active agents or distinct foundation models.
 - This run performed repository metadata and documentation-ledger work only; no runtime tests were executed and no paper validation is claimed.
+
+
+## 2026-12-24 12:50 IST — scheduled engineering checkpoint
+
+This section records a fresh authenticated GitHub connector inspection. It supersedes older statements where live PR metadata conflicts.
+
+### Exact-head CI
+- PR #99 head is `8c557638675ef32ae4cdaad6f94f98357eb560d2`.
+- Push workflow run #1988 (ID `51525902141`) completed with conclusion `success`.
+- This is the documentation-branch workflow only; it is not runtime integration, broker connectivity, paper validation or strategy-performance evidence.
+
+### Confirmed merged foundations
+- PR #86 is closed/merged. Merge commit: `f683dd58e4dd3c6046ecfd0959d8e958c8caf51b`. Its CI evidence is 269 passed, 1 skipped and 93.93% coverage on the stated code commit; application-host restart and paper validation remain outstanding.
+- PR #92 is closed/merged at main commit `834c564aa7eb2eef394357f808e52e5f7d4abe38`. Its Money Making Intelligence department is advisory/paper-only. Its reported 2019–2026 walk-forward result uses today's Nifty 50 constituents for all years and is therefore subject to survivorship bias; it underperformed Nifty buy-and-hold CAGR in the PR's own comparison. Do not treat this as a proven trading edge.
+
+### Open integration candidates and blockers
+- PR #98 remains open, non-draft, unmergeable, with 1,136 commits and 288 changed files. Keep it unmerged; extract only registry/schema/validators/tests on a separate main-based branch after dependency review. 500 logical roles are not 500 active agents.
+- PR #91 remains open/draft and is stacked on PR #90. Although its metadata currently reports mergeable=true against its immediate base, it is not a main-based patch. Its exact-head Python 3.13 log reports 10 warnings, including remaining SQLite ResourceWarnings. Do not call it warning-free.
+- PR #70 remains open/draft and is stacked on PR #69's artifact API branch. Its description specifies a bounded Market → Quant → Risk Guardian host pipeline, durable task/artifact storage, authenticated worker/audit APIs and paper API safeguards. No exact-head workflow run was returned for its current head in this check; treat the description as claimed scope, not current passing CI or integrated mainline behavior.
+- PR #76 remains open/draft, main-based at its stated base SHA. It describes fail-closed cost-aware sizing with spread, slippage, brokerage/tax/charges, lot/tick and instrument-master freshness checks. The retrieved workflow run for its head `f08f85ebf895c25224d6c90597bc6791c6e8306c` (run #1643, ID `50614927391`) concluded failure. Do not treat this feature as CI-passing; inspect job logs and fix before promotion. Example charge rates in the PR are explicitly illustrative, not verified broker charges.
+- PR #65 is open/draft and stacked on multiple earlier research-pipeline dependencies; its PR body reports prior passing CI, but it is not mainline integration.
+
+### Next bounded work
+1. Inspect the failing PR #76 run #1643 job logs, identify the exact failing step, and fix only on its existing branch if the failure is still relevant to the current head.
+2. Reconcile PR #70's dependency chain and exact-head CI before any host-pipeline integration claim.
+3. Continue SQLite allocation/closure investigation without suppressing warnings.
+4. Keep registry extraction separate from PR #98's large unmergeable branch.
+
+### Safety
+₹20,00,000 simulated paper capital only. Planned maximum risk is 0.5% per trade including estimated costs, not a realized-loss guarantee. Missing, stale or unauthorized data fails closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and audit trail. No live orders, credentials, account changes, paid subscriptions, billing changes, deployment or PR merge are authorized.
