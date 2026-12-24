@@ -147,7 +147,7 @@ async def agents_do(r: Request):
         except HTTPException: raise
         except Exception as e: raise HTTPException(400, f"NSE से भाव नहीं आया ({type(e).__name__})। थोड़ी देर में दोबारा देखें")
     elif a == "deal_take":
-        ok, w = await run_in_threadpool(E.deal.take, str(j.get("s", "")).upper()[:20], TR_kind(j.get("k")), int(j.get("n") or 1), j.get("legs")); S.log("owner", f"सौदा बनाएँ: {w}"[:200])
+        ok, w = await run_in_threadpool(E.deal.take, str(j.get("s", "")).upper()[:20], TR_kind(j.get("k")), int(j.get("n") or 1), j.get("legs"), j.get("sure") is True); S.log("owner", f"सौदा बनाएँ: {w}"[:200])
         if not ok: raise HTTPException(400, w)
         return dict(ok=True, say=w)
     elif a == "kill":

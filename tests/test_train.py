@@ -102,4 +102,5 @@ def test_strategy_follows_the_market_state():
 def test_a_trade_likely_to_lose_is_never_entered(E):
     A = E.shield.assess; good = dict(pop=70, ev=50, uL=False); assert A(good, dict(ok=True)) == [] and A({**good, "pop": 50}) and A({**good, "ev": -1}) and A({**good, "uL": True}) and A(good, dict(ok=False))
     d = desk(E); E.clock.t = E.clock.t.replace(hour=11, minute=0); ok, w = d.take("SBIN", "cbh"); assert not ok and "जोखिम" in w and not E.s.pos("ARENA", "OPEN")
+    ok, w = d.take("SBIN", "cbh", sure=True); assert ok, w
 def test_the_limit_never_goes_above_two_thousand(E): assert T.clean("cap", 2001) is None and T.clean("cap", 2000) == 2000 and T.BASE["cap"] == 2000 and "2,000" in h(E, "एक सौदे में नुकसान 5000 रखो")

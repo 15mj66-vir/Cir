@@ -4,3 +4,5 @@ Left: run the whole test suite (tests/test_cortex.py::test_whole_step_and_view_u
 Results: cap 2,000 gives 0 tested trades in 2.5 years; 5,000: 21 trades, 81% wins, +36,206; 10,000: 244 trades, 64%, +1,95,301, drawdown 58,669. Iron Condor did not hold (PF 1.11). No CALL buying or future buying passed.
 Owner's compression idea (long rest, then an upward break with volume, trailing stop): hourly 300 candles +0.12R, n468, gain in all three years, 36% wins; without compression -0.17R. box.py measures size and time without a candle limit; not finished running.
 The >50% rule stops 30 of 31 agents. The 95 measuring tools are shown on screen but mostly do not feed the agents' entries: next job.
+
+02:28 IST: he decides on his own trades. A failed risk assessment is a warning with a yes/no question (take(sure=True)), not a block. Rs 2,000 planned loss stays a hard limit. Agents acting on their own still never take such trades.

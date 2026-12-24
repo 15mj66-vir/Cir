@@ -60,7 +60,7 @@ class Deal:
         for x in [r] + alt: x["words"] = [f"{nm(l)}, ₹{p:,.2f}, {n} लॉट ({lot * n:,})" for l, p in zip(x["legs"], x["P"])]
         for x in [r] + alt: x["bad"] = E.shield.assess(x, TR.KN.get(k))
         return dict(s=s, n=E.voice.name(s), k=k, kn=TR.KINDS[k], di=di, S=round(S, 2), lot=lot, lots=n, e=e.isoformat(), iv=round(100 * v, 1), cap=cap, ok=ok, r=r, alt=alt, hedged=h, rec=TR.KN.get(k), open=D.nse_open(), on=E.train.rule("both")[k])
-    def take(self, s, k, n=1, legs=None):
+    def take(self, s, k, n=1, legs=None, sure=False):
         """The owner's own order: open it now with fake money. Returns (done, words)."""
         E = self.E; A = E.arena; now = D.now(); w, q, h, di = parts(k); t = now.time()
         if not D.nse_open(now) or t < dt.time(9, 20): return False, "बाज़ार बंद है। यह सौदा बाज़ार खुलने पर (9:20 के बाद) ले सकते हैं"
@@ -72,7 +72,7 @@ class Deal:
         if not r: return False, "भाव बदल गया। सौदा दोबारा देखकर लें"
         if r["plan"] > m["cap"]: return False, f"इसमें नुकसान ₹{r['plan']:,} तक जा सकता है, आपकी सीमा ₹{m['cap']:,} है। नहीं लिया"
         bad = E.shield.assess(r, m["rec"])
-        if bad: return False, "जोखिम की जाँच में फ़ेल, नहीं लिया: " + "; ".join(bad)
+        if bad and not sure: return False, "जोखिम की चेतावनी, आपकी हाँ के बिना नहीं लिया: " + "; ".join(bad)          # his decision, 25 Dec 2026: the app warns, he decides
         if any(p["sym"] == s for p in E.shield.P): return False, "इस नाम में सौदा पहले से खुला है"
         no = E.train.may("both", "OPT", di, True) or E.shield.gate(s, di, r["plan"], r["mgn"], E.both.book())
         if no: return False, no
