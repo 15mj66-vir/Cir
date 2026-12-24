@@ -151,3 +151,28 @@ def test_negative_cost_schedule_age_limit_is_rejected():
             today=today,
             max_cost_age_days=-1,
         )
+
+
+def test_sell_request_uses_conservative_round_trip_costs():
+    today = date(2026, 12, 20)
+    master, costs = make_inputs(today)
+    request = build_cost_aware_risk_request(
+        capital=2_000_000,
+        instrument_id="NIFTY-FUT",
+        lot_size=25,
+        entry_price=25000,
+        stop_price=25100,
+        side=Side.SELL,
+        instrument_master=master,
+        costs=costs,
+        today=today,
+    )
+    expected_variable = max(
+        costs.fees_per_unit(25000, 25100),
+        costs.fees_per_unit(25100, 25000),
+    ) + (25000 + 25100) * (costs.slippage_rate + costs.spread_rate)
+    assert request.quantity_multiplier == 25
+    assert request.estimated_cost_per_unit == pytest.approx(expected_variable)
+    decision = evaluate_risk(request)
+    assert decision.allowed
+    assert decision.estimated_loss <= 10_000
