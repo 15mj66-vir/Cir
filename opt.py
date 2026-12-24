@@ -2,7 +2,7 @@
 Real NSE bid and ask are used for every paper fill. A position is always two-sided: the hedge is bought or sold in the same moment, so the largest loss is known before entry."""
 import datetime as dt, json, math, time
 import numpy as np
-import data as D, intraday as I, risk as RK
+import broker, data as D, intraday as I, risk as RK
 LOT, WING, STOP, NEED, MIN, WIDE = 65, 200, 780.0, 50.0, 40.0, 2.0      # units a lot, hedge distance, loss at which the pair is sold (rupees, charges included), expected points, least points, widest bid-ask of both legs together
 cdf = lambda x: .5 * (1 + math.erf(x / 2 ** .5)); pdf = lambda x: math.exp(-x * x / 2) / 2.506628
 def years(e, n=None):
@@ -105,6 +105,7 @@ class Desk:
         ok("तय नुकसान", STOP <= L["trade"], f"₹{STOP:,.0f} पर दोनों हिस्से बंद"); ok("खुला जोखिम", RK.open_risk(self.E.open()) + STOP <= L["open"], f"₹{RK.open_risk(self.E.open()):,.0f} पहले से"); ok("दिन और हफ़्ते की सीमा", full <= L["day"] + min(0, A["day"]) and full <= L["week"] + min(0, A["week"]), f"पूरा हेज नुकसान भी ₹{L['day']:,.0f} के अंदर"); ok("नकद", A["cash"] > full, "काफ़ी है"); ok("India VIX", A["vix"] < 30, f"{A['vix']:.1f}"); ok(f"{NEED:.0f} पॉइंट", g["ok"], f"अनुमान {g['exp']} पॉइंट")
         ag = [dict(n="Setup Agent", d="Options", v=1, w="भाव दिन के औसत तक लौटा और उसी दिशा में मुड़ा"), dict(n="50-Point Agent", d="Options", v=min(1, g["exp"] / 150), w=f"आम बची चाल {g['usual']} पॉइंट")]
         if not all(c["ok"] for c in ck): self.E.decide(key, "NIFTY", "VETO", "Risk Guardian: " + "; ".join(f"{c['n']}: {c['w']}" for c in ck if not c["ok"]), ag=ag, checks=ck, label=lb); return
+        if broker.needs_yes(): self.E.decide(key, "NIFTY", "मंज़ूरी चाहिए", "Paper के बाहर हर सौदे से पहले मालिक की हाँ ज़रूरी है", ag=ag, checks=ck, label=lb); return
         T = years(e, n); vs = [iv((z["bid"] + z["ask"]) / 2, ch["S"], k, T, cp) or .15 for (_, cp, k), z in zip(legs, Z)]
         p = dict(mkt="OPT", sym="NIFTY", label=lb, strat="exp_pullback", sname="Expiry Pullback (हेज)", side=s, legs=legs, px=px, exp=e.isoformat(), ent=ent, val=ent, fees=fee, pnl=-fee, full=full, S0=ch["S"], S=ch["S"], iv=vs, greeks={}, n0=len(self.today()[1]), opened=time.time(), risk=STOP, ag=ag, checks=ck, gate=g, best=0., log=[[time.time(), "एंट्री", round(ent, 2)]], est=False); pid = self.E.s.addpos(p, "OPT", "OPEN"); self.E.s.set("opt:" + e.isoformat(), pid)
         for i, ((q, cp, k), x) in enumerate(zip(legs, px)): self.fill(f"O{pid}E{i}", pid, q, k, cp, x, "हेज" if i else p["sname"])

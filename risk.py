@@ -1,5 +1,6 @@
 """Risk Guardian: the highest authority. It can refuse or shrink any trade; no other part can change its answer or its limits."""
 import math
+import broker
 # The owner's limits (24 Dec 2026), in rupees. They do not grow with the account and nothing in the app can raise them.
 TRADE, OPEN, DAY, WEEK, PERPOS, MAXPOS, CAP, WARN, HALT = 1000.0, 5000.0, 5000.0, 30000.0, 100000.0, 15, .05, .02, .03
 def limits(): return dict(trade=TRADE, open=OPEN, day=DAY, week=WEEK, warn=WARN, halt=HALT, maxpos=MAXPOS, perpos=PERPOS, cap=CAP)
@@ -12,7 +13,7 @@ def halts(A):
     if A["emergency"]: R.append("Kill Switch 2: आपातकालीन बंदी")
     if A["day"] <= -L["day"]: R.append(f"आज का नुकसान ₹{-A['day']:,.0f}, सीमा ₹{L['day']:,.0f}")
     if A["week"] <= -L["week"]: R.append(f"हफ़्ते का नुकसान ₹{-A['week']:,.0f}, सीमा ₹{L['week']:,.0f}")
-    if A["dd"] >= HALT and not A["reviewed"]: R.append(f"Drawdown {A['dd'] * 100:.1f}%: समीक्षा तक नई एंट्री बंद")
+    if A["dd"] >= HALT and not A["reviewed"] and broker.needs_yes(): R.append(f"Drawdown {A['dd'] * 100:.1f}%: समीक्षा तक नई एंट्री बंद")
     if A["mismatch"]: R.append("खाते का मिलान नहीं हुआ (Reconciliation)")
     return R
 def review(t, A, P):
@@ -27,8 +28,8 @@ def review(t, A, P):
     ok("Liquidity", t.get("turn", 1e12) >= 1e8, f"रोज़ का कारोबार ₹{t.get('turn', 0) / 1e7:,.0f} करोड़" if t.get("turn") else "MCX का सक्रिय contract")
     ok("Gap Risk", not t.get("event") and t["atrp"] < .09, t.get("event") or f"रोज़ की चाल {t['atrp'] * 100:.1f}%"); ok("Volatility", A.get("vix", 0) < 35, f"India VIX {A.get('vix', 0):.1f}")
     ok("Daily / Weekly Limit", A["day"] > -DAY and A["week"] > -WEEK, f"आज ₹{A['day']:,.0f} (रोक ₹{DAY:,.0f}), हफ़्ता ₹{A['week']:,.0f} (रोक ₹{WEEK:,.0f})")
-    ok("Drawdown", A["dd"] < HALT or A["reviewed"], f"{A['dd'] * 100:.1f}% (चेतावनी 2%, रोक 3%)"); ok("Model Risk", not t.get("modelbad"), t.get("modelbad") or "रणनीति का हाल का रिकॉर्ड ठीक"); ok("Execution / मिलान", not A["mismatch"], "खाता मिला हुआ है" if not A["mismatch"] else "मिलान की गड़बड़ी")
+    ok("Drawdown", A["dd"] < HALT or A["reviewed"] or not broker.needs_yes(), f"{A['dd'] * 100:.1f}%" + ("; Paper में रुकता नहीं, 2% के बाद आधी मात्रा" if not broker.needs_yes() else " (चेतावनी 2%, रोक 3%)")); ok("Model Risk", not t.get("modelbad"), t.get("modelbad") or "रणनीति का हाल का रिकॉर्ड ठीक"); ok("Execution / मिलान", not A["mismatch"], "खाता मिला हुआ है" if not A["mismatch"] else "मिलान की गड़बड़ी")
     q = 0
-    if per > 0: q = math.floor(min(b / (per + cost), L["perpos"] / (e * m * t.get("margin", 1)), max(0, A["cash"]) / (e * m * t.get("margin", 1) * 1.003)) / lot) * lot
+    if per > 0: q = math.floor(min(b / (per + cost), L["perpos"] / (e * m * t.get("margin", 1)), max(0, A["cash"]) / (e * m * t.get("margin", 1) * 1.003), t.get("want") or 1e12) / lot) * lot
     ok("Margin / नकद", q * e * m * t.get("margin", 1) <= A["cash"] + 1 and A["cash"] > 0, f"उपलब्ध ₹{A['cash']:,.0f}"); ok("Position Size", q > 0 and q * e * m >= 5000 * (t["mkt"] == "EQ"), f"{q:,.0f} {t.get('unit', 'शेयर')}, stop पर नुकसान ₹{q * (per + cost) + t.get('fixed', 0):,.0f} (खर्च सहित)" if q else "एक लॉट भी ₹ जोखिम सीमा में नहीं आता")
     return (q if all(c["ok"] for c in C) else 0), C

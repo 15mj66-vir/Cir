@@ -52,7 +52,7 @@ def test_restart_restores_the_position(E, tmp_path):
     p = buy(E); f = EN.Engine(str(tmp_path), live=False); q = f.open()[0]; assert (q["have"], q["stop"], q["entry"]) == (p["have"], p["stop"], p["entry"]) and abs(f.account()["eq"] - E.account()["eq"]) < .01
 def test_reconciliation_repairs_from_fills(E): p = buy(E); h = p["have"]; p["have"] = h + 50; E.s.put(p); E.reconcile(); assert E.open()[0]["have"] == h and E.mis == 1
 def test_loss_limits_stop_new_entries(E):
-    A = E.account(); assert not RK.halts(A); assert RK.halts({**A, "day": -5001}) and RK.halts({**A, "week": -30001}) and RK.halts({**A, "dd": .031}) and not RK.halts({**A, "dd": .031, "reviewed": True})
+    A = E.account(); assert not RK.halts(A); assert RK.halts({**A, "day": -5001}) and RK.halts({**A, "week": -30001}) and not RK.halts({**A, "dd": .031})   # Paper never waits for the owner (his order of 24 Dec 2026); test_voice checks the other mode
 def test_open_risk_limit(E): p = buy(E); assert RK.open_risk(E.open()) <= RK.OPEN; A = E.account(); t = dict(mkt="EQ", sym="B", side=1, entry=100., stop=95., cost=.002, turn=1e9, atrp=.02, sector="X", corr=lambda p: 0); q, _ = RK.review(t, A, [dict(p, entry=100., stop=80., qty=245, mult=1)]); assert q == 0
 def test_weak_market_buys_nothing(E): x = E.s.get("plan"); x["breadth"] = .45; E.s.set("plan", x); spin(E, 100., 5); assert not E.s.q("SELECT * FROM orders")
 def test_stop_never_moves_back():

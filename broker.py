@@ -1,5 +1,7 @@
 """Paper broker. An order is not a fill: each order goes NEW > ACK > PARTIAL > FILLED or REJECTED, with spread, slippage, delay, partial fills and charges. The same key never makes a second order."""
 import time
+MODE = "paper"                                                 # the only mode this app has. In any other mode every entry waits for the owner's yes
+def needs_yes(): return MODE != "paper"
 SLIP = dict(EQ=.001, COM=.0005, LAB=.01)
 def charges(mkt, side, val):
     if mkt == "EQ": return val * (.001 + .0000307 * 1.18 + .000001 + (.00015 if side > 0 else 0)) + (15.93 if side < 0 else 0)      # delivery: STT both ways, exchange fee, stamp, DP

@@ -1,6 +1,7 @@
 """The intelligence centre: twenty measuring tools from the owner's 1,457 screenshots of 24 Dec 2026 (GM-UFIOS V4 to V75, Martin Luk, Tito Adhikary, Money Making V7).
 Each tool computes on real data or says what it is waiting for. A tool that claims to look ahead carries its own past record beside the reading. None of them can place an order or change a risk limit."""
 import collections, datetime as dt, json, math, os, threading, time, traceback
+import broker
 import numpy as np
 import data as D, micro as MC, microdata as MD, micromath as X, quant as Q, risk as RK, tactics as TC
 Wait = MC.Wait
@@ -177,7 +178,7 @@ def higher(o):
     """Speed (change of gamma for a 100-point move) and colour (change of gamma in one day) of the at-the-money option."""
     s0 = o["F"] * math.exp(-.06 * o["T"]); g = lambda S, T: X.greeks(S, o["a"], T, o["atm"], 1)["gamma"]; b = g(s0, o["T"]); return [["Speed: 100 पॉइंट पर Gamma का बदलाव", f"{100 * (g(s0 + 100, o['T']) / b - 1):+.1f}%"], ["Colour: एक दिन में Gamma का बदलाव", f"{100 * (g(s0, max(o['T'] - 1 / 365, 1e-4)) / b - 1):+.1f}%"]]
 def t_ladder(F):
-    A = F.E.account(); d = A["dd"]; f = 0 if d >= RK.HALT and not A["reviewed"] else .5 if d >= RK.WARN else 1; T = max(0, A["peak"] - A["eq"]) if "peak" in A else d * A["eq"]; return None, f"खाता अपने ऊँचे से {d * 100:.1f}% नीचे; अगला सौदा {f * 100:.0f}% मात्रा में", [["0% से 2% गिरावट", "पूरी मात्रा"], ["2% से 3%", "आधी मात्रा"], ["3% या ज़्यादा", "नए सौदे बंद, आपकी समीक्षा तक"], ["अभी", f"{d * 100:.1f}%, यानी {f * 100:.0f}% मात्रा"], ["पूरा वापस आने को चाहिए", f"{100 * (1 / (1 - min(d, .99)) - 1):.1f}% बढ़त"]], None
+    A = F.E.account(); d = A["dd"]; f = 0 if d >= RK.HALT and not A["reviewed"] and broker.needs_yes() else .5 if d >= RK.WARN else 1; T = max(0, A["peak"] - A["eq"]) if "peak" in A else d * A["eq"]; return None, f"खाता अपने ऊँचे से {d * 100:.1f}% नीचे; अगला सौदा {f * 100:.0f}% मात्रा में", [["0% से 2% गिरावट", "पूरी मात्रा"], ["2% से 3%", "आधी मात्रा"], ["3% या ज़्यादा", "नए सौदे बंद, आपकी समीक्षा तक"], ["अभी", f"{d * 100:.1f}%, यानी {f * 100:.0f}% मात्रा"], ["पूरा वापस आने को चाहिए", f"{100 * (1 / (1 - min(d, .99)) - 1):.1f}% बढ़त"]], None
 def closed(E): return E.s.pos("MAIN", "CLOSED") + E.s.pos("ARENA", "CLOSED")
 def t_journal(F):
     P = [p for p in closed(F.E) if p.get("R") is not None]; H = F.H; ix = {d.isoformat(): i for i, d in enumerate(H.days)}

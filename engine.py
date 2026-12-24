@@ -4,7 +4,7 @@ import numpy as np
 import agents as AG, arena as AR, desk as DK, data as D, intel as IC, microlab as ML, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
-import opt
+import opt, voice, broker
 START = 2_000_000.0; M = rank.M
 SECT = json.load(open(__file__.rsplit("/", 1)[0] + "/sector.json")) if "/" in __file__ else json.load(open("sector.json"))
 XW = {0: "stop loss लगा", 1: "ट्रेंड टूटा, stop के नीचे बंद", 2: "25 दिन में आगे नहीं बढ़ा", 3: "समय पूरा", 5: "आपातकालीन बंदी", 6: "आपने बंद किया"}
@@ -14,7 +14,7 @@ def greeks(S, K, T, v, cp):
 
 class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
-        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
+        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
         self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self); self.ic = IC.Center(self)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")
@@ -175,9 +175,12 @@ class Engine:
     def submit(self, key, t, sym, strat, sname, score, ag, atr, label=None):
         A = self.account(); qty, C = RK.review(t, A, self.open()); qty = round(qty, 6); label = label or sym; no = [c for c in C if not c["ok"]]
         if not qty: self.decide(key, sym, "VETO", "Risk Guardian: " + "; ".join(f"{c['n']}: {c['w']}" for c in no[:2]), ag=ag, checks=C, label=label); return False
+        if broker.needs_yes() and not t.get("yes"): self.decide(key, sym, "मंज़ूरी चाहिए", "Paper के बाहर हर सौदे से पहले मालिक की हाँ ज़रूरी है", ag=ag, checks=C, label=label); return False
         p = dict(mkt=t["mkt"], sym=sym, label=label, side=1, qty=qty, have=0, entry=t["entry"], ref=t["entry"], stop=t["stop"], stop0=t["stop"], best=t["entry"], n=0, day=D.now().date().isoformat(), last=None, atr=atr, strat=strat, sname=sname, score=score, ag=ag, checks=C, fees=0, booked=0, margin=t.get("margin", 1), unit=t.get("unit", "शेयर"), sector=t.get("sector"), opened=time.time(), mark=t["entry"], risk=qty * (t["entry"] - t["stop"] + t["entry"] * t["cost"]), log=[[time.time(), "एंट्री का फ़ैसला", t["stop"]]])
         pid = self.s.addpos(p); self.s.set("in:" + key, pid); self.B.place(f"E{pid}", pid, t["mkt"], sym, 1, qty, sname)
-        self.decide(key, sym, "ENTRY", f"{sname}: {qty:g} {p['unit']}, stop ₹{t['stop']:,.1f}, अधिकतम तय जोखिम ₹{p['risk']:,.0f}", ag=ag, checks=C, label=label); self.note(f"नई ख़रीद: {label}", f"₹{t['entry']:,.1f} पर, stop ₹{t['stop']:,.1f}"); return True
+        self.decide(key, sym, "ENTRY", f"{sname}: {qty:g} {p['unit']}, stop ₹{t['stop']:,.1f}, अधिकतम तय जोखिम ₹{p['risk']:,.0f}", ag=ag, checks=C, label=label); self.note(f"नई ख़रीद: {label}", f"₹{t['entry']:,.1f} पर, stop ₹{t['stop']:,.1f}")
+        if strat != "owner": self.arena.say("enter", f"मुख्य खाते में {label} ख़रीद रहा हूँ। {t['entry']:,.1f} पर, stop {t['stop']:,.1f}। वजह: {sname}।", s=sym)
+        return True
     # ---------- orders, stops, exits ----------
     def sync(self, p):
         """Position facts come only from the fills, so a restart or a repeated message cannot change them."""
@@ -202,7 +205,7 @@ class Engine:
     def close(self, p):
         p["have"] = 0; p["status"] = "CLOSED"; p["closed"] = time.time(); p["pnl"] = p["booked"] - p["fees"]; r0 = (p["ref"] - p["stop0"]) * p["got"]; p["R"] = round(p["pnl"] / r0, 2) if r0 > 0 else 0; b = (p["best"] - p["entry"]) * p["got"]
         p["lesson"] = ("ट्रेंड के साथ बने रहने से फ़ायदा मिला" if p["R"] >= 2 else "छोटा फ़ायदा") if p["pnl"] > 0 else ("फ़ायदा बना था पर लौट गया" if r0 > 0 and b > r0 else "शुरू से ही उल्टा गया; नुकसान सीमा में रुका" if p["R"] > -1.3 else "gap की वजह से नुकसान तय सीमा से ज़्यादा")
-        self.s.log("trade", f"बेचा: {p['label']} @ ₹{p['exit']:,.2f}, {'फ़ायदा' if p['pnl'] > 0 else 'नुकसान'} ₹{abs(p['pnl']):,.0f} ({p['R']:+.1f}R), वजह: {p.get('xw')}"); self.note(f"बंद: {p['label']} ₹{p['pnl']:+,.0f}", p.get("xw") or "")
+        self.s.log("trade", f"बेचा: {p['label']} @ ₹{p['exit']:,.2f}, {'फ़ायदा' if p['pnl'] > 0 else 'नुकसान'} ₹{abs(p['pnl']):,.0f} ({p['R']:+.1f}R), वजह: {p.get('xw')}"); self.note(f"बंद: {p['label']} ₹{p['pnl']:+,.0f}", p.get("xw") or ""); self.arena.say("exit", f"मुख्य खाते में {p['label']} बंद। {'फ़ायदा' if p['pnl'] > 0 else 'नुकसान'} {abs(p['pnl']):,.0f} रुपये। वजह: {p.get('xw')}।", s=p["label"])
     def leave(self, p, w):
         if p["status"] == "OPENING": self.s.x("UPDATE orders SET status='CANCELLED',note='बाहर निकलने का आदेश' WHERE pid=? AND key LIKE 'E%' AND status!='FILLED'", p["id"]); self.sync(p)
         if not p["have"]: p["status"] = "CANCELLED"; self.s.put(p); return
@@ -312,7 +315,7 @@ class Engine:
             if q and self.Q.c.get("INR=X"): com.append(dict(n=D.COM[y][0], unit=D.COM[y][2], p=q["p"], c=round((q["p"] / q["prev"] - 1) * 100, 2), at=q["at"], bad=bad, trend=None if not f else "ऊपर" if f[1]["st"][-1] > 0 else "नीचे", sig=bool(f and f[1]["st"][-1] > 0 and f[1]["st"][-2] < 0), trade=y != "NG=F"))
         eqs = [[r["at"], r["v"]] for r in self.s.q("SELECT * FROM eq ORDER BY at")]; eqs = eqs[::max(1, len(eqs) // 200)] + [[time.time(), A["eq"]]]; rows = pl.get("rows", [])
         health = [dict(n="इंजन", ok=time.time() - self.beat < 180, w=f"{int(time.time() - self.beat)} सेकंड पहले चला"), dict(n="NSE का दैनिक डेटा", ok=bool(self.H.days) and self.H.days[-1] >= D.last_done(n), w=f"{self.H.days[-1]:%d-%m-%Y} तक" if self.H.days else "आ रहा है"), dict(n="भाव (Yahoo)", ok=time.time() - self.Q.ok_at < 1800, w="आख़िरी भाव " + (dt.datetime.fromtimestamp(self.Q.ok_at, D.IST).strftime("%H:%M") if self.Q.ok_at else "—")), dict(n="नतीजों की तारीख़ें", ok=self.evok, w=f"{len(self.ev)} कंपनियाँ"), dict(n="NSE option chain", ok=bool(self.optv), w=dt.datetime.fromtimestamp(self.optv["at"], D.IST).strftime("भाव %d-%m %H:%M का") if self.optv else "अभी नहीं मिला"), dict(n="खाते का मिलान", ok=self.mis == 0, w="हर ऑर्डर मिला हुआ" if self.mis == 0 else "जाँच जारी")] + [dict(n=k, ok=False, w=v) for k, v in self.err.items() if k != "नतीजों की तारीख़ें"]
-        return dict(now=time.time(), brief=self.ic.brief(), open=dict(nse=D.nse_open(n), mcx=D.mcx_open(n)), head=[h, w], acc={k: v for k, v in A.items()}, lim=L, openrisk=RK.open_risk(self.open()) + sum(p["risk"] for p in self.s.pos("OPT", "OPEN")), halts=RK.halts(A), pos=P, closed=C, px=px, com=com, plan={**{k: pl.get(k) for k in ("day", "for_", "breadth", "bar", "regime", "uni", "n", "secs")}, "rows": rows}, dec=self.s.get("dec") or [], audit=self.s.q("SELECT at,kind,text FROM audit ORDER BY id DESC LIMIT 120"), eq=eqs, opt=self.optv or self.s.get("optv"), optpos=self.s.pos("OPT", "OPEN"), optdone=self.s.pos("OPT", "CLOSED")[::-1][:40], lab=[self.view(p) for p in self.s.pos("LAB", "OPEN") + self.s.pos("LAB", "CLOSED")[::-1][:20]], shadow=self.s.get("shadow"), learn=self.learn(), ready=self.ready(A), health=health, launch=self.s.get("launch"), busy=self.busy, orders=self.s.q("SELECT id,sym,side,qty,filled,status,value,fees,why,note,at FROM orders ORDER BY id DESC LIMIT 40"))
+        return dict(now=time.time(), mode=broker.MODE, brief=self.ic.brief(), open=dict(nse=D.nse_open(n), mcx=D.mcx_open(n)), head=[h, w], acc={k: v for k, v in A.items()}, lim=L, openrisk=RK.open_risk(self.open()) + sum(p["risk"] for p in self.s.pos("OPT", "OPEN")), halts=RK.halts(A), pos=P, closed=C, px=px, com=com, plan={**{k: pl.get(k) for k in ("day", "for_", "breadth", "bar", "regime", "uni", "n", "secs")}, "rows": rows}, dec=self.s.get("dec") or [], audit=self.s.q("SELECT at,kind,text FROM audit ORDER BY id DESC LIMIT 120"), eq=eqs, opt=self.optv or self.s.get("optv"), optpos=self.s.pos("OPT", "OPEN"), optdone=self.s.pos("OPT", "CLOSED")[::-1][:40], lab=[self.view(p) for p in self.s.pos("LAB", "OPEN") + self.s.pos("LAB", "CLOSED")[::-1][:20]], shadow=self.s.get("shadow"), learn=self.learn(), ready=self.ready(A), health=health, launch=self.s.get("launch"), busy=self.busy, orders=self.s.q("SELECT id,sym,side,qty,filled,status,value,fees,why,note,at FROM orders ORDER BY id DESC LIMIT 40"))
     def view(self, p):
         r0 = (p["ref"] - p["stop0"]) * (p.get("got") or p["qty"]) if "ref" in p else 0
         if "ref" in p and p["status"] != "CLOSED": p["pnl"] = (p["mark"] - p["entry"]) * p["have"] + p["booked"] - p["fees"]; p["R"] = round(p["pnl"] / r0, 2) if r0 else 0; p["lock"] = max(0, p["stop"] - p["entry"]) * p["have"]
