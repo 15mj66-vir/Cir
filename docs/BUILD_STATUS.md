@@ -252,3 +252,29 @@ This section supersedes earlier status statements in this file where the live Gi
 ### PR #86 exact merge reconciliation (verified 2026-12-24 09:48 IST)
 - PR #86 is closed and merged into `main`; merge commit `f683dd58e4dd3c6046ecfd0959d8e958c8caf51b`. This supersedes the stale 2026-12-21 statements above that call PR #86 draft/open or say no PR has merged.
 - The durable SQLite safety-state code is in mainline. Its exact-head CI evidence is documented above, but host integration and paper validation remain separate gates.
+
+
+## 2026-12-24 10:51 IST — scheduled checkpoint and evidence reconciliation
+
+### Fresh GitHub lookup
+- Re-read the open PR inventory. PR #99 remains Draft/open; PR #98 remains open and non-draft; PR #96, #95, #93, #94, #91, #90, #87 and #78 remain among the active open work. Do not treat this documentation branch as mainline.
+- Default branch latest commit search still returns main SHA `834c564aa7eb2eef394357f808e52e5f7d4abe38`. The immediately preceding history includes merge commit `f683dd58e4dd3c6046ecfd0959d8e958c8caf51b` for PR #86. Mainline ledger blob SHA is `935b6001920264f9e9ef24e585d7ad18f01ad494` and still contains the stale 2026-12-21 statement that PR #86 is draft/open. Keep this discrepancy explicit until a reviewed ledger correction is merged.
+- PR #92's merged status and Department 21 limitations remain recorded in the previous checkpoint; its backtest is research evidence only, with survivorship-bias caveat and reported CAGR below Nifty buy-and-hold.
+
+### Exact-head CI recheck
+- Commit `dfa9469d3673223598f8abeba3366ecd509111fc` has Push workflow run #1984 (ID `51508049895`) completed successfully.
+- Earlier commit `f7dfb18aea0520330ba0e2c219afa32fc04bfc28` also has Push run #1980 (ID `51499148898`) completed successfully.
+- These runs validate the documentation branch commits only. No runtime integration, licensed market-data connectivity, paper execution or profitability claim follows from them.
+
+### Highest-priority outstanding engineering
+1. Resolve PR #91's remaining SQLite ResourceWarnings with allocation/ownership evidence and normal/error/cancellation closure tests; do not suppress warnings or transplant the stacked PR blindly.
+2. Extract only the canonical 500-role registry, schemas, validator and security tests from PR #98 into a main-based, disabled-by-default slice. Preserve simulator-only `paper_order` permission and distinguish role definitions from deployed workers.
+3. Reconcile Research Guardian and Risk Guardian stacked dependencies before any mainline integration; retain freshness, direction-conflict veto, injected-clock and worker-health regressions.
+4. Complete hash-bound human YES/NO approval, immutable audit, kill-switch and paper-only lifecycle tests.
+5. Audit Department 21's point-in-time constituent universe, data lineage, realistic costs and independent OOS results before any promotion beyond advisory research.
+
+### Safety/evidence boundary
+- ₹20,00,000 simulated paper capital only; planned risk ceiling 0.5% per trade including estimated costs, not a realized-loss guarantee.
+- Stale/missing/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit trail.
+- No live broker orders, deployment, paid subscriptions, billing/account/credential changes or PR merge. 500 logical roles are not 500 active agents or distinct foundation models.
+- This checkpoint was repository/CI metadata and ledger inspection; no runtime tests were executed in this run.
