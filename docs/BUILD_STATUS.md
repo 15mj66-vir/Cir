@@ -334,3 +334,14 @@ This section records a fresh authenticated GitHub connector inspection. It super
 
 ### Safety
 ₹20,00,000 simulated paper capital only. Planned maximum risk is 0.5% per trade including estimated costs, not a realized-loss guarantee. Missing, stale or unauthorized data fails closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and audit trail. No live orders, credentials, account changes, paid subscriptions, billing changes, deployment or PR merge are authorized.
+
+
+## 2026-12-24 13:46 IST — scheduled run 11: PR #76 CI root-cause fix
+
+- Fresh connected GitHub inspection: repository default branch is `main`; PR #99 remains Draft/open and mergeable, head `512614c2b01e17dd0612f0483a8fdbd5ba8bbdbc`. PR #76 remains Draft/open and unmergeable, base `main`, head `ea266203921366f22c8053f5a506e6479e8136fc` at inspection. No PR was merged.
+- Exact-head Push workflow run #1992 (ID `51534972246`) for PR #76 commit `ea266203921366f22c8053f5a506e6479e8136fc` failed on both Python 3.11 and 3.13. CrewAI adapter job passed. Both Python jobs failed at `ruff check src tests`; pytest was skipped.
+- Inspected both failing job logs. The prior report's import-order explanation was incomplete: the test file `tests/test_sqlite_execution_state_provider.py` contained a stray unmatched closing brace at line 70. Ruff reported `invalid-syntax: Expected a statement`, not merely import sorting.
+- Re-read the exact file from branch `chatgpt/cost-aware-sizing-2026-12-20`, confirmed the extra final `}`, and removed only that unmatched trailing brace. New commit: `dbf46300869fd858728a38a5b40e0c873c66f751`. This correction preserves all three test functions and assertions. The automatic exact-head CI for this new commit is pending; do not claim the fix passes until its workflow completes.
+- PR #76's latest source diff still includes cost-aware spread/slippage, brokerage/tax/fee estimation, instrument lot/tick/freshness checks and focused tests. Its example rates are illustrative, not verified broker tariffs. No live order or paper execution path is added.
+- Next: verify exact-head CI for `dbf4630...`; if green, inspect mergeability blockers and keep PR draft/open. Continue SQLite ResourceWarning allocation/closure work separately; do not suppress warnings. Continue PR #98 registry extraction only from a reviewed main-based slice, not wholesale.
+- Safety unchanged: ₹20,00,000 simulated paper capital only; planned per-trade risk ceiling 0.5% including estimated costs, not a realized-loss guarantee; missing/stale/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit. No live broker orders, deployment, paid subscriptions, billing/account/credential changes or PR merge.
