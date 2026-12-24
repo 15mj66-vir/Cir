@@ -278,3 +278,29 @@ This section supersedes earlier status statements in this file where the live Gi
 - Stale/missing/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit trail.
 - No live broker orders, deployment, paid subscriptions, billing/account/credential changes or PR merge. 500 logical roles are not 500 active agents or distinct foundation models.
 - This checkpoint was repository/CI metadata and ledger inspection; no runtime tests were executed in this run.
+
+
+## 2026-12-24 11:51 IST — scheduled checkpoint
+
+### Fresh public and connected GitHub checks
+- Public web lookup for the repository name did not return a matching repository page; connected GitHub repository tools were used for authoritative repository state.
+- Re-read open PR inventory: PR #99 remains Draft/open; PR #98 remains open/non-draft; PR #96, #95, #94, #93, #91, #90, #87 and #78 remain open in the retrieved result. No PR was merged or retargeted in this run.
+- The fetched engineering branch file is `docs/BUILD_STATUS.md` on `chatgpt/engineering-evidence-refresh-2026-12-24`. This branch remains distinct from main; its ledger corrections are not mainline state.
+
+### Newly verified exact-head CI
+- Commit `93faa42e4e7f293d392f272cb29bc58a849584bb` has Push workflow run #1986 (ID `51517021097`) completed successfully.
+- This verifies that commit's Python CI workflow. The connector response exposes the workflow conclusion but not individual job names/counts or pytest totals; do not infer 3/3 jobs, coverage percentage or test count from this response.
+- Prior commit `dfa9469d3673223598f8abeba3366ecd509111fc` remains verified by Push run #1984 (ID `51508049895`) with success.
+
+### Priority and evidence boundary
+1. SQLite ResourceWarnings remain unresolved despite the earlier reduction from 617 to 10 in PR #91's recorded Python 3.13 run. Keep Issue #100 open; obtain allocation/ownership evidence and test normal, exception and cancellation closure without suppressing warnings.
+2. PR #98 remains too broad for wholesale integration. A main-based registry-only slice must include the canonical definitions, schema, validator, duplicate/permission/eligibility tests, and preserve simulator-only `paper_order` authority.
+3. Research/Risk Guardian stacked PR dependencies and worker-health regressions require reconciliation before mainline integration.
+4. Human YES/NO, immutable audit, independent veto, kill-switch and freshness/licensing gates still require end-to-end paper-only validation.
+5. Department 21 remains advisory research: survivorship bias and benchmark underperformance in reported CAGR prevent promotion as a proven edge.
+
+### Safety
+- ₹20,00,000 simulated paper capital only; planned per-trade risk ceiling 0.5% including estimated costs, not a realized-loss guarantee.
+- Missing/stale/unauthorized data fail closed. Every paper proposal requires explicit human YES/NO, independent Risk Guardian veto, margin/liquidity checks, kill switch and immutable audit evidence.
+- No live trading, broker orders, deployment, paid subscriptions, billing/account/credential changes or PR merge. 500 logical roles are not 500 active agents or distinct foundation models.
+- This run performed repository metadata and documentation-ledger work only; no runtime tests were executed and no paper validation is claimed.
