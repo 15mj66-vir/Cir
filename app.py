@@ -6,6 +6,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization as sz
 from engine import Engine, M
+import catalog as CT
 from guests import AUDIT, V as VERDICT
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.environ.get("IAT_DATA", "/data"); SETUP = os.environ.get("IAT_SETUP", "")
 def notify(t, b): threading.Thread(target=_push, args=(t, b), daemon=True).start()
@@ -39,11 +40,11 @@ def signin(res):
 @app.middleware("http")
 async def head(r, nxt):
     x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"})
-    if r.url.path in ("/", "/app.js", "/agents.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
+    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
     return x
 @app.get("/health")
 def health():
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err=list(E.err), chain=bool(E.optv), micro=E.ml.health()), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err=list(E.err), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health()), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -102,6 +103,8 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     if k == "find": return out(dict(n=0, rows=[]) if L.off() else L.search(q[:80], lib[:8], dept[:40], bool(ok), max(0, min(page, 700))))
     if k == "micro": return out(E.ml.view())
     if k == "check": return out(A.check())
+    if k == "intel": return out(E.ic.view())
+    if k == "catalog": return out(CT.view())
     raise HTTPException(404, "नहीं मिला")
 @app.post("/api/agents")
 async def agents_do(r: Request):
@@ -113,7 +116,7 @@ async def agents_do(r: Request):
         except ValueError as e: raise HTTPException(400, str(e))
     else: raise HTTPException(400, "अनजान आदेश")
     return dict(ok=True)
-FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "app.css": ("app.css", "text/css"), "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "app.css": ("app.css", "text/css"), "icon-mask.png": ("icon-mask.png", "image/png"), "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
 @app.get("/{p}")
 def files(p: str):
     if p not in FILES: raise HTTPException(404, "नहीं मिला")

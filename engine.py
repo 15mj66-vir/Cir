@@ -1,7 +1,7 @@
 """The autonomous loop: data > scan > committee > Risk Guardian > paper order > monitoring > exit > audit > learning. It runs on the server day and night; no screen has to be open."""
 import datetime as dt, json, math, threading, time, traceback
 import numpy as np
-import agents as AG, arena as AR, desk as DK, data as D, microlab as ML, quant as Q, rank, risk as RK
+import agents as AG, arena as AR, desk as DK, data as D, intel as IC, microlab as ML, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
 import opt
@@ -16,10 +16,10 @@ class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
         self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
-        self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self)
+        self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self); self.ic = IC.Center(self)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")
         D.HOL.update(self.s.get("holidays") or [])
-        if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start(); threading.Thread(target=self.ml.run, daemon=True, name="books").start(); threading.Thread(target=self.ml.runslow, daemon=True, name="micro").start()
+        if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start(); threading.Thread(target=self.ml.run, daemon=True, name="books").start(); threading.Thread(target=self.ml.runslow, daemon=True, name="micro").start(); threading.Thread(target=self.ic.run, daemon=True, name="intel").start()
     # ---------- account ----------
     def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False), **(self.s.get("cfg") or {})}
     def setc(self, **k): self.s.set("cfg", {**self.cfg(), **k})

@@ -2,7 +2,7 @@
 No broker, key or token is reachable from here. The risk limits are applied by this file, not by the agents: 0.5% of the account per trade, 1.5% a day, 20% in one position, stops never move back."""
 import csv, io, datetime as dt, json, math, threading, time, traceback, concurrent.futures as cf
 import numpy as np, requests
-import data as D, guests as GU, microsig as MS, quant as Q
+import data as D, guests as GU, microsig as MS, quant as Q, tactics as TC
 from broker import charges
 START, RISK, DAY, MAXP, CAP = 2_000_000.0, .005, .015, 10, .20
 SLIP = .001; PRIOR = 20
@@ -15,6 +15,7 @@ def roster(M):
     for k, n in (("supertrend_long", "कमोडिटी Supertrend"), ("d55_long", "कमोडिटी 55-दिन"), ("d20_long", "कमोडिटी 20-दिन")): R["c_" + k] = dict(n=n, d="कमोडिटी", w="सोना, चाँदी और कच्चे तेल में तेज़ी का साथ", p=M["com"][k]["all"])
     for k in GU.NAMES: R[k] = dict(n=GU.NAMES[k], d="बाहर से", w=f"{GU.WHAT[k]} ({GU.FROM[k]} का तरीका)", p=GU.TEST[k])
     for k in MS.NAMES: R[k] = dict(n=MS.NAMES[k], d="सूक्ष्म लैब", w=MS.WHAT[k], p=MS.TEST[k])
+    for k in TC.JOIN: R[k] = dict(n=TC.NAMES[k], d="नई रणनीति", w=TC.WHAT[k], p=TC.JOIN[k])
     R["micro"] = dict(n="सूक्ष्म टीम (Order Flow)", d="सूक्ष्म लैब", w="शिकारी को मिला मौका तभी लेना जब order book भी ख़रीद की तरफ़ हो और नाज़ुक न हो", p=None)
     R["oi"] = dict(n="OI Buildup", d="Futures डेटा", w="भाव और open interest साथ बढ़ें तो शेयर ख़रीद", p=None)
     R["opt"] = dict(n="Index Option", d="ऑप्शन", w="NIFTY और BANKNIFTY के ट्रेंड की दिशा में spread; नुकसान पहले से बँधा, फ़ायदा कम से कम दोगुना", p=None)
@@ -108,7 +109,7 @@ class Arena:
                 if r["score"] >= S["bar"] and len(plan["ml"]) < 5 and all(y["s"] != r["s"] for y in plan["ml"]): plan["ml"].append(x)
             self.gu = []
             try:
-                self.gu = GU.rows(S, H) + MS.rows(S, H); self.err.pop("बाहर से आए एजेंट", None)
+                self.gu = GU.rows(S, H) + MS.rows(S, H) + TC.rows(S, H); self.err.pop("बाहर से आए एजेंट", None)
                 for r in sorted((r for r in self.gu if r["t"] == last), key=lambda r: -r["score"]):
                     if len(plan[r["k"]]) < 3: plan[r["k"]].append(dict(s=r["s"], c=r["c"], a=r["a"], why=r["why"]))
             except Exception as e: self.err["बाहर से आए एजेंट"] = type(e).__name__

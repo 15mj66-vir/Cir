@@ -1,9 +1,10 @@
 """Share tactics from the owner's 1,457 screenshots of 24 Dec 2026: Martin Luk (first pullback, episodic pivot, leader clusters), Tito Adhikary (three-pillar VCP) and the V6/V13 filters (range volatility, breadth thrust, market state).
-Every rule was written here before the test was run and not changed after it. A signal at bar t uses bars up to t; the entry is the next open. The test (`research/tactics_2026-12-24`) and the app call these same functions."""
+Every rule was written here before the test was run and not changed after it. A signal at bar t uses bars up to t; the entry is the next open. The test (`research/tactics_2026-12-24`) and the app call these same functions.
+Result: eight rules at once and two more (`retest`, `third`) in a second round written before it ran, so the bar was t above 2.5, Profit Factor 1.2 or more, better than each of five random pickers and than plain momentum. One rule passed (`mstate`); its lead over plain momentum (+0.27R against +0.22R) is small and could be chance."""
 import numpy as np, quant as Q
 from guests import fresh, rmax
-NAMES = dict(luk="पहला Pullback + AVWAP (Martin Luk)", luk21="पहला Pullback, 21 EMA पर बाहर", epivot="Episodic Pivot की वापसी", pillar="तीन खंभे वाला VCP (Tito)", leader="लीडर समूह स्कैन", yzvol="Volatility सिकुड़न (Yang-Zhang)", thrust="Breadth Thrust के साथ मोमेंटम", mstate="Market State के साथ मोमेंटम")
-WHAT = dict(luk="9, 21 और 50 EMA ऊपर की ओर; तेज़ी के बाद पहली गिरावट EMA तक आकर भाव पिछले दिन का ऊँचा और Anchored VWAP वापस ले", luk21="वही एंट्री, पर 21 EMA के नीचे बंद होते ही बाहर", epivot="5% से बड़े gap और तीन गुना volume के बाद 4 सत्र के भीतर भाव उसी दिन के AVWAP तक लौटे, टिके और पिछले दिन का ऊँचा तोड़े", pillar="शेयर, उसका सेक्टर और पूरा बाज़ार तीनों मज़बूत हों तभी VCP breakout", leader="एक महीने के सबसे तेज़ 5% शेयर, जिनके सेक्टर से कम से कम 3 शेयर ऊपर के 10% में हों", yzvol="gap समेत नापी गई volatility अपने 6 महीने के स्तर की 60% रह जाए और 20 दिन का ऊँचा टूटे", thrust="मोमेंटम तभी जब McClellan Oscillator शून्य से ऊपर हो", mstate="मोमेंटम तभी जब बाज़ार की हालत तेज़ी वाली और टिकाऊ हो")
+NAMES = dict(luk="पहला Pullback + AVWAP (Martin Luk)", luk21="पहला Pullback, 21 EMA पर बाहर", epivot="Episodic Pivot की वापसी", pillar="तीन खंभे वाला VCP (Tito)", leader="लीडर समूह स्कैन", yzvol="Volatility सिकुड़न (Yang-Zhang)", thrust="Breadth Thrust के साथ मोमेंटम", mstate="Market State के साथ मोमेंटम", retest="Breakout Retest", third="पहला Pullback, आधा 3R पर बेचना")
+WHAT = dict(luk="9, 21 और 50 EMA ऊपर की ओर; तेज़ी के बाद पहली गिरावट EMA तक आकर भाव पिछले दिन का ऊँचा और Anchored VWAP वापस ले", luk21="वही एंट्री, पर 21 EMA के नीचे बंद होते ही बाहर", epivot="5% से बड़े gap और तीन गुना volume के बाद 4 सत्र के भीतर भाव उसी दिन के AVWAP तक लौटे, टिके और पिछले दिन का ऊँचा तोड़े", pillar="शेयर, उसका सेक्टर और पूरा बाज़ार तीनों मज़बूत हों तभी VCP breakout", leader="एक महीने के सबसे तेज़ 5% शेयर, जिनके सेक्टर से कम से कम 3 शेयर ऊपर के 10% में हों", yzvol="gap समेत नापी गई volatility अपने 6 महीने के स्तर की 60% रह जाए और 20 दिन का ऊँचा टूटे", thrust="मोमेंटम तभी जब McClellan Oscillator शून्य से ऊपर हो", mstate="मोमेंटम तभी जब बाज़ार की हालत तेज़ी वाली और टिकाऊ हो", retest="55 दिन का ऊँचा टूटने के 3 से 12 दिन बाद भाव उसी स्तर तक लौटे, टिके और पिछले दिन का ऊँचा तोड़े", third="Martin Luk वाली एंट्री; आधा माल 3R पर बेचें, बाकी trailing stop पर")
 def yz(o, h, l, c, n):
     """Yang-Zhang volatility per day: overnight, open-to-close and Rogers-Satchell parts."""
     p = np.r_[o[0], c[:-1]]; a, b = np.log(o / p), np.log(c / o); u, d = np.log(h / o), np.log(l / o); rs = u * (u - b) + d * (d - b); k = .34 / (1.34 + (n + 1) / (n - 1)); return np.sqrt(np.maximum(Q.roll_std(a, n) ** 2 + k * Q.roll_std(b, n) ** 2 + (1 - k) * Q.sma(rs, n), 0))
@@ -44,7 +45,7 @@ def signals(f, rs, g, k, sr, br, osc, st):
     o, h, l, c, v = (f[x] for x in "ohlcv"); e9, e21, e50 = Q.ema(c, 9), Q.ema(c, 21), f["e50"]; up = lambda x, n=5: x > Q.shift(x, n); n = len(c); S = {}
     with np.errstate(invalid="ignore"):
         new = (c > f["hh20"]) & (Q.shift(c) <= Q.shift(f["hh20"])); lead = rmax((c > f["hh20"]) * 1., 12) > 0; touch = l <= e9 * 1.003; low3 = rmax(touch * 1., 3) > 0; early = Q.shift(rmax((l <= e21) * 1., 12), 3) > 0; av = avwap(h, l, c, v, last_low(l, 60))
-        S["luk"] = fresh((e9 > e21) & (e21 > e50) & up(e9) & up(e21) & up(e50) & (rs >= .8) & lead & low3 & ~early & (c > e9) & (c > Q.shift(h)) & (f["cpos"] > .6) & (c > av)); S["luk21"] = S["luk"].copy()
+        S["luk"] = fresh((e9 > e21) & (e21 > e50) & up(e9) & up(e21) & up(e50) & (rs >= .8) & lead & low3 & ~early & (c > e9) & (c > Q.shift(h)) & (f["cpos"] > .6) & (c > av)); S["luk21"] = S["luk"].copy(); S["third"] = S["luk"].copy()
         gap = (o > Q.shift(c) * 1.05) & (f["vr"] > 3) & (c > .98 * o); a = np.full(n, -1); last = -9; ep = np.zeros(n, bool)
         for i in range(n):
             if gap[i]: last = i
@@ -53,5 +54,24 @@ def signals(f, rs, g, k, sr, br, osc, st):
         S["pillar"] = Q.signals(f)["vcp"] & (rs >= .7) & (sr >= .55) & (br > .5)
         S["leader"] = fresh((g >= .95) & (k >= 3) & (c > f["e200"]) & new & (f["cpos"] > .6))
         y = yz(o, h, l, c, 20); S["yzvol"] = fresh((Q.shift(y) < .6 * Q.shift(Q.sma(np.nan_to_num(y), 126))) & new & (c > f["e200"]) & (f["cpos"] > .6))
+        hh = Q.shift(rmax(h, 55)); lv = np.full(n, np.nan); at = -99; z = np.nan
+        for i in range(n):
+            if c[i] > hh[i] and i - at > 12: at, z = i, hh[i]
+            elif 3 <= i - at <= 12: lv[i] = z
+        S["retest"] = fresh((rmax((l <= lv * 1.01) * 1., 3) > 0) & (c > lv) & (c > Q.shift(h)) & (f["cpos"] > .6) & (c > f["e200"]))
         mo = Q.signals(f)["momentum"]; S["thrust"] = mo & (osc > 0); S["mstate"] = mo & (st == 2)
     return S
+
+# ---------- the test's result and the agent that joined ----------
+JOIN = dict(mstate=dict(n=386, win=38, r=.27, pf=1.50, y="2018–26", rk=.15))
+ALL = [["mstate", 386, .27, 1.50, 2.83, .15, 1], ["pillar", 60, .36, 1.60, 1.22, .23, 0], ["thrust", 463, .16, 1.27, 1.84, -.04, 0], ["luk", 486, .14, 1.22, 1.51, -.02, 0], ["leader", 488, .10, 1.18, 1.34, .06, 0], ["yzvol", 233, .06, 1.09, .45, -.23, 0], ["epivot", 280, .03, 1.05, .25, -.08, 0], ["luk21", 743, .02, 1.05, .43, -.07, 0]]
+WHY = dict(mstate="चारों शर्तें पूरी; पर सादे मोमेंटम (+0.22R) से बढ़त छोटी है", pillar="8 साल में सिर्फ़ 60 सौदे, भरोसे के लिए कम", thrust="2024 से घाटे में", luk="भरोसे का स्तर कम, 2024 से घाटे में", leader="PF और भरोसे का स्तर शर्त से कम", yzvol="random चुनाव जैसा, 2024 से घाटे में", epivot="random चुनाव जैसा", luk21="जल्दी निकलने से नतीजा और कमज़ोर")
+def table(): return dict(a="जून 2018", b="दिसंबर 2026", rows=[[NAMES[r[0]], *r[1:], WHY[r[0]], WHAT[r[0]]] for r in ALL])
+def rows(S, H, sector=None):
+    """Signals of the rule that joined, in the ranker's row form; the score is far below zero so no ML rule takes them for its own."""
+    N = {s: j for j, s in enumerate(H.names)}; M = S.get("mk") or market(S["C"], S["U"], S["RS"], [(sector or {}).get(s) for s in H.names]); S["mk"] = M; out = []
+    for s, f in S["feats"].items():
+        j, ix = N[s], f["ix"]; x = Q.signals(f)["momentum"] & (M["st"][ix] == 2)
+        for i in np.where(x)[0]:
+            if S["U"][j, ix[i]]: out.append(dict(s=s, k="mstate", t=int(ix[i]), i=int(i), score=float(np.nan_to_num(S["RS"][j, ix[i]], nan=.5)) - 100, c=float(f["c"][i]), a=float(f["atr"][i]), why="मोमेंटम + बाज़ार की हालत: तेज़ी वाली"))
+    return out

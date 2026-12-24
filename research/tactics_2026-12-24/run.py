@@ -1,4 +1,4 @@
-"""Ten-year test of tactics.py. Fixed before the first run: eight rules are tried at once, so the bar is t above 2.5 (not 2), Profit Factor 1.2 or more, better than each of five random pickers and better than the plain momentum rule."""
+"""Ten-year test of tactics.py. Fixed before the first run: eight rules are tried at once (two more, retest and third, followed in a second round under the same bar), so the bar is t above 2.5 (not 2), Profit Factor 1.2 or more, better than each of five random pickers and better than the plain momentum rule."""
 import sys,time,json,numpy as np
 sys.path[:0]=['../..','.'];import quant as Q,rank,micromath as X,tactics as K
 z=np.load("panel.npz")
@@ -8,7 +8,7 @@ C,T,U,B,RS=rank.cross(H);kk=U.any(1);H.X=H.X[:,kk];N=[s for s,k in zip(H.names,k
 SEC=json.load(open('../../sector.json'));U[:,:260]=False;M=K.market(C,U,RS,[SEC.get(s) for s in N]);print(len(C),n,'sector known',np.mean([s in SEC for s in N]).round(2),'states',np.bincount(M['st'][600:]),time.time()-t0,flush=True)
 S={};F={};pos={};EX=Q.EXIT['EQ'];tc={}
 def trade(k,j,t):
-    q=(k=='luk21',j,t)
+    q=(k if k in('luk21','third') else 0,j,t)
     if q in tc:return tc[q]
     r=None;f=F.get(j)
     if f:
@@ -20,6 +20,9 @@ def trade(k,j,t):
                 if k=='luk21':
                     for y in range(i+1,x):
                         if f['c'][y]<f['e21'][y]:x=y+1;px=f['o'][x]*.999;break
+                if k=='third':
+                    g=e+3*(e-st);y=next((y for y in range(i+1,x+1) if f['h'][y]>=g),None)
+                    if y is not None and not(y==x and px<e):px=(px+max(g,f['o'][y])*.999)/2
                 r=((px*.9987-e*1.0013)/(e-st),int(f['ix'][x]))
     tc[q]=r;return r
 def add(k,j,t,s):S.setdefault(k,{}).setdefault(t,[]).append((float(s),j))
