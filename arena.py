@@ -55,7 +55,7 @@ class Arena:
         for k in self.R:
             c = [p for p in C if p["agent"] == k]; o = [p for p in O if p["agent"] == k]; r = [p["R"] for p in c]; un = sum(self.pnl(p) for p in o); real = sum(p["pnl"] for p in c); day = sum(p["pnl"] for p in c if p["xd"] == d) + sum(self.pnl(p) - (p.get("dpnl", 0) if p["day"] < d else 0) for p in o)
             w, l = sum(p["pnl"] for p in c if p["pnl"] > 0), -sum(p["pnl"] for p in c if p["pnl"] <= 0); pr = self.R[k]["p"]; p0, n0 = (pr.get("rk", pr["r"]), PRIOR) if pr and pr.get("n", 0) >= 40 else (0., PRIOR)
-            B[k] = dict(eq=START + real + un, day=day, un=un, real=real, n=len(c), open=len(o), win=round(100 * sum(x > 0 for x in r) / len(r)) if r else None, avg=round(sum(r) / len(r), 2) if r else None, pf=round(w / l, 2) if l else None, rank=round((p0 * n0 + sum(r)) / (n0 + len(r)), 3), used=sum(p["e"] * p["q"] * p.get("mar", 1) for p in o if p["mkt"] != "OPT") + sum(p["ml"] for p in o if p["mkt"] == "OPT"))
+            B[k] = dict(eq=START + real + un, day=day, un=un, real=real, n=len(c), open=len(o), win=round(100 * sum(x > 0 for x in r) / len(r)) if r else None, avg=round(sum(r) / len(r), 2) if r else None, pf=round(w / l, 2) if l else None, rank=round((p0 * n0 + sum(r)) / (n0 + len(r)), 3), used=sum(p["e"] * p["q"] * p.get("mar", 1) for p in o if p["mkt"] != "OPT") + sum(p.get("mgn") or p["ml"] for p in o if p["mkt"] == "OPT"))
         return B
     @staticmethod
     def pnl(p): return (p["px"] - p["e"]) * p["q"] * p.get("side", 1) - p["fee"]
@@ -315,6 +315,8 @@ class Arena:
                 y = r.get(t)
                 if y and y.get("strikePrice"): C[float(y["strikePrice"]), cp] = dict(bid=float(y.get("buyPrice1") or 0), ask=float(y.get("sellPrice1") or 0))
         if len(C) < 10: raise ValueError("chain ख़ाली")
+        at = min({K for K, _ in C}, key=lambda K: abs(K - float(j["underlyingValue"]))); x, y = C.get((at, 1)), C.get((at, -1))
+        if x and y and min(x["bid"], x["ask"], y["bid"], y["ask"]) > 0: C[0., 0] = dict(bid=round(at + x["bid"] - y["ask"], 2), ask=round(at + x["ask"] - y["bid"], 2))          # the future, as a CALL and a PUT at one strike trade it now
         k = dict(C=C, S=float(j["underlyingValue"]), e=d, got=time.time()); self.oc = dict(list(self.oc.items())[-20:]); self.oc[sym, d] = self.oc[sym, e or lo] = k; return k
     def spread(self, k, sym, di, why, B):
         """A debit spread: the largest loss is known at the start and within 0.5%; the largest gain is at least twice that."""
@@ -322,10 +324,10 @@ class Arena:
         if not LOT: return "लॉट की जानकारी नहीं"
         cx = getattr(self.E, "cx", None); no = cx.may(k, "paper_buy", "OPT", sym) if cx else None; tr = self.E.train; no = no or tr.may(k, "OPT", di)
         if no: return no
-        if not tr.rule(k)["buy"]: return "आपका नियम: ऑप्शन ख़रीद बंद"
+        if not tr.rule(k)["cbh" if di > 0 else "pbh"]: return "आपका नियम: ऑप्शन ख़रीद बंद"
         if k == "fno" and not tr.rule(k)["trial"] and train.grade("ऊपर टूटा" if di > 0 else "नीचे टूटा", "CE" if di > 0 else "PE", self.E.both.strong) != "g": return "इस हालत की strategy पुराने असली भावों की जाँच में नहीं टिकी"
         if B[k]["day"] <= -DAY * START: return "आज की 1.5% नुकसान सीमा पूरी"
-        c = self.chain(sym); C, S = c["C"], c["S"]; bud = RISK * B[k]["eq"] * tr.scale(k); Z = []; Ks = sorted(K for K, cp in C if cp == di and abs(K / S - 1) < .08)
+        c = self.chain(sym); C, S = c["C"], c["S"]; bud = min(tr.rule(k)["cap"], RISK * B[k]["eq"] * tr.scale(k)); Z = []; Ks = sorted(K for K, cp in C if cp == di and abs(K / S - 1) < .08)
         for K in Ks:
             for K2 in Ks:
                 w = (K2 - K) * di; x, y = C[K, di], C[K2, di]
@@ -356,10 +358,12 @@ class Arena:
                 if not x or not x["bid"] or not x["ask"]: v = None; break
                 v += g * (x["bid"] if g > 0 else x["ask"])
             if v is None:
-                if (ex - n.date()).days <= 0 and n.time() > dt.time(15, 20): self.sell(p, 0. if p["e"] >= 0 else -abs(p["legs"][1][2] - p["legs"][0][2]), "expiry पर भाव नहीं मिला, पूरा नुकसान माना")
+                if p.get("naked") and n.time() >= dt.time(15, 15): self.sell(p, p["px"], "नेकेड सौदा रात में नहीं रहता; भाव नहीं आया, आख़िरी भाव पर बंद"); continue
+                if (ex - n.date()).days <= 0 and n.time() > dt.time(15, 20): self.sell(p, p["px"] if len(p["legs"]) != 2 or p.get("naked") or not all(x[1] for x in p["legs"]) else 0. if p["e"] >= 0 else -abs(p["legs"][1][2] - p["legs"][0][2]), "expiry पर भाव नहीं मिला, पूरा नुकसान माना")
                 continue
             if p.get("dd") != d: p["dd"] = d; p["dpnl"] = self.pnl(p)
-            p["px"] = v; p["best"] = max(p["best"], v); g = self.pnl(p); top = (p["best"] - p["e"]) * p["q"]; w = p["flag"] if p.get("flag") else "expiry से पहले बंद" if (ex - n.date()).days <= 1 else "नुकसान की सीमा, आगे नहीं रुके" if self.E.train.rule(p["agent"])["cut"] < 100 and g < -self.E.train.rule(p["agent"])["cut"] / 100 * p["ml"] else "लक्ष्य के पास, फ़ायदा ले लिया" if p.get("mg") and g >= .85 * p["mg"] else "setup टूटा" if self.E.train.rule(p["agent"])["brk"] and self.broke(p) else "ट्रेंड पलटा" if T.get(p["sym"], 0) == -p["dir"] else "ऊपर से 40% फ़ायदा लौटा" if top > .6 * p["ml"] and g < .6 * top and not (p.get("mg") and p["mg"] < 1.5 * p["ml"]) else None
+            p["px"] = v; p["best"] = max(p["best"], v); g = self.pnl(p); top = (p["best"] - p["e"]) * p["q"]; w = p["flag"] if p.get("flag") else "नेकेड सौदे का stop लगा" if p.get("naked") and g <= -p["ml"] else "expiry से पहले बंद" if (ex - n.date()).days <= 1 else "नुकसान की सीमा, आगे नहीं रुके" if self.E.train.rule(p["agent"])["cut"] < 100 and g < -self.E.train.rule(p["agent"])["cut"] / 100 * p["ml"] else "लक्ष्य के पास, फ़ायदा ले लिया" if p.get("mg") and g >= .85 * p["mg"] else "setup टूटा" if self.E.train.rule(p["agent"])["brk"] and self.broke(p) else "ट्रेंड पलटा" if T.get(p["sym"], 0) == -p["dir"] else "ऊपर से 40% फ़ायदा लौटा" if top > .6 * p["ml"] and g < .6 * top and not (p.get("mg") and p["mg"] < 1.5 * p["ml"]) else None
+            if not w and p.get("naked") and n.time() >= dt.time(15, 0): w = self.E.both.night(p, C, n)
             if w:
                 self.sell(p, v, w)
                 if w == "setup टूटा" and p["agent"] == "both" and not self.off():

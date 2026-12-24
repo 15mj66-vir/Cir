@@ -1,6 +1,6 @@
 """Option department (NIFTY): live chain with every Greek, hedged strategies with payoff and probability, the 50-point gate, and the one hedged algo that passed on real 1-minute prices.
 Real NSE bid and ask are used for every paper fill. A position is always two-sided: the hedge is bought or sold in the same moment, so the largest loss is known before entry."""
-import datetime as dt, json, math, time
+import datetime as dt, json, math, time, os
 import numpy as np
 import broker, data as D, intraday as I, risk as RK
 LOT, WING, STOP, NEED, MIN, WIDE = 65, 200, 780.0, 50.0, 40.0, 2.0      # units a lot, hedge distance, loss at which the pair is sold (rupees, charges included), expected points, least points, widest bid-ask of both legs together
@@ -21,6 +21,7 @@ def greeks(S, K, T, v, cp, r=.06):
     q = T ** .5; d = (math.log(S / K) + (r + v * v / 2) * T) / (v * q); e = d - v * q; n = pdf(d); D_ = math.exp(-r * T)
     return dict(delta=cdf(d) - (cp < 0), gamma=n / (S * v * q), theta=(-S * n * v / (2 * q) - cp * r * K * D_ * cdf(cp * e)) / 365, vega=S * n * q / 100, rho=cp * K * T * D_ * cdf(cp * e) / 100,
                 vanna=-n * e / v / 100, vomma=S * n * q * d * e / v / 10000, charm=-n * (2 * r * T - e * v * q) / (2 * T * v * q) / 365)
+M_ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "model.json")))["opt"]
 STRATS = dict(bull_call=("Bull Call Spread", "ऊपर", [(1, 1, 0), (-1, 1, 1)]), bear_put=("Bear Put Spread", "नीचे", [(1, -1, 0), (-1, -1, -1)]), put_credit=("Bull Put (Credit)", "ऊपर या स्थिर", [(-1, -1, -.5), (1, -1, -1.5)]), call_credit=("Bear Call (Credit)", "नीचे या स्थिर", [(-1, 1, .5), (1, 1, 1.5)]),
               condor=("Iron Condor", "दायरे में", [(-1, 1, 1), (1, 1, 2), (-1, -1, -1), (1, -1, -2)]), fly=("Iron Butterfly", "एक जगह स्थिर", [(-1, 1, 0), (-1, -1, 0), (1, 1, 1.5), (1, -1, -1.5)]), jade=("Hedged Strangle", "बड़ी चाल, दिशा नहीं पता", [(1, 1, .5), (1, -1, -.5), (-1, 1, 1.5), (-1, -1, -1.5)]))
 TEST = dict(bull_call="bull_call", bear_put="bear_put", put_credit="put_credit", condor="condor_side", fly="exp_fly")
@@ -97,6 +98,8 @@ class Desk:
         if not S or not 0 <= len(b) - 1 - S[0][0] <= 1: return
         s = S[0][1]; g = self.gate(s, cx, b, rem); key = "o" + d; lb = "NIFTY " + ("CALL" if s > 0 else "PUT") + " Spread"
         if not g["ok"]: self.E.decide(key, "NIFTY", "छोड़ा", f"सिर्फ़ {g['exp']} पॉइंट की गुंजाइश; कम से कम {NEED:.0f} चाहिए", label=lb); return
+        w = (M_["exp_pullback"].get("all") or {}).get("win", 0)
+        if self.E.cfg()["pop"] and w <= self.E.cfg()["pop"]: self.E.decide(key, "NIFTY", "छोड़ा", f"यह strategy पुराने रिकॉर्ड में सिर्फ़ {w}% बार जीती; 50% से ज़्यादा ज़रूरी", label=lb); return
         self.enter(n, n.date(), s, g, key, lb)
     def enter(self, n, e, s, g, key, lb):
         ch = self.E.O.chain(e, 10); C = ch["C"]; K = round(ch["S"] / 50) * 50.; legs = [(1, s, K), (-1, s, K + s * WING)]; Z = [C.get((k, cp)) for _, cp, k in legs]; A = self.E.account(); L = RK.limits(); ck = []; ok = lambda a, b, c: ck.append(dict(n=a, ok=bool(b), w=c)); H = RK.halts(A)

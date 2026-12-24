@@ -4,7 +4,7 @@ import numpy as np
 import agents as AG, orders as OD, arena as AR, desk as DK, data as D, intel as IC, microlab as ML, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
-import opt, voice, broker, lists, both, assess, cortex, train
+import opt, voice, broker, lists, both, assess, cortex, train, shield, deal
 START = 2_000_000.0; M = rank.M
 SECT = json.load(open(__file__.rsplit("/", 1)[0] + "/sector.json")) if "/" in __file__ else json.load(open("sector.json"))
 XW = {0: "stop loss लगा", 1: "ट्रेंड टूटा, stop के नीचे बंद", 2: "25 दिन में आगे नहीं बढ़ा", 3: "समय पूरा", 5: "आपातकालीन बंदी", 6: "आपने बंद किया"}
@@ -14,14 +14,14 @@ def greeks(S, K, T, v, cp):
 
 class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
-        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.train = train.Train(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
+        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.train = train.Train(self); self.shield = shield.Shield(self); self.deal = deal.Deal(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
         self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self); self.ic = IC.Center(self); self.cx = cortex.Cortex(self, folder); self.tape = IC.FR.Tape(folder); self.obo = OD.Watch(self.s)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")
         D.HOL.update(self.s.get("holidays") or [])
         if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); self.obo.start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.sides, daemon=True, name="sides").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start(); threading.Thread(target=self.ml.run, daemon=True, name="books").start(); threading.Thread(target=self.ml.runslow, daemon=True, name="micro").start(); threading.Thread(target=self.ic.run, daemon=True, name="intel").start(); threading.Thread(target=self.cx.run, daemon=True, name="cortex").start(); threading.Thread(target=self.train.loop, daemon=True, name="train").start()
     # ---------- account ----------
-    def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False, ask_first=False, est_ok=False), **(self.s.get("cfg") or {})}
+    def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False, ask_first=False, est_ok=False, pop=50), **(self.s.get("cfg") or {})}
     def setc(self, **k): self.s.set("cfg", {**self.cfg(), **k})
     # ---------- his yes and no ----------
     def propose(self, text, go, sec=300):
@@ -171,8 +171,11 @@ class Engine:
         if o and o["act"] == act and o["why"] == why: return
         self.s.set("dec", ([r] + [x for x in L if x["key"] != key])[:80])
         if not o or o["act"] != act: self.s.log("decision", f"{k.get('label', sym)}: {act}, {why}")
+    def lowpop(self, k=None):
+        """The main account's own strategies win 21 to 31% of the time; the owner takes nothing at 50% or less. His own spoken orders are not touched."""
+        m = self.cfg()["pop"]; return bool(m) and (k is None or ((M["tour"].get(k) or {}).get("all") or {}).get("win", 0) <= m)
     def enter_eq(self, n):
-        pl = self.s.get("plan") or {}; R = self.plan()
+        pl = self.s.get("plan") or {}; R = [r for r in self.plan() if not self.lowpop(r["k"])]
         if not R: return
         d = n.date().isoformat()
         if pl["breadth"] <= .5: return
@@ -340,6 +343,7 @@ class Engine:
         fut = dt.date.fromisoformat(pl["for_"]); ok = [r for r in pl["rows"] if r["pass"]]
         if H: return "नई एंट्री बंद है", H[0] + "। खुली पोज़ीशन की रखवाली चालू है।"
         top = max([r["score"] for r in pl["rows"]] or [0])
+        if ok and all(self.lowpop(r["k"]) for r in ok): return "मुख्य खाता: सौदा नहीं", f"{len(ok)} मौके दिखे, पर उनकी strategy पुराने रिकॉर्ड में 50% से कम बार जीती है। आपका नियम: ऐसे सौदे नहीं।"
         if pl["breadth"] <= .5: return "मुख्य खाता: आज नई ख़रीद नहीं", f"सिर्फ़ {pl['breadth'] * 100:.0f}% शेयर अपने 50 दिन के औसत के ऊपर हैं; 50% से ऊपर जाने पर ही शेयर ख़रीदे जाएँगे। {len(P)} पोज़ीशन खुली।"
         if not ok: return "कोई मौका पास नहीं हुआ", f"{pl['n']} संकेतों में सबसे अच्छे का score {top * 100:.1f} है, ज़रूरी {pl['bar'] * 100:.1f}। ज़बरदस्ती ट्रेड नहीं।"
         return f"{len(ok)} मौके तैयार", f"{fut:%d-%m} को 9:16 से 11:00 के बीच ऐप खुद जाँचकर लेगा: " + ", ".join(r["s"] for r in ok[:4])

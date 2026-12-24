@@ -1,5 +1,6 @@
 """Web server: sign-in, the screen's data, the owner's controls. No route can send an order to a real broker; no such code exists in this app."""
 import base64, hashlib, hmac, json, os, secrets, threading, time
+from fastapi.concurrency import run_in_threadpool
 from fastapi import Body, FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.middleware.gzip import GZipMiddleware
@@ -124,6 +125,10 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     if k == "train": return out(E.train.view())
     if k == "catalog": return out(CT.view(E.ml.R))
     raise HTTPException(404, "नहीं मिला")
+def TR_kind(k):
+    import train as TR
+    if k not in TR.KINDS: raise HTTPException(400, "सौदे का प्रकार चुनें")
+    return k
 @app.post("/api/agents")
 async def agents_do(r: Request):
     same(r); user(r); j = await r.json(); a = j.get("a")
@@ -136,6 +141,17 @@ async def agents_do(r: Request):
         k, f = str(j.get("k", "*")), str(j.get("f", "")); v = TR.clean(f, j.get("v"))
         if k != "*" and k not in E.arena.R or v is None: raise HTTPException(400, "यह मान सीमा से बाहर है")
         E.train.put([k], {f: v}, "बटन से"); return dict(ok=True, say=TR.say(f, v))
+    elif a == "deal":
+        try: return out(dict(ok=True, m=await run_in_threadpool(E.deal.make, str(j.get("s", "")).upper()[:20], TR_kind(j.get("k")), int(j.get("n") or 1))))
+        except ValueError as e: raise HTTPException(400, str(e))
+        except HTTPException: raise
+        except Exception as e: raise HTTPException(400, f"NSE से भाव नहीं आया ({type(e).__name__})। थोड़ी देर में दोबारा देखें")
+    elif a == "deal_take":
+        ok, w = await run_in_threadpool(E.deal.take, str(j.get("s", "")).upper()[:20], TR_kind(j.get("k")), int(j.get("n") or 1), j.get("legs")); S.log("owner", f"सौदा बनाएँ: {w}"[:200])
+        if not ok: raise HTTPException(400, w)
+        return dict(ok=True, say=w)
+    elif a == "kill":
+        x = str(j.get("s", "")).upper().strip()[:20]; L = [y for y in (S.get("kill_syms") or []) if y != x]; S.set("kill_syms", (L + [x])[-50:] if j.get("v") and x else L); return dict(ok=True, say=f"{x} में नए सौदे {'रोक दिए' if j.get('v') else 'फिर चालू'}")
     elif a == "answer": return dict(ok=True, say=E.answer(int(j.get("id") or 0), bool(j.get("v"))))
     elif a == "undo": return dict(ok=True, say=E.undo(int(j.get("id") or 0)))
     elif a == "pick":

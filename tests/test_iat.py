@@ -11,7 +11,7 @@ class Clock:
 @pytest.fixture
 def E(tmp_path, monkeypatch):
     c = Clock(); monkeypatch.setattr(D, "now", c.now); monkeypatch.setattr(EN.time, "time", lambda: c.t.timestamp()); monkeypatch.setattr(D, "last_done", lambda n=None: dt.date(2026, 12, 24)); D.HOL.discard("2026-12-28")
-    e = EN.Engine(str(tmp_path), live=False); e.clock = c; e.evok = True; e.Q.pull = lambda y: None; e.nightly = e.commodities = e.refresh = lambda: None; e.vix = 14.; e.lab = lambda n: None
+    e = EN.Engine(str(tmp_path), live=False); e.clock = c; e.evok = True; e.Q.pull = lambda y: None; e.nightly = e.commodities = e.refresh = lambda: None; e.vix = 14.; e.lab = lambda n: None; e.setc(pop=0)
     n = 300; x = np.linspace(80, 100, n); e.S = dict(feats=dict(AAA=Q.features(x, x + 1, x - 1, x, np.full(n, 1e6))), C=np.ones((1, 80)) * 100.); e.H.names = ["AAA"]; e.H.days = [dt.date(2026, 12, 24)]
     e.s.set("plan", plan(e)); price(e, 100.); return e
 def plan(e, **k):

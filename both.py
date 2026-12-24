@@ -84,9 +84,11 @@ class Both:
         """The setups that passed the retest, read near the close on the day's own bar, in the order of choice."""
         import arena as AR
         k = 330; z = lambda x, y: np.r_[f[x][-k:], y]; o, h, l, c, v = z("o", q["o"]), z("h", max(q["hi"], q["p"])), z("l", min(q["lo"], q["p"])), z("c", q["p"]), z("v", q["vol"] / AR.frac(n)); g = Q.features(o, h, l, c, v); S = dict(TR.setups(o, h, l, c, g)); out = []
-        for st, form, strong in TR.PLAN:
-            if st not in S or strong and not broad: continue
-            p = TR.PROOF[st, form]; key = f"{st}|{form}"; L = own.get(key, []); avg = (p["avg"] * 50 + sum(L)) / (50 + len(L)); out.append(dict(st=st, d=-1, side=TR.WORD[form], form=form, sell=form == "sell", k=key, avg=round(avg, 3), n=p["n"], win=p["win"], own=len(L), lvl=S[st], a=float(g["atr"][-1]), g="g" if avg > 0 else "b", w=f"{p['n']:,} पुराने असली सौदे: {p['win']}% जीते, औसत {p['avg']:+.2f} (1 = पूरा जोखिम)" + (f"; ऐप के अपने {len(L)} सौदे" if L else "")))
+        if q["p"] > float(g["e20"][-1]) and q["p"] > float(g["e50"][-1]): S = {}          # the share itself is still rising: never against its own price
+        reg = self.E.train.regime()
+        for st, form, strong, regs in TR.PLAN:
+            if st not in S or strong and not broad or reg not in regs: continue
+            p = TR.PROOF[st, form]; key = f"{st}|{form}"; L = own.get(key, []); avg = (p["avg"] * 50 + sum(L)) / (50 + len(L)); out.append(dict(st=st, d=-1, side=TR.WORD[form], form=form, sell=form == "sell", k=key, avg=round(avg, 3), n=p["n"], win=p["win"], own=len(L), lvl=S[st], a=float(g["atr"][-1]), g="g" if avg > 0 else "b", reg=TR.REGN[reg], w=f"NIFTY {TR.REGN[reg]}; {p['n']:,} पुराने असली सौदे: {p['win']}% जीते, औसत {p['avg']:+.2f} (1 = पूरा जोखिम)" + (f"; ऐप के अपने {len(L)} सौदे" if L else "")))
         return out
     # ---------- one hedged trade ----------
     def chain(self, s):
@@ -177,7 +179,7 @@ class Both:
     def book(self): b = self.A.books()["both"]; return b
     def enter(self, r, c, by=""):
         """Take the trade now. Returns (position id, words) or (None, reason)."""
-        A, s, di = self.A, r["s"], c["d"]; n = D.now(); b = self.book(); bud = RK_() * b["eq"] * self.E.train.scale("both"); why = c["st"] + ("; " + by if by else ""); O = [p for p in A.P() if p["agent"] == "both"]
+        A, s, di = self.A, r["s"], c["d"]; n = D.now(); b = self.book(); bud = min(self.E.train.rule("both")["cap"], RK_() * b["eq"] * self.E.train.scale("both")); why = c["st"] + ("; " + by if by else ""); O = [p for p in A.P() if p["agent"] == "both"]
         if b["day"] <= -.015 * 2e6: return None, "आज की 1.5% नुकसान सीमा पूरी"
         if any(p["sym"] == s for p in O): return None, "इसमें सौदा पहले से खुला है"
         if len(O) >= OPENMAX: return None, f"{OPENMAX} सौदे खुले हैं, जगह नहीं"
@@ -187,6 +189,7 @@ class Both:
         if r["kind"] == "M": return self.future(r, c, bud, b, why)
         try: p, bad = dict(sell=self.plan_sell, itm=self.plan_itm).get(c.get("form"), self.plan)(s, di, bud)
         except Exception as e: return None, f"option का भाव नहीं मिला ({type(e).__name__})"
+        if not bad: bad = self.E.shield.gate(s, di, p["ml"], p["ml"], b)
         if bad: return None, bad
         legs = p.get("legs") or [[1, di, p["K"]], [-1, di, p["K2"]]]; ch = self.chain(s); c0, S = ch["C"], ch["S"]; T = OP.years(dt.date.fromisoformat(p["e"])); K0 = p["K"]; cp = legs[0][1]; x0 = c0[K0, cp]; v = OP.iv((x0["bid"] + x0["ask"]) / 2, S, K0, T, cp) or .2; import assess as AS
         a = AS.assess([tuple(l) for l in legs], [c0[k, x]["ask" if g > 0 else "bid"] for g, x, k in legs], S, p["lot"], T, v, p["fee"], c.get("win"))
@@ -233,8 +236,10 @@ class Both:
     def wants(self, r, rule):
         """The trades this name offers now that passed the retest (or trials, if the owner allows them): bought pairs and hedged sold pairs."""
         for c in r["C"]:
-            if c.get("form") and c["g"] == "g" and rule["sell" if c["sell"] else "buy"] and c["win"] >= rule["win"]: out = [c]; break          # the first in the order of choice
-        else: out = [c for c in r["C"][:1] if not c.get("form") and c["st"] in r["new"] and c["g"] == "t" and rule["trial"] and rule["buy"]]
+            if c.get("form") and c["g"] == "g" and rule[TR.kind(c["form"], c["d"])] and c["win"] >= rule["win"] and c["win"] > 50: out = [c]; break          # the first in the order of choice
+        else: out = [c for c in r["C"][:1] if not c.get("form") and c["st"] in r["new"] and c["g"] == "t" and rule["trial"] and rule["cbh" if c["d"] > 0 else "pbh"] and c.get("win", 0) > 50]
+        q, f = self.quote("NIFTY"), self.E.nf; up = None if not q or f is None else q["p"] > float(f["e20"][-1])
+        if rule["mkt"]: out = [c for c in out if up is not None and up == (c["d"] > 0)]
         return [c for c in out if not rule["side"] or c["d"] == rule["side"]]
     def tidy(self):
         """Once, 25 Dec 2026: by the owner's order every option trade taken under the old rules, and every trade on an estimated price, is closed at the next price."""
@@ -243,6 +248,7 @@ class Both:
             w = "अनुमानित भाव वाला सौदा, अब ऐसे सौदे बंद हैं" if p.get("est") or p["mkt"] == "COM" else "मालिक का आदेश: पुराने नियम वाले सारे सौदे बंद" if p["agent"] in ("both", "fno", "opt") else None
             if w and not p.get("flag"): p["flag"] = w; self.E.s.put(p)
         self.E.s.set("both_tidy", 1)
+    def night(self, p, C, n): return self.E.deal.night(p, C, n)
     def flip(self, p):
         """After a broken structure the opposite side is looked at at once, and taken only when it is itself a setup that passed the retest."""
         s, di = p["sym"], -p["dir"]; nm = "ऊपर" if di > 0 else "नीचे"; F = self.E.s.get("both_flip") or []; i = f"{D.now().date()}:{s}"

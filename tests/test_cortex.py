@@ -4,7 +4,7 @@ import numpy as np, pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import arena as AR, cortex as CX, data as D, engine as EN, quant as Q
 @pytest.fixture
-def E(tmp_path): return EN.Engine(str(tmp_path), live=False)
+def E(tmp_path): e = EN.Engine(str(tmp_path), live=False); e.setc(pop=0); return e
 def add(E, k="momentum", R=1., reg="तेज़ी", **z):
     p = dict(agent=k, mkt="EQ", sym="AAA", label="AAA", e=100., q=10, stop=95., s0=95., best=101., atr=2., px=100 + 5 * R, fee=1., day="2026-12-01", xd="2026-12-02", R=R, r0=50., pnl=50. * R, xw="x", why="y", reg=reg, unit="शेयर"); p.update(z); return E.s.addpos(p, "ARENA", "CLOSED")
 
