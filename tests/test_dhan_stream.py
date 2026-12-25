@@ -370,3 +370,38 @@ def test_publish_failure_does_not_advance_local_sequence_checkpoint():
     assert result.event_id == publisher.accepted[0].event_id
     assert publisher.calls == 2
     assert publisher.accepted[0].payload["sequence_id"] == 7
+
+
+
+@pytest.mark.parametrize(
+    "initial,sequence,expected",
+    [
+        (8, 9, None),
+        (8, 8, "duplicate or out of order"),
+        (8, 10, "sequence gap"),
+    ],
+)
+def test_reconnected_pump_can_resume_from_explicit_local_checkpoint(
+    initial, sequence, expected
+):
+    client = SequencedFakeStreamClient([sequence])
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    pump = DhanStreamPump(
+        client, bus, clock=lambda: NOW,
+        initial_sequences={INSTRUMENT.instrument_id: initial},
+    )
+    if expected:
+        with pytest.raises(ValueError, match=expected):
+            asyncio.run(pump.pump_once())
+    else:
+        result = asyncio.run(pump.pump_once())
+        assert result.event_id.endswith(f":{sequence}")
+
+
+@pytest.mark.parametrize("checkpoint", [-1, True, 1.5])
+def test_reconnected_pump_rejects_invalid_sequence_checkpoint(checkpoint):
+    with pytest.raises(ValueError, match="non-negative integers"):
+        DhanStreamPump(
+            FakeStreamClient(), InMemoryEventBus(clock=lambda: NOW),
+            initial_sequences={INSTRUMENT.instrument_id: checkpoint},
+        )
