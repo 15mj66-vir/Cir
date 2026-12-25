@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from akhand_arth.api import Settings, create_app
+from akhand_arth.guardian_verifier import sign_guardian_payload
 
 TOKEN = "t" * 32
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -163,3 +164,33 @@ def test_calculators(client):
     body = {"capital": 2e6, "entry_price": 100, "stop_price": 95}
     assert client.post("/v1/risk", json=body).json()["allowed"] is False
     assert client.post("/v1/risk", json=body | {"risk_fraction": 0.02}).status_code == 422
+
+
+
+def test_guardian_protected_api_requires_signed_verdict(tmp_path, costs, clock):
+    limits = {"max_open_risk": 20_000, "max_open_trades": 2, "max_daily_loss": 10_000}
+    settings = Settings(capital=2_000_000, costs=costs, limits=limits, owner="owner")
+    key = b"api-test-guardian-secret-key-material-at-least-32"
+    client = TestClient(
+        create_app(
+            settings, TOKEN, tmp_path, clock=clock,
+            guardian_keys={"risk-guardian-primary": key},
+        ),
+        headers=AUTH,
+    )
+    quote(client, clock)
+    made = propose(client).json()
+    assert "Guardian verdict is required" in decide(client, made).json()["detail"]
+    payload = {
+        "guardian_id": "risk-guardian-primary",
+        "nonce": "api-guardian-nonce-00000001",
+        "proposal_hash": made["proposal_hash"],
+        "decision": "allow",
+        "veto": False,
+        "issued_at": clock.now.isoformat(),
+        "expires_at": (clock.now + timedelta(seconds=30)).isoformat(),
+    }
+    verdict = {**payload, "signature": sign_guardian_payload(payload, key)}
+    response = decide(client, made, guardian_verdict=verdict)
+    assert response.status_code == 200
+    assert response.json()["state"] == "open"
