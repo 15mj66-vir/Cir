@@ -322,3 +322,33 @@ def test_guardian_configuration_requires_shared_durable_store(tmp_path, costs):
             2_000_000, costs, limits,
             guardian_verifier=verifier, guardian_nonce_ledger=ledger,
         )
+
+
+def test_guardian_submit_rolls_back_nonce_when_order_persistence_fails(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    original_save = broker._store.save_in_transaction
+
+    def fail_after_nonce(_state):
+        raise RuntimeError("simulated paper-state persistence failure")
+
+    monkeypatch.setattr(broker._store, "save_in_transaction", fail_after_nonce)
+    with pytest.raises(RuntimeError, match="persistence failure"):
+        broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+
+    assert not broker.orders
+    assert not broker._guardian_nonce_ledger.contains(
+        "risk-guardian-primary", verdict["nonce"], proposal.digest
+    )
+    assert broker._store.load() is None
+
+    monkeypatch.setattr(broker._store, "save_in_transaction", original_save)
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    assert order.key == proposal.proposal_id
+    assert broker._guardian_nonce_ledger.contains(
+        "risk-guardian-primary", verdict["nonce"], proposal.digest
+    )
