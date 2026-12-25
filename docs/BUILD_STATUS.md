@@ -111,3 +111,17 @@ This section supersedes stale PR-state statements above where the live GitHub me
 - Mainline inspection confirmed `SQLiteUsageBudget` already uses `contextlib.closing` around its short-lived connections. The prior provider-gateway test shown on main uses the in-memory `UsageBudget`, so the remaining SQLite ResourceWarning must not be attributed to that test without further evidence.
 - PR #91 specifically changes `SQLiteTaskQueue` connection contexts from transaction-only context managers to explicit `closing(...)`. Its PR description records a reduction from 617 Python 3.13 warnings to 10, with residual unclosed-database ResourceWarnings still outstanding. Do not call the warning fully fixed; inspect exact current PR #91 head and warning-producing stack before another source change.
 - No new runtime code was changed in this run. No PR was merged, no branch force-pushed, and no broker/live execution action was taken.
+
+
+
+## Exact-head CI and SQLite warning-source inspection — 2026-12-25 05:45 IST
+
+- PR #103 current head at inspection: `aa433827349611fd6a51b4adef0145724354cfaa`. PR metadata: open, Draft, unmerged, mergeable=true; branch is 3 commits ahead and 0 behind main at base `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- Exact-head Push run #2040 (ID `51685030298`) and Pull Request run #2041 (ID `51685038123`) both completed successfully. Each returned one Python CI workflow with completed success; job-level details should be consulted before assuming all matrix jobs succeeded.
+- PR #91 current inspected head: `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`, branch `chatgpt/sqlite-task-queue-connection-close-r18`, base is the older `chatgpt/starlette-httpx2-testclient-r17` branch, not main. PR is open, Draft, unmerged, mergeable=true.
+- PR #91 Push run #1791 (ID `50844524572`) completed successfully on that exact head; the Pull Request event lookup returned no run. Push job results: Python 3.11 = 429 passed, 1 skipped, 93.97% coverage; Python 3.13 = 429 passed, 1 skipped, 93.97% coverage, 10 warnings; CrewAI adapter = 1 passed.
+- Downloaded Python 3.13 job log identifies remaining ResourceWarnings with allocation locations including `src/akhand_arth/sqlite_task_queue.py:274` and `src/akhand_arth/market_data.py:105`, plus standard-library allocation frames. The queue line 274 warning persists despite the closing-context change. The warning log does not include tracemalloc allocation traces, so it does not establish the exact owner of every leaked connection.
+- PR #91 source patch replaces queue and test connection contexts with `contextlib.closing`; this is a verified source change and the exact-head Push workflow passed, but warning elimination is not achieved. The residual count is 10 in Python 3.13. No warnings were suppressed.
+- Mainline `market_data.py` inspection did not yet isolate the connection allocation responsible for the line-105 warning. Do not make a speculative change; next source increment should inspect the exact surrounding lines and all `sqlite3.connect` call sites, then add a focused closure regression.
+- PR #102 was re-fetched: open, Draft, unmerged, mergeable=true, head `ccc78a7f53f89ff7c063cbd44afd3b2ad62246b4`, base main. It retains the cost-aware sizing port and BUY/SELL regression; its PR description needs refreshing if later source commits change the head.
+- No source runtime changes were made in this run. No PR was merged, no branch force-pushed, and no broker/live execution action was taken.
