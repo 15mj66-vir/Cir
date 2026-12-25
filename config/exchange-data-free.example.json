@@ -1,0 +1,15 @@
+{
+  "mode": "public_free_eod_only",
+  "venues": ["NSE", "BSE", "MCX"],
+  "data_dir": "./data/exchange",
+  "database": "./data/exchange/exchange_data.sqlite3",
+  "poll_interval_seconds": 900,
+  "http_timeout_seconds": 25,
+  "retry_attempts": 3,
+  "retry_backoff_seconds": [1, 2, 4],
+  "allowed_hosts": ["nseindia.com", "nsearchives.nseindia.in", "nsearchives.nseindia.com", "bseindia.com", "mcxindia.com"],
+  "credentials_required": false,
+  "paid_data_enabled": false,
+  "live_trading_enabled": false,
+  "note": "Public EOD/archive files only. Polling does not imply tick, order-book, or real-time entitlements."
+}
