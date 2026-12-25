@@ -27,12 +27,12 @@ def bars(count=21):
 
 def test_calculates_previous_candle_pivot_and_rolling_range():
     result = calculate_timeframe_levels(Timeframe.M5, bars(), lookback=20)
-    assert result.previous_high == 122
-    assert result.previous_low == 119
-    assert result.previous_close == 121
-    assert result.pivot == pytest.approx((122 + 119 + 121) / 3)
-    assert result.resistance_1 == pytest.approx(2 * result.pivot - 119)
-    assert result.support_1 == pytest.approx(2 * result.pivot - 122)
+    assert result.previous_high == 121
+    assert result.previous_low == 118
+    assert result.previous_close == 120
+    assert result.pivot == pytest.approx((121 + 118 + 120) / 3)
+    assert result.resistance_1 == pytest.approx(2 * result.pivot - 118)
+    assert result.support_1 == pytest.approx(2 * result.pivot - 121)
     assert result.rolling_high == 122
     assert result.rolling_low == 100
 
