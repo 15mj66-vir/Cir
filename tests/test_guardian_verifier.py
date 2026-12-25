@@ -4,8 +4,8 @@ import pytest
 
 from akhand_arth.contracts import Side, TradeProposal
 from akhand_arth.guardian_verifier import (
-    GuardianVerificationError,
     GuardianVerdictVerifier,
+    GuardianVerificationError,
     sign_guardian_payload,
 )
 
