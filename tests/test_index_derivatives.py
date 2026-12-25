@@ -19,7 +19,6 @@ from akhand_arth.index_derivatives import (
     build_index_proposal,
     run_index_futures_backtest,
     select_hybrid,
-    DerivativeContract,
     walk_forward_index_futures,
 )
 from akhand_arth.risk_guardian import (
