@@ -10,6 +10,8 @@ from akhand_arth.contracts import ApprovalDecision, Side
 from akhand_arth.data_quality import QualityReport
 from akhand_arth.paper import GateError, OrderState, PaperBroker
 from akhand_arth.store import SqliteStore
+from akhand_arth.guardian_nonce_ledger import GuardianNonceLedger
+from akhand_arth.guardian_verifier import GuardianVerdictVerifier, sign_guardian_payload
 
 GOOD = QualityReport()
 
@@ -242,3 +244,76 @@ def test_store_rejects_non_finite_state_on_save(tmp_path):
     with pytest.raises(ValueError, match="finite number"):
         store.save(invalid)
     store.close()
+
+
+
+def _guardian_verdict(proposal, clock, *, nonce="paper-guardian-nonce-0001", **changes):
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    payload = {
+        "guardian_id": "risk-guardian-primary",
+        "nonce": nonce,
+        "proposal_hash": proposal.digest,
+        "decision": "allow",
+        "veto": False,
+        "issued_at": clock.now.isoformat(),
+        "expires_at": (clock.now + timedelta(seconds=30)).isoformat(),
+    }
+    payload.update(changes)
+    return {**payload, "signature": sign_guardian_payload(payload, key)}
+
+
+def _guarded_broker(tmp_path, costs, clock, limits):
+    store = SqliteStore(tmp_path / "guardian-paper.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier(
+        {"risk-guardian-primary": key}, clock=clock, max_age_seconds=60
+    )
+    return PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger,
+    )
+
+
+def test_guardian_verdict_and_nonce_are_required_and_consumed_atomically(
+    tmp_path, costs, clock, make
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    with pytest.raises(GateError, match="verdict is required"):
+        broker.submit(proposal, approval, GOOD)
+    verdict = _guardian_verdict(proposal, clock)
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    assert order.key == proposal.proposal_id
+    assert broker._guardian_nonce_ledger.contains(
+        "risk-guardian-primary", verdict["nonce"], proposal.digest
+    )
+    restarted = _guarded_broker(tmp_path, costs, clock, limits)
+    assert restarted.orders[proposal.proposal_id].proposal.digest == proposal.digest
+    with pytest.raises(GateError, match="already consumed"):
+        other, other_approval = make("p2")
+        replay = _guardian_verdict(other, clock, nonce=verdict["nonce"])
+        restarted.submit(other, other_approval, GOOD, guardian_verdict=replay)
+
+
+def test_guardian_rejects_bad_signature_without_order_or_nonce(tmp_path, costs, clock, make):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    verdict["signature"] = "0" * 64
+    with pytest.raises(GateError, match="signature is invalid"):
+        broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    assert not broker.orders
+    assert not broker._guardian_nonce_ledger.contains(
+        "risk-guardian-primary", verdict["nonce"], proposal.digest
+    )
+
+
+def test_guardian_configuration_requires_shared_durable_store(tmp_path, costs):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key})
+    with pytest.raises(ValueError, match="durable SqliteStore"):
+        PaperBroker(2_000_000, costs, limits, guardian_verifier=verifier)
