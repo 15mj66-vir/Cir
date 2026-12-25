@@ -858,3 +858,68 @@ class IndexPaperExecutor:
         with self._lock:
             self._killed = False
             self.audit.record("index_paper_resume", "global", actor)
+
+
+def run_index_futures_backtest(
+    bars: Sequence[Bar],
+    family: StrategyFamily,
+    costs,
+    *,
+    capital_inr: float = 2_000_000,
+    lot_size: float = 1,
+    trail_atr: float = 2.0,
+):
+    """Backtest an index-futures family with the shared event-driven engine.
+
+    Option-spread families are deliberately excluded: their validation requires
+    point-in-time option-chain quotes and contract replay, not underlying OHLCV.
+    """
+    from .backtest import BacktestConfig, run_backtest
+    from .strategies import library
+
+    factories = library()
+    factory = factories.get(family.value)
+    if factory is None:
+        raise ValueError("this family needs option-chain replay or is unsupported")
+    if capital_inr <= 0 or lot_size <= 0 or trail_atr <= 0:
+        raise ValueError("capital, lot size and ATR trail must be positive")
+    config = BacktestConfig(
+        capital=capital_inr,
+        costs=costs,
+        lot_size=lot_size,
+        trail_atr=trail_atr,
+    )
+    return run_backtest(bars, factory(), config)
+
+
+def walk_forward_index_futures(
+    bars: Sequence[Bar],
+    family: StrategyFamily,
+    grid: Sequence[dict],
+    costs,
+    *,
+    capital_inr: float = 2_000_000,
+    lot_size: float = 1,
+    trail_atr: float = 2.0,
+    train: int,
+    test: int,
+    min_trades: int = 10,
+):
+    """Chronological parameter selection on train windows, scoring unseen windows."""
+    from .backtest import BacktestConfig, walk_forward
+    from .strategies import library
+
+    factory = library().get(family.value)
+    if factory is None:
+        raise ValueError("this family needs option-chain replay or is unsupported")
+    if capital_inr <= 0 or lot_size <= 0 or trail_atr <= 0:
+        raise ValueError("capital, lot size and ATR trail must be positive")
+    config = BacktestConfig(
+        capital=capital_inr,
+        costs=costs,
+        lot_size=lot_size,
+        trail_atr=trail_atr,
+    )
+    return walk_forward(
+        bars, factory, grid, config, train=train, test=test, min_trades=min_trades
+    )
