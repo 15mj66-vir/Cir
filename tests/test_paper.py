@@ -352,3 +352,29 @@ def test_guardian_submit_rolls_back_nonce_when_order_persistence_fails(
     assert broker._guardian_nonce_ledger.contains(
         "risk-guardian-primary", verdict["nonce"], proposal.digest
     )
+
+
+
+def test_guardian_order_remains_idempotent_if_audit_sink_fails_after_commit(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+
+    def fail_audit(*_args, **_kwargs):
+        raise OSError("simulated audit sink outage")
+
+    monkeypatch.setattr(broker.audit, "record", fail_audit)
+    with pytest.raises(OSError, match="audit sink outage"):
+        broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+
+    # SQLite COMMIT already succeeded: in-memory state must match durable state.
+    assert broker.orders[proposal.proposal_id].proposal.digest == proposal.digest
+    restarted = _guarded_broker(tmp_path, costs, clock, limits)
+    assert restarted.orders[proposal.proposal_id].proposal.digest == proposal.digest
+    with pytest.raises(GateError, match="already consumed"):
+        other, other_approval = make("p2", instrument="Y")
+        replay = _guardian_verdict(other, clock, nonce=verdict["nonce"])
+        restarted.submit(other, other_approval, GOOD, guardian_verdict=replay)
