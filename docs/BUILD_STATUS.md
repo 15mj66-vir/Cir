@@ -152,3 +152,18 @@ This section supersedes stale PR-state statements above where the live GitHub me
 - PR #91's exact-head warning evidence remains historical: its branch CI passed but Python 3.13 reported 10 warnings. Current warning ownership has not been conclusively isolated; do not claim warning-free SQLite.
 - This evidence validates documentation and workflow commands on the stated commit only. It does not prove complete host integration, provider connectivity, licensed live data, broker compliance, paper trading, or profitability.
 - Safety unchanged: ₹20,00,000 simulated paper capital only; planned per-trade risk ceiling 0.5% including estimated costs, not a realized-loss guarantee; missing/stale/unauthorized data fail closed; each paper proposal requires explicit human YES/NO, independent risk veto, kill switch, margin/liquidity checks and audit trail. No live orders, credentials, account/billing changes, subscriptions, publishing, deployment or PR merge.
+
+
+
+## Exact-head CI and repository checkpoint — 2026-12-25 08:44 IST
+
+- Fresh GitHub inspection confirms main is still at `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- PR #103 is open, Draft, unmerged, and its currently reported head is `1a3e2fe75ba53699974e0459422dfcd212a3deb2`; base is main at `834c564`. The PR files endpoint reports one changed path, `docs/BUILD_STATUS.md`, with 77 additions and no deletions.
+- Important reconciliation: the branch content and live PR metadata do not show the later `ea631c9` commit claimed in the preceding chat response. Do not treat that earlier claimed SHA as repository evidence. Continue from the actual GitHub head above.
+- Exact-head Push run #2046 (ID `51707797794`) completed successfully. Jobs `test (3.11)`, `test (3.13)`, and `crewai` all concluded success. Both Python jobs ran Ruff and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`; CrewAI ran `pytest tests/test_crewai_adapter.py -rs`.
+- Exact-head Pull Request run #2047 (ID `51707807244`) completed successfully with the same three successful jobs and commands.
+- These results validate the documentation-only PR #103 branch head, not full application integration, provider connectivity, licensed market data, broker connectivity, or paper trading.
+- The PR #103 branch file still contains its previous evidence sections through the 07:45 IST checkpoint; this entry reconciles the latest verified exact-head results and corrects the discrepancy in the preceding chat claim.
+- Main remains unchanged; PR #103 remains Draft/open. No merge, force-push, deployment, broker order, credential/account, billing, subscription or publishing action was taken.
+- Outstanding: inspect PR #91's warning-producing allocation trace before source edits; integrate the 500 logical-role registry in a bounded executable slice; prove independent Risk Guardian veto and mandatory human YES/NO with replay-resistant audit tests. 500 roles are a staged logical registry, not 500 active agents.
+- Safety: ₹20,00,000 simulated paper capital only; planned per-trade risk <=0.5% including estimated costs, not a realized-loss guarantee; missing/stale/unauthorized data fail closed; every paper proposal requires explicit human YES/NO; preserve kill switch, margin/liquidity checks and audit trail.
