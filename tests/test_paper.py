@@ -292,7 +292,7 @@ def test_guardian_verdict_and_nonce_are_required_and_consumed_atomically(
     restarted = _guarded_broker(tmp_path, costs, clock, limits)
     assert restarted.orders[proposal.proposal_id].proposal.digest == proposal.digest
     with pytest.raises(GateError, match="already consumed"):
-        other, other_approval = make("p2")
+        other, other_approval = make("p2", instrument="Y")
         replay = _guardian_verdict(other, clock, nonce=verdict["nonce"])
         restarted.submit(other, other_approval, GOOD, guardian_verdict=replay)
 
