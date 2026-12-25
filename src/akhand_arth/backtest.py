@@ -112,8 +112,11 @@ def run_backtest(
             if why:
                 break
             # The new stop uses this closed bar, so it applies from the next bar only.
-            trail = bar.close - sign * config.trail_atr * atr(bars[j - 14 : j + 1])
-            stop = max(stop, trail) if sign > 0 else min(stop, trail)
+            # ATR needs 14 completed true ranges (15 bars). Until warm-up is
+            # available, keep the initial protective stop unchanged.
+            if j >= 14:
+                trail = bar.close - sign * config.trail_atr * atr(bars[j - 14 : j + 1])
+                stop = max(stop, trail) if sign > 0 else min(stop, trail)
             j += 1
 
         entry = raw * (1 + sign * costs.slippage_rate)
