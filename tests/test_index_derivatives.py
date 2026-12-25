@@ -48,7 +48,7 @@ def bars(n=60):
     return out
 
 
-def option_contract(symbol, strike):
+def option_contract(symbol, strike, right=OptionRight.CALL):
     return DerivativeContract(
         instrument_id=symbol,
         symbol=symbol,
@@ -62,7 +62,7 @@ def option_contract(symbol, strike):
         master_entitled=True,
         effective_from=DAY,
         strike=Decimal(str(strike)),
-        option_right=OptionRight.CALL,
+        option_right=right,
     )
 
 
@@ -92,9 +92,9 @@ def candidate():
         option_contract("NIFTY-CE-105", 105),
     ]
     quotes = [
-        quote("NIFTY-CE-95", 7.0, 7.2),
-        quote("NIFTY-CE-100", 3.0, 3.2),
-        quote("NIFTY-CE-105", 1.0, 1.2),
+        quote("NIFTY-CE-95", 7.0, 7.1),
+        quote("NIFTY-CE-100", 3.0, 3.04),
+        quote("NIFTY-CE-105", 1.0, 1.02),
     ]
     selected = select_hybrid(
         bars(), contracts, quotes,
@@ -276,7 +276,7 @@ def test_paper_close_uses_executable_exit_quotes_and_records_net_pnl():
     executor.fill(proposal.proposal_id, entry_quotes)
     exits = [
         quote("NIFTY-CE-100", 4.8, 4.9),
-        quote("NIFTY-CE-105", 1.3, 1.4),
+        quote("NIFTY-CE-105", 1.38, 1.4),
     ]
     pnl = executor.close(proposal.proposal_id, exits, actor="owner")
     assert pnl > 0
