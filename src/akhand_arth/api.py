@@ -9,6 +9,7 @@ The API token and Guardian HMAC keys belong in server-side secret storage, never
 from __future__ import annotations
 
 import hmac
+import json
 import os
 from collections.abc import Callable
 from datetime import datetime, timedelta
