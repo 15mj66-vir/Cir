@@ -86,8 +86,8 @@ def test_acknowledgement_is_idempotency_guarded(tmp_path):
     db.execute("BEGIN IMMEDIATE")
     queue.enqueue_in_transaction({"action": "closed"}, event_id="evt")
     db.execute("COMMIT")
-    with pytest.raises(AuditOutboxError, match="unknown or already"):
-        queue.acknowledge("evt", lease_token=claimed["lease_token"])
+    with pytest.raises(AuditOutboxError, match="unknown, stale, or already"):
+        queue.acknowledge("evt", lease_token="not-claimed")
     assert queue.pending_count() == 1
     claimed = queue.claim()[0]
     assert claimed["event_id"] == "evt"
@@ -150,7 +150,7 @@ def test_existing_outbox_schema_migrates_lease_token_column(tmp_path):
         "created_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, lease_until TEXT, "
         "delivered_at TEXT, last_error TEXT)"
     )
-    queue = SqliteAuditOutbox(db)
+    SqliteAuditOutbox(db)
     columns = {row[1] for row in db.execute("PRAGMA table_info(audit_outbox)")}
     assert "lease_token" in columns
     db.close()
