@@ -138,3 +138,17 @@ This section supersedes stale PR-state statements above where the live GitHub me
 - Further source inspection fetched src/akhand_arth/market_data.py from main around the previously cited line 105. The inspected range contains Pydantic market-event models and validators, not a visible SQLite connection allocation. The line number alone is insufficient to attribute the ResourceWarning; do not edit it speculatively.
 - PR #91 branch inspection confirms sqlite_task_queue.py uses contextlib.closing(self._connect()) in the inspected queue paths. Its earlier exact-head CI still reported 10 Python 3.13 warnings. The current warning owner is not conclusively isolated; a tracemalloc-enabled reproduction or complete allocation trace is needed before changing source.
 - No runtime source was changed in this increment. No warning was suppressed, no PR was merged, no branch was force-pushed, and no live/broker action was taken.
+
+
+## Exact-head CI verification — PR #103 evidence commit — 2026-12-25 07:45 IST
+
+- Exact commit checked: `ea631c95bc9baae25d462799934355a64567716d`.
+- Push run #2044 (ID `51700362584`) completed successfully; jobs `test (3.11)`, `test (3.13)`, and `crewai` all concluded success.
+- Pull Request run #2045 (ID `51700368186`) completed successfully; jobs `test (3.11)`, `test (3.13)`, and `crewai` all concluded success.
+- Both Python jobs completed Ruff and the configured pytest coverage gate (`--cov-fail-under=90`); CrewAI completed `pytest tests/test_crewai_adapter.py -rs`. Exact test counts and coverage percentages were not exposed by job-step metadata.
+- The PR #103 branch remains 5 commits ahead and 0 behind main at merge base `834c564aa7eb2eef394357f808e52e5f7d4abe38`; the only changed path in the comparison is `docs/BUILD_STATUS.md` (63 additions, 0 deletions at the inspected checkpoint).
+- Live open-PR search confirms PR #103 and PR #102 remain Draft/open and unmerged. PR #98 is open and not marked Draft. No merge was performed.
+- Mainline ledger fetched from `main` is still dated 2026-12-21; the refreshed ledger remains on PR #103's branch and is not yet integrated into main.
+- PR #91's exact-head warning evidence remains historical: its branch CI passed but Python 3.13 reported 10 warnings. Current warning ownership has not been conclusively isolated; do not claim warning-free SQLite.
+- This evidence validates documentation and workflow commands on the stated commit only. It does not prove complete host integration, provider connectivity, licensed live data, broker compliance, paper trading, or profitability.
+- Safety unchanged: ₹20,00,000 simulated paper capital only; planned per-trade risk ceiling 0.5% including estimated costs, not a realized-loss guarantee; missing/stale/unauthorized data fail closed; each paper proposal requires explicit human YES/NO, independent risk veto, kill switch, margin/liquidity checks and audit trail. No live orders, credentials, account/billing changes, subscriptions, publishing, deployment or PR merge.
