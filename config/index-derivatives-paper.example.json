@@ -2,13 +2,19 @@
   "mode": "paper",
   "market": "NSE",
   "segment": "INDEX_DERIVATIVES",
-  "underlyings": ["NIFTY", "BANKNIFTY"],
+  "underlyings": [
+    "NIFTY",
+    "BANKNIFTY"
+  ],
   "capital_inr": 2000000,
   "max_planned_risk_fraction": 0.005,
   "max_planned_risk_inr": 10000,
   "human_approval": {
     "required_for_every_entry": true,
-    "decisions": ["yes", "no"],
+    "decisions": [
+      "yes",
+      "no"
+    ],
     "bind_to_full_proposal_hash": true,
     "single_use": true,
     "expiry_minutes": 5
@@ -51,7 +57,10 @@
   "execution": {
     "paper_only": true,
     "live_orders_enabled": false,
-    "kill_switch_enabled": true
+    "kill_switch_enabled": true,
+    "state_db": "data/index_derivatives_paper.sqlite3",
+    "state_persistence": "sqlite",
+    "restore_validation": "fail_closed"
   },
   "validation": {
     "chronological_splits": true,
