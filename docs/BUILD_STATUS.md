@@ -247,3 +247,17 @@ This section supersedes stale PR-state statements above where the live GitHub me
 - Next bounded source task on a clearly scoped branch: fix deterministic SQLite connection closure in the exchange collector and add mocked tests for close-on-success/error plus redirect-to-unapproved-host rejection; then add schema/date/venue validation before marking any download ingestion-eligible. Separately verify the versioned IndexPaperExecutor persistence branch with exact-head CI and replay/corruption tests.
 - No runtime source changed in this ledger follow-up. No PR merged, no data download run, no live order, credential/account change, paid subscription, billing change, deployment or publishing.
 - Safety unchanged: INR 20,00,000 simulated paper capital only; planned risk <=0.5% including estimated costs, not a realized-loss guarantee; every entry requires explicit YES/NO and independent signed Risk Guardian approval; stale/missing/unentitled data fail closed; no live broker route.
+
+
+## Exchange collector hardening PR opened — 2026-12-25 12:44 IST
+
+- Created a separate branch from main `chatgpt/exchange-data-collector-hardening-2026-12-25` and opened Draft PR #106; this avoids importing the 32-commit work branch wholesale or duplicating PR #105's index-derivatives scope.
+- PR #106 exact head: `3636d73e2c630c881c077aae71f6d87504f6490a`; 4 commits ahead of main, 0 behind; exactly 4 new paths: `src/akhand_arth/exchange_data.py`, `tests/test_exchange_data.py`, `config/exchange-data-free.example.json`, `docs/EXCHANGE_DATA_CONNECTIVITY.md`.
+- Runtime increment: deterministically close collector SQLite connections after initialization, save and health queries; add a redirect handler that rejects non-allowlisted hosts before following and checks the final response host; add the verified NSE archive hostname `nsearchives.nseindia.com` to the allowlist.
+- Regression additions: official/non-official redirect target tests and a tracked-connection test proving connections are closed after init/save/health. Tests use local SQLite and mocked handler calls; no exchange HTTP request is made in CI.
+- Push CI run #2091 (ID 51745819351) is in progress on exact head `3636d73...`. At the latest job inspection, Python 3.11, Python 3.13 and CrewAI were still installing dependencies; Ruff and pytest had not started. No PR-event workflow was returned yet. Do not call this increment tested until all exact-head jobs finish green.
+- PR #106 is Draft/open/unmerged. No live data download was run; the collector remains public/free EOD/archive-only and must not be treated as licensed streaming/tick/order-book data.
+- This PR does not port the later 32-commit `work/index-derivatives-hybrid-paper-mvp` branch or the index paper persistence implementation. That branch remains separate, 32 commits ahead of main, with no exact-head CI observed.
+- No merge, publishing, deployment, broker order, credential/account, paid subscription or billing change.
+- Next gates after CI: add mocked HTTP download/schema/date/venue validation and retry tests; validate the actual public files' archive format and checksums; add conditional GET/throttling; only then mark data ingestion-eligible. Keep raw downloaded data separate from normalized/verified records.
+- Safety: INR 20,00,000 simulated paper capital only; planned per-trade risk <=0.5% including estimated costs, not a realized-loss guarantee; stale/missing/unentitled data fail closed; every paper entry requires explicit YES/NO and independent signed Risk Guardian approval; no live broker route.
