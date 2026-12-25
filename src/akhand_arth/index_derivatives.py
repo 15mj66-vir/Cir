@@ -305,6 +305,10 @@ def _option_vertical(
         (low, high) for low, high in zip(same_expiry, same_expiry[1:], strict=False)
         if low.lot_size == high.lot_size and low.strike != high.strike
     ]
+    def distance_from_spot(pair: tuple[DerivativeContract, DerivativeContract]) -> float:
+        midpoint = (float(pair[0].strike) + float(pair[1].strike)) / 2
+        return abs(midpoint - spot)
+
     if family is StrategyFamily.PUT_CREDIT_SPREAD:
         pairs = [(low, high) for low, high in pairs if float(high.strike) < spot]
         if pairs:
@@ -324,10 +328,6 @@ def _option_vertical(
         else:
             return None
     elif family is StrategyFamily.CALL_DEBIT_SPREAD:
-        def distance_from_spot(pair: tuple[DerivativeContract, DerivativeContract]) -> float:
-            midpoint = (float(pair[0].strike) + float(pair[1].strike)) / 2
-            return abs(midpoint - spot)
-
         low, high = min(pairs, key=distance_from_spot)
         buy_contract, sell_contract = low, high
         buy_side, sell_side = Side.BUY, Side.SELL
