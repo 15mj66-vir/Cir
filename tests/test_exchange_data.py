@@ -11,9 +11,9 @@ import akhand_arth.exchange_data as exchange_data
 from akhand_arth.exchange_data import (
     DownloadRecord,
     ExchangeDataCollector,
-    _OfficialRedirectHandler,
-    _official,
     _get,
+    _official,
+    _OfficialRedirectHandler,
     dated_candidates,
     discover_links,
     main,
@@ -271,7 +271,10 @@ def test_run_forever_runs_collection_and_logs_health_once(monkeypatch):
             return {"counts": []}
 
     monkeypatch.setattr(exchange_data, "ExchangeDataCollector", FakeCollector)
-    monkeypatch.setattr(exchange_data.time, "sleep", lambda interval: (_ for _ in ()).throw(StopLoop()))
+    def stop_loop(_interval):
+        raise StopLoop
+
+    monkeypatch.setattr(exchange_data.time, "sleep", stop_loop)
     with pytest.raises(StopLoop):
         run_forever("./unused-exchange-data-test", interval_seconds=60)
 
@@ -279,7 +282,10 @@ def test_run_forever_runs_collection_and_logs_health_once(monkeypatch):
 def test_cli_health_collect_and_run_commands(monkeypatch, tmp_path, capsys):
     collector = ExchangeDataCollector(tmp_path / "cli")
     monkeypatch.setattr(exchange_data, "ExchangeDataCollector", lambda data_dir: collector)
-    monkeypatch.setattr(sys, "argv", ["akhand-exchange-data", "health", "--data-dir", str(tmp_path)])
+    monkeypatch.setattr(
+        sys, "argv",
+        ["akhand-exchange-data", "health", "--data-dir", str(tmp_path)],
+    )
     assert main() == 0
     assert json.loads(capsys.readouterr().out)["counts"] == []
 
