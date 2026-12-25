@@ -260,6 +260,9 @@ class PaperBroker:
             self._store.save(self._state_payload(order))
 
         self.orders[order.key] = order
+        # Publish the committed order to memory before the non-transactional audit sink.
+        # If the audit sink fails after SQLite COMMIT, retries must still be idempotent.
+        self.orders[order.key] = order
         self.audit.record(
             "submitted", order.key, approval.approver, proposal=proposal.model_dump(mode="json"),
             proposal_hash=proposal.digest, guardian_id=verified.guardian_id if verified else None,
