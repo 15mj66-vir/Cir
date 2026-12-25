@@ -46,16 +46,23 @@ class DhanStreamPump:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         max_age: timedelta = timedelta(seconds=5),
         event_ttl: timedelta = timedelta(seconds=15),
+        initial_sequences: dict[str, int] | None = None,
     ) -> None:
         if max_age <= timedelta(0) or event_ttl <= timedelta(0):
             raise ValueError("max_age and event_ttl must be positive")
+        if initial_sequences is not None and any(
+            not instrument_id or isinstance(sequence, bool)
+            or not isinstance(sequence, int) or sequence < 0
+            for instrument_id, sequence in initial_sequences.items()
+        ):
+            raise ValueError("initial sequence checkpoints must map instruments to non-negative integers")
         self._client = client
         self._bus = bus
         self._clock = clock
         self._max_age = max_age
         self._event_ttl = event_ttl
         self._stream_id = uuid4().hex
-        self._last_sequences: dict[str, int] = {}
+        self._last_sequences: dict[str, int] = dict(initial_sequences or {})
 
     async def pump_once(self) -> DispatchResult:
         captured = self._clock()
