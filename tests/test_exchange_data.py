@@ -5,7 +5,12 @@ from urllib.request import Request
 import pytest
 
 from akhand_arth import exchange_data
-from akhand_arth.exchange_data import DownloadRecord, _OfficialRedirectHandler, dated_candidates, _official
+from akhand_arth.exchange_data import (
+    DownloadRecord,
+    _official,
+    _OfficialRedirectHandler,
+    dated_candidates,
+)
 
 
 def test_official_host_allowlist():
