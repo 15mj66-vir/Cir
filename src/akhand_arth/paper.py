@@ -306,10 +306,14 @@ class PaperBroker:
                     item["event_id"], event["action"], event["entity"],
                     event.get("actor", "system"), **event.get("detail", {}),
                 )
-                self._audit_outbox.acknowledge(item["event_id"])
+                self._audit_outbox.acknowledge(
+                    item["event_id"], lease_token=item["lease_token"]
+                )
                 delivered += 1
             except Exception as exc:
-                self._audit_outbox.release(item["event_id"], type(exc).__name__)
+                self._audit_outbox.release(
+                    item["event_id"], item["lease_token"], type(exc).__name__
+                )
                 raise
         return delivered
 
