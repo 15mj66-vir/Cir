@@ -36,3 +36,21 @@ Date: 2026-12-25 (Asia/Kolkata)
 3. Obtain independent owner-confirmed entitlement only if already available; do not subscribe or request tokens.
 4. Add provider-supported upstream continuity/recovery only if documented source metadata exists.
 5. Keep this adapter read-only; never add order methods.
+
+## Exact GitHub evidence
+
+- PR: https://github.com/15mj66-vir/Cir/pull/114 (Draft/open; no merge).
+- Initial fresh-main branch commits:
+  - `364e839caa9f04ef02760a6ac42059f8994b74e9` — Dhan WebSocket parser/client.
+  - `7ef4f2c58866aa272d2dd9c221f8851bfc951767` — stream bridge with local sequence checks.
+  - `c26ec8f463bde5d5904c8e8aa2ff5c5142017449` — SQLite event outbox.
+  - `91622918206850dcd7efe7982c16481fa8e497c5` — WebSocket tests.
+  - `c351dc4739c886c3032cf920193157c94c794770` — stream tests.
+  - `1d04456b0260ab844f5377f0323bfed6e02546d5` — SQLite outbox tests.
+  - `499e5af551c2bd6bad204d3e46fe0b9f05e0292b` — adapter documentation.
+  - `3ded85a07594a912093455d5ef4df25abcad8190` — outbox documentation.
+  - `a018417ae53f05d8133ba913f60cabbe642e7d40` — optional marketdata dependency.
+  - `5e7eaa1b921128f7bd5b50aa2cb3d4b21eabaa11` — local-sequence/entitlement limitation documentation.
+  - `14c0aa2e5c5086ea12feb034f61b68f4a9adbd11` — local sequence semantics regression test.
+  - `0c6a710fa1db6c40327b2e950d9981ce3b003e78` — port work log.
+- Exact-head Push workflow run `51784444203` was queued at the first status check; no green CI claim is made for this port yet.
