@@ -61,6 +61,19 @@ def test_random_walk_shows_no_free_money(costs):
         assert sum(r) / len(r) < 0.25, name
 
 
+def test_short_lookback_waits_for_atr_warmup_instead_of_raising(free):
+    bars = flat(4)
+    signal = Signal(side=Side.BUY, stop_distance=50.0, reason="warmup")
+    strategy = Strategy("short", "1", 1, lambda window: signal)
+    result = run_backtest(
+        bars,
+        strategy,
+        BacktestConfig(capital=2e6, costs=free),
+    )
+    assert len(result.trades) == 1
+    assert result.trades[0].reason == "end of data"
+
+
 def test_walk_forward_trades_only_unseen_bars(costs):
     bars = synthetic.bars(1500, 2)
     grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
@@ -76,3 +89,24 @@ def test_regimes():
     assert classify_regime(synthetic.bars(60, 1, -0.02, 0.005)) is Regime.DOWN
     assert classify_regime(flat(60)) is Regime.RANGE
     assert classify_regime(flat(5)) is Regime.UNKNOWN
+
+
+def test_atr_trailing_starts_only_after_fifteen_bars(monkeypatch, free):
+    from akhand_arth import backtest
+
+    observed_lengths = []
+    monkeypatch.setattr(
+        backtest,
+        "atr",
+        lambda window: observed_lengths.append(len(window)) or 1.0,
+    )
+    signal = Signal(side=Side.BUY, stop_distance=50.0, reason="warmup-boundary")
+    strategy = Strategy("warmup-boundary", "1", 1, lambda window: signal)
+    result = run_backtest(
+        flat(17),
+        strategy,
+        BacktestConfig(capital=2e6, costs=free),
+    )
+    assert len(result.trades) == 1
+    assert observed_lengths == [15, 15]
+
