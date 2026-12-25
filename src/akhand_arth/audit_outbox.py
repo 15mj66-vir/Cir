@@ -110,7 +110,7 @@ class SqliteAuditOutbox:
             raise AuditOutboxError("delivered_at must be timezone-aware")
         cursor = self._db.execute(
             "UPDATE audit_outbox SET delivered_at=?, lease_until=NULL, last_error=NULL "
-            "WHERE event_id=? AND delivered_at IS NULL",
+            "WHERE event_id=? AND delivered_at IS NULL AND lease_until IS NOT NULL",
             (stamp.isoformat(), event_id),
         )
         if cursor.rowcount != 1:
