@@ -60,7 +60,9 @@ def test_claim_lease_prevents_duplicate_claim_until_expiry(tmp_path):
     db.execute("COMMIT")
     assert queue.claim(now=now)
     assert queue.claim(now=now) == []
-    assert queue.claim(now=now + timedelta(seconds=31))[0]["attempts"] == 2
+    reclaimed = queue.claim(now=now + timedelta(seconds=31))[0]
+    assert reclaimed["attempts"] == 2
+    assert reclaimed["lease_token"]
     db.close()
 
 
@@ -70,9 +72,11 @@ def test_failed_delivery_can_be_released_and_retried(tmp_path):
     db.execute("BEGIN IMMEDIATE")
     queue.enqueue_in_transaction({"action": "fill"}, event_id="evt")
     db.execute("COMMIT")
-    queue.claim()
-    queue.release("evt", "temporary sink failure")
-    assert queue.claim()[0]["event_id"] == "evt"
+    claimed = queue.claim()[0]
+    queue.release("evt", claimed["lease_token"], "temporary sink failure")
+    retried = queue.claim()[0]
+    assert retried["event_id"] == "evt"
+    assert retried["lease_token"] != claimed["lease_token"]
     db.close()
 
 
@@ -83,10 +87,11 @@ def test_acknowledgement_is_idempotency_guarded(tmp_path):
     queue.enqueue_in_transaction({"action": "closed"}, event_id="evt")
     db.execute("COMMIT")
     with pytest.raises(AuditOutboxError, match="unknown or already"):
-        queue.acknowledge("evt")
+        queue.acknowledge("evt", lease_token=claimed["lease_token"])
     assert queue.pending_count() == 1
-    assert queue.claim()[0]["event_id"] == "evt"
-    queue.acknowledge("evt")
+    claimed = queue.claim()[0]
+    assert claimed["event_id"] == "evt"
+    queue.acknowledge("evt", lease_token=claimed["lease_token"])
     assert queue.pending_count() == 0
     with pytest.raises(AuditOutboxError, match="unknown or already"):
         queue.acknowledge("evt")
@@ -114,4 +119,38 @@ def test_non_finite_and_naive_timestamps_fail_closed(tmp_path):
     with pytest.raises(AuditOutboxError, match="timezone-aware"):
         queue.enqueue_in_transaction({"action": "x"}, created_at=datetime(2026, 12, 25))
     db.execute("ROLLBACK")
+    db.close()
+
+
+
+def test_expired_lease_fences_stale_acknowledgement_and_release(tmp_path):
+    db = sqlite3.connect(tmp_path / "fence.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    now = datetime(2026, 12, 25, tzinfo=UTC)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "fill"}, event_id="evt", created_at=now)
+    db.execute("COMMIT")
+    stale = queue.claim(now=now, lease=timedelta(seconds=5))[0]
+    current = queue.claim(now=now + timedelta(seconds=6))[0]
+    assert current["lease_token"] != stale["lease_token"]
+    with pytest.raises(AuditOutboxError, match="stale"):
+        queue.acknowledge("evt", lease_token=stale["lease_token"])
+    with pytest.raises(AuditOutboxError, match="stale"):
+        queue.release("evt", stale["lease_token"], "late worker")
+    assert queue.pending_count() == 1
+    queue.acknowledge("evt", lease_token=current["lease_token"])
+    assert queue.pending_count() == 0
+    db.close()
+
+
+def test_existing_outbox_schema_migrates_lease_token_column(tmp_path):
+    db = sqlite3.connect(tmp_path / "legacy.db", isolation_level=None)
+    db.execute(
+        "CREATE TABLE audit_outbox (event_id TEXT PRIMARY KEY, payload TEXT NOT NULL, "
+        "created_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, lease_until TEXT, "
+        "delivered_at TEXT, last_error TEXT)"
+    )
+    queue = SqliteAuditOutbox(db)
+    columns = {row[1] for row in db.execute("PRAGMA table_info(audit_outbox)")}
+    assert "lease_token" in columns
     db.close()
