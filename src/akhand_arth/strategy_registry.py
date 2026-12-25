@@ -238,3 +238,46 @@ class StrategyRegistry:
 
     def close(self) -> None:
         self._db.close()
+
+def seed_builtin_strategies(registry: StrategyRegistry) -> tuple[str, ...]:
+    """Import the existing benchmark rule catalogue without claiming validated edge."""
+    from .strategies import library
+
+    ids: list[str] = []
+    for name, factory in library().items():
+        strategy = factory()
+        entity = StrategyEntity(
+            kind=EntityKind.STRATEGY,
+            name=strategy.name,
+            definition=(
+                f"Built-in benchmark rule '{strategy.name}' version {strategy.version}; "
+                "registered as a research hypothesis, not a proven profitable strategy."
+            ),
+            aliases=(name,),
+            provenance=(
+                Provenance(
+                    source_type="repository_seed",
+                    source_id=f"strategies.py:{strategy.name}:{strategy.version}",
+                    note="Imported from the existing benchmark strategy library.",
+                ),
+            ),
+            markets=("NSE", "BSE", "MCX"),
+            instruments=("equity", "index", "futures", "options", "commodity"),
+            timeframes=("1m", "5m", "15m", "1h", "daily"),
+            data_requirements=("OHLCV", "volume"),
+            entry_exit_invalidation=(
+                "See the versioned benchmark rule implementation; signal is advisory only."
+            ),
+            stop_target_rules=(
+                f"Rule emits stop distance using configured ATR multiple; "
+                f"lookback={strategy.lookback}."
+            ),
+            execution_assumptions="Paper-only research; apply instrument costs and slippage.",
+            limitations=(
+                "Seed hypothesis only; no validated out-of-sample edge is implied.",
+                "Institutional participation cannot be inferred from OHLCV volume alone.",
+            ),
+            test_status=TestStatus.NOT_TESTED,
+        )
+        ids.append(registry.register(entity))
+    return tuple(ids)
