@@ -25,10 +25,10 @@
 ## Run locally
 ```bash
 pip install -e ".[dev]"
-python -m akhand_arth.exchange_data --help
+akhand-exchange-data collect --data-dir ./data/exchange\nakhand-exchange-data health --data-dir ./data/exchange\nakhand-exchange-data run --data-dir ./data/exchange --interval 900
 ```
 
-The module is a library in this first commit; invoke `ExchangeDataCollector("./data/exchange").collect()` from a supervised worker. Do not run multiple overlapping workers against the same SQLite database.
+The CLI supports one-shot collection (`collect`), health inspection (`health`), and a best-effort polling loop (`run`). For an always-on process, run `akhand-exchange-data run --data-dir ./data/exchange --interval 900` under a supervisor that restarts failed processes. Do not run multiple overlapping workers against the same SQLite database. The service has not yet been deployed or started in a hosted runtime.
 
 ## Next engineering gates
 1. Add tests using mocked HTTP responses (no exchange scraping in CI).
