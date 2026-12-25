@@ -139,7 +139,8 @@ class ExchangeDataCollector:
             with con:
                 con.execute(
                     "INSERT OR IGNORE INTO downloads "
-                    "(venue,url,fetched_at,status,http_status,bytes_count,sha256,local_path,message) "
+                    "(venue,url,fetched_at,status,http_status,bytes_count,sha256,"
+                    "local_path,message) "
                     "VALUES (?,?,?,?,?,?,?,?,?)",
                     (record.venue, record.url, record.fetched_at, record.status,
                      record.http_status, record.bytes_count, record.sha256,
@@ -154,7 +155,8 @@ class ExchangeDataCollector:
                 raise RuntimeError(f"empty response or HTTP {status}")
             digest = hashlib.sha256(body).hexdigest()
             suffix = Path(urlparse(url).path).suffix or ".bin"
-            folder = self.data_dir / venue.lower() / datetime.now(timezone.utc).date().isoformat()
+            folder_date = datetime.now(UTC).date().isoformat()
+            folder = self.data_dir / venue.lower() / folder_date
             folder.mkdir(parents=True, exist_ok=True)
             target = folder / f"{digest[:16]}{suffix}"
             if not target.exists():
@@ -188,12 +190,23 @@ class ExchangeDataCollector:
         return results
 
     def health(self) -> dict[str, object]:
-        with self._connect() as con:
+        with closing(self._connect()) as con:
             rows = con.execute(
-                "SELECT venue,status,COUNT(*),MAX(fetched_at) FROM downloads GROUP BY venue,status"
+                "SELECT venue,status,COUNT(*),MAX(fetched_at) "
+                "FROM downloads GROUP BY venue,status"
             ).fetchall()
-        return {"checked_at": datetime.now(timezone.utc).isoformat(),
-                "counts": [{"venue": r[0], "status": r[1], "count": r[2], "last_seen": r[3]} for r in rows]}
+        return {
+            "checked_at": datetime.now(UTC).isoformat(),
+            "counts": [
+                {
+                    "venue": row[0],
+                    "status": row[1],
+                    "count": row[2],
+                    "last_seen": row[3],
+                }
+                for row in rows
+            ],
+        }
 
 def run_forever(data_dir: str | Path, interval_seconds: int = 900) -> None:
     """Best-effort poll loop. Use a supervised service/container for restart-on-crash."""
