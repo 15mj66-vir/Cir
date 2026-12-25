@@ -7,7 +7,7 @@
   "http_timeout_seconds": 25,
   "retry_attempts": 3,
   "retry_backoff_seconds": [1, 2, 4],
-  "allowed_hosts": ["nseindia.com", "nsearchives.nseindia.in", "bseindia.com", "mcxindia.com"],
+  "allowed_hosts": ["nseindia.com", "nseindia.in", "nsearchives.nseindia.in", "nsearchives.nseindia.com", "bseindia.com", "mcxindia.com"],
   "credentials_required": false,
   "paid_data_enabled": false,
   "live_trading_enabled": false,
