@@ -427,3 +427,29 @@ def test_audit_record_once_deduplicates_after_sink_append_before_ack(tmp_path, c
     assert broker.drain_audit_outbox() == 1
     assert len(audit.entries) == 1
     assert AuditLog(tmp_path / "paper-audit.jsonl").verify()
+
+
+
+def test_guardian_nonce_order_and_audit_intent_share_one_transaction(
+    tmp_path, costs, clock, make
+):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-outbox.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    ledger = GuardianNonceLedger(connection=store.connection)
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock, nonce="guardian-outbox-nonce-0001")
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    assert order.key == proposal.proposal_id
+    assert ledger.contains("risk-guardian-primary", verdict["nonce"], proposal.digest)
+    assert outbox.pending_count() == 1
+    assert broker.drain_audit_outbox() == 1
+    assert broker.audit.entries[0]["detail"]["guardian_id"] == "risk-guardian-primary"
