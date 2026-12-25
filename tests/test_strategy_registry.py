@@ -12,12 +12,12 @@ from akhand_arth.strategy_registry import (
 )
 
 
-def candidate(name="Trend Pullback", **kwargs):
+def candidate(name="Trend Pullback", aliases=("TP",), **kwargs):
     return StrategyEntity(
         kind=EntityKind.STRATEGY,
         name=name,
         definition="Buy/sell pullback continuation under explicit trend conditions.",
-        aliases=("TP",),
+        aliases=aliases,
         provenance=(Provenance(source_type="internal", source_id="seed-001"),),
         markets=("NSE",),
         instruments=("equity", "index_future"),
