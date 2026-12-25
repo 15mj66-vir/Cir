@@ -38,3 +38,11 @@ Offline tests use a fake socket and synthetic binary packets. They cover packet 
 - [Dhan support clarification: WebSocket is not tick-by-tick](https://blog.dhan.co/support/platforms/dhanhq-api/does-dhan-websockets-and-api-s-provide-tick-by-tick-market-data/)
 
 The next integration gates are a durable event outbox/replay layer, provider-approved captured-frame verification, and a live connection test using only a server-side token with confirmed Data API entitlement. The current event bus is in-process and is not a production durable queue.
+
+## Sequence continuity semantics (important)
+
+The v2 full-packet layout parsed here does not expose a provider-issued per-instrument sequence number. The adapter therefore assigns a local receive ordinal per instrument and connection instance. The stream pump rejects duplicate, out-of-order, or skipped ordinals produced by its injected client, and advances the ordinal only after the event publisher accepts the event. This protects the local bridge from client-level discontinuity, but **does not prove that no upstream Dhan WebSocket packet was lost**. A reconnect creates a new local sequence epoch; sequence values must not be compared across connection instances. Upstream gap detection remains unavailable unless Dhan supplies a documented source sequence/continuity marker or a separately verified recovery mechanism.
+
+## Current entitlement constraint
+
+No live connection is attempted by this repository port. Dhan's support page currently describes Data APIs (including live WebSocket feed access) as a ₹499/month subscription plus applicable taxes. This project does not subscribe, debit an account, or request credentials. The host must only enable a read-only session after the account owner independently confirms existing entitlement; otherwise the adapter rejects connection before opening a socket.
