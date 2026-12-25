@@ -2,23 +2,29 @@
 
 ## Current engine behaviour
 
-`walk_forward` selects parameters using only each chronological training slice. The selected parameters are then evaluated on the following unseen slice. The strategy's lookback bars immediately before the test boundary are passed only as warm-up context; the first test signal is generated on the first test bar's close and is filled no earlier than the next bar's open. The existing event-driven backtest also evaluates signals on completed bars and applies a newly calculated trailing stop from the next bar.
+`walk_forward` selects parameters using only each chronological training slice. The selected parameters are then evaluated on the following unseen window. Strategy lookback bars immediately before the test boundary are supplied only as warm-up context; the first test signal is generated on a completed test bar and filled no earlier than the next bar's open.
 
-A regression test mutates future bars after the first two training windows and verifies that their selected parameters and training scores remain unchanged.
+## Purge and embargo controls
 
-## Limitations — not a full leakage-proof research protocol
+- `purge_bars` excludes the final N observations of each training window from parameter selection.
+- `embargo_bars` skips N observations after a test window before the next fold begins.
+- Both default to zero to preserve existing results; negative values and a purge that removes the whole training window are rejected.
+- These are explicit bar-count controls, not automatic label-horizon detection. The caller must choose values appropriate to the instrument, timeframe, holding period and target construction.
+- The test window itself remains unseen during parameter selection. Warm-up context is used only to initialize the strategy before the first test signal.
 
-- This is chronological expanding/rolling walk-forward, not purged or embargoed cross-validation.
-- The current engine does not automatically detect overlapping labels or strategy-specific information horizons.
-- It does not adjust for the number of strategy/parameter trials, multiple testing, or data-snooping/selection bias.
-- It does not provide a Monte Carlo or bootstrap confidence interval in this function.
-- Results are only as reliable as point-in-time data, instrument-master history, corporate-action handling, expiry mapping, costs, slippage and liquidity assumptions supplied by the caller.
-- Index option spreads require point-in-time option-chain/contract replay; underlying OHLCV futures backtests cannot validate option-spread edge.
-- Synthetic fixtures validate code behaviour only and are not evidence of market profitability.
+## Remaining limitations
+
+- This is chronological rolling walk-forward with optional purge/embargo, not a complete combinatorial purged cross-validation implementation.
+- The engine does not automatically infer overlapping labels or strategy-specific information horizons.
+- It does not correct for multiple testing, data snooping or the number of candidate/parameter trials.
+- No Monte Carlo or bootstrap confidence interval is produced here.
+- Results depend on point-in-time data, instrument-master history, corporate actions, expiry mapping, costs, slippage and liquidity assumptions supplied by the caller.
+- Index option spreads require point-in-time option-chain/contract replay; underlying OHLCV backtests cannot validate option-spread edge.
+- Synthetic fixtures validate code behaviour only, not market profitability.
 
 ## Promotion rule
 
-A candidate remains research-only until reproducible net-of-cost out-of-sample results, robustness checks, independent review and paper-forward evidence are available. Failed, inconclusive and blocked candidates must remain visible. No fixed strategy-count target or win-rate-only ranking is permitted. No automatic live promotion is allowed.
+A candidate remains research-only until reproducible net-of-cost out-of-sample results, robustness checks, independent review and paper-forward evidence are available. Failed, inconclusive and blocked candidates remain visible. No fixed strategy-count ceiling or win-rate-only ranking is permitted. No automatic live promotion is allowed.
 
 ## Safety
 
