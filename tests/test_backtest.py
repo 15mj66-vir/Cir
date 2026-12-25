@@ -86,7 +86,7 @@ def test_walk_forward_parameter_selection_ignores_future_test_data(costs):
     grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
 
     _, baseline = walk_forward(bars, factory, grid, config, 600, 300)
-    future_changed = bars[:900] + synthetic.bars(600, 99, price=500)[900:]
+    future_changed = bars[:900] + synthetic.bars(1500, 99, price=500)[900:]
     _, altered = walk_forward(future_changed, factory, grid, config, 600, 300)
 
     assert len(baseline) >= 2 and len(altered) >= 2
