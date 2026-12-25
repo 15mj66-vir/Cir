@@ -8,7 +8,7 @@ from akhand_arth.strategy_registry import (
     Provenance,
     StrategyEntity,
     StrategyRegistry,
-    TestStatus,
+    TestStatus as EvidenceStatus,
 )
 
 
@@ -70,11 +70,11 @@ def test_evidence_keeps_failed_and_blocked_visible(tmp_path):
     registry = StrategyRegistry(tmp_path / "registry.db")
     entity_id = registry.register(candidate())
     registry.record_evidence(
-        entity_id, "run-fail-1", EvidenceStage.BACKTEST, TestStatus.FAILED,
+        entity_id, "run-fail-1", EvidenceStage.BACKTEST, EvidenceStatus.FAILED,
         metrics={"net_expectancy": -12.5}, note="Costs removed the apparent edge.",
     )
     registry.record_evidence(
-        entity_id, "run-block-1", EvidenceStage.PAPER_FORWARD, TestStatus.BLOCKED,
+        entity_id, "run-block-1", EvidenceStage.PAPER_FORWARD, EvidenceStatus.BLOCKED,
         note="No entitled paper feed for this instrument.",
     )
     results = registry.evidence(entity_id)
@@ -86,9 +86,9 @@ def test_evidence_keeps_failed_and_blocked_visible(tmp_path):
 def test_duplicate_evidence_run_id_is_rejected(tmp_path):
     registry = StrategyRegistry(tmp_path / "registry.db")
     entity_id = registry.register(candidate())
-    registry.record_evidence(entity_id, "run-1", EvidenceStage.RESEARCH, TestStatus.NOT_TESTED)
-    with pytest.raises(Exception):
-        registry.record_evidence(entity_id, "run-1", EvidenceStage.BACKTEST, TestStatus.PASSED)
+    registry.record_evidence(entity_id, "run-1", EvidenceStage.RESEARCH, EvidenceStatus.NOT_TESTED)
+    with pytest.raises(sqlite3.IntegrityError):
+        registry.record_evidence(entity_id, "run-1", EvidenceStage.BACKTEST, EvidenceStatus.PASSED)
     registry.close()
 
 
