@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -24,7 +24,7 @@ from akhand_arth.risk_guardian import (
     sign_verdict,
 )
 
-NOW = datetime(2026, 12, 25, 10, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 25, 10, 0, tzinfo=UTC)
 DAY = NOW.date()
 EXPIRY = date(2027, 1, 28)
 KEY = b"test-only-independent-risk-guardian-key-32-bytes"
