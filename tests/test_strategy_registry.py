@@ -14,10 +14,13 @@ from akhand_arth.strategy_registry import TestStatus as EvidenceStatus
 
 
 def candidate(name="Trend Pullback", aliases=("TP",), **kwargs):
+    definition = kwargs.pop(
+        "definition", "Buy/sell pullback continuation under explicit trend conditions."
+    )
     return StrategyEntity(
         kind=EntityKind.STRATEGY,
         name=name,
-        definition="Buy/sell pullback continuation under explicit trend conditions.",
+        definition=definition,
         aliases=aliases,
         provenance=(Provenance(source_type="internal", source_id="seed-001"),),
         markets=("NSE",),
