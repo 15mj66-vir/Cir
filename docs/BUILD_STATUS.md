@@ -75,3 +75,23 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## Engineering checkpoint — 2026-12-26 01:48 IST
+
+- PR #113 exact head `88ada885c0de5530e3e106508e211ccb07268103`: Push run `51781751385` and PR run `51781756742` passed.
+- PR #121 exact head `865874d24fba24b9f5b5bf45513372a322c20f8c`: Push run `51835699523` and PR run `51835705076` passed all three jobs.
+- PR #119 multiple-testing Ruff correction ported to its original research branch at `235c040dda2043438f1c7a7b9b6a69e063660ab1`; Push run `51842787229` passed Python 3.11, Python 3.13 and CrewAI. No PR-event run returned for that head.
+- PR #120 was closed without merging after its exact Ruff correction was ported into PR #119, avoiding duplicate review.
+- PR #118 integrates PaperBroker submission state, optional Guardian nonce consumption and a stable audit-outbox intent in one shared SQLite transaction. The hash-chained AuditLog uses event-ID deduplication for append-before-ack retries.
+- PR #118 integrated head `cfd5dfe2fa1a69c262cf724cb9fb1e95c74ea79e`: Push run `51842873877` passed Python 3.11, Python 3.13 and CrewAI. No PR-event run returned for this head.
+- PR #118 scope remains submission-only. Fill, cancel, stop movement, close, kill and reconciliation events still use direct AuditLog; JSONL partial-write recovery and full audit reconstruction remain outstanding.
+- PR #91 exact head `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`: Push run `50844524572` passed. It remains stacked on PR #90, not main; the queue module is absent from main, so no speculative mainline port was created.
+- No PR was merged. No live broker order, credential change, paid subscription or production deployment occurred.
+
+### Next tasks
+
+1. Extend the transactional outbox to fill/cancel/close/kill/reconciliation mutations, preserving same-transaction event intent.
+2. Add a durable worker lifecycle and explicit recovery handling for partial JSONL writes; retain fail-closed audit verification.
+3. Integrate strategy evidence provenance and candidate-universe snapshots with multiple-testing correction and purged/embargoed walk-forward validation.
+4. Continue Dhan read-only entitlement/freshness/local sequence checks without claiming upstream sequence continuity.
