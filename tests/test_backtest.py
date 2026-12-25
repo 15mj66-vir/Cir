@@ -89,3 +89,24 @@ def test_regimes():
     assert classify_regime(synthetic.bars(60, 1, -0.02, 0.005)) is Regime.DOWN
     assert classify_regime(flat(60)) is Regime.RANGE
     assert classify_regime(flat(5)) is Regime.UNKNOWN
+
+
+def test_atr_trailing_starts_only_after_fifteen_bars(monkeypatch, free):
+    from akhand_arth import backtest
+
+    observed_lengths = []
+    monkeypatch.setattr(
+        backtest,
+        "atr",
+        lambda window: observed_lengths.append(len(window)) or 1.0,
+    )
+    signal = Signal(side=Side.BUY, stop_distance=50.0, reason="warmup-boundary")
+    strategy = Strategy("warmup-boundary", "1", 1, lambda window: signal)
+    result = run_backtest(
+        flat(17),
+        strategy,
+        BacktestConfig(capital=2e6, costs=free),
+    )
+    assert len(result.trades) == 1
+    assert observed_lengths == [15, 15]
+
