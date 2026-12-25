@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Sequence
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -616,7 +617,9 @@ class IndexPaperExecutor:
             raise ValueError("paper capital must be positive")
         self.capital_inr = capital_inr
         self.guardian = risk_guardian
-        self.audit = audit or AuditLog()
+        self._state_path = Path(state_path) if state_path is not None else None
+        audit_path = self._state_path.with_suffix(".audit.jsonl") if self._state_path else None
+        self.audit = audit or AuditLog(audit_path)
         self.clock = clock
         self.max_approval_age = max_approval_age
         self.orders: dict[str, IndexPaperOrder] = {}
@@ -625,7 +628,6 @@ class IndexPaperExecutor:
         self.realised_pnl_inr = 0.0
         self._killed = False
         self._lock = RLock()
-        self._state_path = Path(state_path) if state_path is not None else None
         if self._state_path is not None:
             self._restore_state()
 
@@ -663,16 +665,17 @@ class IndexPaperExecutor:
             payload, sort_keys=True, separators=(",", ":"), allow_nan=False
         )
         self._state_path.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(self._state_path) as db:
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS index_paper_state "
-                "(id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL)"
-            )
-            db.execute(
-                "INSERT INTO index_paper_state(id, payload) VALUES (1, ?) "
-                "ON CONFLICT(id) DO UPDATE SET payload = excluded.payload",
-                (encoded,),
-            )
+        with closing(sqlite3.connect(self._state_path)) as db:
+            with db:
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS index_paper_state "
+                    "(id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL)"
+                )
+                db.execute(
+                    "INSERT INTO index_paper_state(id, payload) VALUES (1, ?) "
+                    "ON CONFLICT(id) DO UPDATE SET payload = excluded.payload",
+                    (encoded,),
+                )
 
     def _restore_state(self) -> None:
         """Restore and validate the full order/position ledger; corruption fails closed."""
@@ -680,14 +683,15 @@ class IndexPaperExecutor:
         if not self._state_path.exists():
             return
         try:
-            with sqlite3.connect(self._state_path) as db:
-                db.execute(
-                    "CREATE TABLE IF NOT EXISTS index_paper_state "
-                    "(id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL)"
-                )
-                row = db.execute(
-                    "SELECT payload FROM index_paper_state WHERE id = 1"
-                ).fetchone()
+            with closing(sqlite3.connect(self._state_path)) as db:
+                with db:
+                    db.execute(
+                        "CREATE TABLE IF NOT EXISTS index_paper_state "
+                        "(id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL)"
+                    )
+                    row = db.execute(
+                        "SELECT payload FROM index_paper_state WHERE id = 1"
+                    ).fetchone()
             if row is None:
                 return
 
@@ -695,6 +699,8 @@ class IndexPaperExecutor:
                 raise ValueError(f"non-finite value in paper state: {value}")
 
             payload = json.loads(row[0], parse_constant=reject_constant)
+            if not isinstance(payload, dict):
+                raise ValueError("persisted paper state root must be an object")
             if payload.get("version") != 1:
                 raise ValueError("unsupported index paper state version")
             stored_capital = float(payload["capital_inr"])
@@ -726,6 +732,8 @@ class IndexPaperExecutor:
                 filled_at = (
                     datetime.fromisoformat(raw["filled_at"]) if raw["filled_at"] else None
                 )
+                if filled_at is not None and filled_at.tzinfo is None:
+                    raise ValueError("persisted fill timestamp must be timezone-aware")
                 orders[key] = IndexPaperOrder(
                     proposal=proposal,
                     state=state,
@@ -754,7 +762,7 @@ class IndexPaperExecutor:
             self.positions = positions
             self._killed = payload["killed"]
             self.realised_pnl_inr = realised
-        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        except (AttributeError, KeyError, TypeError, ValueError, sqlite3.DatabaseError) as exc:
             raise ValueError(f"cannot restore index paper state: {exc}") from exc
 
     @property
