@@ -378,3 +378,52 @@ def test_guardian_order_remains_idempotent_if_audit_sink_fails_after_commit(
         other, other_approval = make("p2", instrument="Y")
         replay = _guardian_verdict(other, clock, nonce=verdict["nonce"])
         restarted.submit(other, other_approval, GOOD, guardian_verdict=replay)
+
+
+
+def test_paper_submit_enqueues_audit_atomically_and_drains_idempotently(
+    tmp_path, costs, clock, make
+):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "paper-outbox.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store, audit_outbox=outbox
+    )
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    assert order.key == proposal.proposal_id
+    assert outbox.pending_count() == 1
+    assert broker.audit.entries == []
+    assert broker.drain_audit_outbox() == 1
+    assert outbox.pending_count() == 0
+    assert broker.audit.entries[0]["event_id"] == f"paper:submitted:{order.key}"
+    assert broker.drain_audit_outbox() == 0
+
+
+def test_audit_record_once_deduplicates_after_sink_append_before_ack(tmp_path, costs, clock, make):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "paper-outbox-retry.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    audit = AuditLog(tmp_path / "paper-audit.jsonl")
+    broker = PaperBroker(
+        2_000_000, costs, limits, audit=audit, clock=clock, store=store, audit_outbox=outbox
+    )
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD)
+    claimed = outbox.claim()
+    assert len(claimed) == 1
+    item = claimed[0]
+    event = item["event"]
+    assert audit.record_once(
+        item["event_id"], event["action"], event["entity"],
+        event.get("actor", "system"), **event.get("detail", {}),
+    )
+    outbox.release(item["event_id"], "simulated crash before ack")
+    assert broker.drain_audit_outbox() == 1
+    assert len(audit.entries) == 1
+    assert AuditLog(tmp_path / "paper-audit.jsonl").verify()

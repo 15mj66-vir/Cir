@@ -53,3 +53,32 @@ class AuditLog:
                 return False
             prev = e["hash"]
         return True
+
+    def record_once(
+        self, event_id: str, action: str, entity: str, actor: str = "system",
+        **detail: Any,
+    ) -> bool:
+        """Append an outbox event once, even if a worker crashes before acknowledgement."""
+        if not event_id.strip():
+            raise ValueError("audit event_id is required")
+        with self._lock:
+            if any(entry.get("event_id") == event_id for entry in self.entries):
+                return False
+            entry: dict[str, Any] = {
+                "seq": len(self.entries),
+                "time": utc_now().isoformat(),
+                "actor": actor,
+                "action": action,
+                "entity": entity,
+                "detail": json.loads(json.dumps(detail, default=str)),
+                "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
+                "event_id": event_id,
+            }
+            entry["hash"] = self._hash(entry)
+            if self._path:
+                with self._path.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps(entry) + "\\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            self.entries.append(entry)
+            return True

@@ -9,6 +9,7 @@ from enum import StrEnum
 from pydantic import Field
 
 from .audit import AuditLog
+from .audit_outbox import AuditOutboxError, SqliteAuditOutbox
 from .contracts import (
     MAX_RISK_FRACTION,
     ApprovalDecision,
@@ -83,6 +84,7 @@ class PaperBroker:
         instruments: InstrumentMaster | None = None,
         guardian_verifier: GuardianVerdictVerifier | None = None,
         guardian_nonce_ledger: GuardianNonceLedger | None = None,
+        audit_outbox: SqliteAuditOutbox | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -98,8 +100,11 @@ class PaperBroker:
             raise ValueError("Guardian-protected paper execution requires durable SqliteStore")
         if guardian_nonce_ledger is not None and guardian_nonce_ledger._db is not store.connection:
             raise ValueError("Guardian nonce ledger must share the paper store connection")
+        if audit_outbox is not None and (store is None or audit_outbox._db is not store.connection):
+            raise ValueError("audit outbox must share the paper store connection")
         self._guardian_verifier = guardian_verifier
         self._guardian_nonce_ledger = guardian_nonce_ledger
+        self._audit_outbox = audit_outbox
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
@@ -245,29 +250,66 @@ class PaperBroker:
             raise GateError("Guardian verdict supplied but Guardian verification is not configured")
 
         order = Order(proposal.proposal_id, proposal, proposal.lots * proposal.lot_size)
-        if verified is not None:
-            # Nonce consumption and durable order state commit or roll back together.
+        audit_event = {
+            "action": "submitted",
+            "entity": order.key,
+            "actor": approval.approver,
+            "detail": {
+                "proposal": proposal.model_dump(mode="json"),
+                "proposal_hash": proposal.digest,
+                "guardian_id": verified.guardian_id if verified else None,
+            },
+        }
+        if verified is not None or self._audit_outbox is not None:
+            # Guardian nonce, paper state and audit intent share one SQLite commit.
             try:
                 with self._store.transaction():
-                    self._guardian_nonce_ledger.consume_in_transaction(
-                        verified.guardian_id, verified.nonce, verified.proposal_hash,
-                        consumed_at=self._clock(),
-                    )
+                    if verified is not None:
+                        self._guardian_nonce_ledger.consume_in_transaction(
+                            verified.guardian_id, verified.nonce, verified.proposal_hash,
+                            consumed_at=self._clock(),
+                        )
                     self._store.save_in_transaction(self._state_payload(order))
+                    if self._audit_outbox is not None:
+                        self._audit_outbox.enqueue_in_transaction(
+                            audit_event, event_id=f"paper:submitted:{order.key}",
+                            created_at=self._clock(),
+                        )
             except GuardianNonceLedgerError as exc:
                 raise GateError(f"Risk Guardian nonce rejected: {exc}") from exc
+            except AuditOutboxError as exc:
+                raise GateError(f"durable audit enqueue failed: {exc}") from exc
         elif self._store:
             self._store.save(self._state_payload(order))
 
+        # Publish the committed order to memory before any external/file audit work.
         self.orders[order.key] = order
-        # Publish the committed order to memory before the non-transactional audit sink.
-        # If the audit sink fails after SQLite COMMIT, retries must still be idempotent.
-        self.orders[order.key] = order
-        self.audit.record(
-            "submitted", order.key, approval.approver, proposal=proposal.model_dump(mode="json"),
-            proposal_hash=proposal.digest, guardian_id=verified.guardian_id if verified else None,
-        )
+        if self._audit_outbox is None:
+            self.audit.record(
+                "submitted", order.key, approval.approver,
+                proposal=proposal.model_dump(mode="json"), proposal_hash=proposal.digest,
+                guardian_id=verified.guardian_id if verified else None,
+            )
         return order
+
+    def drain_audit_outbox(self, *, limit: int = 100) -> int:
+        """Deliver leased durable audit events; retries are deduplicated by event ID."""
+        if self._audit_outbox is None:
+            return 0
+        delivered = 0
+        for item in self._audit_outbox.claim(limit=limit):
+            event = item["event"]
+            try:
+                self.audit.record_once(
+                    item["event_id"], event["action"], event["entity"],
+                    event.get("actor", "system"), **event.get("detail", {}),
+                )
+                self._audit_outbox.acknowledge(item["event_id"])
+                delivered += 1
+            except Exception as exc:
+                self._audit_outbox.release(item["event_id"], type(exc).__name__)
+                raise
+        return delivered
 
     def on_quote(self, instrument: str, bid: float, ask: float, available: float) -> None:
         """Check stops first, then fill limit orders at no worse than the entry price."""
