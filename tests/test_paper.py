@@ -423,7 +423,9 @@ def test_audit_record_once_deduplicates_after_sink_append_before_ack(tmp_path, c
         item["event_id"], event["action"], event["entity"],
         event.get("actor", "system"), **event.get("detail", {}),
     )
-    outbox.release(item["event_id"], "simulated crash before ack")
+    outbox.release(
+        item["event_id"], item["lease_token"], "simulated crash before ack"
+    )
     assert broker.drain_audit_outbox() == 1
     assert len(audit.entries) == 1
     assert AuditLog(tmp_path / "paper-audit.jsonl").verify()
