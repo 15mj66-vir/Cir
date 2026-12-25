@@ -311,3 +311,32 @@ def test_pump_accepts_contiguous_sequences_per_instrument():
         result = asyncio.run(pump.pump_once())
         assert result.delivered_to == ("consumer",)
     assert [event.payload["sequence_id"] for event in received] == [4, 5, 6]
+
+
+
+def test_publish_failure_does_not_advance_local_sequence_checkpoint():
+    class FailOncePublisher:
+        def __init__(self):
+            self.calls = 0
+            self.accepted = []
+
+        def publish(self, event):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("temporary outbox failure")
+            self.accepted.append(event)
+            from akhand_arth.event_bus import DispatchResult
+            return DispatchResult(event.event_id, (), ())
+
+    client = SequencedFakeStreamClient([7, 7])
+    publisher = FailOncePublisher()
+    pump = DhanStreamPump(client, publisher, clock=lambda: NOW)
+
+    with pytest.raises(RuntimeError, match="temporary outbox failure"):
+        asyncio.run(pump.pump_once())
+
+    # Retrying the same sequence after a failed publish must remain admissible.
+    result = asyncio.run(pump.pump_once())
+    assert result.event_id == publisher.accepted[0].event_id
+    assert publisher.calls == 2
+    assert publisher.accepted[0].payload["sequence_id"] == 7
