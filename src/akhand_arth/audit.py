@@ -77,7 +77,7 @@ class AuditLog:
             entry["hash"] = self._hash(entry)
             if self._path:
                 with self._path.open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(entry) + "\\n")
+                    handle.write(json.dumps(entry) + "\n")
                     handle.flush()
                     os.fsync(handle.fileno())
             self.entries.append(entry)
