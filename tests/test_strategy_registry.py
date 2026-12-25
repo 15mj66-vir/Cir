@@ -127,3 +127,46 @@ def test_builtin_strategy_seeds_are_idempotent_and_unvalidated(tmp_path):
         assert saved["entity"]["test_status"] == "not_tested"
         assert saved["entity"]["provenance"][0]["source_type"] == "repository_seed"
     registry.close()
+
+
+def test_schema_v1_evidence_migrates_to_multi_candidate_key(tmp_path):
+    path = tmp_path / "registry.db"
+    registry = StrategyRegistry(path)
+    first = registry.register(candidate(name="Candidate A", aliases=()))
+    registry.record_evidence(
+        first, "legacy-run", EvidenceStage.BACKTEST, EvidenceStatus.PASSED,
+        metrics={"net_expectancy": 1.25},
+    )
+    registry.close()
+
+    db = sqlite3.connect(path)
+    db.execute("PRAGMA foreign_keys=OFF")
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("ALTER TABLE strategy_evidence RENAME TO strategy_evidence_v2")
+    db.execute(
+        """CREATE TABLE strategy_evidence (
+            run_id TEXT PRIMARY KEY,
+            entity_id TEXT NOT NULL REFERENCES strategy_entity(entity_id),
+            stage TEXT NOT NULL, outcome TEXT NOT NULL, metrics_json TEXT NOT NULL,
+            note TEXT NOT NULL, created_at TEXT NOT NULL)"""
+    )
+    db.execute(
+        """INSERT INTO strategy_evidence
+           SELECT run_id, entity_id, stage, outcome, metrics_json, note, created_at
+           FROM strategy_evidence_v2"""
+    )
+    db.execute("DROP TABLE strategy_evidence_v2")
+    db.execute("PRAGMA user_version=1")
+    db.execute("COMMIT")
+    db.close()
+
+    migrated = StrategyRegistry(path)
+    second = migrated.register(candidate(name="Candidate B", aliases=()))
+    migrated.record_evidence(
+        second, "legacy-run", EvidenceStage.BACKTEST, EvidenceStatus.FAILED,
+        metrics={"net_expectancy": -0.5},
+    )
+    assert migrated.evidence(first)[0]["outcome"] == "passed"
+    assert migrated.evidence(second)[0]["outcome"] == "failed"
+    assert migrated._db.execute("PRAGMA user_version").fetchone()[0] == 2
+    migrated.close()
