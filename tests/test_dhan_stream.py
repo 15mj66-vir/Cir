@@ -405,3 +405,10 @@ def test_reconnected_pump_rejects_invalid_sequence_checkpoint(checkpoint):
             FakeStreamClient(), InMemoryEventBus(clock=lambda: NOW),
             initial_sequences={INSTRUMENT.instrument_id: checkpoint},
         )
+
+def test_reconnected_pump_rejects_empty_instrument_checkpoint_key():
+    with pytest.raises(ValueError, match="non-negative integers"):
+        DhanStreamPump(
+            FakeStreamClient(), InMemoryEventBus(clock=lambda: NOW),
+            initial_sequences={"": 0},
+        )
