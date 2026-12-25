@@ -6,11 +6,11 @@ from akhand_arth.strategy_registry import (
     EntityKind,
     EvidenceStage,
     Provenance,
-    seed_builtin_strategies,
     StrategyEntity,
     StrategyRegistry,
-    TestStatus as EvidenceStatus,
+    seed_builtin_strategies,
 )
+from akhand_arth.strategy_registry import TestStatus as EvidenceStatus
 
 
 def candidate(name="Trend Pullback", aliases=("TP",), **kwargs):
