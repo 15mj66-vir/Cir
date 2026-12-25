@@ -22,9 +22,21 @@ from urllib.parse import urljoin, urlparse
 
 LOG = logging.getLogger(__name__)
 USER_AGENT = "AkhandArthPublicDataCollector/0.1 (+public exchange EOD archive retrieval)"
-ALLOWED_HOSTS = {"nseindia.com", "nsearchives.nseindia.in", "bseindia.com", "mcxindia.com"}
+ALLOWED_HOSTS = {
+    "nseindia.com",
+    "nseindia.in",
+    "nsearchives.nseindia.in",
+    "nsearchives.nseindia.com",
+    "bseindia.com",
+    "mcxindia.com",
+}
 DEFAULT_PAGES = {
-    "NSE": ("https://www.nseindia.com/all-reports", "https://www.nseindia.com/resources/historical-reports-capital-market-daily-monthly-archives"),
+    "NSE": (
+        "https://www.nseindia.in/all-reports",
+        "https://www.nseindia.in/all-reports-derivatives",
+        "https://www.nseindia.com/all-reports",
+        "https://www.nseindia.com/resources/historical-reports-capital-market-daily-monthly-archives",
+    ),
     "BSE": ("https://www.bseindia.com/markets/MarketInfo/BhavCopy", "https://www.bseindia.com/markets/Equity/EQReports/StockPrcHistori"),
     "MCX": ("https://www.mcxindia.com/market-data/bhavcopy", "https://www.mcxindia.com/market-data/historical-data"),
 }
@@ -71,6 +83,9 @@ def _get(url: str, timeout: int = 25, retries: int = 3) -> tuple[int, bytes]:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
             opener = urllib.request.build_opener(_OfficialRedirectHandler())
             with opener.open(req, timeout=timeout) as response:
+                final_url = response.geturl()
+                if not _official(final_url):
+                    raise ValueError(f"refusing final non-official host: {final_url}")
                 return response.status, response.read()
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             last = exc
