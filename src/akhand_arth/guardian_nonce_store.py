@@ -6,11 +6,11 @@ consume followed by a separate order write is not an atomic order protocol.
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
-import re
 
 _NONCE_RE = re.compile(r"^[A-Za-z0-9._~-]{16,128}$")
 _DIGEST_RE = re.compile(r"^[a-f0-9]{64}$")
@@ -30,7 +30,7 @@ class GuardianNonceStore:
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
-        if str(self.path) == ":memory:":
+        if str(path) == ":memory:":
             raise ValueError("guardian nonce ledger requires a durable file path")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
