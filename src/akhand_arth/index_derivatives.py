@@ -302,7 +302,7 @@ def _option_vertical(
         key=lambda c: float(c.strike or 0),
     )
     pairs = [
-        (low, high) for low, high in zip(same_expiry, same_expiry[1:])
+        (low, high) for low, high in zip(same_expiry, same_expiry[1:], strict=False)
         if low.lot_size == high.lot_size and low.strike != high.strike
     ]
     if family is StrategyFamily.PUT_CREDIT_SPREAD:
@@ -324,12 +324,16 @@ def _option_vertical(
         else:
             return None
     elif family is StrategyFamily.CALL_DEBIT_SPREAD:
-        low, high = min(pairs, key=lambda pair: abs((float(pair[0].strike) + float(pair[1].strike)) / 2 - spot))
+        def distance_from_spot(pair: tuple[DerivativeContract, DerivativeContract]) -> float:
+            midpoint = (float(pair[0].strike) + float(pair[1].strike)) / 2
+            return abs(midpoint - spot)
+
+        low, high = min(pairs, key=distance_from_spot)
         buy_contract, sell_contract = low, high
         buy_side, sell_side = Side.BUY, Side.SELL
         direction = Direction.BULLISH
     else:  # PUT_DEBIT_SPREAD
-        low, high = min(pairs, key=lambda pair: abs((float(pair[0].strike) + float(pair[1].strike)) / 2 - spot))
+        low, high = min(pairs, key=distance_from_spot)
         buy_contract, sell_contract = high, low
         buy_side, sell_side = Side.BUY, Side.SELL
         direction = Direction.BEARISH
@@ -374,7 +378,10 @@ def _option_vertical(
         legs=legs,
         expiry=expiry,
         score=0.72,
-        rationale="liquid, same-expiry, defined-risk vertical spread selected from executable bid/ask quotes",
+        rationale=(
+            "liquid, same-expiry, defined-risk vertical spread selected from "
+            "executable bid/ask quotes"
+        ),
         entry_reference=abs(debit),
         max_loss_per_lot=abs(payoff.max_loss),
         max_profit_per_lot=payoff.max_profit,
@@ -414,14 +421,20 @@ def select_hybrid(
     if len(bars) < 60:
         return HybridSelection(
             underlying=underlying, regime=Regime.UNKNOWN, volatility_expansion=False,
-            candidates=(), selected=None, no_trade=True, reasons=("at least 60 completed bars are required",),
+            candidates=(),
+            selected=None,
+            no_trade=True,
+            reasons=("at least 60 completed bars are required",),
         )
     if any(bars[i].time <= bars[i - 1].time for i in range(1, len(bars))):
         raise ValueError("bars must be strictly increasing")
     if bars[-1].time > now:
         return HybridSelection(
             underlying=underlying, regime=Regime.UNKNOWN, volatility_expansion=False,
-            candidates=(), selected=None, no_trade=True, reasons=("latest bar is not completed at selection time",),
+            candidates=(),
+            selected=None,
+            no_trade=True,
+            reasons=("latest bar is not completed at selection time",),
         )
     regime = classify_regime(bars, n=20)
     vol_expansion = _volatility_is_expanding(bars)
@@ -454,7 +467,11 @@ def select_hybrid(
                     continue
                 side = signal.side
                 entry = future_quote.ask if side is Side.BUY else future_quote.bid
-                stop = entry - signal.stop_distance if side is Side.BUY else entry + signal.stop_distance
+                stop = (
+                    entry - signal.stop_distance
+                    if side is Side.BUY
+                    else entry + signal.stop_distance
+                )
                 if stop <= 0:
                     continue
                 candidates.append(StrategyCandidate(
@@ -508,6 +525,7 @@ def select_hybrid(
 
     candidates.sort(key=lambda item: (-item.score, item.family.value))
     selected = candidates[0] if candidates else None
+    fallback_reasons = () if selected else ("no strategy passed its setup and data gates",)
     return HybridSelection(
         underlying=underlying,
         regime=regime,
@@ -515,7 +533,7 @@ def select_hybrid(
         candidates=tuple(candidates),
         selected=selected,
         no_trade=selected is None,
-        reasons=tuple(reasons) if reasons else (() if selected else ("no strategy passed its setup and data gates",)),
+        reasons=tuple(reasons) if reasons else fallback_reasons,
     )
 
 
@@ -787,7 +805,10 @@ class IndexPaperExecutor:
         order = self.orders[proposal_id]
         order.state = PaperOrderState.CLOSED
         self.realised_pnl_inr += pnl
-        self.audit.record("index_paper_position_closed", proposal_id, reason=reason, net_pnl_inr=pnl)
+        self.audit.record(
+            "index_paper_position_closed", proposal_id,
+            reason=reason, net_pnl_inr=pnl,
+        )
         return pnl
 
     def close(
@@ -827,7 +848,10 @@ class IndexPaperExecutor:
                 if order.state is PaperOrderState.AWAITING_QUOTES:
                     order.state = PaperOrderState.CANCELLED
                     cancelled.append(key)
-            self.audit.record("index_paper_kill", "global", actor, reason=reason, cancelled=cancelled)
+            self.audit.record(
+                "index_paper_kill", "global", actor,
+                reason=reason, cancelled=cancelled,
+            )
             return cancelled
 
     def resume(self, actor: str) -> None:
