@@ -166,7 +166,6 @@ def test_calculators(client):
     assert client.post("/v1/risk", json=body | {"risk_fraction": 0.02}).status_code == 422
 
 
-
 def test_guardian_protected_api_requires_signed_verdict(tmp_path, costs, clock):
     limits = {"max_open_risk": 20_000, "max_open_trades": 2, "max_daily_loss": 10_000}
     settings = Settings(capital=2_000_000, costs=costs, limits=limits, owner="owner")
@@ -180,7 +179,7 @@ def test_guardian_protected_api_requires_signed_verdict(tmp_path, costs, clock):
     )
     quote(client, clock)
     made = propose(client).json()
-    assert "Guardian verdict is required" in decide(client, made).json()["detail"]
+    assert "Risk Guardian verdict is required" in decide(client, made).json()["detail"]
     payload = {
         "guardian_id": "risk-guardian-primary",
         "nonce": "api-guardian-nonce-00000001",
