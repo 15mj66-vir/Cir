@@ -61,6 +61,19 @@ def test_random_walk_shows_no_free_money(costs):
         assert sum(r) / len(r) < 0.25, name
 
 
+def test_short_lookback_waits_for_atr_warmup_instead_of_raising(free):
+    bars = flat(4)
+    signal = Signal(side=Side.BUY, stop_distance=50.0, reason="warmup")
+    strategy = Strategy("short", "1", 1, lambda window: signal)
+    result = run_backtest(
+        bars,
+        strategy,
+        BacktestConfig(capital=2e6, costs=free),
+    )
+    assert len(result.trades) == 1
+    assert result.trades[0].reason == "end of data"
+
+
 def test_walk_forward_trades_only_unseen_bars(costs):
     bars = synthetic.bars(1500, 2)
     grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
