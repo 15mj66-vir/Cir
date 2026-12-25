@@ -221,7 +221,7 @@ def test_from_env_requires_server_side_guardian_keys(tmp_path, monkeypatch):
         from_env()
     monkeypatch.setenv(
         "AKHAND_GUARDIAN_KEYS_JSON",
-        '{"risk-guardian-primary":"70617065722d677561726469616e2d6b65792d6d6174657269616c2d3332"}',
+        '{"risk-guardian-primary":"70617065722d677561726469616e2d6b65792d6d6174657269616c2d33322d62797465732d6d696e696d756d"}',
     )
     app = from_env()
     with TestClient(app, headers=AUTH) as guarded:
