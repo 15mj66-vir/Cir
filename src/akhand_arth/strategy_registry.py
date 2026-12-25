@@ -98,47 +98,30 @@ class StrategyRegistry:
             version = self._db.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0, self.SCHEMA_VERSION):
                 raise ValueError("unsupported strategy registry schema version")
-            self._db.executescript("""
-                CREATE TABLE IF NOT EXISTS strategy_entity (
-                    entity_id TEXT PRIMARY KEY,
-                    kind TEXT NOT NULL,
-                    canonical_name TEXT NOT NULL,
-                    payload_json TEXT NOT NULL,
-                    current_version INTEGER NOT NULL CHECK(current_version > 0),
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS strategy_alias (
-                    kind TEXT NOT NULL,
-                    alias_key TEXT NOT NULL,
+            statements = [
+                """CREATE TABLE IF NOT EXISTS strategy_entity (
+                    entity_id TEXT PRIMARY KEY, kind TEXT NOT NULL, canonical_name TEXT NOT NULL,
+                    payload_json TEXT NOT NULL, current_version INTEGER NOT NULL CHECK(current_version > 0),
+                    created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""",
+                """CREATE TABLE IF NOT EXISTS strategy_alias (
+                    kind TEXT NOT NULL, alias_key TEXT NOT NULL,
                     entity_id TEXT NOT NULL REFERENCES strategy_entity(entity_id),
-                    PRIMARY KEY(kind, alias_key)
-                );
-                CREATE TABLE IF NOT EXISTS strategy_provenance (
+                    PRIMARY KEY(kind, alias_key))""",
+                """CREATE TABLE IF NOT EXISTS strategy_provenance (
                     entity_id TEXT NOT NULL REFERENCES strategy_entity(entity_id),
-                    source_type TEXT NOT NULL,
-                    source_id TEXT NOT NULL,
-                    source_uri TEXT NOT NULL,
-                    note TEXT NOT NULL,
-                    PRIMARY KEY(entity_id, source_type, source_id)
-                );
-                CREATE TABLE IF NOT EXISTS strategy_version (
+                    source_type TEXT NOT NULL, source_id TEXT NOT NULL, source_uri TEXT NOT NULL,
+                    note TEXT NOT NULL, PRIMARY KEY(entity_id, source_type, source_id))""",
+                """CREATE TABLE IF NOT EXISTS strategy_version (
                     entity_id TEXT NOT NULL REFERENCES strategy_entity(entity_id),
-                    version INTEGER NOT NULL,
-                    payload_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    PRIMARY KEY(entity_id, version)
-                );
-                CREATE TABLE IF NOT EXISTS strategy_evidence (
-                    run_id TEXT PRIMARY KEY,
-                    entity_id TEXT NOT NULL REFERENCES strategy_entity(entity_id),
-                    stage TEXT NOT NULL,
-                    outcome TEXT NOT NULL,
-                    metrics_json TEXT NOT NULL,
-                    note TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                );
-            """)
+                    version INTEGER NOT NULL, payload_json TEXT NOT NULL, created_at TEXT NOT NULL,
+                    PRIMARY KEY(entity_id, version))""",
+                """CREATE TABLE IF NOT EXISTS strategy_evidence (
+                    run_id TEXT PRIMARY KEY, entity_id TEXT NOT NULL REFERENCES strategy_entity(entity_id),
+                    stage TEXT NOT NULL, outcome TEXT NOT NULL, metrics_json TEXT NOT NULL,
+                    note TEXT NOT NULL, created_at TEXT NOT NULL)""",
+            ]
+            for statement in statements:
+                self._db.execute(statement)
             self._db.execute(f"PRAGMA user_version={self.SCHEMA_VERSION}")
             self._db.execute("COMMIT")
         except Exception:
