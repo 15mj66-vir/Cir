@@ -54,6 +54,13 @@ def _official(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower()
     return any(host == allowed or host.endswith("." + allowed) for allowed in ALLOWED_HOSTS)
 
+class _OfficialRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _official(newurl):
+            raise ValueError(f"refusing redirect to non-official host: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _get(url: str, timeout: int = 25, retries: int = 3) -> tuple[int, bytes]:
     if not _official(url):
         raise ValueError(f"refusing non-official host: {url}")
