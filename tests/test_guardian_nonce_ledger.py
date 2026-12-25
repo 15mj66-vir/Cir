@@ -3,6 +3,8 @@ from datetime import UTC, datetime
 
 import pytest
 
+from akhand_arth.store import SqliteStore
+
 from akhand_arth.guardian_nonce_ledger import (
     GuardianNonceLedger,
     GuardianNonceLedgerError,
@@ -130,3 +132,48 @@ def test_shared_connection_requires_caller_transaction(tmp_path):
         ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
     ledger.close()
     db.close()
+
+
+
+def test_paper_store_and_guardian_nonce_share_atomic_transaction(tmp_path):
+    store = SqliteStore(tmp_path / "paper.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    paper_state = {
+        "orders": {},
+        "positions": {},
+        "killed": False,
+        "day": "2026-12-25",
+        "realised_today": 0.0,
+    }
+
+    with pytest.raises(RuntimeError, match="simulated persistence failure"):
+        with store.transaction():
+            ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+            store.save_in_transaction(paper_state)
+            raise RuntimeError("simulated persistence failure")
+
+    assert not ledger.contains(GUARDIAN, NONCE, HASH)
+    assert store.load() is None
+
+    with store.transaction():
+        ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+        store.save_in_transaction(paper_state)
+
+    assert ledger.contains(GUARDIAN, NONCE, HASH)
+    assert store.load() == paper_state
+    ledger.close()  # Shared connection remains owned by SqliteStore.
+    store.close()
+
+
+def test_store_save_in_transaction_requires_active_transaction(tmp_path):
+    store = SqliteStore(tmp_path / "paper.db")
+    paper_state = {
+        "orders": {},
+        "positions": {},
+        "killed": False,
+        "day": "2026-12-25",
+        "realised_today": 0.0,
+    }
+    with pytest.raises(RuntimeError, match="active store transaction"):
+        store.save_in_transaction(paper_state)
+    store.close()
