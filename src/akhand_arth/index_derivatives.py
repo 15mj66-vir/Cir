@@ -7,11 +7,15 @@ Risk Guardian approval. Live broker routing is intentionally absent.
 """
 from __future__ import annotations
 
+import json
+import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
+from math import isfinite
+from pathlib import Path
 from statistics import median
 from threading import RLock
 from typing import Literal
@@ -606,6 +610,7 @@ class IndexPaperExecutor:
         audit: AuditLog | None = None,
         clock=utc_now,
         max_approval_age: timedelta = timedelta(minutes=5),
+        state_path: str | Path | None = None,
     ) -> None:
         if capital_inr <= 0:
             raise ValueError("paper capital must be positive")
@@ -620,6 +625,137 @@ class IndexPaperExecutor:
         self.realised_pnl_inr = 0.0
         self._killed = False
         self._lock = RLock()
+        self._state_path = Path(state_path) if state_path is not None else None
+        if self._state_path is not None:
+            self._restore_state()
+
+    def _persist_state(self) -> None:
+        """Atomically save the paper ledger to SQLite before returning success."""
+        if self._state_path is None:
+            return
+        payload = {
+            "version": 1,
+            "capital_inr": self.capital_inr,
+            "killed": self._killed,
+            "realised_pnl_inr": self.realised_pnl_inr,
+            "decisions": [
+                record.model_dump(mode="json") for record in self.decisions.values()
+            ],
+            "orders": [
+                {
+                    "proposal": order.proposal.model_dump(mode="json"),
+                    "state": order.state.value,
+                    "entry_cashflow_inr": order.entry_cashflow_inr,
+                    "filled_at": order.filled_at.isoformat() if order.filled_at else None,
+                }
+                for order in self.orders.values()
+            ],
+            "positions": [
+                {
+                    "proposal_id": key,
+                    "entry_cashflow_inr": position.entry_cashflow_inr,
+                    "opened_at": position.opened_at.isoformat(),
+                }
+                for key, position in self.positions.items()
+            ],
+        }
+        encoded = json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
+        self._state_path.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(self._state_path) as db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS index_paper_state "
+                "(id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL)"
+            )
+            db.execute(
+                "INSERT INTO index_paper_state(id, payload) VALUES (1, ?) "
+                "ON CONFLICT(id) DO UPDATE SET payload = excluded.payload",
+                (encoded,),
+            )
+
+    def _restore_state(self) -> None:
+        """Restore and validate the full order/position ledger; corruption fails closed."""
+        assert self._state_path is not None
+        if not self._state_path.exists():
+            return
+        try:
+            with sqlite3.connect(self._state_path) as db:
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS index_paper_state "
+                    "(id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL)"
+                )
+                row = db.execute(
+                    "SELECT payload FROM index_paper_state WHERE id = 1"
+                ).fetchone()
+            if row is None:
+                return
+
+            def reject_constant(value: str):
+                raise ValueError(f"non-finite value in paper state: {value}")
+
+            payload = json.loads(row[0], parse_constant=reject_constant)
+            if payload.get("version") != 1:
+                raise ValueError("unsupported index paper state version")
+            stored_capital = float(payload["capital_inr"])
+            if not isfinite(stored_capital) or abs(stored_capital - self.capital_inr) > 1e-6:
+                raise ValueError("persisted paper capital does not match configured capital")
+            if not isinstance(payload["killed"], bool):
+                raise ValueError("persisted kill-switch state must be boolean")
+            realised = float(payload["realised_pnl_inr"])
+            if not isfinite(realised):
+                raise ValueError("persisted realised PnL must be finite")
+
+            decisions: dict[str, HumanApproval] = {}
+            for raw in payload["decisions"]:
+                record = HumanApproval.model_validate(raw)
+                if record.proposal_id in decisions:
+                    raise ValueError("duplicate persisted human decision")
+                decisions[record.proposal_id] = record
+
+            orders: dict[str, IndexPaperOrder] = {}
+            for raw in payload["orders"]:
+                proposal = IndexTradeProposal.model_validate(raw["proposal"])
+                key = proposal.proposal_id
+                if key in orders:
+                    raise ValueError("duplicate persisted paper order")
+                state = PaperOrderState(raw["state"])
+                cashflow = raw["entry_cashflow_inr"]
+                if cashflow is not None and not isfinite(float(cashflow)):
+                    raise ValueError("persisted paper cashflow must be finite")
+                filled_at = (
+                    datetime.fromisoformat(raw["filled_at"]) if raw["filled_at"] else None
+                )
+                orders[key] = IndexPaperOrder(
+                    proposal=proposal,
+                    state=state,
+                    entry_cashflow_inr=float(cashflow) if cashflow is not None else None,
+                    filled_at=filled_at,
+                )
+
+            positions: dict[str, IndexPaperPosition] = {}
+            for raw in payload["positions"]:
+                key = raw["proposal_id"]
+                order = orders.get(key)
+                if order is None or order.state is not PaperOrderState.FILLED:
+                    raise ValueError("persisted position has no matching filled order")
+                cashflow = float(raw["entry_cashflow_inr"])
+                opened_at = datetime.fromisoformat(raw["opened_at"])
+                if not isfinite(cashflow) or opened_at.tzinfo is None:
+                    raise ValueError("persisted position fields are invalid")
+                positions[key] = IndexPaperPosition(order.proposal, cashflow, opened_at)
+            filled = {
+                key for key, order in orders.items() if order.state is PaperOrderState.FILLED
+            }
+            if filled != set(positions):
+                raise ValueError("filled paper orders and persisted positions do not reconcile")
+            self.decisions = decisions
+            self.orders = orders
+            self.positions = positions
+            self._killed = payload["killed"]
+            self.realised_pnl_inr = realised
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise ValueError(f"cannot restore index paper state: {exc}") from exc
 
     @property
     def killed(self) -> bool:
@@ -646,6 +782,11 @@ class IndexPaperExecutor:
                 decided_at=now,
             )
             self.decisions[proposal.proposal_id] = approval
+            try:
+                self._persist_state()
+            except Exception:
+                self.decisions.pop(proposal.proposal_id, None)
+                raise
             self.audit.record(
                 "index_paper_human_decision", proposal.proposal_id, approver.strip(),
                 proposal_hash=proposal.digest, decision=decision.value,
@@ -702,6 +843,11 @@ class IndexPaperExecutor:
                 raise ValueError("proposal risk arithmetic does not reconcile")
             order = IndexPaperOrder(proposal=proposal)
             self.orders[proposal.proposal_id] = order
+            try:
+                self._persist_state()
+            except Exception:
+                self.orders.pop(proposal.proposal_id, None)
+                raise
             self.audit.record(
                 "index_paper_order_submitted", proposal.proposal_id, approval.approver,
                 proposal_hash=proposal.digest, lots=proposal.lots,
@@ -762,6 +908,14 @@ class IndexPaperExecutor:
             order.entry_cashflow_inr = cashflow
             order.filled_at = at
             self.positions[proposal_id] = position
+            try:
+                self._persist_state()
+            except Exception:
+                self.positions.pop(proposal_id, None)
+                order.state = PaperOrderState.AWAITING_QUOTES
+                order.entry_cashflow_inr = None
+                order.filled_at = None
+                raise
             self.audit.record(
                 "index_paper_fill", proposal_id, cashflow_inr=cashflow,
                 lots=order.proposal.lots, fill_prices={
@@ -801,10 +955,19 @@ class IndexPaperExecutor:
             return pnl
 
     def _close_locked(self, proposal_id: str, pnl: float, reason: str) -> float:
-        self.positions.pop(proposal_id)
+        position = self.positions.pop(proposal_id)
         order = self.orders[proposal_id]
+        old_state = order.state
+        old_realised = self.realised_pnl_inr
         order.state = PaperOrderState.CLOSED
         self.realised_pnl_inr += pnl
+        try:
+            self._persist_state()
+        except Exception:
+            self.positions[proposal_id] = position
+            order.state = old_state
+            self.realised_pnl_inr = old_realised
+            raise
         self.audit.record(
             "index_paper_position_closed", proposal_id,
             reason=reason, net_pnl_inr=pnl,
@@ -842,12 +1005,21 @@ class IndexPaperExecutor:
 
     def kill(self, actor: str, reason: str) -> list[str]:
         with self._lock:
+            old_killed = self._killed
+            old_states = {key: order.state for key, order in self.orders.items()}
             self._killed = True
             cancelled = []
             for key, order in self.orders.items():
                 if order.state is PaperOrderState.AWAITING_QUOTES:
                     order.state = PaperOrderState.CANCELLED
                     cancelled.append(key)
+            try:
+                self._persist_state()
+            except Exception:
+                self._killed = old_killed
+                for key, state in old_states.items():
+                    self.orders[key].state = state
+                raise
             self.audit.record(
                 "index_paper_kill", "global", actor,
                 reason=reason, cancelled=cancelled,
@@ -856,7 +1028,13 @@ class IndexPaperExecutor:
 
     def resume(self, actor: str) -> None:
         with self._lock:
+            old_killed = self._killed
             self._killed = False
+            try:
+                self._persist_state()
+            except Exception:
+                self._killed = old_killed
+                raise
             self.audit.record("index_paper_resume", "global", actor)
 
 
