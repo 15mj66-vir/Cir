@@ -1,6 +1,6 @@
 import sqlite3
-from urllib.error import URLError
 from datetime import date
+from urllib.error import URLError
 from urllib.request import Request
 
 import pytest
