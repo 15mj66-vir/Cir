@@ -166,6 +166,17 @@ def test_unentitled_or_synthetic_quotes_are_not_eligible():
     assert result.no_trade
 
 
+
+def test_unlicensed_underlying_bars_fail_closed():
+    contracts = [option_contract("A", 95), option_contract("B", 100)]
+    result = select_hybrid(
+        bars(), contracts, [quote("A", 7, 7.2), quote("B", 3, 3.2)],
+        underlying=IndexUnderlying.NIFTY, spot=100, now=NOW,
+    )
+    assert result.no_trade
+    assert "entitlement" in result.reasons[0]
+
+
 def test_stale_quote_is_rejected():
     contracts = [option_contract("A", 95), option_contract("B", 100)]
     stale = NOW - timedelta(minutes=5)
