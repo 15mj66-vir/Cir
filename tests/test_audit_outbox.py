@@ -22,11 +22,11 @@ def test_enqueue_requires_caller_transaction_and_survives_restart(tmp_path):
     restarted = sqlite3.connect(path, isolation_level=None)
     queue = SqliteAuditOutbox(restarted)
     claimed = queue.claim()
-    assert claimed == [{
-        "event_id": event_id,
-        "event": {"action": "submitted", "proposal_id": "p1"},
-        "attempts": 1,
-    }]
+    assert len(claimed) == 1
+    assert claimed[0]["event_id"] == event_id
+    assert claimed[0]["event"] == {"action": "submitted", "proposal_id": "p1"}
+    assert claimed[0]["attempts"] == 1
+    assert claimed[0]["lease_token"]
     restarted.close()
 
 
@@ -93,8 +93,8 @@ def test_acknowledgement_is_idempotency_guarded(tmp_path):
     assert claimed["event_id"] == "evt"
     queue.acknowledge("evt", lease_token=claimed["lease_token"])
     assert queue.pending_count() == 0
-    with pytest.raises(AuditOutboxError, match="unknown or already"):
-        queue.acknowledge("evt")
+    with pytest.raises(AuditOutboxError, match="unknown, stale, or already"):
+        queue.acknowledge("evt", lease_token=claimed["lease_token"])
     db.close()
 
 
@@ -104,8 +104,8 @@ def test_unclaimed_event_cannot_be_acknowledged(tmp_path):
     db.execute("BEGIN IMMEDIATE")
     queue.enqueue_in_transaction({"action": "submitted"}, event_id="evt-unclaimed")
     db.execute("COMMIT")
-    with pytest.raises(AuditOutboxError, match="unknown or already"):
-        queue.acknowledge("evt-unclaimed")
+    with pytest.raises(AuditOutboxError, match="unknown, stale, or already"):
+        queue.acknowledge("evt-unclaimed", lease_token="never-claimed")
     assert queue.pending_count() == 1
     db.close()
 
