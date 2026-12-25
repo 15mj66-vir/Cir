@@ -296,3 +296,27 @@ def test_client_closes_socket_if_subscription_fails(instrument):
         asyncio.run(client.connect())
     assert "secret-token" not in str(error.value)
     assert socket.closed is True
+
+
+def test_client_sequence_is_local_receive_ordinal_not_provider_sequence(instrument):
+    socket = FakeSocket([make_packet(), make_packet()])
+
+    async def connector(_):
+        return socket
+
+    client = DhanWebSocketClient(
+        client_id="client-id",
+        access_token="token",
+        instruments=[instrument],
+        entitlement_verified=True,
+        connector=connector,
+    )
+
+    async def run():
+        await client.connect()
+        first = await client.receive(received_at=datetime(2026, 12, 20, 10, 0, tzinfo=UTC))
+        second = await client.receive(received_at=datetime(2026, 12, 20, 10, 0, 1, tzinfo=UTC))
+        await client.close()
+        return first[2].metadata.sequence_id, second[2].metadata.sequence_id
+
+    assert asyncio.run(run()) == (1, 2)
