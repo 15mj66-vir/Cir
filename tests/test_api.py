@@ -17,7 +17,12 @@ def start(tmp_path, costs, clock):
     def build():
         limits = {"max_open_risk": 20_000, "max_open_trades": 2, "max_daily_loss": 10_000}
         settings = Settings(capital=2_000_000, costs=costs, limits=limits, owner="owner")
-        return TestClient(create_app(settings, TOKEN, tmp_path, clock=clock), headers=AUTH)
+        return TestClient(
+            create_app(
+                settings, TOKEN, tmp_path, clock=clock, allow_unguarded_for_tests=True
+            ),
+            headers=AUTH,
+        )
 
     return build
 
@@ -226,3 +231,10 @@ def test_from_env_requires_server_side_guardian_keys(tmp_path, monkeypatch):
     app = from_env()
     with TestClient(app, headers=AUTH) as guarded:
         assert guarded.get("/health").json() == {"status": "ok", "mode": "paper"}
+
+
+def test_create_app_rejects_unguarded_mode_by_default(tmp_path, costs, clock):
+    limits = {"max_open_risk": 20_000, "max_open_trades": 2, "max_daily_loss": 10_000}
+    settings = Settings(capital=2_000_000, costs=costs, limits=limits, owner="owner")
+    with pytest.raises(ValueError, match="Risk Guardian keys are required"):
+        create_app(settings, TOKEN, tmp_path, clock=clock)
