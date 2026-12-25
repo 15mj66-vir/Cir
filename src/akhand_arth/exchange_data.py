@@ -12,11 +12,12 @@ import sqlite3
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterable
+from contextlib import closing
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Iterable
 from urllib.parse import urljoin, urlparse
 
 LOG = logging.getLogger(__name__)
@@ -68,7 +69,8 @@ def _get(url: str, timeout: int = 25, retries: int = 3) -> tuple[int, bytes]:
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
-            with urllib.request.urlopen(req, timeout=timeout) as response:
+            opener = urllib.request.build_opener(_OfficialRedirectHandler())
+            with opener.open(req, timeout=timeout) as response:
                 return response.status, response.read()
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             last = exc
@@ -128,22 +130,24 @@ class ExchangeDataCollector:
         return con
 
     def _init_db(self) -> None:
-        with self._connect():
-            pass
+        with closing(self._connect()) as con:
+            with con:
+                pass
 
     def _save(self, record: DownloadRecord) -> None:
-        with self._connect() as con:
-            con.execute(
-                "INSERT OR IGNORE INTO downloads "
-                "(venue,url,fetched_at,status,http_status,bytes_count,sha256,local_path,message) "
-                "VALUES (?,?,?,?,?,?,?,?,?)",
-                (record.venue, record.url, record.fetched_at, record.status,
-                 record.http_status, record.bytes_count, record.sha256,
-                 record.local_path, record.message),
-            )
+        with closing(self._connect()) as con:
+            with con:
+                con.execute(
+                    "INSERT OR IGNORE INTO downloads "
+                    "(venue,url,fetched_at,status,http_status,bytes_count,sha256,local_path,message) "
+                    "VALUES (?,?,?,?,?,?,?,?,?)",
+                    (record.venue, record.url, record.fetched_at, record.status,
+                     record.http_status, record.bytes_count, record.sha256,
+                     record.local_path, record.message),
+                )
 
     def fetch_url(self, venue: str, url: str) -> DownloadRecord:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         try:
             status, body = _get(url)
             if status != 200 or not body:
@@ -155,13 +159,19 @@ class ExchangeDataCollector:
             target = folder / f"{digest[:16]}{suffix}"
             if not target.exists():
                 target.write_bytes(body)
-            rec = DownloadRecord(venue, url, now, "downloaded", status, len(body), digest, str(target))
+            rec = DownloadRecord(
+                venue, url, now, "downloaded", status, len(body), digest, str(target)
+            )
         except Exception as exc:  # failure is persisted for health monitoring
             rec = DownloadRecord(venue, url, now, "failed", None, 0, None, None, str(exc))
         self._save(rec)
         return rec
 
-    def collect(self, venues: Iterable[str] = ("NSE", "BSE", "MCX"), day: date | None = None) -> list[DownloadRecord]:
+    def collect(
+        self,
+        venues: Iterable[str] = ("NSE", "BSE", "MCX"),
+        day: date | None = None,
+    ) -> list[DownloadRecord]:
         day = day or date.today()
         results: list[DownloadRecord] = []
         for venue in venues:
