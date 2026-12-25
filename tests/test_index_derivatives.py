@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -673,6 +674,7 @@ def test_index_paper_ledger_survives_restart_and_kill_switch(tmp_path):
     )
     assert restored.killed
     assert restored.decisions[proposal.proposal_id] == approval
+    assert restored.audit.verify()
     assert restored.orders[proposal.proposal_id].state is PaperOrderState.FILLED
     assert proposal.proposal_id in restored.positions
 
@@ -704,15 +706,16 @@ def test_index_paper_ledger_survives_restart_and_kill_switch(tmp_path):
 
 def test_corrupt_or_wrong_capital_paper_state_fails_closed(tmp_path):
     state_db = tmp_path / "corrupt.sqlite3"
-    with sqlite3.connect(state_db) as db:
-        db.execute(
-            "CREATE TABLE index_paper_state "
-            "(id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL)"
-        )
-        db.execute(
-            "INSERT INTO index_paper_state(id, payload) VALUES (1, ?)",
-            ("not-json",),
-        )
+    with closing(sqlite3.connect(state_db)) as db:
+        with db:
+            db.execute(
+                "CREATE TABLE index_paper_state "
+                "(id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL)"
+            )
+            db.execute(
+                "INSERT INTO index_paper_state(id, payload) VALUES (1, ?)",
+                ("not-json",),
+            )
     with pytest.raises(ValueError, match="cannot restore index paper state"):
         IndexPaperExecutor(
             capital_inr=2_000_000,
