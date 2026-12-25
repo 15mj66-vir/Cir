@@ -58,6 +58,8 @@ def option_contract(symbol, strike):
         lot_size=25,
         tick_size=Decimal("0.05"),
         master_as_of=DAY,
+        master_source="nse-test-master",
+        master_entitled=True,
         effective_from=DAY,
         strike=Decimal(str(strike)),
         option_right=OptionRight.CALL,
@@ -97,6 +99,7 @@ def candidate():
     selected = select_hybrid(
         bars(), contracts, quotes,
         underlying=IndexUnderlying.NIFTY, spot=106, now=NOW,
+        bars_source_id="nse-index-bars-test", bars_provenance="exchange", bars_entitled=True,
     )
     assert selected.selected is not None
     assert selected.selected.family is StrategyFamily.CALL_DEBIT_SPREAD
@@ -136,6 +139,7 @@ def test_missing_bars_returns_no_trade():
     result = select_hybrid(
         bars(20), [], [],
         underlying=IndexUnderlying.NIFTY, spot=100, now=NOW,
+        bars_source_id="nse-index-bars-test", bars_provenance="exchange", bars_entitled=True,
     )
     assert result.no_trade and result.selected is None
 
