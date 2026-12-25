@@ -56,3 +56,11 @@ Only the user can complete OCI account verification, accept provider terms,
 and provision the VM in their own account. Do not share OTP, password, or
 private SSH key in chat. After VM provisioning, the owner can run the script
 or authorize a supported secure remote session.
+
+
+## Private repository access
+The install script's HTTPS clone works without credentials only if the repository is public.
+If the repository is private, do not put a personal access token in the script or shell
+history. Configure a read-only SSH deploy key on the repository, add its private key to
+the VM's `/opt/akhand/.ssh` with mode 0600 and owner `akhand`, verify GitHub's host key,
+then clone using the SSH URL. Keep the deploy key out of chat and source control.
