@@ -14,7 +14,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Iterable
@@ -158,25 +158,31 @@ class ExchangeDataCollector:
                 )
 
     def fetch_url(self, venue: str, url: str) -> DownloadRecord:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         try:
             status, body = _get(url)
             if status != 200 or not body:
                 raise RuntimeError(f"empty response or HTTP {status}")
             digest = hashlib.sha256(body).hexdigest()
             suffix = Path(urlparse(url).path).suffix or ".bin"
-            folder = self.data_dir / venue.lower() / datetime.now(timezone.utc).date().isoformat()
+            folder = self.data_dir / venue.lower() / datetime.now(UTC).date().isoformat()
             folder.mkdir(parents=True, exist_ok=True)
             target = folder / f"{digest[:16]}{suffix}"
             if not target.exists():
                 target.write_bytes(body)
-            rec = DownloadRecord(venue, url, now, "downloaded", status, len(body), digest, str(target))
+            rec = DownloadRecord(
+                venue, url, now, "downloaded", status, len(body), digest, str(target)
+            )
         except Exception as exc:  # failure is persisted for health monitoring
             rec = DownloadRecord(venue, url, now, "failed", None, 0, None, None, str(exc))
         self._save(rec)
         return rec
 
-    def collect(self, venues: Iterable[str] = ("NSE", "BSE", "MCX"), day: date | None = None) -> list[DownloadRecord]:
+    def collect(
+        self,
+        venues: Iterable[str] = ("NSE", "BSE", "MCX"),
+        day: date | None = None,
+    ) -> list[DownloadRecord]:
         day = day or date.today()
         results: list[DownloadRecord] = []
         for venue in venues:
@@ -196,10 +202,16 @@ class ExchangeDataCollector:
         with closing(self._connect()) as con:
             with con:
                 rows = con.execute(
-                    "SELECT venue,status,COUNT(*),MAX(fetched_at) FROM downloads GROUP BY venue,status"
+                    "SELECT venue,status,COUNT(*),MAX(fetched_at) "
+                    "FROM downloads GROUP BY venue,status"
                 ).fetchall()
-        return {"checked_at": datetime.now(timezone.utc).isoformat(),
-                "counts": [{"venue": r[0], "status": r[1], "count": r[2], "last_seen": r[3]} for r in rows]}
+        return {
+            "checked_at": datetime.now(UTC).isoformat(),
+            "counts": [
+                {"venue": r[0], "status": r[1], "count": r[2], "last_seen": r[3]}
+                for r in rows
+            ],
+        }
 
 def run_forever(data_dir: str | Path, interval_seconds: int = 900) -> None:
     """Best-effort poll loop. Use a supervised service/container for restart-on-crash."""
