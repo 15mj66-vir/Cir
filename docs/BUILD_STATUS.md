@@ -180,3 +180,16 @@ This section supersedes stale PR-state statements above where the live GitHub me
 - No runtime source changed in this increment. No PR merged, no force-push, no broker/live order, deployment, publishing, credential/account or billing change.
 - Outstanding: diagnose residual Python 3.13 SQLite warnings from a reproducible allocation trace; complete specialist coordinator/Risk Guardian integration; validate fail-closed YES/NO proposal lifecycle and tamper-evident audit replay; verify market-data licensing/freshness and paper lifecycle. The 500 roles remain staged logical registry entries, not 500 active agents.
 - Safety remains: ₹20,00,000 simulated paper capital only; planned per-trade maximum risk 0.5% including estimated costs, not a realized-loss guarantee; missing/stale/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent risk veto, kill switch, margin/liquidity checks and audit trail.
+
+
+
+## Exact-head CI verification — PR #103 — 2026-12-25 10:42 IST
+
+- Re-fetched PR #103's existing ledger branch file before editing; appended this entry without replacing prior history.
+- Exact commit `f118b9a6bfed0f2c11643c36b47e81347a7559ff` has matching Push run #2050 (ID 51723665062) and Pull Request run #2051 (ID 51723668929); both are completed with conclusion success.
+- This verifies the exact previous PR #103 documentation head only. It does not validate the new ledger commit created by this entry, nor runtime integration, provider connectivity, licensed live data, broker connectivity or paper execution.
+- PR #103 remains open and Draft according to the current open-PR search. Mainline remains at `834c564aa7eb2eef394357f808e52e5f7d4abe38` in the latest commit search; no merge was performed.
+- The current repository search did not return newer default-branch commits after the 2026-12-21 mainline checkpoint. Treat the ledger branch and mainline as separate until GitHub PR metadata/refs prove otherwise.
+- PR #102 and PR #98 remain open in the current open-PR search; PR #102's current head and latest exact-head CI should be re-fetched before claiming fresh validation. PR #98 is a staged 500-logical-role catalogue, not 500 active agents.
+- Outstanding: isolate the Python 3.13 SQLite ResourceWarning with an allocation trace; complete coordinator/specialist provenance and conflict integration; prove independent Risk Guardian veto and replay-resistant human YES/NO approval; validate freshness/licensing and full paper order/position/kill-switch lifecycle.
+- Safety unchanged: ₹20,00,000 simulated paper capital only; planned per-trade risk <=0.5% including estimated costs, not a realized-loss guarantee; missing/stale/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent veto, kill switch, margin/liquidity checks and audit trail. No live orders, credentials, account/billing changes, paid subscriptions, publishing, deployment or PR merge.
