@@ -1,7 +1,6 @@
 import hashlib
 import json
 import sys
-from contextlib import nullcontext
 from datetime import date
 from pathlib import Path
 from urllib.request import Request
