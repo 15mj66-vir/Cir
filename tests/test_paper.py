@@ -482,7 +482,9 @@ def test_outbox_failure_rolls_back_guardian_nonce_and_paper_order(
         broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
     assert not broker.orders
     assert not ledger.contains("risk-guardian-primary", verdict["nonce"], proposal.digest)
-    assert store.load()["orders"] == {}
+    saved = store.load()
+    assert saved is None or saved["orders"] == {}
+    assert outbox.pending_count() == 0
 
     monkeypatch.undo()
     order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
