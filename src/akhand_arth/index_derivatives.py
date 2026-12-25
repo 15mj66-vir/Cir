@@ -21,7 +21,7 @@ from pydantic import AwareDatetime, Field, model_validator
 
 from .audit import AuditLog
 from .bars import Bar
-from .contracts import Contract, MAX_RISK_FRACTION, Side, utc_now
+from .contracts import MAX_RISK_FRACTION, Contract, Side, utc_now
 from .indicators import Regime, atr, classify_regime
 from .options import Leg, analyse_payoff
 from .risk import evaluate_risk
