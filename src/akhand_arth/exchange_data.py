@@ -189,3 +189,29 @@ def run_forever(data_dir: str | Path, interval_seconds: int = 900) -> None:
                      record.url, record.bytes_count, record.sha256)
         LOG.info("health=%s", json.dumps(collector.health(), sort_keys=True))
         time.sleep(interval_seconds)
+
+
+def main() -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description="Collect free public NSE/BSE/MCX EOD files")
+    parser.add_argument("command", choices=("collect", "health", "run"))
+    parser.add_argument("--data-dir", default="./data/exchange")
+    parser.add_argument("--interval", type=int, default=900)
+    parser.add_argument("--date", help="ISO date YYYY-MM-DD; defaults to current date")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    collector = ExchangeDataCollector(args.data_dir)
+    if args.command == "health":
+        print(json.dumps(collector.health(), indent=2, sort_keys=True))
+        return 0
+    if args.command == "run":
+        run_forever(args.data_dir, args.interval)
+        return 0
+    target_day = date.fromisoformat(args.date) if args.date else date.today()
+    records = collector.collect(day=target_day)
+    print(json.dumps([asdict(item) for item in records], indent=2))
+    return 0 if any(item.status == "downloaded" for item in records) else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
