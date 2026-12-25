@@ -161,6 +161,7 @@ def test_unentitled_or_synthetic_quotes_are_not_eligible():
     result = select_hybrid(
         bars(), contracts, [q1, q2],
         underlying=IndexUnderlying.NIFTY, spot=100, now=NOW,
+        bars_source_id="nse-index-bars-test", bars_provenance="exchange", bars_entitled=True,
     )
     assert result.no_trade
 
@@ -172,6 +173,7 @@ def test_stale_quote_is_rejected():
         bars(), contracts,
         [quote("A", 7, 7.2, at=stale), quote("B", 3, 3.2, at=stale)],
         underlying=IndexUnderlying.NIFTY, spot=100, now=NOW,
+        bars_source_id="nse-index-bars-test", bars_provenance="exchange", bars_entitled=True,
     )
     assert result.no_trade
 
@@ -249,6 +251,27 @@ def test_tampered_guardian_signature_fails_closed():
     with pytest.raises(GuardianError, match="signature is invalid"):
         executor.submit(proposal, approval, bad)
 
+
+
+def test_paper_close_uses_executable_exit_quotes_and_records_net_pnl():
+    proposal, _, entry_quotes = make_proposal()
+    executor = IndexPaperExecutor(
+        capital_inr=2_000_000,
+        risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+        clock=lambda: NOW,
+    )
+    approval = executor.decide(proposal, Decision.YES, approver="owner")
+    executor.submit(proposal, approval, signed_verdict(proposal))
+    executor.fill(proposal.proposal_id, entry_quotes)
+    exits = [
+        quote("NIFTY-CE-100", 4.8, 4.9),
+        quote("NIFTY-CE-105", 1.3, 1.4),
+    ]
+    pnl = executor.close(proposal.proposal_id, exits, actor="owner")
+    assert pnl > 0
+    assert executor.realised_pnl_inr == pytest.approx(pnl)
+    assert proposal.proposal_id not in executor.positions
+    assert executor.orders[proposal.proposal_id].state is PaperOrderState.CLOSED
 
 def test_kill_switch_blocks_new_proposals_and_cancels_pending():
     proposal, _, _ = make_proposal()
