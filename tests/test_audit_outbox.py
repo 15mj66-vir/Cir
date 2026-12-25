@@ -82,10 +82,26 @@ def test_acknowledgement_is_idempotency_guarded(tmp_path):
     db.execute("BEGIN IMMEDIATE")
     queue.enqueue_in_transaction({"action": "closed"}, event_id="evt")
     db.execute("COMMIT")
+    with pytest.raises(AuditOutboxError, match="unknown or already"):
+        queue.acknowledge("evt")
+    assert queue.pending_count() == 1
+    assert queue.claim()[0]["event_id"] == "evt"
     queue.acknowledge("evt")
     assert queue.pending_count() == 0
     with pytest.raises(AuditOutboxError, match="unknown or already"):
         queue.acknowledge("evt")
+    db.close()
+
+
+def test_unclaimed_event_cannot_be_acknowledged(tmp_path):
+    db = sqlite3.connect(tmp_path / "unclaimed.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "submitted"}, event_id="evt-unclaimed")
+    db.execute("COMMIT")
+    with pytest.raises(AuditOutboxError, match="unknown or already"):
+        queue.acknowledge("evt-unclaimed")
+    assert queue.pending_count() == 1
     db.close()
 
 
