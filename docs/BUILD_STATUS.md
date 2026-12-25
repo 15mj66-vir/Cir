@@ -125,3 +125,16 @@ This section supersedes stale PR-state statements above where the live GitHub me
 - Mainline `market_data.py` inspection did not yet isolate the connection allocation responsible for the line-105 warning. Do not make a speculative change; next source increment should inspect the exact surrounding lines and all `sqlite3.connect` call sites, then add a focused closure regression.
 - PR #102 was re-fetched: open, Draft, unmerged, mergeable=true, head `ccc78a7f53f89ff7c063cbd44afd3b2ad62246b4`, base main. It retains the cost-aware sizing port and BUY/SELL regression; its PR description needs refreshing if later source commits change the head.
 - No source runtime changes were made in this run. No PR was merged, no branch force-pushed, and no broker/live execution action was taken.
+
+
+## Exact-head CI verification — PR #103 — 2026-12-25 06:46 IST
+
+- Inspected the open PR inventory and existing ledger branch before this update. PR #103 remains open and Draft; no PR was merged.
+- PR #103 ledger branch checkpoint at this check: bb6d673ec3897f5a6e12b59768eaaa50206e1d43.
+- Exact-head Push run #2042 (ID 51692478484) completed successfully. Jobs test (3.11), test (3.13), and crewai all concluded success.
+- Exact-head Pull Request run #2043 (ID 51692481085) completed successfully. Jobs test (3.11), test (3.13), and crewai all concluded success.
+- Both Python jobs completed Ruff and pytest with the configured --cov-fail-under=90 gate; CrewAI completed pytest tests/test_crewai_adapter.py -rs. Exact test counts and coverage percentages were not exposed by job-step metadata.
+- This validates the documentation-only ledger commit, not the complete trading hub, provider connectivity, broker integration, market-data entitlement or paper trading.
+- Further source inspection fetched src/akhand_arth/market_data.py from main around the previously cited line 105. The inspected range contains Pydantic market-event models and validators, not a visible SQLite connection allocation. The line number alone is insufficient to attribute the ResourceWarning; do not edit it speculatively.
+- PR #91 branch inspection confirms sqlite_task_queue.py uses contextlib.closing(self._connect()) in the inspected queue paths. Its earlier exact-head CI still reported 10 Python 3.13 warnings. The current warning owner is not conclusively isolated; a tracemalloc-enabled reproduction or complete allocation trace is needed before changing source.
+- No runtime source was changed in this increment. No warning was suppressed, no PR was merged, no branch was force-pushed, and no live/broker action was taken.
