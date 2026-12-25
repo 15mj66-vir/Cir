@@ -17,7 +17,7 @@ class AuditOutboxError(RuntimeError):
 
 
 class SqliteAuditOutbox:
-    """Transactional enqueue plus leased, retryable delivery over a shared connection."""
+    """Transactional enqueue plus fenced, leased delivery over a shared connection."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._db = connection
@@ -29,11 +29,15 @@ class SqliteAuditOutbox:
                 created_at TEXT NOT NULL,
                 attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
                 lease_until TEXT,
+                lease_token TEXT,
                 delivered_at TEXT,
                 last_error TEXT
             )
             """
         )
+        columns = {row[1] for row in self._db.execute("PRAGMA table_info(audit_outbox)")}
+        if "lease_token" not in columns:
+            self._db.execute("ALTER TABLE audit_outbox ADD COLUMN lease_token TEXT")
 
     @property
     def connection(self) -> sqlite3.Connection:
@@ -68,7 +72,7 @@ class SqliteAuditOutbox:
 
     def claim(self, *, limit: int = 100, now: datetime | None = None,
               lease: timedelta = timedelta(seconds=30)) -> list[dict[str, Any]]:
-        """Lease undelivered events atomically; expired leases are reclaimable."""
+        """Lease undelivered events with a fresh fencing token for each claim."""
         if limit < 1 or lease <= timedelta(0):
             raise AuditOutboxError("limit and lease must be positive")
         stamp = now or datetime.now(UTC)
@@ -78,6 +82,7 @@ class SqliteAuditOutbox:
         if self._db.in_transaction:
             raise AuditOutboxError("claim cannot run inside another transaction")
         self._db.execute("BEGIN IMMEDIATE")
+        claimed: list[tuple[str, str, int, str]] = []
         try:
             rows = self._db.execute(
                 "SELECT event_id,payload,attempts FROM audit_outbox "
@@ -85,12 +90,16 @@ class SqliteAuditOutbox:
                 "ORDER BY created_at,event_id LIMIT ?",
                 (stamp.isoformat(), limit),
             ).fetchall()
-            for event_id, _payload, _attempts in rows:
-                self._db.execute(
-                    "UPDATE audit_outbox SET lease_until=?, attempts=attempts+1 "
-                    "WHERE event_id=? AND delivered_at IS NULL",
-                    (until, event_id),
+            for event_id, payload, attempts in rows:
+                token = str(uuid4())
+                cursor = self._db.execute(
+                    "UPDATE audit_outbox SET lease_until=?, lease_token=?, attempts=attempts+1 "
+                    "WHERE event_id=? AND delivered_at IS NULL "
+                    "AND (lease_until IS NULL OR lease_until <= ?)",
+                    (until, token, event_id, stamp.isoformat()),
                 )
+                if cursor.rowcount == 1:
+                    claimed.append((event_id, payload, attempts + 1, token))
             self._db.execute("COMMIT")
         except Exception:
             if self._db.in_transaction:
@@ -98,31 +107,41 @@ class SqliteAuditOutbox:
             raise
         try:
             return [
-                {"event_id": event_id, "event": json.loads(payload), "attempts": attempts + 1}
-                for event_id, payload, attempts in rows
+                {
+                    "event_id": event_id,
+                    "event": json.loads(payload),
+                    "attempts": attempts,
+                    "lease_token": token,
+                }
+                for event_id, payload, attempts, token in claimed
             ]
         except (json.JSONDecodeError, TypeError) as exc:
             raise AuditOutboxError("stored audit event is corrupt") from exc
 
-    def acknowledge(self, event_id: str, *, delivered_at: datetime | None = None) -> None:
+    def acknowledge(
+        self, event_id: str, *, lease_token: str,
+        delivered_at: datetime | None = None,
+    ) -> None:
         stamp = delivered_at or datetime.now(UTC)
         if stamp.tzinfo is None or stamp.utcoffset() is None:
             raise AuditOutboxError("delivered_at must be timezone-aware")
         cursor = self._db.execute(
-            "UPDATE audit_outbox SET delivered_at=?, lease_until=NULL, last_error=NULL "
-            "WHERE event_id=? AND delivered_at IS NULL AND lease_until IS NOT NULL",
-            (stamp.isoformat(), event_id),
+            "UPDATE audit_outbox SET delivered_at=?, lease_until=NULL, lease_token=NULL, "
+            "last_error=NULL WHERE event_id=? AND delivered_at IS NULL AND lease_token=?",
+            (stamp.isoformat(), event_id, lease_token),
         )
         if cursor.rowcount != 1:
-            raise AuditOutboxError("unknown or already acknowledged audit event")
+            raise AuditOutboxError("unknown, stale, or already acknowledged audit lease")
 
-    def release(self, event_id: str, error: str) -> None:
-        """Release a failed delivery for retry without losing its durable payload."""
-        self._db.execute(
-            "UPDATE audit_outbox SET lease_until=NULL,last_error=? "
-            "WHERE event_id=? AND delivered_at IS NULL",
-            (error[:500], event_id),
+    def release(self, event_id: str, lease_token: str, error: str) -> None:
+        """Release only the caller's current lease; stale workers cannot release a newer lease."""
+        cursor = self._db.execute(
+            "UPDATE audit_outbox SET lease_until=NULL,lease_token=NULL,last_error=? "
+            "WHERE event_id=? AND delivered_at IS NULL AND lease_token=?",
+            (error[:500], event_id, lease_token),
         )
+        if cursor.rowcount != 1:
+            raise AuditOutboxError("unknown or stale audit lease")
 
     def pending_count(self) -> int:
         row = self._db.execute(
