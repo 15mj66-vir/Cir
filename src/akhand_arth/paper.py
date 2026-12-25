@@ -100,7 +100,9 @@ class PaperBroker:
             raise ValueError("Guardian-protected paper execution requires durable SqliteStore")
         if guardian_nonce_ledger is not None and guardian_nonce_ledger._db is not store.connection:
             raise ValueError("Guardian nonce ledger must share the paper store connection")
-        if audit_outbox is not None and (store is None or audit_outbox.connection is not store.connection):
+        if audit_outbox is not None and (
+            store is None or audit_outbox.connection is not store.connection
+        ):
             raise ValueError("audit outbox must share the paper store connection")
         self._guardian_verifier = guardian_verifier
         self._guardian_nonce_ledger = guardian_nonce_ledger
