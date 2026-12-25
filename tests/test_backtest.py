@@ -76,3 +76,20 @@ def test_regimes():
     assert classify_regime(synthetic.bars(60, 1, -0.02, 0.005)) is Regime.DOWN
     assert classify_regime(flat(60)) is Regime.RANGE
     assert classify_regime(flat(5)) is Regime.UNKNOWN
+
+
+def test_walk_forward_parameter_selection_ignores_future_test_data(costs):
+    """Mutating data after a fold's training window cannot change its selection."""
+    bars = synthetic.bars(1500, 17)
+    config = BacktestConfig(capital=2e6, costs=costs)
+    factory = library()["liquidity-sweep"]
+    grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
+
+    _, baseline = walk_forward(bars, factory, grid, config, 600, 300)
+    future_changed = bars[:900] + synthetic.bars(600, 99, price=500)[900:]
+    _, altered = walk_forward(future_changed, factory, grid, config, 600, 300)
+
+    assert len(baseline) >= 2 and len(altered) >= 2
+    for fold in range(2):
+        assert altered[fold]["params"] == baseline[fold]["params"]
+        assert altered[fold]["train_r"] == baseline[fold]["train_r"]
