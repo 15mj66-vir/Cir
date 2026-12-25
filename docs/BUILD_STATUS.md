@@ -284,3 +284,16 @@ This section supersedes stale PR-state statements above where the live GitHub me
 - Ledger commit `7375ce9ac79666eace0681189b6a9b5ba5034ddf` has exact-head Push #2102 (ID 51746016904) and PR #2103 (ID 51746023636) both completed 3/3 successful jobs. Python 3.11 and 3.13 Ruff and 90% coverage-gated pytest passed; CrewAI passed.
 - Latest public-data work is still EOD/archive-only. No collector job was run and no data files were downloaded/ingested. The importer still needs validated schemas for UDiFF ZIP and DAT, trading-date/venue checks, checksum/idempotency, retry/rate-limit controls and source licensing/terms metadata.
 - No PR merged, no publishing/deployment, no paid data, no credential/account change, no billing change, no broker order or live trading. INR 20,00,000 simulated capital and <=0.5% planned per-trade risk including estimated costs remain unchanged; every entry requires explicit YES/NO and independent signed Risk Guardian approval.
+
+
+## PR #106 exact-head green checkpoint — 2026-12-25 12:50 IST
+
+- PR #106 current exact head `bb536c760daf403cf0ab0f68d0704a4400c9c2d6`.
+- Push run #2116 (ID 51746298861) completed 3/3 successful jobs: Python 3.11, Python 3.13 and CrewAI.
+- Pull Request run #2117 (ID 51746304075) completed 3/3 successful jobs: Python 3.11, Python 3.13 and CrewAI.
+- Both Python jobs passed Ruff and pytest with the unchanged repository-wide >=90% coverage gate. CrewAI adapter pytest passed. This is source CI evidence only, not a data-ingestion or paper-forward validation.
+- PR #106 remains Draft/open/unmerged and mergeable=true. It adds only four files: public EOD collector, tests, example config and connectivity docs. No exchange downloads were executed.
+- Current NSE derivatives report URL is `https://www.nseindia.in/all-reports-derivatives`. The 24-Dec-2026 page lists F&O UDiFF final ZIP, F&O DAT, F&O contract file, and CD/COM UDiFF/DAT reports. Keep format-specific parsers and preserve raw archive lineage.
+- Corrected circular date: NSE circular 64/2026 dated 21-Sep-2026 extends the earlier 12-Oct discontinuation of legacy .MS/.MD and NNF broadcast Bhavcopy to 16-Nov-2026. This supersedes the earlier 18-Jun circular date. The DAT Extranet path/effective date is segment-specific.
+- Outstanding data gates: validate ZIP/DAT payload schemas, trading date and venue, checksum/idempotency, file-size/content-type, retries and rate limits, source terms/licensing, and import into the deterministic research/backtest pipeline. No file is yet claimed ingested.
+- No merge, live broker order, credential/account change, paid subscription, billing change, publishing or deployment. INR 20,00,000 paper-only capital and <=0.5% planned per-trade risk including estimated costs remain unchanged; every entry requires explicit YES/NO and independent signed Risk Guardian approval.
