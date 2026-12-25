@@ -75,7 +75,7 @@ def test_signature_tampering_is_rejected():
     proposal = make_proposal()
     verdict = make_verdict(proposal)
     verdict["decision"] = "deny"
-    with pytest.raises(GuardianVerificationError, match="signature"):
+    with pytest.raises(GuardianVerificationError, match="denied or vetoed"):
         verifier().verify(verdict, proposal)
 
 
