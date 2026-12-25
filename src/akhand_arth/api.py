@@ -117,7 +117,12 @@ def create_app(
     instruments: InstrumentMaster | None = None,
     clock: Callable[[], datetime] = utc_now,
     guardian_keys: dict[str, bytes] | None = None,
+    allow_unguarded_for_tests: bool = False,
 ) -> FastAPI:
+    if not guardian_keys and not allow_unguarded_for_tests:
+        raise ValueError(
+            "Risk Guardian keys are required; unguarded mode is restricted to explicit tests"
+        )
     if len(token) < 32:
         raise ValueError("the API token must have at least 32 characters")
     folder = Path(data_dir)
