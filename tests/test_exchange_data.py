@@ -24,6 +24,8 @@ from akhand_arth.exchange_data import (
 def test_official_host_allowlist():
     assert _official("https://www.nseindia.com/all-reports")
     assert _official("https://nsearchives.nseindia.in/content/cm/file.zip")
+    assert _official("https://www.nseindia.in/all-reports-derivatives")
+    assert _official("https://nsearchives.nseindia.com/content/fo/file.zip")
     assert _official("https://www.bseindia.com/markets/MarketInfo/BhavCopy")
     assert _official("https://www.mcxindia.com/market-data/bhavcopy")
     assert not _official("https://example.com/file.csv")
@@ -79,6 +81,9 @@ def test_get_uses_official_redirect_guard_and_returns_response(monkeypatch):
 
         def read(self):
             return b"date,close\n2026-12-24,100\n"
+
+        def geturl(self):
+            return "https://www.nseindia.com/public.csv"
 
     class Opener:
         def open(self, request, timeout):
@@ -323,3 +328,37 @@ def test_cli_collect_returns_two_when_no_file_downloaded(monkeypatch, tmp_path, 
     )
     assert main() == 2
     assert json.loads(capsys.readouterr().out)[0]["status"] == "failed"
+
+
+
+def test_get_rejects_non_official_final_response_url(monkeypatch):
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return b"unexpected"
+
+        def geturl(self):
+            return "https://attacker.example/payload"
+
+    class Opener:
+        def open(self, _request, timeout):
+            return Response()
+
+    monkeypatch.setattr(
+        exchange_data.urllib.request, "build_opener", lambda *_handlers: Opener()
+    )
+    with pytest.raises(ValueError, match="final non-official host"):
+        _get("https://www.nseindia.com/redirect", retries=1)
+
+
+def test_nse_discovery_includes_current_official_derivatives_page():
+    assert "https://www.nseindia.in/all-reports-derivatives" in (
+        exchange_data.DEFAULT_PAGES["NSE"]
+    )
