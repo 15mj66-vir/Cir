@@ -1,6 +1,6 @@
 from datetime import date
 
-from akhand_arth.exchange_data import dated_candidates, _official
+from akhand_arth.exchange_data import _official, dated_candidates
 
 
 def test_official_host_allowlist():
