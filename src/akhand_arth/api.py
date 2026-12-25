@@ -3,7 +3,8 @@
 Run: AKHAND_API_TOKEN=<32+ random characters> \
      AKHAND_GUARDIAN_KEYS_JSON='{"risk-guardian-primary":"<64+ hex chars>"}' \
      AKHAND_DATA_DIR=./data uvicorn --factory akhand_arth.api:from_env
-The API token and Guardian HMAC keys belong in server-side secret storage, never in browser code or committed files.
+The API token and Guardian HMAC keys belong in server-side secret storage.
+Never put them in browser code or committed files.
 """
 
 from __future__ import annotations
@@ -122,8 +123,12 @@ def create_app(
     folder = Path(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
     store = SqliteStore(folder / "paper.db")
-    guardian_verifier = GuardianVerdictVerifier(guardian_keys, clock=clock) if guardian_keys else None
-    guardian_ledger = GuardianNonceLedger(connection=store.connection) if guardian_verifier else None
+    guardian_verifier = (
+        GuardianVerdictVerifier(guardian_keys, clock=clock) if guardian_keys else None
+    )
+    guardian_ledger = (
+        GuardianNonceLedger(connection=store.connection) if guardian_verifier else None
+    )
     broker = PaperBroker(
         settings.capital,
         settings.costs,
@@ -320,14 +325,21 @@ def from_env() -> FastAPI:
     settings = Settings.model_validate_json((folder / "settings.json").read_text("utf-8"))
     raw_keys = os.environ.get("AKHAND_GUARDIAN_KEYS_JSON")
     if not raw_keys:
-        raise ValueError("AKHAND_GUARDIAN_KEYS_JSON is required; configure Guardian HMAC keys server-side")
+        raise ValueError(
+            "AKHAND_GUARDIAN_KEYS_JSON is required; configure Guardian HMAC keys server-side"
+        )
     try:
         encoded_keys = json.loads(raw_keys)
         if not isinstance(encoded_keys, dict) or not encoded_keys:
             raise ValueError("Guardian key map must be a non-empty JSON object")
-        guardian_keys = {guardian_id: bytes.fromhex(secret_hex) for guardian_id, secret_hex in encoded_keys.items()}
+        guardian_keys = {
+            guardian_id: bytes.fromhex(secret_hex)
+            for guardian_id, secret_hex in encoded_keys.items()
+        }
     except (json.JSONDecodeError, TypeError, ValueError) as exc:
-        raise ValueError("AKHAND_GUARDIAN_KEYS_JSON must map Guardian IDs to hex-encoded keys") from exc
+        raise ValueError(
+            "AKHAND_GUARDIAN_KEYS_JSON must map Guardian IDs to hex-encoded keys"
+        ) from exc
     return create_app(
         settings, os.environ["AKHAND_API_TOKEN"], folder, guardian_keys=guardian_keys
     )
