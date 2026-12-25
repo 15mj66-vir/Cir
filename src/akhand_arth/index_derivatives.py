@@ -383,10 +383,6 @@ def _option_vertical(
             buy_contract.master_source, sell_contract.master_source,
             buy_quote.source_id, sell_quote.source_id,
         })),
-        evidence_sources=tuple(sorted(set(evidence_sources) | {
-            buy_contract.master_source, sell_contract.master_source,
-            buy_quote.source_id, sell_quote.source_id,
-        })),
     )
 
 
