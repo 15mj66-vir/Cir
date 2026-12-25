@@ -35,6 +35,11 @@ class SqliteAuditOutbox:
             """
         )
 
+    @property
+    def connection(self) -> sqlite3.Connection:
+        """The shared SQLite connection used for atomic paper/audit writes."""
+        return self._db
+
     def enqueue_in_transaction(
         self, event: dict[str, Any], *, event_id: str | None = None,
         created_at: datetime | None = None,
