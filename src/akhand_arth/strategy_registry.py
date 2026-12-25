@@ -101,7 +101,7 @@ class StrategyRegistry:
             statements = [
                 """CREATE TABLE IF NOT EXISTS strategy_entity (
                     entity_id TEXT PRIMARY KEY, kind TEXT NOT NULL, canonical_name TEXT NOT NULL,
-                    payload_json TEXT NOT NULL, current_version INTEGER NOT NULL CHECK(current_version > 0),
+                    payload_json TEXT NOT NULL,\n                    current_version INTEGER NOT NULL CHECK(current_version > 0),
                     created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""",
                 """CREATE TABLE IF NOT EXISTS strategy_alias (
                     kind TEXT NOT NULL, alias_key TEXT NOT NULL,
@@ -116,7 +116,7 @@ class StrategyRegistry:
                     version INTEGER NOT NULL, payload_json TEXT NOT NULL, created_at TEXT NOT NULL,
                     PRIMARY KEY(entity_id, version))""",
                 """CREATE TABLE IF NOT EXISTS strategy_evidence (
-                    run_id TEXT PRIMARY KEY, entity_id TEXT NOT NULL REFERENCES strategy_entity(entity_id),
+                    run_id TEXT PRIMARY KEY,\n                    entity_id TEXT NOT NULL REFERENCES strategy_entity(entity_id),
                     stage TEXT NOT NULL, outcome TEXT NOT NULL, metrics_json TEXT NOT NULL,
                     note TEXT NOT NULL, created_at TEXT NOT NULL)""",
             ]
@@ -212,7 +212,7 @@ class StrategyRegistry:
         metrics_json = json.dumps(metrics or {}, sort_keys=True, allow_nan=False)
         self._db.execute(
             "INSERT INTO strategy_evidence VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (run_id, entity_id, stage.value, outcome.value, metrics_json, note, datetime.now(UTC).isoformat()),
+            (run_id, entity_id, stage.value, outcome.value, metrics_json, note,\n             datetime.now(UTC).isoformat()),
         )
 
     def get(self, entity_id: str) -> dict[str, Any] | None:
