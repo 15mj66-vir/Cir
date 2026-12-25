@@ -4,6 +4,8 @@ from decimal import Decimal
 import pytest
 
 from akhand_arth.contracts import Side
+from akhand_arth.costs import CostSchedule
+from akhand_arth.synthetic import bars as synthetic_bars
 from akhand_arth.index_derivatives import (
     Decision,
     DerivativeContract,
@@ -15,7 +17,9 @@ from akhand_arth.index_derivatives import (
     PaperOrderState,
     StrategyFamily,
     build_index_proposal,
+    run_index_futures_backtest,
     select_hybrid,
+    walk_forward_index_futures,
 )
 from akhand_arth.risk_guardian import (
     GuardianError,
@@ -297,3 +301,74 @@ def test_kill_switch_blocks_new_proposals_and_cancels_pending():
     assert executor.orders[proposal.proposal_id].state is PaperOrderState.CANCELLED
     with pytest.raises(ValueError, match="kill switch"):
         executor.submit(proposal, approval, signed_verdict(proposal))
+
+
+def test_index_futures_backtest_uses_shared_event_engine():
+    costs = CostSchedule(
+        source="unit-test", as_of=DAY, brokerage_per_order=20,
+        buy_tax_rate=0.0001, sell_tax_rate=0.0005, exchange_rate=0.00005,
+        gst_rate=0.18, slippage_rate=0.0005,
+    )
+    result = run_index_futures_backtest(
+        synthetic_bars(1500, 2),
+        StrategyFamily.LIQUIDITY_SWEEP,
+        costs,
+        capital_inr=2_000_000,
+        lot_size=25,
+    )
+    summary = result.summary()
+    assert "trades" in summary
+    assert "max_closed_drawdown" in summary
+
+
+def test_index_futures_walk_forward_uses_unseen_test_folds():
+    costs = CostSchedule(
+        source="unit-test", as_of=DAY, brokerage_per_order=0,
+        buy_tax_rate=0, sell_tax_rate=0, exchange_rate=0, gst_rate=0, slippage_rate=0,
+    )
+    data = synthetic_bars(1500, 2)
+    result, folds = walk_forward_index_futures(
+        data,
+        StrategyFamily.LIQUIDITY_SWEEP,
+        [{"atr_mult": 1.5}, {"atr_mult": 3.0}],
+        costs,
+        train=600,
+        test=300,
+        min_trades=10,
+    )
+    assert len(folds) == 3
+    assert [fold["test_start"] for fold in folds] == [
+        data[index].time for index in (600, 900, 1200)
+    ]
+    assert result.summary()["trades"] == sum(fold["trades"] for fold in folds)
+
+
+@pytest.mark.parametrize(
+    "family",
+    [
+        StrategyFamily.CALL_DEBIT_SPREAD,
+        StrategyFamily.PUT_DEBIT_SPREAD,
+        StrategyFamily.PUT_CREDIT_SPREAD,
+        StrategyFamily.CALL_CREDIT_SPREAD,
+    ],
+)
+def test_ohlcv_backtest_refuses_option_spreads_without_chain_replay(family):
+    costs = CostSchedule(
+        source="unit-test", as_of=DAY, brokerage_per_order=0,
+        buy_tax_rate=0, sell_tax_rate=0, exchange_rate=0, gst_rate=0, slippage_rate=0,
+    )
+    with pytest.raises(ValueError, match="option-chain replay"):
+        run_index_futures_backtest(synthetic_bars(100, 1), family, costs)
+
+
+def test_index_futures_backtest_rejects_invalid_configuration():
+    costs = CostSchedule(
+        source="unit-test", as_of=DAY, brokerage_per_order=0,
+        buy_tax_rate=0, sell_tax_rate=0, exchange_rate=0, gst_rate=0, slippage_rate=0,
+    )
+    with pytest.raises(ValueError, match="must be positive"):
+        run_index_futures_backtest(
+            synthetic_bars(100, 1), StrategyFamily.LIQUIDITY_SWEEP, costs, capital_inr=0
+        )
+
+
