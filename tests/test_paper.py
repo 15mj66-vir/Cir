@@ -453,3 +453,39 @@ def test_guardian_nonce_order_and_audit_intent_share_one_transaction(
     assert outbox.pending_count() == 1
     assert broker.drain_audit_outbox() == 1
     assert broker.audit.entries[0]["detail"]["guardian_id"] == "risk-guardian-primary"
+
+
+
+def test_outbox_failure_rolls_back_guardian_nonce_and_paper_order(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError, SqliteAuditOutbox
+
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-outbox-rollback.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    ledger = GuardianNonceLedger(connection=store.connection)
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock, nonce="guardian-outbox-rollback-0001")
+
+    def fail_enqueue(*_args, **_kwargs):
+        raise AuditOutboxError("simulated outbox write failure")
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_enqueue)
+    with pytest.raises(GateError, match="durable audit enqueue failed"):
+        broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    assert not broker.orders
+    assert not ledger.contains("risk-guardian-primary", verdict["nonce"], proposal.digest)
+    assert store.load()["orders"] == {}
+
+    monkeypatch.undo()
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    assert order.key == proposal.proposal_id
+    assert ledger.contains("risk-guardian-primary", verdict["nonce"], proposal.digest)
+    assert outbox.pending_count() == 1
