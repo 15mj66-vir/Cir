@@ -5,7 +5,6 @@ import pytest
 
 from akhand_arth.contracts import Side
 from akhand_arth.costs import CostSchedule
-from akhand_arth.synthetic import bars as synthetic_bars
 from akhand_arth.index_derivatives import (
     Decision,
     DerivativeContract,
@@ -27,6 +26,7 @@ from akhand_arth.risk_guardian import (
     RiskGuardian,
     sign_verdict,
 )
+from akhand_arth.synthetic import bars as synthetic_bars
 
 NOW = datetime(2026, 12, 25, 10, 0, tzinfo=UTC)
 DAY = NOW.date()
