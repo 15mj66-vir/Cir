@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 
 from akhand_arth.contracts import Side
 from akhand_arth.costs import CostSchedule
@@ -18,6 +19,7 @@ from akhand_arth.index_derivatives import (
     build_index_proposal,
     run_index_futures_backtest,
     select_hybrid,
+    DerivativeContract,
     walk_forward_index_futures,
 )
 from akhand_arth.risk_guardian import (
@@ -370,5 +372,280 @@ def test_index_futures_backtest_rejects_invalid_configuration():
         run_index_futures_backtest(
             synthetic_bars(100, 1), StrategyFamily.LIQUIDITY_SWEEP, costs, capital_inr=0
         )
+
+
+
+
+def range_bars():
+    from akhand_arth.bars import Bar
+
+    start = NOW - timedelta(minutes=60)
+    return [
+        Bar(
+            time=start + timedelta(minutes=i),
+            open=100,
+            high=100.5,
+            low=99.5,
+            close=100 + (0.05 if i % 2 else -0.05),
+            volume=1000,
+        )
+        for i in range(60)
+    ]
+
+
+def falling_bars():
+    from akhand_arth.bars import Bar
+
+    start = NOW - timedelta(minutes=60)
+    return [
+        Bar(
+            time=start + timedelta(minutes=i),
+            open=120 - i * 0.3 + 0.05,
+            high=120 - i * 0.3 + 0.5,
+            low=120 - i * 0.3 - 0.5,
+            close=120 - i * 0.3,
+            volume=1200,
+        )
+        for i in range(60)
+    ]
+
+
+def future_contract():
+    return DerivativeContract(
+        instrument_id="NIFTY-FUT-2027-01",
+        symbol="NIFTY FUT",
+        underlying=IndexUnderlying.NIFTY,
+        derivative_type=DerivativeType.FUTIDX,
+        expiry=EXPIRY,
+        lot_size=25,
+        tick_size=Decimal("0.05"),
+        master_as_of=DAY,
+        master_source="nse-test-master",
+        master_entitled=True,
+        effective_from=DAY,
+    )
+
+
+def test_contract_and_quote_validators_fail_closed():
+    with pytest.raises(ValidationError, match="expiry precedes"):
+        DerivativeContract(
+            instrument_id="OLD",
+            symbol="OLD",
+            underlying=IndexUnderlying.NIFTY,
+            derivative_type=DerivativeType.FUTIDX,
+            expiry=DAY - timedelta(days=1),
+            lot_size=25,
+            tick_size=Decimal("0.05"),
+            master_as_of=DAY,
+            master_source="nse-test-master",
+            master_entitled=True,
+            effective_from=DAY,
+        )
+    with pytest.raises(ValidationError, match="effective_to"):
+        DerivativeContract(
+            instrument_id="BAD-DATE",
+            symbol="BAD",
+            underlying=IndexUnderlying.NIFTY,
+            derivative_type=DerivativeType.FUTIDX,
+            expiry=EXPIRY,
+            lot_size=25,
+            tick_size=Decimal("0.05"),
+            master_as_of=DAY,
+            master_source="nse-test-master",
+            master_entitled=True,
+            effective_from=DAY,
+            effective_to=DAY - timedelta(days=1),
+        )
+    invalid_quote = quote("BAD", 10, 11).model_dump()
+    invalid_quote["bid"] = 11
+    with pytest.raises(ValidationError, match="positive bid/ask"):
+        DerivativeQuote.model_validate(invalid_quote)
+    earlier_receive = quote("BAD-TIME", 10, 10.1).model_dump()
+    earlier_receive["received_at"] = NOW - timedelta(seconds=1)
+    with pytest.raises(ValidationError, match="cannot precede"):
+        DerivativeQuote.model_validate(earlier_receive)
+
+
+def test_quote_problem_reasons_cover_provenance_entitlement_clock_and_depth():
+    item = quote("THIN", 10, 10.1, size=0).model_copy(
+        update={"provenance": "synthetic", "entitled": False}
+    )
+    problems = item.problems(NOW, timedelta(seconds=30))
+    assert "quote is not exchange/vendor sourced" in problems
+    assert "quote data entitlement is not verified" in problems
+    assert "quote has no two-sided displayed size" in problems
+    future = quote("FUTURE", 10, 10.1, at=NOW + timedelta(seconds=5))
+    assert "quote is future-dated or stale" in future.problems(NOW, timedelta(seconds=30))
+
+
+def test_selector_rejects_naive_clock_nonpositive_spot_duplicate_and_future_bars():
+    with pytest.raises(ValueError, match="timezone-aware"):
+        select_hybrid(
+            bars(), [], [], underlying=IndexUnderlying.NIFTY, spot=100,
+            now=datetime(2026, 12, 25, 10),
+            bars_source_id="licensed", bars_provenance="exchange", bars_entitled=True,
+        )
+    with pytest.raises(ValueError, match="spot must be positive"):
+        select_hybrid(
+            bars(), [], [], underlying=IndexUnderlying.NIFTY, spot=0, now=NOW,
+            bars_source_id="licensed", bars_provenance="exchange", bars_entitled=True,
+        )
+    same_time = bars()
+    same_time[-1] = same_time[-2]
+    with pytest.raises(ValueError, match="strictly increasing"):
+        select_hybrid(
+            same_time, [], [], underlying=IndexUnderlying.NIFTY, spot=100, now=NOW,
+            bars_source_id="licensed", bars_provenance="exchange", bars_entitled=True,
+        )
+    from akhand_arth.bars import Bar
+
+    future = bars()
+    future[-1] = Bar(
+        time=NOW + timedelta(seconds=1), open=100, high=101, low=99, close=100, volume=1000
+    )
+    result = select_hybrid(
+        future, [], [], underlying=IndexUnderlying.NIFTY, spot=100, now=NOW,
+        bars_source_id="licensed", bars_provenance="exchange", bars_entitled=True,
+    )
+    assert result.no_trade
+    assert "not completed" in result.reasons[0]
+
+
+def test_call_and_put_credit_spreads_are_selected_in_range_regime():
+    contracts = [
+        option_contract("PE95", 95, OptionRight.PUT),
+        option_contract("PE100", 100, OptionRight.PUT),
+        option_contract("CE110", 110, OptionRight.CALL),
+        option_contract("CE115", 115, OptionRight.CALL),
+    ]
+    quotes = [
+        quote("PE95", 1.0, 1.02),
+        quote("PE100", 3.0, 3.05),
+        quote("CE110", 3.0, 3.05),
+        quote("CE115", 1.0, 1.02),
+    ]
+    result = select_hybrid(
+        range_bars(), contracts, quotes,
+        underlying=IndexUnderlying.NIFTY, spot=105, now=NOW,
+        bars_source_id="licensed-index-bars", bars_provenance="exchange", bars_entitled=True,
+    )
+    families = {c.family for c in result.candidates}
+    assert StrategyFamily.PUT_CREDIT_SPREAD in families
+    assert StrategyFamily.CALL_CREDIT_SPREAD in families
+    assert all(c.max_loss_per_lot > 0 for c in result.candidates)
+
+
+def test_put_debit_spread_is_selected_in_down_regime():
+    contracts = [
+        option_contract("PE100", 100, OptionRight.PUT),
+        option_contract("PE105", 105, OptionRight.PUT),
+    ]
+    quotes = [quote("PE100", 2.0, 2.04), quote("PE105", 5.0, 5.05)]
+    result = select_hybrid(
+        falling_bars(), contracts, quotes,
+        underlying=IndexUnderlying.NIFTY, spot=102, now=NOW,
+        bars_source_id="licensed-index-bars", bars_provenance="exchange", bars_entitled=True,
+    )
+    assert result.regime.value == "trend_down"
+    assert result.selected is not None
+    assert result.selected.family is StrategyFamily.PUT_DEBIT_SPREAD
+
+
+def test_future_liquidity_sweep_candidate_uses_fresh_entitled_future_quote():
+    from akhand_arth.bars import Bar
+
+    start = NOW - timedelta(minutes=60)
+    history = [
+        Bar(
+            time=start + timedelta(minutes=i), open=100,
+            high=100.5, low=99.5, close=100 + (0.05 if i % 2 else -0.05),
+            volume=1000,
+        )
+        for i in range(59)
+    ]
+    history.append(Bar(
+        time=start + timedelta(minutes=59), open=100,
+        high=101, low=98, close=100.2, volume=3000,
+    ))
+    fut = future_contract()
+    result = select_hybrid(
+        history, [fut], [quote(fut.instrument_id, 100, 100.05)],
+        underlying=IndexUnderlying.NIFTY, spot=100.2, now=NOW,
+        bars_source_id="licensed-index-bars", bars_provenance="exchange", bars_entitled=True,
+    )
+    assert any(c.family is StrategyFamily.LIQUIDITY_SWEEP for c in result.candidates)
+    chosen = next(c for c in result.candidates if c.family is StrategyFamily.LIQUIDITY_SWEEP)
+    assert chosen.legs[0].kind == "future"
+    assert chosen.evidence_sources
+
+
+def test_proposal_builder_rejects_invalid_costs_clock_and_lot_mismatch():
+    selected, _, _ = candidate()
+    with pytest.raises(ValueError, match="costs cannot be negative"):
+        build_index_proposal(
+            selected, estimated_cost_per_lot_inr=-1,
+            fixed_round_trip_cost_inr=0, now=NOW,
+        )
+    with pytest.raises(ValueError, match="timezone-aware"):
+        build_index_proposal(
+            selected, estimated_cost_per_lot_inr=1,
+            fixed_round_trip_cost_inr=0, now=datetime(2026, 12, 25, 10),
+        )
+    mismatched = (
+        selected.legs[0],
+        selected.legs[1].model_copy(update={"lot_size": selected.legs[1].lot_size + 1}),
+    )
+    with pytest.raises(ValueError, match="same lot size"):
+        build_index_proposal(
+            selected.model_copy(update={"legs": mismatched}),
+            estimated_cost_per_lot_inr=1, fixed_round_trip_cost_inr=0, now=NOW,
+        )
+
+
+def test_executor_rejects_invalid_construction_and_expired_or_duplicate_decisions():
+    proposal, _, _ = make_proposal()
+    with pytest.raises(ValueError, match="capital must be positive"):
+        IndexPaperExecutor(capital_inr=0, risk_guardian=RiskGuardian(KEY))
+    executor = IndexPaperExecutor(
+        capital_inr=2_000_000, risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+        clock=lambda: NOW,
+    )
+    with pytest.raises(ValueError, match="identity"):
+        executor.decide(proposal, Decision.YES, approver=" ")
+    yes = executor.decide(proposal, Decision.YES, approver="owner")
+    with pytest.raises(ValueError, match="final YES/NO"):
+        executor.decide(proposal, Decision.NO, approver="owner")
+    assert yes.decision is Decision.YES
+
+
+def test_paper_fill_and_close_enforce_order_state_and_closing_depth():
+    proposal, _, entry_quotes = make_proposal()
+    executor = IndexPaperExecutor(
+        capital_inr=2_000_000, risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+        clock=lambda: NOW,
+    )
+    approval = executor.decide(proposal, Decision.YES, approver="owner")
+    executor.submit(proposal, approval, signed_verdict(proposal))
+    executor.fill(proposal.proposal_id, entry_quotes)
+    with pytest.raises(ValueError, match="not awaiting quotes"):
+        executor.fill(proposal.proposal_id, entry_quotes)
+    thin_close = [
+        q.model_copy(update={"bid_size": 0}) if q.instrument_id == proposal.legs[0].contract_id
+        else q for q in entry_quotes
+    ]
+    with pytest.raises(ValueError, match="displayed size"):
+        executor.close(proposal.proposal_id, thin_close, actor="owner")
+
+
+def test_paper_resume_clears_kill_switch():
+    proposal, _, _ = make_proposal()
+    executor = IndexPaperExecutor(
+        capital_inr=2_000_000, risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+        clock=lambda: NOW,
+    )
+    executor.kill("owner", "test")
+    assert executor.killed
+    executor.resume("owner")
+    assert not executor.killed
 
 
