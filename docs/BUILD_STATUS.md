@@ -167,3 +167,16 @@ This section supersedes stale PR-state statements above where the live GitHub me
 - Main remains unchanged; PR #103 remains Draft/open. No merge, force-push, deployment, broker order, credential/account, billing, subscription or publishing action was taken.
 - Outstanding: inspect PR #91's warning-producing allocation trace before source edits; integrate the 500 logical-role registry in a bounded executable slice; prove independent Risk Guardian veto and mandatory human YES/NO with replay-resistant audit tests. 500 roles are a staged logical registry, not 500 active agents.
 - Safety: ₹20,00,000 simulated paper capital only; planned per-trade risk <=0.5% including estimated costs, not a realized-loss guarantee; missing/stale/unauthorized data fail closed; every paper proposal requires explicit human YES/NO; preserve kill switch, margin/liquidity checks and audit trail.
+
+
+## Exact-head CI verification — PR #103 — 2026-12-25 09:50 IST
+
+- Current PR #103 head inspected from live PR metadata: `f118b9a6bfed0f2c11643c36b47e81347a7559ff`; PR remains open, Draft, unmerged. Main remains `834c564aa7eb2eef394357f808e52e5f7d4abe38`.
+- Exact-head Push run #2048 (ID `51715444901`) completed successfully. Jobs `test (3.11)`, `test (3.13)`, and `crewai` all concluded success.
+- Exact-head Pull Request run #2049 (ID `51715449757`) completed successfully. Jobs `test (3.11)`, `test (3.13)`, and `crewai` all concluded success.
+- Both Python jobs ran Ruff and `pytest --cov=akhand_arth --cov-report=term-missing --cov-fail-under=90`; CrewAI ran `pytest tests/test_crewai_adapter.py -rs`. Exact test counts and coverage percentages were not exposed in the job-step summaries.
+- PR #102 current head is `ccc78a7f53f89ff7c063cbd44afd3b2ad62246b4`. Exact-head Push run #2033 (ID `51659900420`) and Pull Request run #2034 (ID `51659904224`) are both recorded completed/success; job details were queried in this run. This is branch CI evidence only, not paper validation.
+- Current main commit `834c564aa7eb2eef394357f808e52e5f7d4abe38` includes merged Department 21 Money Making Intelligence work (#92), as shown by the commit subject. Treat its research evidence files and described validation separately from live-market or broker validation; do not infer profitability or execution readiness.
+- No runtime source changed in this increment. No PR merged, no force-push, no broker/live order, deployment, publishing, credential/account or billing change.
+- Outstanding: diagnose residual Python 3.13 SQLite warnings from a reproducible allocation trace; complete specialist coordinator/Risk Guardian integration; validate fail-closed YES/NO proposal lifecycle and tamper-evident audit replay; verify market-data licensing/freshness and paper lifecycle. The 500 roles remain staged logical registry entries, not 500 active agents.
+- Safety remains: ₹20,00,000 simulated paper capital only; planned per-trade maximum risk 0.5% including estimated costs, not a realized-loss guarantee; missing/stale/unauthorized data fail closed; every paper proposal requires explicit human YES/NO, independent risk veto, kill switch, margin/liquidity checks and audit trail.
