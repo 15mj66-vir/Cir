@@ -24,13 +24,19 @@ LOG = logging.getLogger(__name__)
 USER_AGENT = "AkhandArthPublicDataCollector/0.1 (+public exchange EOD archive retrieval)"
 ALLOWED_HOSTS = {
     "nseindia.com",
+    "nseindia.in",
     "nsearchives.nseindia.in",
     "nsearchives.nseindia.com",
     "bseindia.com",
     "mcxindia.com",
 }
 DEFAULT_PAGES = {
-    "NSE": ("https://www.nseindia.com/all-reports", "https://www.nseindia.com/resources/historical-reports-capital-market-daily-monthly-archives"),
+    "NSE": (
+        "https://www.nseindia.in/all-reports",
+        "https://www.nseindia.in/all-reports-derivatives",
+        "https://www.nseindia.com/all-reports",
+        "https://www.nseindia.com/resources/historical-reports-capital-market-daily-monthly-archives",
+    ),
     "BSE": ("https://www.bseindia.com/markets/MarketInfo/BhavCopy", "https://www.bseindia.com/markets/Equity/EQReports/StockPrcHistori"),
     "MCX": ("https://www.mcxindia.com/market-data/bhavcopy", "https://www.mcxindia.com/market-data/historical-data"),
 }
