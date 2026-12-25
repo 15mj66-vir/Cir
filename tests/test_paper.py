@@ -315,5 +315,10 @@ def test_guardian_configuration_requires_shared_durable_store(tmp_path, costs):
     limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
     key = b"paper-test-guardian-secret-key-material-32-bytes"
     verifier = GuardianVerdictVerifier({"risk-guardian-primary": key})
+    store = SqliteStore(tmp_path / "guarded-no-store.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
     with pytest.raises(ValueError, match="durable SqliteStore"):
-        PaperBroker(2_000_000, costs, limits, guardian_verifier=verifier)
+        PaperBroker(
+            2_000_000, costs, limits,
+            guardian_verifier=verifier, guardian_nonce_ledger=ledger,
+        )
