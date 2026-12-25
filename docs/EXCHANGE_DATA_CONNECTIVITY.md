@@ -14,6 +14,12 @@
 - A best-effort polling loop suitable for a supervised process/container.
 - No API keys, login, OTP, broker credentials, paid subscription, or live order path.
 
+## NSE source-format note — checked 25-Dec-2026
+
+- Current official NSE derivatives reports page: `https://www.nseindia.in/all-reports-derivatives`.
+- The 24-Dec-2026 report list includes F&O UDiFF Common Bhavcopy Final ZIP, F&O Bhavcopy DAT and F&O contract file, plus CD/COM UDiFF and DAT reports. Each format must retain its own parser and raw-file lineage.
+- NSE circular 64/2026 dated 21-Sep-2026 supersedes the earlier 12-Oct-2026 discontinuation date: legacy Extranet `.MS`/`.MD` and NNF broadcast Bhavcopy formats were extended to 16-Nov-2026. DAT Extranet paths/effective dates are segment-specific.
+
 ## Important limits
 - Public website access is not a perpetual entitlement or uptime SLA. Exchanges may change URLs, formats, rate limits or access rules.
 - This implementation collects public EOD/archive files; it is **not** a tick-by-tick, streaming quote, full-depth order book, or guaranteed live feed.
