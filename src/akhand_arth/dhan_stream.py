@@ -122,6 +122,10 @@ class DhanStreamPump:
             },
         )
         result = self._bus.publish(event)
+        if result.failures:
+            # A partially failed dispatch is not an accepted checkpoint. Keep the
+            # sequence retryable so a durable/recovering publisher can redeliver it.
+            raise DhanWebSocketError("one or more department event subscribers failed")
         self._last_sequences[instrument.instrument_id] = sequence
         return result
 
