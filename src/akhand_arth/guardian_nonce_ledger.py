@@ -24,12 +24,18 @@ class GuardianNonceLedger:
 
     SCHEMA_VERSION = 1
 
-    def __init__(self, path: str | Path) -> None:
-        self._db = sqlite3.connect(
+    def __init__(
+        self, path: str | Path | None = None, *, connection: sqlite3.Connection | None = None
+    ) -> None:
+        if (path is None) == (connection is None):
+            raise GuardianNonceLedgerError("provide exactly one database path or shared connection")
+        self._owns_connection = connection is None
+        self._db = connection or sqlite3.connect(
             str(path), isolation_level=None, timeout=10, check_same_thread=False
         )
-        self._db.execute("PRAGMA synchronous=FULL")
-        self._db.execute("PRAGMA foreign_keys=ON")
+        if self._owns_connection:
+            self._db.execute("PRAGMA synchronous=FULL")
+            self._db.execute("PRAGMA foreign_keys=ON")
         self._initialize_or_validate()
 
     def _initialize_or_validate(self) -> None:
@@ -90,20 +96,52 @@ class GuardianNonceLedger:
             raise GuardianNonceLedgerError("nonce consumption time must be timezone-aware")
         try:
             self._db.execute("BEGIN IMMEDIATE")
+            self.consume_in_transaction(
+                guardian_id, nonce, proposal_hash, consumed_at=stamp
+            )
+            self._db.execute("COMMIT")
+        except Exception:
+            if self._db.in_transaction:
+                self._db.execute("ROLLBACK")
+            raise
+
+    def consume_in_transaction(
+        self,
+        guardian_id: str,
+        nonce: str,
+        proposal_hash: str,
+        *,
+        consumed_at: datetime | None = None,
+    ) -> None:
+        """Insert a nonce inside a caller-owned transaction.
+
+        The caller must use this ledger's exact SQLite connection and commit or
+        roll back the nonce together with the protected paper-state mutation.
+        This method deliberately never begins, commits, or rolls back a transaction.
+        """
+        if not self._db.in_transaction:
+            raise GuardianNonceLedgerError("an active caller-owned SQLite transaction is required")
+        if not guardian_id or not guardian_id.strip():
+            raise GuardianNonceLedgerError("Guardian identity is required")
+        if not nonce or len(nonce) < 16:
+            raise GuardianNonceLedgerError("Guardian nonce is invalid")
+        if (
+            not isinstance(proposal_hash, str)
+            or len(proposal_hash) != 64
+            or any(c not in "0123456789abcdef" for c in proposal_hash)
+        ):
+            raise GuardianNonceLedgerError("proposal hash must be a lowercase SHA-256 digest")
+        stamp = consumed_at or datetime.now(UTC)
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            raise GuardianNonceLedgerError("nonce consumption time must be timezone-aware")
+        try:
             self._db.execute(
                 "INSERT INTO guardian_nonce "
                 "(guardian_id, nonce, proposal_hash, consumed_at) VALUES (?, ?, ?, ?)",
                 (guardian_id.strip(), nonce, proposal_hash, stamp.isoformat()),
             )
-            self._db.execute("COMMIT")
         except sqlite3.IntegrityError as exc:
-            if self._db.in_transaction:
-                self._db.execute("ROLLBACK")
             raise GuardianNonceReplayError("Risk Guardian nonce was already consumed") from exc
-        except Exception:
-            if self._db.in_transaction:
-                self._db.execute("ROLLBACK")
-            raise
 
     def contains(self, guardian_id: str, nonce: str, proposal_hash: str) -> bool:
         """Return whether this exact binding has been consumed."""
@@ -114,4 +152,5 @@ class GuardianNonceLedger:
         return row is not None and row[0] == proposal_hash
 
     def close(self) -> None:
-        self._db.close()
+        if self._owns_connection:
+            self._db.close()
