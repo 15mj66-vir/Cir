@@ -81,7 +81,7 @@ class StrategyEntity(Contract):
 class StrategyRegistry:
     """SQLite registry with stable identities, aliases, provenance and versions."""
 
-    SCHEMA_VERSION = 1
+    SCHEMA_VERSION = 2
 
     def __init__(self, path: str | Path) -> None:
         self._db = sqlite3.connect(str(path), isolation_level=None, timeout=10)
@@ -96,8 +96,25 @@ class StrategyRegistry:
             if not integrity or integrity[0] != "ok":
                 raise ValueError("strategy registry integrity check failed")
             version = self._db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, self.SCHEMA_VERSION):
+            if version not in (0, 1, self.SCHEMA_VERSION):
                 raise ValueError("unsupported strategy registry schema version")
+            if version == 1:
+                self._db.execute("ALTER TABLE strategy_evidence RENAME TO strategy_evidence_v1")
+                self._db.execute(
+                    """CREATE TABLE strategy_evidence (
+                        run_id TEXT NOT NULL,
+                        entity_id TEXT NOT NULL REFERENCES strategy_entity(entity_id),
+                        stage TEXT NOT NULL, outcome TEXT NOT NULL, metrics_json TEXT NOT NULL,
+                        note TEXT NOT NULL, created_at TEXT NOT NULL,
+                        PRIMARY KEY(run_id, entity_id, stage))"""
+                )
+                self._db.execute(
+                    """INSERT INTO strategy_evidence
+                       (run_id, entity_id, stage, outcome, metrics_json, note, created_at)
+                       SELECT run_id, entity_id, stage, outcome, metrics_json, note, created_at
+                       FROM strategy_evidence_v1"""
+                )
+                self._db.execute("DROP TABLE strategy_evidence_v1")
             statements = [
                 """CREATE TABLE IF NOT EXISTS strategy_entity (
                     entity_id TEXT PRIMARY KEY, kind TEXT NOT NULL, canonical_name TEXT NOT NULL,
@@ -117,10 +134,11 @@ class StrategyRegistry:
                     version INTEGER NOT NULL, payload_json TEXT NOT NULL, created_at TEXT NOT NULL,
                     PRIMARY KEY(entity_id, version))""",
                 """CREATE TABLE IF NOT EXISTS strategy_evidence (
-                    run_id TEXT PRIMARY KEY,
+                    run_id TEXT NOT NULL,
                     entity_id TEXT NOT NULL REFERENCES strategy_entity(entity_id),
                     stage TEXT NOT NULL, outcome TEXT NOT NULL, metrics_json TEXT NOT NULL,
-                    note TEXT NOT NULL, created_at TEXT NOT NULL)""",
+                    note TEXT NOT NULL, created_at TEXT NOT NULL,
+                    PRIMARY KEY(run_id, entity_id, stage))""",
             ]
             for statement in statements:
                 self._db.execute(statement)
