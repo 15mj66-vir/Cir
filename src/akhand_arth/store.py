@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,25 @@ class SqliteStore:
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT)"
         )
+
+    @property
+    def connection(self) -> sqlite3.Connection:
+        """The owned connection for tightly scoped same-database transactions."""
+        return self._db
+
+    @contextmanager
+    def transaction(self):
+        """Serialize a caller-owned write transaction across paper and safety tables."""
+        if self._db.in_transaction:
+            raise RuntimeError("nested store transactions are not supported")
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            yield self._db
+            self._db.execute("COMMIT")
+        except Exception:
+            if self._db.in_transaction:
+                self._db.execute("ROLLBACK")
+            raise
 
     @staticmethod
     def _finite_number(value: Any, field: str, *, positive: bool = False) -> None:
@@ -113,6 +133,14 @@ class SqliteStore:
         return self._validate(state)
 
     def save(self, state: dict[str, Any]) -> None:
+        validated = self._validate(state)
+        body = json.dumps(validated, allow_nan=False)
+        self._db.execute("INSERT OR REPLACE INTO state VALUES (1, ?)", (body,))
+
+    def save_in_transaction(self, state: dict[str, Any]) -> None:
+        """Persist validated paper state without committing the caller's transaction."""
+        if not self._db.in_transaction:
+            raise RuntimeError("an active store transaction is required")
         validated = self._validate(state)
         body = json.dumps(validated, allow_nan=False)
         self._db.execute("INSERT OR REPLACE INTO state VALUES (1, ?)", (body,))
