@@ -1,3 +1,4 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -212,7 +213,7 @@ def test_from_env_requires_server_side_guardian_keys(tmp_path, monkeypatch):
         "limits": {"max_open_risk": 20_000, "max_open_trades": 2, "max_daily_loss": 10_000},
         "owner": "owner",
     }
-    (tmp_path / "settings.json").write_text(__import__("json").dumps(settings))
+    (tmp_path / "settings.json").write_text(json.dumps(settings))
     monkeypatch.setenv("AKHAND_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("AKHAND_API_TOKEN", TOKEN)
     monkeypatch.delenv("AKHAND_GUARDIAN_KEYS_JSON", raising=False)
