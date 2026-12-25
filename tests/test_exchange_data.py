@@ -15,6 +15,7 @@ from akhand_arth.exchange_data import (
 
 def test_official_host_allowlist():
     assert _official("https://www.nseindia.com/all-reports")
+    assert _official("https://www.nseindia.in/all-reports-derivatives")
     assert _official("https://nsearchives.nseindia.in/content/cm/file.zip")
     assert _official("https://nsearchives.nseindia.com/content/fo/file.zip")
     assert _official("https://www.bseindia.com/markets/MarketInfo/BhavCopy")
@@ -89,3 +90,8 @@ def test_collector_closes_sqlite_connections_on_init_save_and_health(tmp_path, m
     for connection in opened:
         with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
             connection.execute("SELECT 1")
+
+
+
+def test_nse_discovery_includes_current_official_derivatives_report_page():
+    assert "https://www.nseindia.in/all-reports-derivatives" in exchange_data.DEFAULT_PAGES["NSE"]
