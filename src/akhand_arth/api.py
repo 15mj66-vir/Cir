@@ -1,8 +1,9 @@
 """HTTP API so the Floot app can use this engine. Paper only: there is no broker route.
 
-Run: AKHAND_API_TOKEN=<32+ random characters> AKHAND_DATA_DIR=./data \
-     uvicorn --factory akhand_arth.api:from_env
-The token belongs on the Floot server, never in browser code.
+Run: AKHAND_API_TOKEN=<32+ random characters> \
+     AKHAND_GUARDIAN_KEYS_JSON='{"risk-guardian-primary":"<64+ hex chars>"}' \
+     AKHAND_DATA_DIR=./data uvicorn --factory akhand_arth.api:from_env
+The API token and Guardian HMAC keys belong in server-side secret storage, never in browser code or committed files.
 """
 
 from __future__ import annotations
