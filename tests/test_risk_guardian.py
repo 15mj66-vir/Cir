@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -9,7 +9,7 @@ from akhand_arth.risk_guardian import (
     sign_verdict,
 )
 
-NOW = datetime(2026, 12, 25, 10, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 25, 10, 0, tzinfo=UTC)
 KEY = b"test-only-independent-risk-guardian-key-32-bytes"
 
 
