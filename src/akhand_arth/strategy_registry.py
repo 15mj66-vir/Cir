@@ -161,6 +161,7 @@ class StrategyRegistry:
                     version += 1
                     self._db.execute(
                         "UPDATE strategy_entity SET payload_json=?, current_version=?, updated_at=? "
+                        
                         "WHERE entity_id=?",
                         (payload, version, now, entity_id),
                     )
