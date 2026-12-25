@@ -6,23 +6,29 @@ The collector intentionally does not pretend public EOD files are streaming/tick
 from __future__ import annotations
 
 import hashlib
-from contextlib import closing
 import json
 import logging
 import sqlite3
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterable
+from contextlib import closing
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Iterable
 from urllib.parse import urljoin, urlparse
 
 LOG = logging.getLogger(__name__)
 USER_AGENT = "AkhandArthPublicDataCollector/0.1 (+public exchange EOD archive retrieval)"
-ALLOWED_HOSTS = {"nseindia.com", "nsearchives.nseindia.in", "nsearchives.nseindia.com", "bseindia.com", "mcxindia.com"}
+ALLOWED_HOSTS = {
+    "nseindia.com",
+    "nsearchives.nseindia.in",
+    "nsearchives.nseindia.com",
+    "bseindia.com",
+    "mcxindia.com",
+}
 DEFAULT_PAGES = {
     "NSE": ("https://www.nseindia.com/all-reports", "https://www.nseindia.com/resources/historical-reports-capital-market-daily-monthly-archives"),
     "BSE": ("https://www.bseindia.com/markets/MarketInfo/BhavCopy", "https://www.bseindia.com/markets/Equity/EQReports/StockPrcHistori"),
