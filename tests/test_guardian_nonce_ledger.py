@@ -82,3 +82,51 @@ def test_naive_timestamp_is_rejected(tmp_path):
     with pytest.raises(GuardianNonceLedgerError, match="timezone-aware"):
         ledger.consume(GUARDIAN, NONCE, HASH, consumed_at=datetime(2026, 12, 25))
     ledger.close()
+
+
+
+def test_shared_connection_nonce_rolls_back_with_paper_state(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "shared.db"
+    db = sqlite3.connect(path, isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    db.execute("CREATE TABLE paper_state (proposal_id TEXT PRIMARY KEY)")
+    db.execute("BEGIN IMMEDIATE")
+    ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+    db.execute("INSERT INTO paper_state VALUES (?)", ("proposal-1",))
+    db.execute("ROLLBACK")
+
+    assert not ledger.contains(GUARDIAN, NONCE, HASH)
+    assert db.execute("SELECT COUNT(*) FROM paper_state").fetchone()[0] == 0
+    ledger.close()  # A shared connection remains owned by the caller.
+    db.close()
+
+
+def test_shared_connection_commits_nonce_and_paper_state_together(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "shared.db"
+    db = sqlite3.connect(path, isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    db.execute("CREATE TABLE paper_state (proposal_id TEXT PRIMARY KEY)")
+    db.execute("BEGIN IMMEDIATE")
+    ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+    db.execute("INSERT INTO paper_state VALUES (?)", ("proposal-1",))
+    db.execute("COMMIT")
+
+    assert ledger.contains(GUARDIAN, NONCE, HASH)
+    assert db.execute("SELECT proposal_id FROM paper_state").fetchone()[0] == "proposal-1"
+    ledger.close()
+    db.close()
+
+
+def test_shared_connection_requires_caller_transaction(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "shared.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    with pytest.raises(GuardianNonceLedgerError, match="caller-owned"):
+        ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+    ledger.close()
+    db.close()
