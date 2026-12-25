@@ -1,0 +1,62 @@
+{
+  "mode": "paper",
+  "market": "NSE",
+  "segment": "INDEX_DERIVATIVES",
+  "underlyings": ["NIFTY", "BANKNIFTY"],
+  "capital_inr": 2000000,
+  "max_planned_risk_fraction": 0.005,
+  "max_planned_risk_inr": 10000,
+  "human_approval": {
+    "required_for_every_entry": true,
+    "decisions": ["yes", "no"],
+    "bind_to_full_proposal_hash": true,
+    "single_use": true,
+    "expiry_minutes": 5
+  },
+  "risk_guardian": {
+    "independent_veto_required": true,
+    "fail_closed_if_missing_or_unavailable": true
+  },
+  "strategy_selection": {
+    "mode": "hybrid",
+    "allow_abstain": true,
+    "initial_families": [
+      "trend-pullback",
+      "liquidity-sweep",
+      "breakout-retest",
+      "opening-range-breakout",
+      "vwap-trend",
+      "defined-risk-debit-spread",
+      "defined-risk-credit-spread"
+    ]
+  },
+  "data": {
+    "require_source_provenance": true,
+    "require_entitlement_validation": true,
+    "reject_stale_data": true,
+    "use_completed_bars_only": true,
+    "option_chain_fields": [
+      "bid",
+      "ask",
+      "bid_quantity",
+      "ask_quantity",
+      "last_price",
+      "volume",
+      "open_interest",
+      "change_in_open_interest",
+      "implied_volatility"
+    ],
+    "greeks_are_model_estimates_unless_source_says_otherwise": true
+  },
+  "execution": {
+    "paper_only": true,
+    "live_orders_enabled": false,
+    "kill_switch_enabled": true
+  },
+  "validation": {
+    "chronological_splits": true,
+    "walk_forward": true,
+    "untouched_out_of_sample": true,
+    "include_brokerage_taxes_slippage_and_spread": true
+  }
+}
