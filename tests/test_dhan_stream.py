@@ -314,6 +314,36 @@ def test_pump_accepts_contiguous_sequences_per_instrument():
 
 
 
+def test_subscriber_failure_does_not_advance_local_sequence_checkpoint():
+    from akhand_arth.event_bus import DeliveryFailure, DispatchResult
+
+    class FailOncePublisher:
+        def __init__(self):
+            self.calls = 0
+            self.accepted = []
+
+        def publish(self, event):
+            self.calls += 1
+            if self.calls == 1:
+                return DispatchResult(
+                    event.event_id, (), (DeliveryFailure("risk-engine", "temporary failure"),)
+                )
+            self.accepted.append(event)
+            return DispatchResult(event.event_id, ("risk-engine",), ())
+
+    client = SequencedFakeStreamClient([8, 8])
+    publisher = FailOncePublisher()
+    pump = DhanStreamPump(client, publisher, clock=lambda: NOW)
+
+    with pytest.raises(DhanWebSocketError, match="subscribers failed"):
+        asyncio.run(pump.pump_once())
+
+    result = asyncio.run(pump.pump_once())
+    assert result.delivered_to == ("risk-engine",)
+    assert publisher.calls == 2
+    assert publisher.accepted[0].payload["sequence_id"] == 8
+
+
 def test_publish_failure_does_not_advance_local_sequence_checkpoint():
     class FailOncePublisher:
         def __init__(self):
