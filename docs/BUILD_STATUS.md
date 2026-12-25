@@ -75,3 +75,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## Engineering reconciliation — 2026-12-25 23:50 IST
+
+- PR #120 exact head `eca94330b6300721ea2327832726ae45b09642e7`: Push workflow `51820432052` completed successfully; Python 3.11, Python 3.13 and CrewAI jobs all passed. No pull_request-event run was returned for this SHA; do not claim PR-event CI.
+- PR #118 audit-outbox corrected head `208f6d56317422c909dfd785c3c94b40c8e2c9c3`: Push workflow `51813446811` completed successfully; both Python jobs and CrewAI passed. PR-event CI was not returned in this reconciliation.
+- PR #113 exact head `88ada885c0de5530e3e106508e211ccb07268103` remains documented with successful CI run `51781756742`.
+- New PR #121 adds an ATR trailing-stop warm-up guard: the trailing update waits until 15 bars are available for 14 true ranges; the initial protective stop remains active during warm-up. Commits: `91e258096bbf6cd2377bb8cd08dac9b7cba936fb`, `e9af04305d229c34983261ddbe941c22c20ff119`. Exact-head CI is queued; no pass claim.
+- PR #121 test uses synthetic short-lookback bars only. No market-performance claim.
+- Outstanding: integrate SQLite audit outbox into PaperBroker order transaction and idempotent hash-chain sink delivery; validate recovery. Dhan upstream packet continuity remains unverified; local receive ordinal is not provider sequence.
+- Safety unchanged: ₹20,00,000 simulated paper capital; planned per-trade risk 0.5% including estimated costs (not a realized-loss guarantee); human YES/NO for each entry; independent Risk Guardian veto; kill switch; no live orders or production deployment. No PR merged.
