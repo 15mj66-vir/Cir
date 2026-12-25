@@ -100,3 +100,15 @@ def test_registry_has_no_fixed_catalogue_limit(tmp_path):
     }
     assert len(ids) == 250
     registry.close()
+
+def test_builtin_strategy_seeds_are_idempotent_and_unvalidated(tmp_path):
+    registry = StrategyRegistry(tmp_path / "registry.db")
+    first = seed_builtin_strategies(registry)
+    second = seed_builtin_strategies(registry)
+    assert len(first) == 3
+    assert second == first
+    for entity_id in first:
+        saved = registry.get(entity_id)
+        assert saved["entity"]["test_status"] == "not_tested"
+        assert saved["entity"]["provenance"][0]["source_type"] == "repository_seed"
+    registry.close()
