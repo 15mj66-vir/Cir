@@ -22,7 +22,6 @@ from pydantic import AwareDatetime, Field, model_validator
 from .audit import AuditLog
 from .bars import Bar
 from .contracts import Contract, MAX_RISK_FRACTION, Side, utc_now
-from .data_quality import QualityReport
 from .indicators import Regime, atr, classify_regime
 from .options import Leg, analyse_payoff
 from .risk import evaluate_risk
@@ -76,6 +75,8 @@ class DerivativeContract(Contract):
     lot_size: int = Field(gt=0)
     tick_size: Decimal = Field(gt=0)
     master_as_of: date
+    master_source: str = Field(min_length=1)
+    master_entitled: bool = False
     effective_from: date
     effective_to: date | None = None
     strike: Decimal | None = Field(default=None, gt=0)
@@ -162,6 +163,7 @@ class StrategyCandidate(Contract):
     max_loss_per_lot: float = Field(gt=0)
     max_profit_per_lot: float | None = Field(default=None, ge=0)
     breakevens: tuple[float, ...] = ()
+    evidence_sources: tuple[str, ...] = ()
 
 
 class HybridSelection(Contract):
@@ -188,6 +190,7 @@ class IndexTradeProposal(Contract):
     estimated_cost_per_lot_inr: float = Field(ge=0)
     fixed_round_trip_cost_inr: float = Field(ge=0)
     estimated_total_loss_inr: float = Field(gt=0)
+    evidence_sources: tuple[str, ...] = ()
     created_at: AwareDatetime
     expires_at: AwareDatetime
 
@@ -276,6 +279,7 @@ def _option_vertical(
     now: datetime,
     max_quote_age: timedelta,
     max_spread_fraction: float,
+    evidence_sources: tuple[str, ...],
 ) -> StrategyCandidate | None:
     right = OptionRight.CALL if family in {
         StrategyFamily.CALL_DEBIT_SPREAD, StrategyFamily.CALL_CREDIT_SPREAD
@@ -375,6 +379,14 @@ def _option_vertical(
         max_loss_per_lot=abs(payoff.max_loss),
         max_profit_per_lot=payoff.max_profit,
         breakevens=payoff.breakevens,
+        evidence_sources=tuple(sorted(set(evidence_sources) | {
+            buy_contract.master_source, sell_contract.master_source,
+            buy_quote.source_id, sell_quote.source_id,
+        })),
+        evidence_sources=tuple(sorted(set(evidence_sources) | {
+            buy_contract.master_source, sell_contract.master_source,
+            buy_quote.source_id, sell_quote.source_id,
+        })),
     )
 
 
@@ -388,12 +400,21 @@ def select_hybrid(
     now: datetime,
     max_quote_age: timedelta = timedelta(seconds=30),
     max_spread_fraction: float = 0.03,
+    bars_source_id: str = "",
+    bars_provenance: Literal["exchange", "vendor", "synthetic"] = "synthetic",
+    bars_entitled: bool = False,
 ) -> HybridSelection:
     """Select only evidence-backed candidates; UNKNOWN or missing data returns NO TRADE."""
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("selection clock must be timezone-aware")
     if spot <= 0:
         raise ValueError("spot must be positive")
+    if not bars_source_id or bars_provenance not in {"exchange", "vendor"} or not bars_entitled:
+        return HybridSelection(
+            underlying=underlying, regime=Regime.UNKNOWN, volatility_expansion=False,
+            candidates=(), selected=None, no_trade=True,
+            reasons=("index-bar provenance or data entitlement is not verified",),
+        )
     if len(bars) < 60:
         return HybridSelection(
             underlying=underlying, regime=Regime.UNKNOWN, volatility_expansion=False,
@@ -409,7 +430,11 @@ def select_hybrid(
     regime = classify_regime(bars, n=20)
     vol_expansion = _volatility_is_expanding(bars)
     quote_index = _quote_map(quotes)
-    contracts_today = [c for c in contracts if c.underlying is underlying and c.valid_on(now.date())]
+    contracts_today = [
+        c for c in contracts
+        if c.underlying is underlying and c.valid_on(now.date())
+        and c.master_entitled and c.master_source.strip()
+    ]
     candidates: list[StrategyCandidate] = []
     reasons: list[str] = []
 
@@ -450,6 +475,7 @@ def select_hybrid(
                     entry_reference=entry,
                     stop_reference=stop,
                     max_loss_per_lot=signal.stop_distance * future.lot_size,
+                    evidence_sources=(bars_source_id, future.master_source, future_quote.source_id),
                 ))
         else:
             reasons.append("eligible, licensed, fresh index-futures quote is unavailable")
@@ -473,6 +499,7 @@ def select_hybrid(
         candidate = _option_vertical(
             family, underlying, option_specs, quote_index, spot, now,
             max_quote_age, max_spread_fraction,
+            (bars_source_id,),
         )
         if candidate is not None:
             if vol_expansion and family in {
@@ -547,6 +574,7 @@ def build_index_proposal(
         estimated_cost_per_lot_inr=estimated_cost_per_lot_inr,
         fixed_round_trip_cost_inr=fixed_round_trip_cost_inr,
         estimated_total_loss_inr=total,
+        evidence_sources=candidate.evidence_sources,
         created_at=now,
         expires_at=now + approval_window,
     )
@@ -673,6 +701,7 @@ class IndexPaperExecutor:
         quotes: dict[str, DerivativeQuote],
         now: datetime,
         max_quote_age: timedelta,
+        closing: bool = False,
     ) -> list[tuple[SpreadLeg, DerivativeQuote, float]]:
         checked = []
         for leg in proposal.legs:
@@ -682,8 +711,12 @@ class IndexPaperExecutor:
             problems = quote.problems(now, max_quote_age)
             if problems:
                 raise ValueError(f"{leg.contract_id}: " + "; ".join(problems))
-            price = quote.ask if leg.side is Side.BUY else quote.bid
-            available = quote.ask_size if leg.side is Side.BUY else quote.bid_size
+            if closing:
+                price = quote.bid if leg.side is Side.BUY else quote.ask
+                available = quote.bid_size if leg.side is Side.BUY else quote.ask_size
+            else:
+                price = quote.ask if leg.side is Side.BUY else quote.bid
+                available = quote.ask_size if leg.side is Side.BUY else quote.bid_size
             required = proposal.lots * leg.lot_size
             if available < required:
                 raise ValueError(f"insufficient displayed size for {leg.contract_id}")
@@ -735,7 +768,9 @@ class IndexPaperExecutor:
         quote_index = _quote_map(quotes)
         with self._lock:
             position = self.positions[proposal_id]
-            prices = self._checked_prices(position.proposal, quote_index, at, max_quote_age)
+            prices = self._checked_prices(
+                position.proposal, quote_index, at, max_quote_age, closing=True
+            )
             exit_cashflow = sum(
                 (1 if leg.side is Side.BUY else -1) * (
                     quote.bid if leg.side is Side.BUY else quote.ask
@@ -752,7 +787,7 @@ class IndexPaperExecutor:
             return pnl
 
     def _close_locked(self, proposal_id: str, pnl: float, reason: str) -> float:
-        position = self.positions.pop(proposal_id)
+        self.positions.pop(proposal_id)
         order = self.orders[proposal_id]
         order.state = PaperOrderState.CLOSED
         self.realised_pnl_inr += pnl
@@ -772,7 +807,9 @@ class IndexPaperExecutor:
         quote_index = _quote_map(quotes)
         with self._lock:
             position = self.positions[proposal_id]
-            prices = self._checked_prices(position.proposal, quote_index, at, max_quote_age)
+            prices = self._checked_prices(
+                position.proposal, quote_index, at, max_quote_age, closing=True
+            )
             exit_cashflow = sum(
                 (1 if leg.side is Side.BUY else -1) * (
                     quote.bid if leg.side is Side.BUY else quote.ask
