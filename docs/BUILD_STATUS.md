@@ -95,3 +95,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 2. Add a durable worker lifecycle and explicit recovery handling for partial JSONL writes; retain fail-closed audit verification.
 3. Integrate strategy evidence provenance and candidate-universe snapshots with multiple-testing correction and purged/embargoed walk-forward validation.
 4. Continue Dhan read-only entitlement/freshness/local sequence checks without claiming upstream sequence continuity.
+
+
+## 2026-12-26 audit acknowledgement and Dhan dispatch retry checkpoint
+
+- PR #118 commits `74ddbc61c54b5862c102e1195363ed11885e99d9` and `a19f281cc627499a1ed349ec0eae4aa58caaf650` require an event to have been claimed before acknowledgement and test that an unclaimed event remains pending.
+- Exact-head Push run `51849917842` for `a19f281cc627499a1ed349ec0eae4aa58caaf650` is in progress. No PR-event run was returned at inspection.
+- Limitation: outbox acknowledgements are not yet fenced with unique lease tokens; stale-worker acknowledgement after expiry/reclaim remains a follow-up.
+- PR #117 commits `e892621213c2c5bdffcaecc5ec88d2b0874cd944` and `b55cb8a269e801e671d7211b7cb80b6c945f9bf7` prevent local sequence checkpoint advancement after a partial subscriber dispatch failure and add a same-sequence retry regression.
+- Exact-head Push run `51849959890` for `b55cb8a269e801e671d7211b7cb80b6c945f9bf7` is in progress. No PR-event run was returned at inspection.
+- Dhan upstream continuity remains unproven: the adapter's local checkpoint is not a provider-issued sequence guarantee. Dhan's support article says WebSocket delivery is event-based snapshots on a second-by-second basis, while available v2 documentation text describes the feed as tick-by-tick; verify the current provider contract and entitlement before making any granularity claim.
+- Next: introduce lease-token fencing for outbox claims; then extend durable event capture to fill/cancel/stop/close/kill/reconcile only with state-and-event atomicity tests. For Dhan, verify documented sequence semantics and ensure subscriber retry does not falsely imply upstream continuity.
