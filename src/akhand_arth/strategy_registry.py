@@ -160,9 +160,8 @@ class StrategyRegistry:
                 if row[1] != payload:
                     version += 1
                     self._db.execute(
-                        "UPDATE strategy_entity SET payload_json=?, current_version=?, updated_at=? "
-                        
-                        "WHERE entity_id=?",
+                        "UPDATE strategy_entity SET payload_json=?, "
+                        "current_version=?, updated_at=? WHERE entity_id=?",
                         (payload, version, now, entity_id),
                     )
             self._db.execute(
@@ -242,6 +241,7 @@ class StrategyRegistry:
 
     def close(self) -> None:
         self._db.close()
+
 
 def seed_builtin_strategies(registry: StrategyRegistry) -> tuple[str, ...]:
     """Import the existing benchmark rule catalogue without claiming validated edge."""
