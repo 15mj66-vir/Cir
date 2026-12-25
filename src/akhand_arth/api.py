@@ -235,8 +235,8 @@ def create_app(
                 raise HTTPException(404, "proposal not found or expired")
             if not hmac.compare_digest(body.proposal_hash.encode(), proposal.digest.encode()):
                 raise GateError("approval is for a different proposal")
-            del proposals[proposal_id]  # one decision each, whatever the outcome
             if body.decision is ApprovalDecision.NO:
+                del proposals[proposal_id]
                 broker.audit.record("rejected", proposal_id, settings.owner)
                 return {"state": "rejected"}
             approval = ApprovalRecord(
@@ -250,6 +250,7 @@ def create_app(
                 proposal, approval, quality(proposal.instrument),
                 guardian_verdict=body.guardian_verdict,
             )
+            del proposals[proposal_id]  # consume only after the guarded order is accepted
             return {"state": order.state, "units": order.units}
 
     @app.post("/v1/paper/positions/{proposal_id}/close", dependencies=secure)
