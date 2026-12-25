@@ -64,7 +64,8 @@ Every entry requires a fresh, explicit YES/NO approval bound to the complete pro
 - Apply portfolio open-risk, daily-loss, max-position, margin, liquidity and correlated-underlying controls.
 - Do not assume stop orders guarantee execution; gaps, spread widening, partial fills and outages can exceed planned risk.
 - Independent Risk Guardian has veto authority; ordinary strategy/LLM agents cannot override it.
-- Paper-only mode is enforced at API and broker adapter boundaries.
+- Paper-only mode is enforced at API and broker adapter boundaries. 
+- Index paper approvals, orders, positions, realized PnL and kill-switch state are persisted through a versioned SQLite ledger when `state_path` is configured; restore rejects corrupt state, a mismatched capital setting, or inconsistent order/position records.
 
 ## 6. Backtest protocol
 
@@ -94,7 +95,7 @@ Every entry requires a fresh, explicit YES/NO approval bound to the complete pro
 - **Implemented:** only after code and schema land on the branch.
 - **Unit tested:** tests pass locally/CI for exact commit.
 - **Backtest validated:** real, entitled, point-in-time data and out-of-sample evidence available.
-- **Paper-forward validated:** end-to-end paper feed/order lifecycle and audit evidence available.
+- **Paper-forward validated:** not yet achieved; end-to-end paper feed/order lifecycle and audit evidence are still required.
 - **Live eligible:** not in scope and not authorized.
 
 ## 9. Immediate implementation sequence
