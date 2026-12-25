@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -648,3 +649,91 @@ def test_paper_resume_clears_kill_switch():
     assert not executor.killed
 
 
+
+
+def test_index_paper_ledger_survives_restart_and_kill_switch(tmp_path):
+    proposal, _, entry_quotes = make_proposal()
+    state_db = tmp_path / "state" / "index-paper.sqlite3"
+    first = IndexPaperExecutor(
+        capital_inr=2_000_000,
+        risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+        clock=lambda: NOW,
+        state_path=state_db,
+    )
+    approval = first.decide(proposal, Decision.YES, approver="owner")
+    first.submit(proposal, approval, signed_verdict(proposal))
+    first.fill(proposal.proposal_id, entry_quotes)
+    first.kill("owner", "restart test")
+
+    restored = IndexPaperExecutor(
+        capital_inr=2_000_000,
+        risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+        clock=lambda: NOW,
+        state_path=state_db,
+    )
+    assert restored.killed
+    assert restored.decisions[proposal.proposal_id] == approval
+    assert restored.orders[proposal.proposal_id].state is PaperOrderState.FILLED
+    assert proposal.proposal_id in restored.positions
+
+    exits = [
+        quote("NIFTY-CE-100", 4.8, 4.9),
+        quote("NIFTY-CE-105", 1.38, 1.4),
+    ]
+    pnl = restored.close(proposal.proposal_id, exits, actor="owner")
+    final = IndexPaperExecutor(
+        capital_inr=2_000_000,
+        risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+        clock=lambda: NOW,
+        state_path=state_db,
+    )
+    assert final.killed
+    assert final.orders[proposal.proposal_id].state is PaperOrderState.CLOSED
+    assert proposal.proposal_id not in final.positions
+    assert final.realised_pnl_inr == pytest.approx(pnl)
+    final.resume("owner")
+    after_resume = IndexPaperExecutor(
+        capital_inr=2_000_000,
+        risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+        clock=lambda: NOW,
+        state_path=state_db,
+    )
+    assert not after_resume.killed
+    assert after_resume.realised_pnl_inr == pytest.approx(pnl)
+
+
+def test_corrupt_or_wrong_capital_paper_state_fails_closed(tmp_path):
+    state_db = tmp_path / "corrupt.sqlite3"
+    with sqlite3.connect(state_db) as db:
+        db.execute(
+            "CREATE TABLE index_paper_state "
+            "(id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL)"
+        )
+        db.execute(
+            "INSERT INTO index_paper_state(id, payload) VALUES (1, ?)",
+            ("not-json",),
+        )
+    with pytest.raises(ValueError, match="cannot restore index paper state"):
+        IndexPaperExecutor(
+            capital_inr=2_000_000,
+            risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+            clock=lambda: NOW,
+            state_path=state_db,
+        )
+
+    proposal, _, _ = make_proposal()
+    clean_db = tmp_path / "valid.sqlite3"
+    original = IndexPaperExecutor(
+        capital_inr=2_000_000,
+        risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+        clock=lambda: NOW,
+        state_path=clean_db,
+    )
+    original.decide(proposal, Decision.NO, approver="owner")
+    with pytest.raises(ValueError, match="persisted paper capital"):
+        IndexPaperExecutor(
+            capital_inr=1_000_000,
+            risk_guardian=RiskGuardian(KEY, clock=lambda: NOW),
+            clock=lambda: NOW,
+            state_path=clean_db,
+        )
