@@ -87,12 +87,23 @@ def test_evidence_keeps_failed_and_blocked_visible(tmp_path):
     registry.close()
 
 
-def test_duplicate_evidence_run_id_is_rejected(tmp_path):
+def test_one_research_run_can_record_evidence_for_multiple_candidates(tmp_path):
+    registry = StrategyRegistry(tmp_path / "registry.db")
+    first = registry.register(candidate(name="Candidate A", aliases=()))
+    second = registry.register(candidate(name="Candidate B", aliases=()))
+    registry.record_evidence(first, "batch-1", EvidenceStage.BACKTEST, EvidenceStatus.PASSED)
+    registry.record_evidence(second, "batch-1", EvidenceStage.BACKTEST, EvidenceStatus.FAILED)
+    assert registry.evidence(first)[0]["outcome"] == "passed"
+    assert registry.evidence(second)[0]["outcome"] == "failed"
+    registry.close()
+
+
+def test_duplicate_evidence_for_same_candidate_stage_is_rejected(tmp_path):
     registry = StrategyRegistry(tmp_path / "registry.db")
     entity_id = registry.register(candidate())
     registry.record_evidence(entity_id, "run-1", EvidenceStage.RESEARCH, EvidenceStatus.NOT_TESTED)
     with pytest.raises(sqlite3.IntegrityError):
-        registry.record_evidence(entity_id, "run-1", EvidenceStage.BACKTEST, EvidenceStatus.PASSED)
+        registry.record_evidence(entity_id, "run-1", EvidenceStage.RESEARCH, EvidenceStatus.PASSED)
     registry.close()
 
 
