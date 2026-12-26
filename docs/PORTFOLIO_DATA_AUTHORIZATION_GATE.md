@@ -73,3 +73,22 @@ The Portfolio package's Dhan client is read-only. No broker order APIs are invok
 
 
 Portfolio conversion also requires explicit `portfolio_symbol` and IANA `session_timezone` manifest fields. The exchange-local date is derived by converting each timestamp into that timezone; the exchange instrument identifier is never assumed to be the portfolio ticker. Missing or invalid identity/timezone metadata blocks conversion.
+
+
+## Multi-session Portfolio Engine adapter
+`run_verified_artifact_set_portfolio_research` now consumes a verified artifact set,
+constructs one daily OHLCV `DailyBar` per symbol/session, and invokes the existing
+`DailyDataValidator`, correlation/covariance report and long-only minimum-variance
+optimizer. It rejects incomplete candles, duplicate/out-of-order timestamps,
+misaligned session calendars, missing currency/FX metadata, unverified entitlement,
+unverified corporate-action adjustment, and future-dated or more-than-five-calendar-day
+stale FX rates. The default threshold is 60 common daily return observations (61
+eligible daily bars per instrument). The caller must supply a certified session
+calendar; the adapter does not infer holidays or fill missing prices.
+
+The set registry is a tamper-evident local SQLite ledger, not WORM storage. Its
+component evidence records are independently re-authorized at load time. Vendor
+reconciliation still needs to bind the chosen canonical source for each symbol/session;
+the loader intentionally rejects duplicate certified sessions instead of choosing a
+vendor silently. The optimizer output is a research snapshot only and cannot submit
+broker orders; trade approval remains an external mandatory YES/NO control.
