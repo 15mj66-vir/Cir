@@ -286,11 +286,16 @@ class StrategyRegistry:
             or not isinstance(evidence.sample_count, int)
             or isinstance(evidence.minimum_sample_count, bool)
             or not isinstance(evidence.minimum_sample_count, int)
-            or evidence.minimum_sample_count <= 0
+            or evidence.minimum_sample_count < 30
             or evidence.sample_count < evidence.minimum_sample_count
         ):
             raise ValueError("strategy promotion sample threshold not met")
-        if not evidence.approval_id.strip() or not evidence.approved_by.strip():
+        if (
+            not isinstance(evidence.approval_id, str)
+            or not evidence.approval_id.strip()
+            or not isinstance(evidence.approved_by, str)
+            or not evidence.approved_by.strip()
+        ):
             raise ValueError("promotion approval identity cannot be blank")
         if (
             len(evidence.evidence_sha256) != 64
@@ -298,6 +303,7 @@ class StrategyRegistry:
         ):
             raise ValueError("promotion evidence SHA-256 must be 64 lowercase hex chars")
         timestamp = self._timestamp(approved_at)
+        current = self.get_version(strategy_id, version)
         with self._connect() as db:
             row = db.execute(
                 """SELECT status, definition_sha256 FROM strategy_versions
@@ -308,7 +314,8 @@ class StrategyRegistry:
                 raise ValueError("unknown strategy version")
             if row["status"] != "DRAFT":
                 raise ValueError("only DRAFT strategy versions can be promoted")
-            current = self.get_version(strategy_id, version)
+            if row["definition_sha256"] != current.definition_sha256:
+                raise ValueError("strategy definition changed during promotion")
             try:
                 db.execute(
                     """INSERT INTO strategy_promotions
