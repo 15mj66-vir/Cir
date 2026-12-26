@@ -4,7 +4,7 @@ The owner signs in on the app's own screen. A sign-in ends at midnight. He eithe
 import base64, datetime as dt, hashlib, hmac, json, os, re, struct, threading, time, uuid
 import requests
 import data as D
-BASE = "https://apiconnect.angelone.in/rest/"; MASTER = "https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json"
+BASE = "https://apiconnect.angelone.in/rest/"; HOSTS = (BASE, "https://apiconnect-v2.angelone.in/rest/"); MASTER = "https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json"
 LOGIN = "auth/angelbroking/user/v1/loginByPassword"; FRESH = "auth/angelbroking/jwt/v1/generateTokens"; WHO = "secure/angelbroking/user/v1/getProfile"; QUOTE = "secure/angelbroking/market/v1/quote/"
 READ = (WHO, QUOTE)          # LOGIN is called by _login() alone, FRESH by renew() alone
 IDX = {"^NSEI": ("NSE", "99926000"), "^INDIAVIX": ("NSE", "99926017"), "^NSEBANK": ("NSE", "99926009"), "NIFTY_FIN_SERVICE.NS": ("NSE", "99926037"), "NIFTY_MID_SELECT.NS": ("NSE", "99926074"), "^BSESN": ("BSE", "99919000"), "BSE-BANK.BO": ("BSE", "99919012")}
@@ -87,8 +87,10 @@ class Angel:
     def reach(self):
         """Does its server answer this machine at all? Asked without any key, a few times a day, while nothing is joined."""
         if self.seen and time.time() - self.seen[0] < 21600: return self.seen[1]
-        try: c = self.h.request("GET", BASE + WHO, json=None, headers={"Accept": "application/json"}, timeout=12).status_code
-        except requests.RequestException as e: c = type(e).__name__
+        c = {}
+        for b in HOSTS:
+            try: c[b[8:].split(".")[0]] = self.h.request("GET", b + WHO, json=None, headers={"Accept": "application/json"}, timeout=12).status_code
+            except requests.RequestException as e: c[b[8:].split(".")[0]] = type(e).__name__
         self.seen = (time.time(), c); return c
     # ---------- calls ----------
     def _wait(self, k, gap):
