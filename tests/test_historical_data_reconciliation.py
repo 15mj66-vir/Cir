@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import pytest
 
 from akhand_arth.historical_data_reconciliation import (
@@ -21,7 +22,9 @@ def bars(closes: list[float]) -> list[dict[str, object]]:
 
 
 def test_matching_sources_reconcile_without_selecting_canonical() -> None:
-    result = reconcile_historical_sources({"vendor_a": bars([100, 101]), "vendor_b": bars([100, 101])})
+    result = reconcile_historical_sources(
+        {"vendor_a": bars([100, 101]), "vendor_b": bars([100, 101])}
+    )
     assert result["status"] == "matched"
     assert result["conflict_count"] == 0
     assert result["canonical_source_selected"] is None
