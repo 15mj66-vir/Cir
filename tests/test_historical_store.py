@@ -49,6 +49,14 @@ def test_ingest_is_idempotent_and_persists_provenance(tmp_path):
     assert second["inserted"] == 0
     assert second["unchanged"] == 2
     assert len(store.load("NIFTY-TEST", timedelta(minutes=1))) == 2
+    signal_rows = store.load_signal_eligible(
+        "NIFTY-TEST", timedelta(minutes=1), source_name="vendor-A"
+    )
+    assert all(row["batch_ids"] == (first["batch_id"],) for row in signal_rows)
+    observations = load_price_observations_from_store(
+        store, "NIFTY-TEST", timedelta(minutes=1), source_name="vendor-A"
+    )
+    assert all(item.dataset_batch_ids == (first["batch_id"],) for item in observations)
     store.close()
 
 
