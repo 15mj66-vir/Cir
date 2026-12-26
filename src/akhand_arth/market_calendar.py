@@ -106,7 +106,7 @@ class MarketCalendar:
         covered_to: date,
         entitled: bool,
     ) -> MarketCalendar:
-        """CSV columns: session_date,venue,status,timezone_name,open_time,close_time,session_type."""
+        """Import explicit session rows from a CSV file."""
         with open(path, newline="", encoding="utf-8-sig") as handle:
             rows = []
             for raw in csv.DictReader(handle):
@@ -170,5 +170,9 @@ class MarketCalendar:
             source=self.source,
             as_of=self.as_of,
             checked_at=datetime.now().astimezone(),
-            session_type=record.session_type if record and record.status == SessionStatus.OPEN else None,
+            session_type=(
+                record.session_type
+                if record and record.status == SessionStatus.OPEN
+                else None
+            ),
         )
