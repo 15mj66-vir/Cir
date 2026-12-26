@@ -30,6 +30,29 @@ class PaperAccountSnapshot:
 
 
 @dataclass(frozen=True)
+class PaperTradePnLAttribution:
+    event_id: str
+    asset: str
+    quantity: int
+    gross_amount: float
+    costs: float
+    realized_pnl: float
+    occurred_at_utc: str
+
+
+@dataclass(frozen=True)
+class DailyPaperReconciliation:
+    utc_date: str
+    event_count: int
+    buy_count: int
+    sell_count: int
+    cash_flow: float
+    realized_pnl: float
+    reconciled: bool
+    errors: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class PaperAccountingReconciliation:
     reconciled: bool
     expected_cash: float
@@ -371,3 +394,74 @@ class PaperAccountingLedger:
             realized_pnl_by_asset=realized_by_asset,
             unrealized_pnl_by_asset=unrealized_values,
         )
+
+
+    def trade_pnl_attribution(self) -> tuple[PaperTradePnLAttribution, ...]:
+        """Return per-sell realized P&L after FIFO cost basis and sell costs."""
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT event_id, asset, quantity, gross_amount, costs,
+                realized_pnl, occurred_at_utc FROM paper_account_events
+                WHERE event_type = 'SELL'
+                ORDER BY occurred_at_utc, event_id"""
+            ).fetchall()
+        return tuple(
+            PaperTradePnLAttribution(
+                event_id=row["event_id"],
+                asset=row["asset"],
+                quantity=row["quantity"],
+                gross_amount=row["gross_amount"],
+                costs=row["costs"],
+                realized_pnl=row["realized_pnl"],
+                occurred_at_utc=row["occurred_at_utc"],
+            )
+            for row in rows
+        )
+
+    def daily_reconciliation(self) -> tuple[DailyPaperReconciliation, ...]:
+        """Summarize UTC-day cash flows and realized P&L after global reconciliation."""
+        overall = self.reconcile()
+        if not overall.reconciled:
+            raise ValueError(
+                "daily reconciliation blocked by accounting mismatch: "
+                + "; ".join(overall.errors)
+            )
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT event_id, event_type, asset, quantity, gross_amount,
+                costs, realized_pnl, occurred_at_utc
+                FROM paper_account_events ORDER BY occurred_at_utc, event_id"""
+            ).fetchall()
+        buckets: dict[str, list[sqlite3.Row]] = {}
+        for row in rows:
+            day = row["occurred_at_utc"][:10]
+            buckets.setdefault(day, []).append(row)
+        results: list[DailyPaperReconciliation] = []
+        for day, events in sorted(buckets.items()):
+            cash_flow = 0.0
+            realized = 0.0
+            buys = 0
+            sells = 0
+            for event in events:
+                if event["event_type"] == "BUY":
+                    buys += 1
+                    cash_flow -= event["gross_amount"] + event["costs"]
+                elif event["event_type"] == "SELL":
+                    sells += 1
+                    cash_flow += event["gross_amount"] - event["costs"]
+                    realized += event["realized_pnl"]
+            results.append(
+                DailyPaperReconciliation(
+                    utc_date=day,
+                    event_count=len(events),
+                    buy_count=buys,
+                    sell_count=sells,
+                    cash_flow=cash_flow,
+                    realized_pnl=realized,
+                    reconciled=buys + sells == len(events),
+                    errors=() if buys + sells == len(events) else (
+                        "daily bucket contains an unknown event type",
+                    ),
+                )
+            )
+        return tuple(results)
