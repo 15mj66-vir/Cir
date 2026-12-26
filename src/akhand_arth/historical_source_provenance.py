@@ -1,5 +1,6 @@
 """Verify historical data artifact hashes against explicit source manifests."""
 from __future__ import annotations
+
 import hashlib
 import json
 import re
