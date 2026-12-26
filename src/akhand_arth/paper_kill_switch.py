@@ -137,8 +137,7 @@ class PaperKillSwitchController:
                 or position.stop_price <= 0
             ):
                 raise ValueError("mark and stop prices must be finite and positive")
-            if position.stop_price >= position.mark_price:
-                raise ValueError("long-position stop must be below the supplied mark")
+            # A mark at or below the stop is a valid breach observation.
 
     def _append_event(self, event_id: str, event_type: str, payload: dict) -> None:
         encoded = json.dumps(
