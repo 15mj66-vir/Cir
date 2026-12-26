@@ -149,6 +149,7 @@ def reconcile_paper_positions(
         else:
             errors.append(f"unknown accounting event type: {event_type}")
 
+    buy_events = {event["event_id"]: event for event in events if event["event_type"] == "BUY"}
     persisted_by_fill = {row["source_fill_id"]: row for row in persisted_lots}
     expected_fill_ids = {
         str(lot["event_id"])
@@ -182,18 +183,9 @@ def reconcile_paper_positions(
             else:
                 if persisted["asset"] != asset:
                     lot_errors.append("persisted lot asset differs from BUY event")
-                if persisted["quantity"] != (
-                    expected_remaining
-                    + sum(
-                        0 for _ in ()
-                    )
-                ):
-                    # Original quantity is validated below against the BUY event.
-                    buy_event = next(
-                        event for event in events if event["event_id"] == fill_id
-                    )
-                    if persisted["quantity"] != buy_event["quantity"]:
-                        lot_errors.append("persisted lot original quantity mismatch")
+                buy_event = buy_events[fill_id]
+                if persisted["quantity"] != buy_event["quantity"]:
+                    lot_errors.append("persisted lot original quantity mismatch")
                 if not math.isclose(
                     float(persisted["unit_cost"]),
                     float(lot["unit_cost"]),
