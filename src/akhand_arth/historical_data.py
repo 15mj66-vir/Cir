@@ -93,7 +93,7 @@ def load_historical_csv(
 
     try:
         text = raw_bytes.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
+    except UnicodeDecodeError:
         report.invalid_rows.append((0, "file is not valid UTF-8"))
         report.eligible_for_research = False
         return HistoricalDataResult((), provenance, report)
@@ -153,8 +153,15 @@ def load_historical_csv(
     if not provenance.entitled:
         report.warnings.append("source entitlement is not verified")
     if provenance.source_kind == "user_file":
-        report.warnings.append("user-supplied file provenance; verify source and redistribution rights")
-    report.eligible_for_research = bool(accepted) and not report.invalid_rows
+        report.warnings.append(
+            "user-supplied file provenance; verify source and redistribution rights"
+        )
+    report.eligible_for_research = (
+        bool(accepted)
+        and not report.invalid_rows
+        and not report.duplicate_timestamps
+        and not report.out_of_order_timestamps
+    )
     report.eligible_for_signal = (
         report.eligible_for_research
         and provenance.entitled
