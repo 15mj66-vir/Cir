@@ -47,7 +47,7 @@ jobs:
             tests/test_paper_ci_analyzer.py
       - name: Run paper subsystem integration suite
         run: |
-          pytest tests/test_paper_*.py -ra \
+          pytest tests/test_paper_*.py tests/test_strategy_registry.py -ra \
             --junitxml=paper-integration-results.xml
       - name: Analyze integration failures
         if: always() && hashFiles('paper-integration-results.xml') != ''
