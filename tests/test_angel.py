@@ -15,7 +15,7 @@ class Http:
             if isinstance(s.bad[p], Exception): raise s.bad[p]
             return R(*s.bad[p])
         if p in (AN.LOGIN, AN.FRESH): return ok(dict(jwtToken=JWT, refreshToken="r" * 40, feedToken="f"))
-        if p == AN.WHO: return ok(dict(clientcode=CID))
+        if p.endswith(AN.WHO): return ok(dict(clientcode=CID))
         at = s.now().strftime("%d-%b-%Y %H:%M:%S"); assert sum(map(len, json["exchangeTokens"].values())) <= 50
         return ok(dict(fetched=[dict(exchange=g, symbolToken=t, ltp=s.p + 1, open=100., high=102., low=99., close=100., netChange=1., tradeVolume=500, opnInterest=50, exchTradeTime="01-Jan-1970 05:30:00" if t.startswith("999") else at, exchFeedTime=at, depth=dict(buy=[dict(price=2.9)], sell=[dict(price=0), dict(price=3.1)])) for g, L in json["exchangeTokens"].items() for t in L], unfetched=[]))
 @pytest.fixture
