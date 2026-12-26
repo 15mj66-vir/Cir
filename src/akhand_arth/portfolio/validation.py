@@ -82,6 +82,9 @@ class DailyDataValidator:
         return_dates: dict[str, set[date]] = {}
         for symbol in selected:
             series = grouped.get(symbol, [])
+            input_dates = [bar.session_date for bar in series]
+            if input_dates != sorted(input_dates):
+                errors.add(f"{symbol}: out-of-order daily sessions")
             by_date: dict[date, DailyBar] = {}
             for bar in series:
                 if bar.session_date in by_date:
