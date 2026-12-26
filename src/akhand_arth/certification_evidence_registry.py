@@ -398,6 +398,12 @@ def record_ingestion_result(
     storage_reports = result.get("storage_reports") or {}
     signature_reports = result.get("signature_reports") or {}
     certification = result.get("certification")
+    certification_chain = certification
+    while (
+        isinstance(certification_chain, Mapping)
+        and isinstance(certification_chain.get("certification"), Mapping)
+    ):
+        certification_chain = certification_chain["certification"]
     certification_payload = {
         "certification_id": f"ingestion-{result_digest}",
         "status": status,
@@ -423,8 +429,8 @@ def record_ingestion_result(
         "ingestion_issues": result.get("ingestion_issues") or {},
         "source_diagnostics": diagnostics,
         "reconciliation_diagnostics": (
-            nested_certification.get("reconciliation")
-            if isinstance(nested_certification, Mapping) else None
+            certification_chain.get("reconciliation")
+            if isinstance(certification_chain, Mapping) else None
         ),
     }
     return registry.record(certification_payload)
