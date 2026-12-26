@@ -55,10 +55,20 @@ def validate_historical_bars(
             try:
                 parsed = datetime.fromisoformat(timestamp_value.replace("Z", "+00:00"))
                 if parsed.tzinfo is None or parsed.utcoffset() is None:
-                    add_issue(index, "NAIVE_TIMESTAMP", "timestamp", "timestamp must include a timezone")
+                    add_issue(
+                        index,
+                        "NAIVE_TIMESTAMP",
+                        "timestamp",
+                        "timestamp must include a timezone",
+                    )
                     parsed = None
             except ValueError:
-                add_issue(index, "INVALID_TIMESTAMP", "timestamp", "timestamp is not valid ISO-8601")
+                add_issue(
+                    index,
+                    "INVALID_TIMESTAMP",
+                    "timestamp",
+                    "timestamp is not valid ISO-8601",
+                )
         parsed_timestamps.append(parsed)
         if parsed is not None:
             if parsed in seen_timestamps:
@@ -66,10 +76,20 @@ def validate_historical_bars(
             seen_timestamps.add(parsed)
 
         if bar.get("is_complete") is not True:
-            add_issue(index, "INCOMPLETE_BAR", "is_complete", "bar must be explicitly marked complete")
+            add_issue(
+                index,
+                "INCOMPLETE_BAR",
+                "is_complete",
+                "bar must be explicitly marked complete",
+            )
 
         if expected_session_id is not None and bar.get("session_id") != expected_session_id:
-            add_issue(index, "SESSION_MISMATCH", "session_id", "bar session does not match expected session")
+            add_issue(
+                index,
+                "SESSION_MISMATCH",
+                "session_id",
+                "bar session does not match expected session",
+            )
 
         values: dict[str, float] = {}
         for field in ("open", "high", "low", "close", "volume"):
@@ -90,7 +110,12 @@ def validate_historical_bars(
             else:
                 for field in ("open", "close"):
                     if not low <= values[field] <= high:
-                        add_issue(index, "OHLC_OUT_OF_RANGE", field, f"{field} must lie between low and high")
+                        add_issue(
+                            index,
+                            "OHLC_OUT_OF_RANGE",
+                            field,
+                            f"{field} must lie between low and high",
+                        )
             if low < 0 or high < 0:
                 add_issue(index, "NEGATIVE_PRICE", "low/high", "prices cannot be negative")
         if "volume" in values and values["volume"] < 0:
@@ -103,13 +128,28 @@ def validate_historical_bars(
             continue
         if previous is not None:
             if timestamp <= previous:
-                add_issue(index, "NON_MONOTONIC_TIMESTAMP", "timestamp", "timestamps must be strictly increasing")
+                add_issue(
+                    index,
+                    "NON_MONOTONIC_TIMESTAMP",
+                    "timestamp",
+                    "timestamps must be strictly increasing",
+                )
             elif expected_interval_seconds is not None:
                 elapsed = (timestamp - previous).total_seconds()
                 if elapsed > expected_interval_seconds:
-                    add_issue(index, "TIMESTAMP_GAP", "timestamp", "gap exceeds expected bar interval")
+                    add_issue(
+                        index,
+                        "TIMESTAMP_GAP",
+                        "timestamp",
+                        "gap exceeds expected bar interval",
+                    )
                 elif elapsed < expected_interval_seconds:
-                    add_issue(index, "INTERVAL_MISMATCH", "timestamp", "spacing differs from expected bar interval")
+                    add_issue(
+                        index,
+                        "INTERVAL_MISMATCH",
+                        "timestamp",
+                        "spacing differs from expected bar interval",
+                    )
         previous = timestamp
 
     blocking_codes = {
