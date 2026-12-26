@@ -125,7 +125,9 @@ class PaperContinuousMonitor:
         )
         if dashboard.current_drawdown_fraction >= self.limits.emergency_drawdown_fraction:
             blocked = True
-            alerts.append("Emergency drawdown threshold reached; new paper risk must remain blocked")
+            alerts.append(
+                "Emergency drawdown threshold reached; new paper risk must remain blocked"
+            )
         elif dashboard.current_drawdown_fraction >= self.limits.warning_drawdown_fraction:
             alerts.append("Drawdown entered warning band")
         if dashboard.cash_fraction < self.limits.minimum_cash_fraction:
