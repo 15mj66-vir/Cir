@@ -89,6 +89,14 @@ class CorrelationReport:
     rolling_pearson: dict[int, dict[str, dict[str, float]]]
     ewma_covariance_daily: dict[str, dict[str, float]]
 
+    @property
+    def covariance_matrix(self) -> list[list[float]]:
+        """Return covariance in the same sorted order as the symbols."""
+        return [
+            [self.covariance_daily[left][right] for right in self.symbols]
+            for left in self.symbols
+        ]
+
 
 def build_correlation_report(
     panel: Mapping[str, Mapping[date, float]],
