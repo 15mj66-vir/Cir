@@ -63,7 +63,7 @@ def download_authorized_artifact(
                     if declared_size < 0 or declared_size > policy.max_bytes:
                         raise ValueError("declared response size exceeds configured maximum")
 
-                for chunk in response.iter_bytes():
+                for chunk in response.iter_raw():
                     if not chunk:
                         continue
                     total += len(chunk)
