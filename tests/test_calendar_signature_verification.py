@@ -138,3 +138,76 @@ def test_invalid_signature_encoding_is_rejected() -> None:
             trusted_keys=keys,
             expected_publisher="Test Exchange",
         )
+
+
+def test_canonical_bytes_ignore_detached_signature_metadata() -> None:
+    calendar, _, _ = _signed_fixture()
+    first = canonical_calendar_bytes(calendar)
+    decorated = {**calendar, "signature": "ignored", "signature_b64": "ignored", "key_id": "ignored"}
+    assert canonical_calendar_bytes(decorated) == first
+
+
+@pytest.mark.parametrize(
+    "key_change, message",
+    [
+        (lambda entry: entry.update({"algorithm": "RSA"}), "algorithm"),
+        (lambda entry: entry.update({"trust_status": "unverified"}), "not operator-pinned"),
+        (lambda entry: entry.update({"revoked": None}), "revoked or revocation"),
+        (lambda entry: entry.update({"valid_to": "invalid"}), "timezone-aware ISO-8601"),
+        (lambda entry: entry.update({"valid_from": "2025-01-01T00:00:00"}), "timezone-aware ISO-8601"),
+        (lambda entry: entry.update({"valid_from": "2027-01-01T00:00:00+00:00"}), "validity window"),
+        (lambda entry: entry.update({"public_key_b64": "bad"}), "base64"),
+        (lambda entry: entry.update({"public_key_b64": base64.b64encode(b"short").decode()}), "exactly 32 bytes"),
+    ],
+)
+def test_untrusted_or_malformed_key_entries_fail_closed(key_change, message: str) -> None:
+    calendar, signature, keys = _signed_fixture()
+    key_change(keys["test-key-1"])
+    with pytest.raises(ValueError, match=message):
+        verify_calendar_ed25519_signature(
+            calendar,
+            signature_b64=signature,
+            key_id="test-key-1",
+            trusted_keys=keys,
+            expected_publisher="Test Exchange",
+        )
+
+
+def test_signature_wrong_length_is_rejected() -> None:
+    calendar, _, keys = _signed_fixture()
+    with pytest.raises(ValueError, match="exactly 64 bytes"):
+        verify_calendar_ed25519_signature(
+            calendar,
+            signature_b64=base64.b64encode(b"short").decode(),
+            key_id="test-key-1",
+            trusted_keys=keys,
+            expected_publisher="Test Exchange",
+        )
+
+
+def test_non_json_calendar_payload_is_rejected() -> None:
+    calendar, _, _ = _signed_fixture()
+    calendar["not_json"] = object()
+    with pytest.raises(ValueError, match="JSON-serializable"):
+        canonical_calendar_bytes(calendar)
+
+
+def test_invalid_call_arguments_are_rejected() -> None:
+    calendar, signature, keys = _signed_fixture()
+    with pytest.raises(ValueError, match="calendar must be a mapping"):
+        canonical_calendar_bytes(None)
+    with pytest.raises(ValueError, match="key_id"):
+        verify_calendar_ed25519_signature(
+            calendar, signature_b64=signature, key_id=" ",
+            trusted_keys=keys, expected_publisher="Test Exchange",
+        )
+    with pytest.raises(ValueError, match="expected_publisher"):
+        verify_calendar_ed25519_signature(
+            calendar, signature_b64=signature, key_id="test-key-1",
+            trusted_keys=keys, expected_publisher=" ",
+        )
+    with pytest.raises(ValueError, match="trusted_keys"):
+        verify_calendar_ed25519_signature(
+            calendar, signature_b64=signature, key_id="test-key-1",
+            trusted_keys=None, expected_publisher="Test Exchange",
+        )
