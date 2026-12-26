@@ -1,6 +1,12 @@
+from types import SimpleNamespace
+
 import pytest
 
-from akhand_arth.portfolio_stress import StressScenario, evaluate_stress_scenarios
+from akhand_arth.portfolio_stress import (
+    StressScenario,
+    build_covariance_stress_report,
+    evaluate_stress_scenarios,
+)
 
 
 def test_stress_applies_explicit_shocks_to_signed_exposure():
@@ -59,4 +65,55 @@ def test_stress_rejects_empty_positions_and_non_positive_capital():
     with pytest.raises(ValueError, match="capital must be finite and positive"):
         evaluate_stress_scenarios(
             {"A": 100_000}, (), capital=0
+        )
+
+
+def test_covariance_stress_reports_contributions_and_repeatable_monte_carlo():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        covariance={
+            "A": {"A": 0.0004, "B": 0.0001},
+            "B": {"A": 0.0001, "B": 0.0009},
+        },
+    )
+    kwargs = {
+        "weights": {"A": 0.6, "B": 0.4},
+        "capital": 2_000_000,
+        "confidence": 0.95,
+        "simulation_count": 2_000,
+        "seed": 42,
+    }
+    first = build_covariance_stress_report(analytics, **kwargs)
+    second = build_covariance_stress_report(analytics, **kwargs)
+    assert sum(first.variance_contribution.values()) == pytest.approx(
+        0.6**2 * 0.0004 + 2 * 0.6 * 0.4 * 0.0001 + 0.4**2 * 0.0009
+    )
+    assert sum(first.volatility_contribution.values()) == pytest.approx(
+        (sum(first.variance_contribution.values())) ** 0.5
+    )
+    assert first.parametric_var > 0
+    assert first.parametric_expected_shortfall > first.parametric_var
+    assert first.monte_carlo_var == second.monte_carlo_var
+    assert first.monte_carlo_expected_shortfall == second.monte_carlo_expected_shortfall
+
+
+def test_covariance_stress_rejects_invalid_weights_or_unconverged_analytics():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=False,
+        covariance={"A": {"A": 0.1, "B": 0.0}, "B": {"A": 0.0, "B": 0.1}},
+    )
+    with pytest.raises(ValueError, match="converged multi-asset"):
+        build_covariance_stress_report(
+            analytics,
+            weights={"A": 0.5, "B": 0.5},
+            capital=1_000_000,
+        )
+    analytics.converged = True
+    with pytest.raises(ValueError, match="sum to one"):
+        build_covariance_stress_report(
+            analytics,
+            weights={"A": 0.4, "B": 0.4},
+            capital=1_000_000,
         )
