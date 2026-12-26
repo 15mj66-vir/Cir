@@ -207,9 +207,9 @@ def test_calendar_rejects_missing_date_rows(tmp_path):
     source = (
         HEADER
         + "NSE,CASH,2026-12-28,OPEN,"
-        + "2026-12-28T09:15:00+05:30,2026-12-28T15:30:00+05:30\\n"
+        + "2026-12-28T09:15:00+05:30,2026-12-28T15:30:00+05:30\n"
         + "NSE,CASH,2026-12-30,OPEN,"
-        + "2026-12-30T09:15:00+05:30,2026-12-30T15:30:00+05:30\\n"
+        + "2026-12-30T09:15:00+05:30,2026-12-30T15:30:00+05:30\n"
     ).encode()
     with pytest.raises(ValueError, match="explicitly cover every date"):
         store.import_csv(source, provenance=verified_provenance())
