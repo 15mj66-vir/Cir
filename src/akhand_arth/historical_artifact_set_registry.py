@@ -455,6 +455,7 @@ def run_verified_artifact_set_portfolio_research(
             required = (
                 "currency",
                 "fx_to_inr",
+                "fx_as_of",
                 "entitlement_verified",
                 "adjusted",
                 "portfolio_symbol",
@@ -488,6 +489,26 @@ def run_verified_artifact_set_portfolio_research(
                     "authorized": False,
                     "status": "blocked",
                     "reasons": [f"{symbol} {day} has invalid portfolio provenance"],
+                    "portfolio_snapshot": None,
+                    "live_trading_enabled": False,
+                    "broker_orders_enabled": False,
+                }
+            try:
+                fx_as_of = date.fromisoformat(str(manifest["fx_as_of"]))
+            except (TypeError, ValueError):
+                return {
+                    "authorized": False,
+                    "status": "blocked",
+                    "reasons": [f"{symbol} {day} has invalid FX as-of date"],
+                    "portfolio_snapshot": None,
+                    "live_trading_enabled": False,
+                    "broker_orders_enabled": False,
+                }
+            if fx_as_of > day or (day - fx_as_of).days > 5:
+                return {
+                    "authorized": False,
+                    "status": "blocked",
+                    "reasons": [f"{symbol} {day} FX rate is future-dated or stale"],
                     "portfolio_snapshot": None,
                     "live_trading_enabled": False,
                     "broker_orders_enabled": False,
