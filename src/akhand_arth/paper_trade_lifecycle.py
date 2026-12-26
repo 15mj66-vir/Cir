@@ -61,7 +61,17 @@ class PaperTradeLifecycle:
         self.kill_switch = kill_switch
         self.accounting = accounting
         self.audit_trail = audit_trail
-        self.strategy_registry = strategy_registry
+        if (
+            strategy_registry is not None
+            and accounting.strategy_registry is not None
+            and strategy_registry is not accounting.strategy_registry
+        ):
+            raise ValueError(
+                "paper lifecycle and accounting must share one strategy registry"
+            )
+        self.strategy_registry = strategy_registry or accounting.strategy_registry
+        if self.strategy_registry is not None:
+            self.accounting.strategy_registry = self.strategy_registry
         with self._connect() as db:
             db.execute(
                 """CREATE TABLE IF NOT EXISTS paper_lifecycle_approvals (
@@ -102,6 +112,10 @@ class PaperTradeLifecycle:
             raise ValueError("paper kill switch is BLOCKED; new entries are disabled")
         if receipt.decision.value != "YES" or not receipt.authorized:
             raise ValueError("explicit YES paper approval is required")
+        if strategy_id is not None and self.strategy_registry is None:
+            raise ValueError(
+                "paper entry blocked: strategy registry is required for strategy-linked entry"
+            )
         if self.strategy_registry is not None:
             if not strategy_id or not strategy_family:
                 raise ValueError(
