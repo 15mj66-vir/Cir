@@ -675,3 +675,35 @@ def test_pending_kill_lifecycle_events_survive_sqlite_reopen(
     ]
     assert audit.verify()
     assert reopened_outbox.pending_count() == 0
+
+def test_resume_outbox_failure_keeps_kill_switch_durable(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError
+
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD)
+    broker.kill("owner", "safety test")
+    broker.drain_audit_outbox()
+    assert broker.killed and store.load()["killed"] is True
+
+    original_enqueue = outbox.enqueue_in_transaction
+
+    def fail_resume(event, **kwargs):
+        if event["action"] == "resume":
+            raise AuditOutboxError("simulated resume audit failure")
+        return original_enqueue(event, **kwargs)
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_resume)
+    with pytest.raises(GateError, match="durable resume audit transaction failed"):
+        broker.resume("owner")
+    assert broker.killed
+    assert store.load()["killed"] is True
+    assert outbox.pending_count() == 0
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
+    broker.resume("owner")
+    assert not broker.killed
+    assert store.load()["killed"] is False
+    assert outbox.pending_count() == 1
