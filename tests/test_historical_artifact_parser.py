@@ -11,9 +11,9 @@ from akhand_arth.historical_artifact_parser import (
 
 
 def _artifact(
-    rows: str = "2026-01-05T09:15:00+05:30,S1,true,99.5,101,99,100,1000\\n",
+    rows: str = "2026-01-05T09:15:00+05:30,S1,true,99.5,101,99,100,1000\n",
 ) -> tuple[bytes, dict[str, object]]:
-    data = (",".join(CANONICAL_COLUMNS) + "\\n" + rows).encode("utf-8")
+    data = (",".join(CANONICAL_COLUMNS) + "\n" + rows).encode("utf-8")
     return data, {
         "provider": "fixture",
         "instrument_id": "TEST",
@@ -21,7 +21,7 @@ def _artifact(
         "session_id": "S1",
         "schema_version": "1",
         "retrieved_at": "2026-01-05T10:00:00+05:30",
-        "record_count": rows.count("\\n"),
+        "record_count": rows.count("\n"),
         "byte_size": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
     }
@@ -56,8 +56,8 @@ def test_invalid_utf8_or_empty_artifact_is_rejected(data: bytes) -> None:
 
 def test_duplicate_or_wrong_headers_are_rejected() -> None:
     for header in (
-        b"timestamp,timestamp,is_complete,open,high,low,close,volume\\n",
-        b"timestamp,session_id,is_complete,open,high,low,close,extra\\n",
+        b"timestamp,timestamp,is_complete,open,high,low,close,volume\n",
+        b"timestamp,session_id,is_complete,open,high,low,close,extra\n",
     ):
         data = header
         manifest = {
@@ -72,13 +72,13 @@ def test_duplicate_or_wrong_headers_are_rejected() -> None:
 
 
 @pytest.mark.parametrize("row", [
-    "bad,S1,true,1,2,0,1,10\\n",
-    "2026-01-05T09:15:00,S1,true,1,2,0,1,10\\n",
-    "2026-01-05T09:15:00+05:30,S1,yes,1,2,0,1,10\\n",
-    "2026-01-05T09:15:00+05:30,S1,true,NaN,2,0,1,10\\n",
-    "2026-01-05T09:15:00+05:30,S1,true,1,2,0,1,10.5\\n",
-    "2026-01-05T09:15:00+05:30,S2,true,1,2,0,1,10\\n",
-    "2026-01-05T09:15:00+05:30,S1,true,1,2,0,1\\n",
+    "bad,S1,true,1,2,0,1,10\n",
+    "2026-01-05T09:15:00,S1,true,1,2,0,1,10\n",
+    "2026-01-05T09:15:00+05:30,S1,yes,1,2,0,1,10\n",
+    "2026-01-05T09:15:00+05:30,S1,true,NaN,2,0,1,10\n",
+    "2026-01-05T09:15:00+05:30,S1,true,1,2,0,1,10.5\n",
+    "2026-01-05T09:15:00+05:30,S2,true,1,2,0,1,10\n",
+    "2026-01-05T09:15:00+05:30,S1,true,1,2,0,1\n",
 ])
 def test_malformed_records_are_rejected(row: str) -> None:
     data, manifest = _artifact(row)
@@ -101,6 +101,6 @@ def test_manifest_digest_mismatch_is_rejected() -> None:
 
 
 def test_blank_rows_are_rejected() -> None:
-    data, manifest = _artifact("\\n")
+    data, manifest = _artifact("\n")
     with pytest.raises(ValueError, match="blank"):
         parse_and_bind_canonical_ohlcv_csv(data, manifest)
