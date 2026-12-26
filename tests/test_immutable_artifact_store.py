@@ -11,8 +11,7 @@ from akhand_arth.immutable_artifact_store import ImmutableArtifactStore
 
 def test_put_and_verify_content_addressed_artifact(tmp_path) -> None:
     store = ImmutableArtifactStore(tmp_path / "artifacts")
-    payload = b"canonical historical bars
-"
+    payload = b"canonical historical bars\\n"
     result = store.put(payload, metadata={"provider": "licensed-vendor", "schema": 1})
     assert result["sha256"] == hashlib.sha256(payload).hexdigest()
     assert result["byte_size"] == len(payload)
