@@ -25,6 +25,7 @@ from .paper_kill_switch import (
     PaperKillSwitchController,
 )
 from .paper_trade_approval import PaperTradeApprovalReceipt
+from .strategy_registry import StrategyRegistry
 from .portfolio_risk import PortfolioPosition, PortfolioRiskLimits
 
 
@@ -55,10 +56,12 @@ class PaperTradeLifecycle:
         kill_switch: PaperKillSwitchController,
         accounting: PaperAccountingLedger,
         audit_trail=None,
+        strategy_registry: StrategyRegistry | None = None,
     ) -> None:
         self.kill_switch = kill_switch
         self.accounting = accounting
         self.audit_trail = audit_trail
+        self.strategy_registry = strategy_registry
         with self._connect() as db:
             db.execute(
                 """CREATE TABLE IF NOT EXISTS paper_lifecycle_approvals (
@@ -99,6 +102,27 @@ class PaperTradeLifecycle:
             raise ValueError("paper kill switch is BLOCKED; new entries are disabled")
         if receipt.decision.value != "YES" or not receipt.authorized:
             raise ValueError("explicit YES paper approval is required")
+        if self.strategy_registry is not None:
+            if not strategy_id or not strategy_family:
+                raise ValueError(
+                    "registry-gated paper entry requires strategy ID and family"
+                )
+            try:
+                registered = self.strategy_registry.get_version(
+                    strategy_id, strategy_version
+                )
+            except ValueError as exc:
+                raise ValueError(
+                    "paper entry blocked: strategy version is not registered"
+                ) from exc
+            if registered.status != "ACTIVE":
+                raise ValueError(
+                    "paper entry blocked: strategy version is not ACTIVE"
+                )
+            if registered.family != strategy_family:
+                raise ValueError(
+                    "paper entry blocked: strategy family does not match registry"
+                )
         try:
             with self._connect() as db:
                 db.execute(
