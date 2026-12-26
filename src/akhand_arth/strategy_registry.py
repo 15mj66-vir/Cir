@@ -248,12 +248,21 @@ class StrategyRegistry:
             ).fetchone()
         if row is None:
             raise ValueError("unknown strategy version")
+        definition = json.loads(row["definition_json"])
+        canonical_json, computed_digest = self._canonical_definition(definition)
+        if (
+            canonical_json != row["definition_json"]
+            or computed_digest != row["definition_sha256"]
+        ):
+            raise ValueError(
+                "strategy version integrity check failed: definition fingerprint mismatch"
+            )
         return StrategyVersion(
             strategy_id=strategy_id,
             version=row["version"],
             family=row["family"],
             name=row["name"],
-            definition=json.loads(row["definition_json"]),
+            definition=definition,
             definition_sha256=row["definition_sha256"],
             status=row["status"],
             created_at_utc=row["created_at_utc"],
