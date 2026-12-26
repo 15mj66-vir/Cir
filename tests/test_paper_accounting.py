@@ -243,3 +243,30 @@ def test_buy_rejects_incomplete_strategy_lineage(tmp_path):
         )
     assert ledger.snapshot().positions == {}
     assert ledger.strategy_metadata() == ()
+
+
+def test_existing_accounting_database_migrates_strategy_version_column(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "legacy-account.sqlite"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """CREATE TABLE paper_trade_strategy_metadata (
+                buy_fill_id TEXT PRIMARY KEY,
+                approval_request_id TEXT NOT NULL,
+                strategy_id TEXT NOT NULL,
+                strategy_family TEXT NOT NULL,
+                planned_risk_amount REAL NOT NULL,
+                setup_tag TEXT NOT NULL,
+                recorded_at_utc TEXT NOT NULL
+            )"""
+        )
+    ledger = PaperAccountingLedger(path, initial_cash=50_000)
+    ledger.record_buy(
+        fill("migrated-fill", 5, 100, 5, "2026-12-26T09:00:00+00:00"),
+        strategy_id="orb-v1",
+        strategy_family="breakout",
+        planned_risk_amount=100,
+    )
+    metadata = ledger.strategy_metadata()
+    assert metadata[0]["strategy_version"] == 1
