@@ -155,7 +155,11 @@ def test_future_timestamp_inside_clock_tolerance_is_allowed():
     [
         ([DepthLevel(price=100, quantity=10)], [DepthLevel(price=101, quantity=10)], None),
         ([], [DepthLevel(price=101, quantity=10)], "one-sided book"),
-        ([DepthLevel(price=101, quantity=10)], [DepthLevel(price=101, quantity=10)], "crossed or locked book"),
+        (
+            [DepthLevel(price=101, quantity=10)],
+            [DepthLevel(price=101, quantity=10)],
+            "crossed or locked book",
+        ),
     ],
 )
 def test_depth_book_quality_gate(bids, asks, expected):
@@ -172,7 +176,12 @@ def test_depth_book_quality_gate(bids, asks, expected):
 @pytest.mark.parametrize(
     "now,max_age,tolerance,message",
     [
-        (datetime(2026, 12, 26, 9, 15), timedelta(seconds=5), timedelta(seconds=1), "timezone-aware"),
+        (
+            datetime(2026, 12, 26, 9, 15),
+            timedelta(seconds=5),
+            timedelta(seconds=1),
+            "timezone-aware",
+        ),
         (NOW, timedelta(0), timedelta(seconds=1), "max_age must be positive"),
         (NOW, timedelta(seconds=5), timedelta(seconds=-1), "cannot be negative"),
     ],
