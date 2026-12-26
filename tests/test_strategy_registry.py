@@ -74,3 +74,25 @@ def test_registry_rejects_duplicate_ids_invalid_definitions_and_reactivation(tmp
     registry.set_status(strategy_id="nifty-orb", version=1, status="RETIRED")
     with pytest.raises(ValueError, match="cannot be reactivated"):
         registry.set_status(strategy_id="nifty-orb", version=1, status="ACTIVE")
+
+
+
+def test_registry_detects_definition_tampering_against_stored_fingerprint(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "strategy-registry.sqlite"
+    registry = StrategyRegistry(path)
+    registry.create_strategy(
+        strategy_id="tamper-check",
+        family="breakout",
+        name="Tamper Check",
+        definition={"window": 15},
+    )
+    with sqlite3.connect(path) as db:
+        db.execute(
+            "UPDATE strategy_versions SET definition_json = ? "
+            "WHERE strategy_id = ? AND version = 1",
+            ('{"window":30}', "tamper-check"),
+        )
+    with pytest.raises(ValueError, match="fingerprint mismatch"):
+        registry.get_version("tamper-check", 1)
