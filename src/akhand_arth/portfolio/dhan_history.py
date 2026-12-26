@@ -5,6 +5,7 @@ never treats authentication as proof of data entitlement or corporate-action adj
 """
 from __future__ import annotations
 
+import csv
 import json
 import time
 from collections.abc import Mapping
@@ -161,6 +162,59 @@ class UrllibDhanHistoricalTransport:
         if not isinstance(body, dict):
             raise DhanHistoricalError("Dhan returned an invalid response object")
         return body
+
+
+@dataclass(frozen=True)
+class DhanHistoricalInstrumentRegistry:
+    instruments: dict[str, DhanHistoricalInstrument]
+    source_as_of: date
+    source_file_sha256: str
+
+    @classmethod
+    def from_csv(
+        cls,
+        path: str | Path,
+        *,
+        source_as_of: date,
+        source_file_sha256: str,
+    ) -> DhanHistoricalInstrumentRegistry:
+        """Load a canonical mapping exported from a dated broker security master."""
+        if len(source_file_sha256) != 64 or any(
+            character not in "0123456789abcdefABCDEF"
+            for character in source_file_sha256
+        ):
+            raise ValueError("source_file_sha256 must be a 64-character SHA-256 digest")
+        required = {
+            "symbol", "security_id", "exchange_segment", "instrument",
+            "currency", "expiry_code",
+        }
+        with open(path, newline="", encoding="utf-8-sig") as handle:
+            reader = csv.DictReader(handle)
+            if not reader.fieldnames or not required.issubset(reader.fieldnames):
+                raise ValueError("instrument CSV is missing required mapping columns")
+            records = [
+                DhanHistoricalInstrument(
+                    symbol=row["symbol"].strip().upper(),
+                    security_id=row["security_id"].strip(),
+                    exchange_segment=row["exchange_segment"].strip(),
+                    instrument=row["instrument"].strip().upper(),
+                    currency=row["currency"].strip().upper(),
+                    expiry_code=int(row["expiry_code"]),
+                )
+                for row in reader
+            ]
+        mapping = {item.symbol: item for item in records}
+        if not mapping or len(mapping) != len(records):
+            raise ValueError("instrument registry must be non-empty with unique symbols")
+        return cls(mapping, source_as_of, source_file_sha256.lower())
+
+    def get(self, symbol: str) -> DhanHistoricalInstrument:
+        try:
+            return self.instruments[symbol.strip().upper()]
+        except KeyError as exc:
+            raise DhanHistoricalError(
+                "symbol is not present in the dated Dhan instrument registry"
+            ) from exc
 
 
 class DhanHistoricalDailyClient:
@@ -325,10 +379,14 @@ class DhanHistoricalDailyClient:
         candles: list[HistoricalCandle],
         instrument: DhanHistoricalInstrument,
         *,
-        fx_to_inr: float = 1.0,
+        fx_to_inr: float | None = None,
         corporate_action_adjusted: bool = False,
     ) -> list[DailyBar]:
         """Convert candles to optimizer input; adjustment is opt-in, never assumed."""
+        if fx_to_inr is None:
+            if instrument.currency != "INR":
+                raise ValueError("point-in-time FX conversion to INR is required")
+            fx_to_inr = 1.0
         return [
             candle.to_portfolio_bar(
                 currency=instrument.currency,
