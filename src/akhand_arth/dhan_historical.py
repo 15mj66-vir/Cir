@@ -120,7 +120,13 @@ class DhanHistoricalDataFeed:
             "toDate": to_date.isoformat(),
         }
         response = self._post(DHAN_HISTORICAL_URL, payload)
-        return self._batch(instrument_id, instrument, response, interval_minutes=None, include_oi=include_oi)
+        return self._batch(
+            instrument_id,
+            instrument,
+            response,
+            interval_minutes=None,
+            include_oi=include_oi,
+        )
 
     def intraday(
         self,
