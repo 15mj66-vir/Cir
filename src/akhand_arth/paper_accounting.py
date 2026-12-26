@@ -90,13 +90,27 @@ class PaperAccountingLedger:
         """Post a simulated buy once; debit notional plus all estimated costs."""
         if fill.execution_mode != "paper_only" or fill.live_order_submitted:
             raise ValueError("only non-live paper fills may be accounted")
+        if not fill.fill_id or not fill.approval_request_id or not fill.asset.strip():
+            raise ValueError("fill identity cannot be blank")
         values = (
             fill.quantity, fill.fill_price, fill.notional, fill.total_costs,
             fill.slippage_cost, fill.brokerage, fill.other_costs,
         )
         if any(not math.isfinite(value) for value in values):
             raise ValueError("fill accounting values must be finite")
-        if fill.quantity <= 0 or fill.fill_price <= 0 or fill.total_costs < 0:
+        if (
+            isinstance(fill.quantity, bool)
+            or not isinstance(fill.quantity, int)
+            or fill.quantity <= 0
+            or fill.fill_price <= 0
+            or any(
+                value < 0
+                for value in (
+                    fill.notional, fill.total_costs, fill.slippage_cost,
+                    fill.brokerage, fill.other_costs,
+                )
+            )
+        ):
             raise ValueError("fill accounting values are invalid")
         expected_notional = fill.quantity * fill.fill_price
         if not math.isclose(fill.notional, expected_notional, rel_tol=1e-9):
