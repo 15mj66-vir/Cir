@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -8,8 +7,8 @@ from akhand_arth.paper_audit import PaperAuditTrail
 from akhand_arth.paper_execution import PaperSimulatedFill
 from akhand_arth.paper_trade_approval import (
     ApprovalDecision,
-    PaperTradeApprovalReceipt,
     PaperTradeApprovalRequest,
+    PaperTradeApprovalReceipt,
 )
 
 
