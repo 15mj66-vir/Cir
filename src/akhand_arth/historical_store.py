@@ -53,6 +53,20 @@ class HistoricalBarStore:
                 batch_id TEXT NOT NULL REFERENCES historical_batches(batch_id),
                 PRIMARY KEY (source_name, instrument_id, interval_seconds, bar_time)
             );
+            CREATE TABLE IF NOT EXISTS historical_batch_bars (
+                batch_id TEXT NOT NULL REFERENCES historical_batches(batch_id),
+                source_name TEXT NOT NULL,
+                instrument_id TEXT NOT NULL,
+                interval_seconds INTEGER NOT NULL,
+                bar_time TEXT NOT NULL,
+                PRIMARY KEY (batch_id, source_name, instrument_id, interval_seconds, bar_time)
+            );
+            CREATE INDEX IF NOT EXISTS idx_historical_batch_bars_key
+            ON historical_batch_bars(source_name, instrument_id, interval_seconds, bar_time);
+            INSERT OR IGNORE INTO historical_batch_bars
+                (batch_id, source_name, instrument_id, interval_seconds, bar_time)
+            SELECT batch_id, source_name, instrument_id, interval_seconds, bar_time
+            FROM historical_bars;
             CREATE INDEX IF NOT EXISTS idx_historical_bars_range
             ON historical_bars(instrument_id, interval_seconds, bar_time);
             """
@@ -111,8 +125,8 @@ class HistoricalBarStore:
                                 f"at {timestamp}"
                             )
                         unchanged += 1
-                        continue
-                    self._db.execute(
+                    else:
+                        self._db.execute(
                         """
                         INSERT INTO historical_bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
@@ -121,7 +135,15 @@ class HistoricalBarStore:
                             timestamp, *values, batch_id,
                         ),
                     )
-                    inserted += 1
+                        inserted += 1
+                    self._db.execute(
+                        """
+                        INSERT OR IGNORE INTO historical_batch_bars
+                        (batch_id, source_name, instrument_id, interval_seconds, bar_time)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (batch_id, provenance.source_name, provenance.instrument_id, interval, timestamp),
+                    )
         except sqlite3.Error as exc:
             raise HistoricalStoreError(
                 "historical transaction failed; no partial batch committed"
@@ -204,16 +226,20 @@ class HistoricalBarStore:
             args.append(end.astimezone(UTC).isoformat())
         rows = self._db.execute(
             "SELECT b.bar_time, b.open, b.high, b.low, b.close, b.volume, "
-            "h.eligible_for_research, h.eligible_for_signal "
-            "FROM historical_bars b JOIN historical_batches h ON h.batch_id=b.batch_id "
+            "EXISTS (SELECT 1 FROM historical_batch_bars bb "
+            "JOIN historical_batches h ON h.batch_id=bb.batch_id "
+            "WHERE bb.source_name=b.source_name AND bb.instrument_id=b.instrument_id "
+            "AND bb.interval_seconds=b.interval_seconds AND bb.bar_time=b.bar_time "
+            "AND (h.eligible_for_research=0 OR h.eligible_for_signal=0)) "
+            "FROM historical_bars b "
             f"WHERE {' AND '.join(clauses)} ORDER BY b.bar_time",
             args,
         ).fetchall()
         if not rows:
             raise HistoricalStoreError("no stored bars match the requested source and range")
-        if any(not row[6] or not row[7] for row in rows):
+        if any(row[6] for row in rows):
             raise HistoricalStoreError(
-                "stored history is not fully eligible for signal use"
+                "stored history has an ineligible dataset version for one or more bars"
             )
         return [
             {
