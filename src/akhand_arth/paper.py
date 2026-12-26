@@ -22,6 +22,7 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import QualityReport
+from .emergency_kill_latch import EmergencyKillLatch
 from .guardian_nonce_ledger import GuardianNonceLedger, GuardianNonceLedgerError
 from .guardian_verifier import GuardianVerdictVerifier, GuardianVerificationError
 from .instruments import InstrumentMaster
@@ -85,6 +86,7 @@ class PaperBroker:
         guardian_verifier: GuardianVerdictVerifier | None = None,
         guardian_nonce_ledger: GuardianNonceLedger | None = None,
         audit_outbox: SqliteAuditOutbox | None = None,
+        emergency_kill_latch: EmergencyKillLatch | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -107,9 +109,16 @@ class PaperBroker:
         self._guardian_verifier = guardian_verifier
         self._guardian_nonce_ledger = guardian_nonce_ledger
         self._audit_outbox = audit_outbox
+        self._emergency_kill_latch = emergency_kill_latch
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
+        if emergency_kill_latch is not None:
+            try:
+                self._killed = self._killed or emergency_kill_latch.tripped
+            except Exception as exc:
+                self._killed = True
+                raise GateError(f"emergency kill latch unavailable; trading disabled: {exc}") from exc
 
     # --- storage ----------------------------------------------------------
     def _state_payload(self, extra_order: Order | None = None) -> dict:
@@ -182,9 +191,16 @@ class PaperBroker:
 
     def kill(self, actor: str, reason: str) -> list[str]:
         """Fail closed: keep the in-process switch latched if durable kill fails."""
+        self._killed = True
+        if self._emergency_kill_latch is not None:
+            try:
+                self._emergency_kill_latch.trip(actor, reason)
+            except Exception as exc:
+                raise GateError(
+                    f"emergency kill latch could not be persisted; trading remains disabled: {exc}"
+                ) from exc
         cancelled = [key for key, order in self.orders.items() if order.state in WORKING]
         previous_states = {key: self.orders[key].state for key in cancelled}
-        self._killed = True
         for key in cancelled:
             self.orders[key].state = OrderState.CANCELLED
         events = [
@@ -203,8 +219,8 @@ class PaperBroker:
         try:
             self._persist_lifecycle_events(events)
         except Exception:
-            # SQLite rolled back the cancellation snapshot, so restore working-order
-            # memory, but never reopen the kill switch after a failed kill attempt.
+            # The independent latch remains tripped. Restore working-order memory
+            # to match the rolled-back paper snapshot, but never reopen execution.
             self._killed = True
             for key, state in previous_states.items():
                 self.orders[key].state = state
@@ -216,8 +232,10 @@ class PaperBroker:
         self._killed = False
         try:
             self._persist_lifecycle_event("resume", "global", actor)
+            if self._emergency_kill_latch is not None:
+                self._emergency_kill_latch.reset(actor)
         except Exception:
-            self._killed = previous_killed
+            self._killed = True if self._emergency_kill_latch is not None else previous_killed
             raise
 
     def _today(self) -> date:
