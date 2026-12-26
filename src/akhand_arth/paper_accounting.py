@@ -93,6 +93,17 @@ class PaperAccountingLedger:
                 )"""
             )
             db.execute(
+                """CREATE TABLE IF NOT EXISTS paper_trade_strategy_metadata (
+                    buy_fill_id TEXT PRIMARY KEY,
+                    approval_request_id TEXT NOT NULL,
+                    strategy_id TEXT NOT NULL,
+                    strategy_family TEXT NOT NULL,
+                    planned_risk_amount REAL NOT NULL CHECK(planned_risk_amount > 0),
+                    setup_tag TEXT NOT NULL,
+                    recorded_at_utc TEXT NOT NULL
+                )"""
+            )
+            db.execute(
                 """CREATE TABLE IF NOT EXISTS paper_account_events (
                     event_id TEXT PRIMARY KEY,
                     event_type TEXT NOT NULL,
@@ -131,8 +142,27 @@ class PaperAccountingLedger:
         db.row_factory = sqlite3.Row
         return db
 
-    def record_buy(self, fill: PaperSimulatedFill) -> None:
-        """Post a simulated buy once; debit notional plus all estimated costs."""
+    def record_buy(
+        self,
+        fill: PaperSimulatedFill,
+        *,
+        strategy_id: str | None = None,
+        strategy_family: str | None = None,
+        planned_risk_amount: float | None = None,
+        setup_tag: str = "",
+    ) -> None:
+        """Post a paper buy and optional strategy lineage atomically."""
+        metadata_values = (strategy_id, strategy_family, planned_risk_amount)
+        if any(value is not None for value in metadata_values):
+            if (
+                not isinstance(strategy_id, str) or not strategy_id.strip()
+                or not isinstance(strategy_family, str) or not strategy_family.strip()
+                or planned_risk_amount is None
+                or not math.isfinite(planned_risk_amount)
+                or planned_risk_amount <= 0
+                or not isinstance(setup_tag, str)
+            ):
+                raise ValueError("complete valid strategy lineage metadata is required")
         if fill.execution_mode != "paper_only" or fill.live_order_submitted:
             raise ValueError("only non-live paper fills may be accounted")
         if not fill.fill_id or not fill.approval_request_id or not fill.asset.strip():
@@ -203,6 +233,21 @@ class PaperAccountingLedger:
                         fill.filled_at_utc,
                     ),
                 )
+                if strategy_id is not None:
+                    db.execute(
+                        """INSERT INTO paper_trade_strategy_metadata
+                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        (
+                            fill.fill_id,
+                            fill.approval_request_id,
+                            strategy_id,
+                            strategy_family,
+                            planned_risk_amount,
+                            setup_tag,
+                            datetime.fromisoformat(fill.filled_at_utc)
+                            .astimezone(UTC).isoformat(),
+                        ),
+                    )
             except sqlite3.IntegrityError as exc:
                 raise ValueError("duplicate paper buy fill") from exc
 
@@ -413,6 +458,16 @@ class PaperAccountingLedger:
             unrealized_pnl_by_asset=unrealized_values,
         )
 
+
+    def strategy_metadata(self) -> tuple[dict[str, object], ...]:
+        """Return immutable strategy lineage keyed to original BUY fill IDs."""
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT buy_fill_id, approval_request_id, strategy_id,
+                strategy_family, planned_risk_amount, setup_tag, recorded_at_utc
+                FROM paper_trade_strategy_metadata ORDER BY recorded_at_utc, buy_fill_id"""
+            ).fetchall()
+        return tuple(dict(row) for row in rows)
 
     def trade_pnl_attribution(self) -> tuple[PaperTradePnLAttribution, ...]:
         """Return per-sell realized P&L after FIFO cost basis and sell costs."""
