@@ -81,7 +81,9 @@ def download_authorized_artifact(
                     tls_verified=True,
                     policy=policy,
                 )
-                metadata["tls_verified_reported_by_transport"] = _transport is None\n                metadata["test_transport_injected"] = _transport is not None\n                metadata["transport"] = "httpx"
+                metadata["tls_verified_reported_by_transport"] = _transport is None
+                metadata["test_transport_injected"] = _transport is not None
+                metadata["transport"] = "httpx"
                 metadata["environment_proxies_disabled"] = True
                 metadata["streaming_byte_limit_enforced"] = True
                 metadata["timeout_seconds"] = policy.timeout_seconds
