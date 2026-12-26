@@ -173,3 +173,32 @@ def test_calendar_supports_explicit_overnight_commodity_session(tmp_path):
     )
     assert len(sessions) == 1
     assert sessions[0].end.date() == date(2026, 12, 29)
+
+
+def test_loaded_exchange_calendar_sessions_feed_coverage_validator(tmp_path):
+    from datetime import timedelta
+
+    from akhand_arth.historical_session_validator import validate_session_coverage
+
+    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    source = (
+        HEADER
+        + "NSE,CASH,2026-12-28,OPEN,"
+        + "2026-12-28T09:15:00+05:30,2026-12-28T09:18:00+05:30\\n"
+    ).encode()
+    report = store.import_csv(source, provenance=verified_provenance())
+    sessions = store.load_sessions(
+        report.dataset_sha256,
+        start_date=date(2026, 12, 28),
+        end_date=date(2026, 12, 28),
+    )
+    observed = tuple(
+        datetime(2026, 12, 28, 9, minute, tzinfo=UTC).replace(
+            tzinfo=datetime.fromisoformat("2026-12-28T09:15:00+05:30").tzinfo
+        )
+        for minute in (15, 16, 17)
+    )
+    validation = validate_session_coverage(
+        observed, sessions=sessions, interval=timedelta(minutes=1)
+    )
+    assert validation.ready
