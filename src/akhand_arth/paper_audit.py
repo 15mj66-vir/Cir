@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import sqlite3
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .paper_accounting import PaperAccountingLedger
 from .paper_execution import PaperSimulatedFill
+from .paper_performance import PaperPerformanceReport
 from .paper_trade_approval import PaperTradeApprovalRequest, PaperTradeApprovalReceipt
 from .portfolio_allocation_gate import GatedCapitalAllocation
 
@@ -279,4 +281,27 @@ class PaperAuditTrail:
                 "daily_buckets": [asdict(item) for item in daily],
                 "trade_pnl_attribution": [asdict(item) for item in attribution],
             },
+        )
+
+
+    def record_performance_report(
+        self, *, report_id: str, report: PaperPerformanceReport
+    ) -> str:
+        """Persist portfolio-level return, drawdown and risk-adjusted metrics."""
+        if report.observation_count < 0 or report.closed_trade_count < 0:
+            raise ValueError("performance report counts cannot be negative")
+        numeric_values = (
+            report.initial_equity,
+            report.ending_equity,
+            report.total_return_fraction,
+            report.max_drawdown_fraction,
+            report.gross_profit,
+            report.gross_loss,
+        )
+        if any(not math.isfinite(value) for value in numeric_values):
+            raise ValueError("performance report contains non-finite values")
+        return self.append(
+            f"performance:{report_id}",
+            "PORTFOLIO_PERFORMANCE",
+            asdict(report),
         )
