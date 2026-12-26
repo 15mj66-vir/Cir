@@ -1,0 +1,123 @@
+"""Durable SQLite audit-event outbox primitive.
+
+The outbox stores event intent in the same database as paper state. Call
+enqueue_in_transaction() inside the caller's existing SqliteStore transaction.
+Delivery is at-least-once: consumers must make the sink idempotent by event_id.
+This module does not itself append to the JSONL audit file or claim cross-store
+atomicity.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+
+class AuditOutboxError(ValueError):
+    """An outbox operation cannot be completed safely."""
+
+
+@dataclass(frozen=True)
+class OutboxEvent:
+    event_id: str
+    payload: dict[str, Any]
+    created_at: str
+    attempts: int
+
+
+class SqliteAuditOutbox:
+    """SQLite-backed, restart-safe event-intent queue using a shared connection."""
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self._db = connection
+        self._db.execute(
+            """CREATE TABLE IF NOT EXISTS audit_outbox (
+                event_id TEXT PRIMARY KEY,
+                payload TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                delivered_at TEXT,
+                attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+                last_error TEXT
+            )"""
+        )
+        columns = {row[1] for row in self._db.execute("PRAGMA table_info(audit_outbox)")}
+        required = {"event_id", "payload", "created_at", "delivered_at", "attempts", "last_error"}
+        if columns != required:
+            raise AuditOutboxError("audit outbox schema is corrupt or incompatible")
+
+    def enqueue_in_transaction(
+        self, event_id: str, payload: dict[str, Any], *, created_at: datetime | None = None
+    ) -> None:
+        """Persist event intent without committing the caller's state transaction."""
+        if not self._db.in_transaction:
+            raise AuditOutboxError("an active caller-owned transaction is required")
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise AuditOutboxError("event_id is required")
+        if not isinstance(payload, dict):
+            raise AuditOutboxError("event payload must be an object")
+        stamp = created_at or datetime.now(UTC)
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            raise AuditOutboxError("event timestamp must be timezone-aware")
+        try:
+            body = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise AuditOutboxError("event payload must be finite JSON data") from exc
+        existing = self._db.execute(
+            "SELECT payload FROM audit_outbox WHERE event_id = ?", (event_id,)
+        ).fetchone()
+        if existing:
+            if existing[0] != body:
+                raise AuditOutboxError("event_id is already bound to a different payload")
+            return
+        self._db.execute(
+            "INSERT INTO audit_outbox(event_id, payload, created_at) VALUES (?, ?, ?)",
+            (event_id, body, stamp.astimezone(UTC).isoformat()),
+        )
+
+    def pending(self, limit: int = 100) -> list[OutboxEvent]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise AuditOutboxError("limit must be an integer between 1 and 1000")
+        rows = self._db.execute(
+            """SELECT event_id, payload, created_at, attempts
+               FROM audit_outbox WHERE delivered_at IS NULL
+               ORDER BY created_at, event_id LIMIT ?""",
+            (limit,),
+        ).fetchall()
+        try:
+            return [
+                OutboxEvent(row[0], json.loads(row[1]), row[2], row[3]) for row in rows
+            ]
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise AuditOutboxError("stored audit outbox payload is corrupt") from exc
+
+    def record_delivery_attempt(self, event_id: str, error: str | None = None) -> None:
+        """Record an attempt; leave the event pending until mark_delivered succeeds."""
+        if not isinstance(event_id, str) or not event_id:
+            raise AuditOutboxError("event_id is required")
+        safe_error = error[:500] if error is not None else None
+        cursor = self._db.execute(
+            """UPDATE audit_outbox
+               SET attempts = attempts + 1, last_error = ?
+               WHERE event_id = ? AND delivered_at IS NULL""",
+            (safe_error, event_id),
+        )
+        if cursor.rowcount != 1:
+            raise AuditOutboxError("pending outbox event was not found")
+
+    def mark_delivered(self, event_id: str, *, delivered_at: datetime | None = None) -> None:
+        stamp = delivered_at or datetime.now(UTC)
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            raise AuditOutboxError("delivery timestamp must be timezone-aware")
+        cursor = self._db.execute(
+            """UPDATE audit_outbox SET delivered_at = ?, last_error = NULL
+               WHERE event_id = ? AND delivered_at IS NULL""",
+            (stamp.astimezone(UTC).isoformat(), event_id),
+        )
+        if cursor.rowcount != 1:
+            raise AuditOutboxError("pending outbox event was not found")
+
+    def close(self) -> None:
+        """The connection is borrowed; ownership remains with the caller."""
+        return None
