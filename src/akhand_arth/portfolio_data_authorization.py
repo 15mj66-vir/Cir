@@ -392,25 +392,40 @@ def run_authorized_daily_portfolio_research(
             return _denied_research(
                 f"source {source_id} lacks verified entitlement or corporate-action adjustment"
             )
+        grouped_rows: dict[date, list[tuple[DateTime, Mapping[str, Any]]]] = {}
         for row in source["bars"]:
             try:
                 stamp = DateTime.fromisoformat(row["timestamp"].replace("Z", "+00:00"))
                 if stamp.tzinfo is None or stamp.utcoffset() is None:
                     raise ValueError("timezone missing")
-                day = stamp.date()
+                grouped_rows.setdefault(stamp.date(), []).append((stamp, row))
+            except (KeyError, TypeError, ValueError) as exc:
+                return _denied_research(f"source {source_id} has an invalid candle timestamp: {exc}")
+        for day, timed_rows in sorted(grouped_rows.items()):
+            ordered_rows = sorted(timed_rows, key=lambda item: item[0])
+            stamps = [item[0] for item in ordered_rows]
+            if len(stamps) != len(set(stamps)):
+                return _denied_research(f"source {source_id} has duplicate candle timestamps")
+            sessions = {item[1].get("session_id") for item in ordered_rows}
+            if len(sessions) != 1:
+                return _denied_research(
+                    f"source {source_id} has multiple session IDs within {day}"
+                )
+            rows = [item[1] for item in ordered_rows]
+            try:
                 bar = DailyBar(
                     session_date=day,
                     symbol=symbol,
-                    close=row["close"],
+                    close=rows[-1]["close"],
                     currency=currency.upper(),
                     fx_to_inr=float(fx_to_inr),
                     source=source_id,
                     entitlement_verified=entitlement,
                     adjusted=adjusted,
-                    open=row["open"],
-                    high=row["high"],
-                    low=row["low"],
-                    volume=float(row["volume"]),
+                    open=rows[0]["open"],
+                    high=max(row["high"] for row in rows),
+                    low=min(row["low"] for row in rows),
+                    volume=float(sum(row["volume"] for row in rows)),
                 )
             except (KeyError, TypeError, ValueError) as exc:
                 return _denied_research(f"source {source_id} cannot form a daily bar: {exc}")
