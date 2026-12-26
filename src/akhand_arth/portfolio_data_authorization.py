@@ -414,7 +414,9 @@ def run_authorized_daily_portfolio_research(
                 session_day = stamp.astimezone(session_zone).date()
                 grouped_rows.setdefault(session_day, []).append((stamp, row))
             except (KeyError, TypeError, ValueError) as exc:
-                return _denied_research(f"source {source_id} has an invalid candle timestamp: {exc}")
+                return _denied_research(
+                    f"source {source_id} has an invalid candle timestamp: {exc}"
+                )
         for day, timed_rows in sorted(grouped_rows.items()):
             ordered_rows = sorted(timed_rows, key=lambda item: item[0])
             stamps = [item[0] for item in ordered_rows]
