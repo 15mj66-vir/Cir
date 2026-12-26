@@ -18,7 +18,7 @@ class AuditLog:
         self.entries: list[dict[str, Any]] = []
         if self._path and self._path.exists():
             raw = self._path.read_bytes()
-            if raw and not raw.endswith(b"\\n"):
+            if raw and not raw.endswith(b"\n"):
                 raise ValueError(
                     "audit log has an incomplete final record; manual recovery required"
                 )
@@ -52,7 +52,7 @@ class AuditLog:
             entry["hash"] = self._hash(entry)
             if self._path:
                 with self._path.open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(entry) + "\\n")
+                    handle.write(json.dumps(entry) + "\n")
                     handle.flush()
                     os.fsync(handle.fileno())
             self.entries.append(entry)
@@ -97,7 +97,7 @@ class AuditLog:
             entry["hash"] = self._hash(entry)
             if self._path:
                 with self._path.open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(entry) + "\\n")
+                    handle.write(json.dumps(entry) + "\n")
                     handle.flush()
                     os.fsync(handle.fileno())
             self.entries.append(entry)
