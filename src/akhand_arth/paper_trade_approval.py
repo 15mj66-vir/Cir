@@ -64,7 +64,9 @@ def create_paper_trade_approval_request(
         "asset": asset,
         "allocation_amount": item.allocation_amount,
         "planned_risk_amount": item.planned_risk_amount,
-        "reconciliation_report_ids": dict(sorted(proposal.reconciliation_report_ids.items())),
+        "reconciliation_report_ids": dict(
+            sorted(proposal.reconciliation_report_ids.items())
+        ),
         "dataset_batch_ids": {
             key: list(value)
             for key, value in sorted(proposal.dataset_batch_ids.items())
@@ -101,8 +103,14 @@ def record_paper_trade_decision(
     except ValueError as exc:
         raise ValueError("decision must be exactly YES or NO") from exc
     if request.proposal_fingerprint != expected_proposal_fingerprint:
-        raise ValueError("proposal changed after approval request; create a new request")
-    if not request.request_id or not request.proposal_fingerprint or not request.asset.strip():
+        raise ValueError(
+            "proposal changed after approval request; create a new request"
+        )
+    if (
+        not request.request_id
+        or not request.proposal_fingerprint
+        or not request.asset.strip()
+    ):
         raise ValueError("approval request identity is incomplete")
     if (
         not math.isfinite(request.allocation_amount)
