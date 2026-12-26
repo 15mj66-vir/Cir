@@ -10,7 +10,6 @@ from akhand_arth.historical_artifact_parser import parse_and_bind_canonical_ohlc
 from akhand_arth.immutable_artifact_store import ImmutableArtifactStore
 from akhand_arth.portfolio_data_authorization import load_authorized_portfolio_artifacts
 
-
 ARTIFACT = (
     b"timestamp,session_id,is_complete,open,high,low,close,volume\n"
     b"2026-01-05T09:15:00+05:30,S1,true,99.5,101,99,100,1000\n"
