@@ -117,7 +117,12 @@ def test_planner_rejects_overlapping_and_non_divisible_sessions():
             FakeHistoricalStore([]), "NIFTY", "source-A", overlap,
             interval=timedelta(minutes=1),
         )
-    non_divisible = [TradingSession(stamp(28, 3, 45), stamp(28, 3, 47, 30))]
+    non_divisible = [
+        TradingSession(
+            stamp(28, 3, 45),
+            datetime(2026, 12, 28, 3, 47, 30, tzinfo=UTC),
+        )
+    ]
     with pytest.raises(ValueError, match="divisible"):
         plan_calendar_backfill(
             FakeHistoricalStore([]), "NIFTY", "source-A", non_divisible,
