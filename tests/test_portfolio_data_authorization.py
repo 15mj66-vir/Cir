@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from akhand_arth.portfolio_data_authorization import authorize_portfolio_dataset
+from akhand_arth.certification_evidence_registry import CertificationEvidenceRegistry\nfrom akhand_arth.portfolio_data_authorization import (\n    authorize_portfolio_dataset,\n    authorize_registered_portfolio_dataset,\n)
 
 NOW = datetime(2026, 12, 27, 12, 0, tzinfo=UTC)
 DIGEST = "a" * 64
@@ -106,3 +106,74 @@ def test_naive_clock_is_blocked():
         audit_chain_verified=True,
     )
     assert result["authorized"] is False
+
+
+def test_registry_adapter_requires_persisted_digest_expiry_and_verified_chain(tmp_path):
+    registry = CertificationEvidenceRegistry(tmp_path / "evidence.db")
+    source_digests = {"feed_a": "1" * 64, "feed_b": "2" * 64}
+    import hashlib
+    import json
+
+    digest = hashlib.sha256(
+        json.dumps(source_digests, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    registry.record({
+        "certification_id": "registered-cert",
+        "status": "certified_for_research",
+        "research_only": True,
+        "live_trading_enabled": False,
+        "authority_authenticated": True,
+        "dataset_sha256": digest,
+        "expires_at": (NOW + timedelta(hours=1)).isoformat(),
+        "source_diagnostics": {
+            source: {
+                "status": "verified",
+                "storage_status": "verified",
+                "calendar_signature_status": "verified",
+                "missing_record_count": 0,
+                "reconciliation_conflict_count": 0,
+                "sha256": source_digests[source],
+            }
+            for source in source_digests
+        },
+        "reconciliation_diagnostics": {
+            "status": "matched", "missing_records": [], "conflicts": []
+        },
+    })
+    result = authorize_registered_portfolio_dataset(
+        registry,
+        evidence_id="registered-cert",
+        dataset_sha256=digest,
+        now=NOW,
+    )
+    assert result["authorized"] is True
+    assert result["certification_id"] == "registered-cert"
+    assert result["broker_orders_enabled"] is False
+
+    denied = authorize_registered_portfolio_dataset(
+        registry,
+        evidence_id="registered-cert",
+        dataset_sha256="f" * 64,
+        now=NOW,
+    )
+    assert denied["authorized"] is False
+    assert any("SHA-256" in reason for reason in denied["reasons"])
+
+
+def test_registry_adapter_blocks_missing_or_expired_persisted_expiry(tmp_path):
+    registry = CertificationEvidenceRegistry(tmp_path / "evidence.db")
+    registry.record({
+        "certification_id": "no-expiry",
+        "status": "certified_for_research",
+        "research_only": True,
+        "live_trading_enabled": False,
+        "authority_authenticated": True,
+        "dataset_sha256": "a" * 64,
+        "source_diagnostics": {},
+        "reconciliation_diagnostics": {"status": "matched", "missing_records": [], "conflicts": []},
+    })
+    result = authorize_registered_portfolio_dataset(
+        registry, evidence_id="no-expiry", dataset_sha256="a" * 64, now=NOW
+    )
+    assert result["authorized"] is False
+    assert any("expiry" in reason for reason in result["reasons"])
