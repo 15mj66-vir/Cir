@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 import sqlite3
-from datetime import UTC, datetime
+from datetime import datetime, UTC
 from typing import Any
 
 
