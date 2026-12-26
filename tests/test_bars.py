@@ -1,6 +1,7 @@
 import pytest
 
 from akhand_arth.bars import BarCSVError, load_bars_csv
+
 HEADER = "time,open,high,low,close,volume\n"
 ROW_1 = "2026-12-01T09:15:00+05:30,100,105,99,103,1200\n"
 ROW_2 = "2026-12-01T09:16:00+05:30,103,106,102,105,1400\n"
