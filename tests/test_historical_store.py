@@ -5,6 +5,7 @@ import pytest
 
 from akhand_arth.historical_data import HistoricalDataProvenance, load_historical_csv
 from akhand_arth.historical_store import HistoricalBarStore, HistoricalStoreError
+from akhand_arth.portfolio_backtest import load_price_observations_from_store
 
 
 def make_result(tmp_path: Path, rows: str, *, entitled=True):
@@ -108,5 +109,37 @@ def test_backfill_requires_aware_dates_and_bounds(tmp_path):
             "NIFTY-TEST", timedelta(minutes=1),
             start=datetime(2026, 12, 1, 9, 15),
             end=__import__("datetime").datetime.fromisoformat("2026-12-01T09:20:00+05:30"),
+        )
+    store.close()
+
+
+def test_signal_eligible_store_adapter_feeds_portfolio_backtest(tmp_path):
+    result = make_result(
+        tmp_path,
+        "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,103,14\\n",
+    )
+    store = HistoricalBarStore(tmp_path / "history.sqlite")
+    store.ingest(result)
+    observations = load_price_observations_from_store(
+        store, "NIFTY-TEST", timedelta(minutes=1), source_name="vendor-A"
+    )
+    assert len(observations) == 3
+    assert [item.close for item in observations] == [101, 102, 103]
+    store.close()
+
+
+def test_signal_eligible_store_adapter_rejects_unentitled_source(tmp_path):
+    result = make_result(
+        tmp_path,
+        "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n",
+        entitled=False,
+    )
+    store = HistoricalBarStore(tmp_path / "history.sqlite")
+    store.ingest(result)
+    with pytest.raises(HistoricalStoreError, match="not fully eligible for signal"):
+        load_price_observations_from_store(
+            store, "NIFTY-TEST", timedelta(minutes=1), source_name="vendor-A"
         )
     store.close()
