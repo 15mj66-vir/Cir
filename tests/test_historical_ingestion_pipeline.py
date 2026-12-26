@@ -4,6 +4,7 @@ import base64
 from typing import Any
 
 import httpx
+from datetime import UTC, datetime, timedelta
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -108,7 +109,9 @@ def test_two_source_ingestion_storage_and_signed_certification_pass(tmp_path) ->
         artifact_root=tmp_path / "raw",
         trusted_keys=_trusted_keys(private_key),
         transports={"source_a": _transport(), "source_b": _transport()},
+        certification_expires_at=datetime(2026, 12, 28, tzinfo=UTC),
     )
+    assert result["expires_at"] == "2026-12-28T00:00:00+00:00"
     assert result["status"] == "certified_for_research"
     assert result["certification"]["status"] == "certified_for_research"
     assert result["canonical_source_selected"] is None
@@ -162,3 +165,17 @@ def test_empty_trust_registry_rejected(tmp_path) -> None:
         assert "trusted calendar key registry" in str(exc)
     else:
         raise AssertionError("empty trusted key registry must be rejected")
+
+
+def test_naive_certification_expiry_is_rejected(tmp_path) -> None:
+    try:
+        run_historical_ingestion_pipeline(
+            {},
+            artifact_root=tmp_path / "raw",
+            trusted_keys={"key": {}},
+            certification_expires_at=datetime(2026, 12, 28),
+        )
+    except ValueError as exc:
+        assert "timezone-aware" in str(exc)
+    else:
+        raise AssertionError("naive certification expiry must be rejected")
