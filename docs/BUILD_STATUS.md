@@ -108,3 +108,10 @@ This section supersedes the older dated status above where the same PRs are conc
 ### Safety
 
 ₹20,00,000 simulated paper capital only; planned per-trade risk 0.5% including estimated costs, not a guarantee of realized maximum loss. Every entry requires human YES/NO and independent Risk Guardian allow verdict. Kill switch, margin/liquidity and fail-closed data checks remain mandatory. No live orders, deployment, credentials, paid subscriptions or PR merge without explicit authorization.
+
+
+## 2026-12-26 — walk-forward fold boundary regression
+- Commit `ff0b459fe7862139ea30ee44e8bb33b41e60f524` adds an all-fold regression for combined purge and embargo settings.
+- The test checks each fold's training start/end indices, test end index, strict training-before-test separation, and the exact embargo gap between consecutive test windows.
+- This is synthetic boundary-contract evidence only; it does not establish that caller-selected purge/embargo sizes cover a strategy's label horizon or that any strategy is profitable.
+- Current exact head: `ff0b459fe7862139ea30ee44e8bb33b41e60f524`. Exact-head CI has not yet appeared; no pass claim.
