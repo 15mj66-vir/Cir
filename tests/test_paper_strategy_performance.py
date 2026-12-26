@@ -146,3 +146,20 @@ def test_strategy_performance_joins_fifo_segments_to_persisted_buy_lineage(tmp_p
     assert metric.strategy_version == 1
     assert metric.expectancy_per_trade == pytest.approx(90)
     assert metric.average_r_multiple == pytest.approx(1.8)
+
+
+def test_strategy_performance_keeps_versions_as_separate_series():
+    report = analyze_strategy_performance(
+        (
+            ClosedStrategyTrade(
+                "orb", "v1-trade", datetime(2026, 1, 1, tzinfo=UTC), 100, 50, 1
+            ),
+            ClosedStrategyTrade(
+                "orb", "v2-trade", datetime(2026, 1, 2, tzinfo=UTC), -50, 50, 2
+            ),
+        )
+    )
+    assert report.strategy_count == 2
+    assert {
+        (item.strategy_id, item.strategy_version) for item in report.strategies
+    } == {("orb", 1), ("orb", 2)}
