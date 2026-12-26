@@ -9,8 +9,9 @@ import akhand_arth.historical_reconciliation as historical_reconciliation
 import akhand_arth.historical_store as historical_store
 import akhand_arth.portfolio_allocation_gate as portfolio_allocation_gate
 import akhand_arth.portfolio_analytics as portfolio_analytics
-import akhand_arth.portfolio_readiness as portfolio_readiness
 import akhand_arth.portfolio_risk_guardian as portfolio_risk_guardian
+import akhand_arth.portfolio_readiness as portfolio_readiness
+from akhand_arth.portfolio_risk import PortfolioPosition
 
 
 INTERVAL = timedelta(minutes=1)
@@ -56,13 +57,23 @@ def _ingest_asset_source(
     store.ingest(result)
 
 
-def test_two_source_history_flows_through_readiness_analytics_and_allocation(tmp_path):
+def test_two_source_history_flows_through_readiness_analytics_and_allocation(tmp_path, monkeypatch):
     store = historical_store.HistoricalBarStore(tmp_path / "portfolio.sqlite")
     instruments = {
         "NIFTY": ("NIFTY-TEST", (100.0, 102.0, 101.0, 104.0)),
         "BANKNIFTY": ("BANKNIFTY-TEST", (200.0, 201.0, 203.0, 202.0)),
     }
     reconciliations = {}
+    captured_stress = {}
+    original_stress_builder = portfolio_allocation_gate.build_covariance_stress_report
+
+    def capture_stress(analytics, **kwargs):
+        captured_stress.update(kwargs)
+        return original_stress_builder(analytics, **kwargs)
+
+    monkeypatch.setattr(
+        portfolio_allocation_gate, "build_covariance_stress_report", capture_stress
+    )
     try:
         for asset, (instrument_id, closes) in instruments.items():
             _ingest_asset_source(
@@ -126,6 +137,7 @@ def test_two_source_history_flows_through_readiness_analytics_and_allocation(tmp
             capital_allocation.CapitalAllocationConstraints(capital=2_000_000),
             planned_risk_fractions={"NIFTY": 0.001, "BANKNIFTY": 0.001},
             liquidity_capacities={"NIFTY": 1_000_000, "BANKNIFTY": 1_000_000},
+            existing_positions=(PortfolioPosition("NIFTY", 100_000, 500),),
             asset_to_sector={"NIFTY": "Index", "BANKNIFTY": "Index"},
             guardian_limits=portfolio_risk_guardian.RiskGuardianLimits(
                 max_sector_weight=1.0,
@@ -139,6 +151,15 @@ def test_two_source_history_flows_through_readiness_analytics_and_allocation(tmp
         assert proposal.allocation.allowed
         assert proposal.risk_guardian_passed
         assert proposal.risk_guardian_report is not None
+        expected_nifty = (
+            100_000 + proposal.allocation.allocations["NIFTY"].allocation_amount
+        ) / 2_000_000
+        expected_banknifty = proposal.allocation.allocations["BANKNIFTY"].allocation_amount / 2_000_000
+        assert captured_stress["weights"] == {
+            "NIFTY": expected_nifty,
+            "BANKNIFTY": expected_banknifty,
+        }
+        assert sum(captured_stress["weights"].values()) < 1.0
         assert proposal.execution_mode == "paper_only"
         assert proposal.approval_required
         assert set(proposal.reconciliation_report_ids) == set(instruments)
