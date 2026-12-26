@@ -150,8 +150,11 @@ class ExchangeCalendarStore:
                 day = datetime.date.fromisoformat(row["session_date"].strip())
             except ValueError as exc:
                 raise ValueError(f"row {row_number}: invalid session_date") from exc
-            if previous_date is not None and day <= previous_date:
-                raise ValueError(f"row {row_number}: dates must be strictly increasing")
+            if previous_date is not None and day != previous_date + datetime.timedelta(days=1):
+                raise ValueError(
+                    f"row {row_number}: calendar must explicitly cover every date "
+                    "between its first and last date"
+                )
             previous_date = day
             status = row["status"].strip().upper()
             start_value = row["session_start"].strip()
