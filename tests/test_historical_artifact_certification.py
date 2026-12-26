@@ -7,9 +7,9 @@ from akhand_arth.historical_data_certification import certify_historical_artifac
 
 def _source() -> dict[str, object]:
     artifact = (
-        "timestamp,session_id,is_complete,open,high,low,close,volume\n"
-        "2026-01-05T09:15:00+05:30,S1,true,99.5,101,99,100,1000\n"
-    ).encode()
+        b"timestamp,session_id,is_complete,open,high,low,close,volume\n"
+        b"2026-01-05T09:15:00+05:30,S1,true,99.5,101,99,100,1000\n"
+    )
     manifest = {
         "provider": "fixture",
         "instrument_id": "TEST",
