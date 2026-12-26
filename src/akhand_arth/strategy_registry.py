@@ -255,7 +255,8 @@ class StrategyRegistry:
             or computed_digest != row["definition_sha256"]
         ):
             raise ValueError(
-                "strategy version integrity check failed: definition fingerprint mismatch"
+                "strategy version integrity check failed: "
+                "definition fingerprint mismatch"
             )
         return StrategyVersion(
             strategy_id=strategy_id,
