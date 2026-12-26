@@ -21,8 +21,6 @@ def test_emergency_kill_latch_is_durable_across_reopen(tmp_path):
 
 
 def test_missing_latch_row_fails_closed(tmp_path):
-    import sqlite3
-
     path = tmp_path / "missing.sqlite3"
     latch = EmergencyKillLatch(path)
     latch._db.execute("DELETE FROM emergency_kill_latch WHERE id=1")
