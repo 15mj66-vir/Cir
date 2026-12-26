@@ -87,7 +87,7 @@ def test_two_source_history_flows_through_readiness_analytics_and_allocation(tmp
             )
             secondary = historical_data.load_historical_csv(
                 secondary_path,
-                provenance=HistoricalDataProvenance(
+                provenance=historical_data.HistoricalDataProvenance(
                     source_name="vendor-B", source_kind="licensed_vendor",
                     entitled=True, timezone_name="Asia/Kolkata",
                     instrument_id=instrument_id, interval=INTERVAL,
