@@ -61,3 +61,52 @@ def test_performance_rejects_unsorted_or_naive_equity_observations():
             equity_curve=(EquityObservation(datetime(2026, 12, 1), 10_000),),
             closed_trade_pnls=(),
         )
+
+
+def test_performance_adds_risk_adjusted_and_benchmark_metrics():
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    curve = (
+        EquityObservation(start, 100_000),
+        EquityObservation(start + timedelta(days=1), 102_000),
+        EquityObservation(start + timedelta(days=2), 99_000),
+        EquityObservation(start + timedelta(days=3), 104_000),
+    )
+    benchmark = (
+        EquityObservation(start, 100_000),
+        EquityObservation(start + timedelta(days=3), 101_000),
+    )
+    report = calculate_paper_performance(
+        initial_equity=100_000,
+        equity_curve=curve,
+        closed_trade_pnls=(500, -200),
+        benchmark_curve=benchmark,
+        annual_risk_free_rate=0.02,
+        periods_per_year=252,
+    )
+    assert report.sharpe_ratio is not None
+    assert report.sortino_ratio is not None
+    assert report.calmar_ratio is not None
+    assert report.benchmark_return_fraction == pytest.approx(0.01)
+    assert report.excess_return_fraction == pytest.approx(0.03)
+    assert len(report.daily_returns) == 4
+    assert len(report.weekly_returns) == 1
+    assert len(report.monthly_returns) == 1
+
+
+def test_performance_rejects_benchmark_timestamp_mismatch():
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    curve = (
+        EquityObservation(start, 10_000),
+        EquityObservation(start + timedelta(days=1), 10_100),
+    )
+    benchmark = (
+        EquityObservation(start, 10_000),
+        EquityObservation(start + timedelta(days=2), 10_200),
+    )
+    with pytest.raises(ValueError, match="benchmark must match"):
+        calculate_paper_performance(
+            initial_equity=10_000,
+            equity_curve=curve,
+            closed_trade_pnls=(),
+            benchmark_curve=benchmark,
+        )
