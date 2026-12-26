@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .paper_accounting import PaperAccountingLedger
 from .paper_execution import PaperSimulatedFill
-from .paper_trade_approval import PaperTradeApprovalReceipt, PaperTradeApprovalRequest
+from .paper_trade_approval import PaperTradeApprovalRequest, PaperTradeApprovalReceipt
 from .portfolio_allocation_gate import GatedCapitalAllocation
 
 
