@@ -83,8 +83,8 @@ def authorize_portfolio_dataset(
                 reasons.append(f"source {source_id} is not verified")
             if report.get("storage_status") != "verified":
                 reasons.append(f"source {source_id} storage is not verified")
-            if report.get("signature_status") != "verified":
-                reasons.append(f"source {source_id} signature is not verified")
+            if report.get("calendar_signature_status") != "verified":
+                reasons.append(f"source {source_id} calendar signature is not verified")
             for key in ("missing_record_count", "reconciliation_conflict_count"):
                 value = report.get(key)
                 if isinstance(value, bool) or not isinstance(value, int) or value != 0:
