@@ -6,14 +6,14 @@ A caller must provide the calendar file and its verification attestation.
 from __future__ import annotations
 
 import csv
+import dataclasses
+import datetime
 import hashlib
 import io
+import pathlib
 import sqlite3
-from dataclasses import dataclass
-from datetime import UTC, date, datetime
-from pathlib import Path
 
-from .historical_session_validator import TradingSession
+import akhand_arth.historical_session_validator as historical_session_validator
 
 
 _CALENDAR_COLUMNS = (
@@ -26,13 +26,13 @@ _CALENDAR_COLUMNS = (
 )
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class ExchangeCalendarProvenance:
     source_name: str
     source_reference: str
     verification_status: str
     verified_by: str | None = None
-    verified_at: datetime | None = None
+    verified_at: datetime.datetime.datetime | None = None
 
     def __post_init__(self) -> None:
         if not self.source_name.strip() or not self.source_reference.strip():
@@ -48,7 +48,7 @@ class ExchangeCalendarProvenance:
                 raise ValueError("verified_at must be timezone-aware")
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class ExchangeCalendarImport:
     dataset_sha256: str
     exchange: str
@@ -65,7 +65,7 @@ class ExchangeCalendarStore:
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = str(database_path)
         if self.database_path != ":memory:":
-            Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+            pathlib.Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.execute(
                 """CREATE TABLE IF NOT EXISTS exchange_calendar_datasets (
@@ -104,7 +104,7 @@ class ExchangeCalendarStore:
     @staticmethod
     def _parse_timestamp(value: str, field: str, row_number: int) -> datetime:
         try:
-            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
         except ValueError as exc:
             raise ValueError(f"row {row_number}: invalid {field}") from exc
         if parsed.tzinfo is None or parsed.utcoffset() is None:
@@ -130,7 +130,7 @@ class ExchangeCalendarStore:
 
         rows: list[tuple[str, str, str | None, str | None]] = []
         scope: tuple[str, str] | None = None
-        previous_date: date | None = None
+        previous_date: datetime.date | None = None
         for row_number, row in enumerate(reader, start=2):
             exchange = row["exchange"].strip().upper()
             segment = row["segment"].strip().upper()
@@ -144,7 +144,7 @@ class ExchangeCalendarStore:
             elif scope != current_scope:
                 raise ValueError("one calendar import must contain one exchange/segment")
             try:
-                day = date.fromisoformat(row["session_date"].strip())
+                day = datetime.date.fromisoformat(row["session_date"].strip())
             except ValueError as exc:
                 raise ValueError(f"row {row_number}: invalid session_date") from exc
             if previous_date is not None and day <= previous_date:
@@ -188,7 +188,7 @@ class ExchangeCalendarStore:
         exchange, segment, rows = self._parse_calendar(csv_bytes)
         digest = hashlib.sha256(csv_bytes).hexdigest()
         verified_at = (
-            provenance.verified_at.astimezone(UTC).isoformat()
+            provenance.verified_at.astimezone(datetime.UTC).isoformat()
             if provenance.verified_at is not None
             else None
         )
@@ -259,9 +259,9 @@ class ExchangeCalendarStore:
                 (dataset_sha256, start_date.isoformat(), end_date.isoformat()),
             ).fetchall()
         return tuple(
-            TradingSession(
-                start=datetime.fromisoformat(row["session_start"]),
-                end=datetime.fromisoformat(row["session_end"]),
+            historical_session_validator.TradingSession(
+                start=datetime.datetime.fromisoformat(row["session_start"]),
+                end=datetime.datetime.fromisoformat(row["session_end"]),
             )
             for row in rows
         )
@@ -280,7 +280,7 @@ class ExchangeCalendarStore:
         if hashlib.sha256(source_bytes).hexdigest() != dataset_sha256:
             raise ValueError("calendar source fingerprint mismatch")
         verified_at = (
-            datetime.fromisoformat(row["verified_at_utc"])
+            datetime.datetime.fromisoformat(row["verified_at_utc"])
             if row["verified_at_utc"]
             else None
         )
