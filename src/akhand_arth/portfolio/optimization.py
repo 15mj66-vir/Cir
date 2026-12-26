@@ -1,33 +1,37 @@
 """Long-only, capped minimum-variance allocation using projected gradient descent."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from math import atan2, cos, sin, sqrt
-from collections.abc import Sequence
 
 
 def _project_capped_simplex(values: Sequence[float], upper: float) -> list[float]:
-    n = len(values)
-    if n == 0 or upper <= 0 or upper * n < 1 - 1e-12:
+    count = len(values)
+    if count == 0 or upper <= 0 or upper * count < 1 - 1e-12:
         raise ValueError("infeasible capped-simplex constraints")
-    lo, hi = min(values) - upper, max(values)
+    lower_bound, upper_bound = min(values) - upper, max(values)
     for _ in range(100):
-        theta = (lo + hi) / 2
-        projected = [min(upper, max(0.0, v - theta)) for v in values]
+        threshold = (lower_bound + upper_bound) / 2
+        projected = [
+            min(upper, max(0.0, value - threshold))
+            for value in values
+        ]
         if sum(projected) > 1:
-            lo = theta
+            lower_bound = threshold
         else:
-            hi = theta
-    projected = [min(upper, max(0.0, v - hi)) for v in values]
-    total = sum(projected)
-    if total <= 0:
-        raise ValueError("projection failed")
-    # Numerical residual is distributed only to assets with remaining capacity.
-    residual = 1.0 - total
-    for i in range(n):
-        add = min(residual, upper - projected[i])
-        projected[i] += add
-        residual -= add
+            upper_bound = threshold
+    projected = [
+        min(upper, max(0.0, value - upper_bound))
+        for value in values
+    ]
+    residual = 1.0 - sum(projected)
+    if residual < -1e-8:
+        raise ValueError("simplex projection exceeded total allocation")
+    for index in range(count):
+        addition = min(residual, upper - projected[index])
+        projected[index] += addition
+        residual -= addition
         if residual <= 1e-12:
             break
     if abs(sum(projected) - 1.0) > 1e-8:
@@ -36,43 +40,50 @@ def _project_capped_simplex(values: Sequence[float], upper: float) -> list[float
 
 
 def _validate_covariance(matrix: Sequence[Sequence[float]]) -> None:
-    n = len(matrix)
-    if n == 0 or any(len(row) != n for row in matrix):
+    size = len(matrix)
+    if size == 0 or any(len(row) != size for row in matrix):
         raise ValueError("covariance matrix must be non-empty and square")
-    for i in range(n):
-        for j in range(n):
-            if abs(matrix[i][j] - matrix[j][i]) > 1e-8:
+    for row_index in range(size):
+        for column_index in range(size):
+            if abs(matrix[row_index][column_index] - matrix[column_index][row_index]) > 1e-8:
                 raise ValueError("covariance matrix must be symmetric")
-        if matrix[i][i] < -1e-12:
+        if matrix[row_index][row_index] < -1e-12:
             raise ValueError("variance cannot be negative")
+
     # Jacobi eigenvalue iteration provides a dependency-free PSD check.
     work = [list(row) for row in matrix]
-    for _ in range(max(1, 50 * n * n)):
+    for _ in range(max(1, 50 * size * size)):
         p, q, largest = 0, 0, 0.0
-        for i in range(n):
-            for j in range(i + 1, n):
-                if abs(work[i][j]) > largest:
-                    p, q, largest = i, j, abs(work[i][j])
+        for row_index in range(size):
+            for column_index in range(row_index + 1, size):
+                value = abs(work[row_index][column_index])
+                if value > largest:
+                    p, q, largest = row_index, column_index, value
         if largest < 1e-12:
             break
         angle = 0.5 * atan2(2 * work[p][q], work[q][q] - work[p][p])
-        c, s = cos(angle), sin(angle)
+        cosine, sine = cos(angle), sin(angle)
         app, aqq, apq = work[p][p], work[q][q], work[p][q]
-        work[p][p] = c*c*app - 2*s*c*apq + s*s*aqq
-        work[q][q] = s*s*app + 2*s*c*apq + c*c*aqq
+        work[p][p] = cosine**2 * app - 2 * sine * cosine * apq + sine**2 * aqq
+        work[q][q] = sine**2 * app + 2 * sine * cosine * apq + cosine**2 * aqq
         work[p][q] = work[q][p] = 0.0
-        for k in range(n):
-            if k not in (p, q):
-                akp, akq = work[k][p], work[k][q]
-                work[k][p] = work[p][k] = c*akp - s*akq
-                work[k][q] = work[q][k] = s*akp + c*akq
-    if min(work[i][i] for i in range(n)) < -1e-10:
+        for index in range(size):
+            if index not in (p, q):
+                akp, akq = work[index][p], work[index][q]
+                work[index][p] = work[p][index] = cosine * akp - sine * akq
+                work[index][q] = work[q][index] = sine * akp + cosine * akq
+    if min(work[index][index] for index in range(size)) < -1e-10:
         raise ValueError("covariance matrix must be positive semidefinite")
 
 
-def _quadratic(weights: Sequence[float], matrix: Sequence[Sequence[float]]) -> float:
-    return sum(weights[i] * matrix[i][j] * weights[j]
-               for i in range(len(weights)) for j in range(len(weights)))
+def _quadratic(
+    weights: Sequence[float], matrix: Sequence[Sequence[float]]
+) -> float:
+    return sum(
+        weights[row] * matrix[row][column] * weights[column]
+        for row in range(len(weights))
+        for column in range(len(weights))
+    )
 
 
 @dataclass(frozen=True)
@@ -98,39 +109,59 @@ def minimum_variance_weights(
 ) -> MinimumVarianceResult:
     """Optimize fully invested, long-only weights; shorting is intentionally disabled."""
     _validate_covariance(covariance_matrix)
-    n = len(symbols)
-    if n != len(covariance_matrix) or len(set(symbols)) != n:
+    count = len(symbols)
+    if count != len(covariance_matrix) or len(set(symbols)) != count:
         raise ValueError("symbols must be unique and match covariance dimensions")
     if annualization_days <= 0 or max_iterations <= 0 or tolerance <= 0:
         raise ValueError("invalid optimizer controls")
     if not 0 <= diagonal_shrinkage <= 1:
         raise ValueError("diagonal_shrinkage must be in [0,1]")
     matrix = [
-        [((1 - diagonal_shrinkage) * covariance_matrix[i][j]
-          + (diagonal_shrinkage * covariance_matrix[i][i] if i == j else 0.0))
-         for j in range(n)]
-        for i in range(n)
+        [
+            (1 - diagonal_shrinkage) * covariance_matrix[row][column]
+            + (
+                diagonal_shrinkage * covariance_matrix[row][row]
+                if row == column
+                else 0.0
+            )
+            for column in range(count)
+        ]
+        for row in range(count)
     ]
     _validate_covariance(matrix)
-    lipschitz = max(sum(abs(v) for v in row) for row in matrix)
+    lipschitz = max(sum(abs(value) for value in row) for row in matrix)
     if lipschitz <= 0:
         raise ValueError("covariance matrix has no positive variance")
-    step = 1.0 / lipschitz
-    weights = [1.0 / n] * n
+    step_size = 1.0 / lipschitz
+    weights = [1.0 / count] * count
     converged = False
-    iteration = 0\n    while iteration < max_iterations:\n        iteration += 1
-        gradient = [2 * sum(matrix[i][j] * weights[j] for j in range(n)) for i in range(n)]
+    iterations = 0
+    while iterations < max_iterations:
+        iterations += 1
+        gradient = [
+            2 * sum(matrix[row][column] * weights[column] for column in range(count))
+            for row in range(count)
+        ]
         candidate = _project_capped_simplex(
-            [weights[i] - step * gradient[i] for i in range(n)], max_weight
+            [weights[index] - step_size * gradient[index] for index in range(count)],
+            max_weight,
         )
-        delta = max(abs(candidate[i] - weights[i]) for i in range(n))
+        change = max(
+            abs(candidate[index] - weights[index])
+            for index in range(count)
+        )
         weights = candidate
-        if delta < tolerance:
+        if change < tolerance:
             converged = True
             break
     variance = max(0.0, _quadratic(weights, matrix))
-    daily_vol = sqrt(variance)
+    daily_volatility = sqrt(variance)
     return MinimumVarianceResult(
-        tuple(symbols), dict(zip(symbols, weights, strict=True)), variance, daily_vol,
-        daily_vol * sqrt(annualization_days), iteration, converged,
+        symbols=tuple(symbols),
+        weights=dict(zip(symbols, weights, strict=True)),
+        daily_variance=variance,
+        daily_volatility=daily_volatility,
+        annualized_volatility=daily_volatility * sqrt(annualization_days),
+        iterations=iterations,
+        converged=converged,
     )
