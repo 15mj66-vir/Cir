@@ -37,6 +37,10 @@ def evidence(tmp_path):
         allocation_amount=1_000,
         planned_risk_amount=5,
     )
+    audit.append(
+        "proposal:request-1", "GUARDED_PROPOSAL", {"request_id": "request-1"}
+    )
+    audit.append("approval:request-1", "APPROVAL", {"request_id": "request-1"})
     guardian = SimpleNamespace(allowed=True)
     proposal = SimpleNamespace(
         execution_mode="paper_only",
@@ -89,7 +93,7 @@ def test_end_to_end_validator_passes_clean_paper_evidence(tmp_path):
         monitor_report=evidence_items[7],
     )
     assert report.overall_status == "PASS"
-    assert report.passed_count == 8
+    assert report.passed_count == 9
     assert report.failed_count == 0
 
 
