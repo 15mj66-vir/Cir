@@ -65,6 +65,8 @@ def reconcile_historical_sources(
         report.reasons.append("instrument identifiers do not match")
     if p.interval != s.interval:
         report.reasons.append("bar intervals do not match")
+    if p.timezone_name != s.timezone_name:
+        report.reasons.append("declared source timezones do not match")
     if not primary.report.eligible_for_research or not secondary.report.eligible_for_research:
         report.reasons.append("one or both datasets are research-ineligible")
     if not primary.report.eligible_for_signal or not secondary.report.eligible_for_signal:
