@@ -99,6 +99,9 @@ def test_loader_returns_rows_only_from_registered_verified_artifact(tmp_path):
 
 def test_loader_blocks_artifact_bytes_changed_after_certification(tmp_path):
     registry, root, digest, artifact_path = make_registered_artifact(tmp_path)
+    from pathlib import Path
+
+    Path(artifact_path).chmod(0o644)
     with open(artifact_path, "wb") as handle:
         handle.write(ARTIFACT + b"tampered")
     result = load_authorized_portfolio_artifacts(
