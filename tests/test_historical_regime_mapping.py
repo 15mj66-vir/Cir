@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import pytest
 
-
 from akhand_arth.historical_regime_mapping import build_historical_regime_map
 
 
