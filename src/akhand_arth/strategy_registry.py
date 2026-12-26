@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -177,6 +176,7 @@ class StrategyRegistry:
         if status not in self._STATUSES:
             raise ValueError("strategy status must be DRAFT, ACTIVE or RETIRED")
         timestamp = self._timestamp(occurred_at)
+        unchanged = False
         with self._connect() as db:
             row = db.execute(
                 """SELECT status FROM strategy_versions
@@ -189,27 +189,44 @@ class StrategyRegistry:
             if previous == "RETIRED" and status != "RETIRED":
                 raise ValueError("retired strategy versions cannot be reactivated")
             if previous == status:
-                return self.get_version(strategy_id, version)
-            if status == "ACTIVE":
+                unchanged = True
+            else:
+                if status == "ACTIVE":
+                    active_rows = db.execute(
+                        """SELECT version FROM strategy_versions
+                        WHERE strategy_id = ? AND status = 'ACTIVE'""",
+                        (strategy_id,),
+                    ).fetchall()
+                    for active_row in active_rows:
+                        old_version = int(active_row["version"])
+                        db.execute(
+                            """UPDATE strategy_versions SET status = 'RETIRED'
+                            WHERE strategy_id = ? AND version = ?""",
+                            (strategy_id, old_version),
+                        )
+                        db.execute(
+                            """INSERT INTO strategy_version_events
+                            VALUES (?, ?, ?, 'STATUS_ACTIVE_TO_RETIRED',
+                            'ACTIVE', 'RETIRED', ?)""",
+                            (
+                                f"{strategy_id}:{old_version}:STATUS_ACTIVE_TO_RETIRED:{timestamp}",
+                                strategy_id, old_version, timestamp,
+                            ),
+                        )
                 db.execute(
-                    """UPDATE strategy_versions SET status = 'RETIRED'
-                    WHERE strategy_id = ? AND status = 'ACTIVE'""",
-                    (strategy_id,),
+                    """UPDATE strategy_versions SET status = ?
+                    WHERE strategy_id = ? AND version = ?""",
+                    (status, strategy_id, version),
                 )
-            db.execute(
-                """UPDATE strategy_versions SET status = ?
-                WHERE strategy_id = ? AND version = ?""",
-                (status, strategy_id, version),
-            )
-            event_type = f"STATUS_{previous}_TO_{status}"
-            db.execute(
-                """INSERT INTO strategy_version_events
-                VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    f"{strategy_id}:{version}:{event_type}:{timestamp}",
-                    strategy_id, version, event_type, previous, status, timestamp,
-                ),
-            )
+                event_type = f"STATUS_{previous}_TO_{status}"
+                db.execute(
+                    """INSERT INTO strategy_version_events
+                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        f"{strategy_id}:{version}:{event_type}:{timestamp}",
+                        strategy_id, version, event_type, previous, status, timestamp,
+                    ),
+                )
         return self.get_version(strategy_id, version)
 
     def get_version(self, strategy_id: str, version: int) -> StrategyVersion:
