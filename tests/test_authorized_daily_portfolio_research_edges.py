@@ -161,7 +161,7 @@ def test_authorized_daily_research_rejects_multiple_sessions_and_bad_ohlcv(monke
     invalid["bars"][0]["high"] = 90
     result = run(monkeypatch, loaded(invalid, source("GOLD")))
     assert not result["authorized"]
-    assert "cannot form a daily bar" in result["reasons"][0]
+    assert "requires at least 61 eligible daily bars" in result["reasons"][0]
 
 
 def test_authorized_daily_research_rejects_non_date_expected_session(monkeypatch):
