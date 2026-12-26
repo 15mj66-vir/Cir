@@ -12,6 +12,12 @@ existing audited allocation pipeline with the independent Risk Guardian.
 3. The independent Risk Guardian checks sector concentration, correlated
    clusters, covariance VaR, expected shortfall and any supplied explicit
    scenario losses. It can scale allocations or veto the proposal.
+   When no stress report is supplied, the gate builds covariance stress
+   internally from existing market values plus the primary proposed allocation.
+   Invested weights are measured against total capital; residual cash remains
+   uninvested and is not silently normalized into risky assets. A supplied
+   report is accepted only when its type, capital, asset set and exact portfolio
+   weights match the combined holdings and proposal.
 4. Every scaled proposal is re-evaluated against the primary portfolio risk
    limits using the existing positions plus the adjusted proposed positions.
 5. The final proposal carries the Guardian report and a
@@ -34,3 +40,8 @@ new YES/NO decision.
 All proposals remain paper-only. Explicit user YES/NO approval is mandatory.
 A YES receipt records authorization only; it does not place a live order.
 Risk models and stress scenarios cannot guarantee maximum realized loss.
+
+Incomplete or malformed covariance matrices fail closed. The covariance model
+uses the analytics sample covariance and a zero-mean multivariate-normal
+sensitivity assumption; it is not a forecast and does not replace explicit gap
+or liquidity stress scenarios.
