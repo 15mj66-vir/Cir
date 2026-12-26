@@ -36,6 +36,8 @@ def test_buy_cash_debit_mark_to_market_and_restart_recovery(tmp_path):
     assert snapshot.average_cost_by_asset == {"NIFTY": pytest.approx(101)}
     assert snapshot.market_value == pytest.approx(11_000)
     assert snapshot.unrealized_pnl == pytest.approx(900)
+    assert snapshot.market_value_by_asset == {"NIFTY": pytest.approx(11_000)}
+    assert snapshot.unrealized_pnl_by_asset == {"NIFTY": pytest.approx(900)}
     assert snapshot.total_equity == pytest.approx(100_900)
 
 
@@ -60,6 +62,8 @@ def test_fifo_partial_sell_realizes_net_pnl_and_updates_cash(tmp_path):
     assert snapshot.cash_balance == pytest.approx(99_330)
     assert snapshot.realized_pnl == pytest.approx(298)
     assert snapshot.unrealized_pnl == pytest.approx(72)
+    assert snapshot.realized_pnl_by_asset == {"NIFTY": pytest.approx(298)}
+    assert snapshot.unrealized_pnl_by_asset == {"NIFTY": pytest.approx(72)}
 
 
 def test_accounting_rejects_oversell_and_duplicate_sell(tmp_path):
