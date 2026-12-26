@@ -215,7 +215,9 @@ class StrategyRegistry:
             raise ValueError("metrics must be a JSON object")
         if not isinstance(note, str):
             raise ValueError("note must be text")
-        metrics_json = json.dumps(metrics if metrics is not None else {}, sort_keys=True, allow_nan=False)
+        metrics_json = json.dumps(
+            metrics if metrics is not None else {}, sort_keys=True, allow_nan=False
+        )
         self._db.execute(
             "INSERT INTO strategy_evidence VALUES (?, ?, ?, ?, ?, ?, ?)",
             (run_id, entity_id, stage.value, outcome.value, metrics_json, note,
