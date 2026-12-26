@@ -189,3 +189,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for API wiring is pending.
 
 - Exact-head CI run 51940653755 for `32376f4b473fea8e391d116ac2416735c86a33fa` passed Python 3.11, Python 3.13 and CrewAI after API latch wiring and restart regression tests.
+
+
+## 2026-12-26 — JSONL audit startup integrity
+
+- Commit `37073c2205078a802ec4d0b1366ab6fce312422d` hardens `AuditLog` startup: a non-empty file without a final newline is rejected as an incomplete final record; invalid UTF-8/JSON, non-object records and hash-chain/schema failures are rejected with explicit errors.
+- Startup does not truncate, rewrite, quarantine or silently repair audit history. The original bytes remain untouched on failure; operator-led recovery remains a separate controlled procedure.
+- Commit `97b9ab0ad2870a50a8c7b9fc3e3ae87988947f5d` adds five regressions for round-trip, truncated-tail fail-closed behavior, complete malformed JSON, non-object records and hash tampering.
+- Current head at this log entry: `97b9ab0ad2870a50a8c7b9fc3e3ae87988947f5d`. Exact-head CI has not yet appeared; no pass is claimed.
+- This detects an incomplete final record but does not establish whether the final bytes were lost before reaching the filesystem, nor does it create a distributed transaction between SQLite and JSONL. Keep at-least-once delivery semantics and event-ID deduplication.
