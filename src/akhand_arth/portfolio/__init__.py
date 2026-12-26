@@ -9,6 +9,7 @@ from .data import (
 )
 from .correlation import CorrelationReport, build_correlation_report
 from .optimization import MinimumVarianceResult, minimum_variance_weights
+from .engine import PortfolioResearchSnapshot, run_daily_portfolio_research
 
 __all__ = [
     "ASSET_UNIVERSE",
@@ -17,8 +18,10 @@ __all__ = [
     "DailyMarketStore",
     "MinimumVarianceResult",
     "PortfolioEngineConfig",
+    "PortfolioResearchSnapshot",
     "build_correlation_report",
     "load_daily_csv",
     "minimum_variance_weights",
     "returns_panel",
+    "run_daily_portfolio_research",
 ]
