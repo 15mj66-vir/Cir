@@ -18,3 +18,5 @@ Real-money safety (23 Dec 2026): every live single-leg position also gets a stop
 `five.py`: owner's order of 23 Dec 2026. Five VCP shares go into the main Paper account free of every gate (kill switch and the 0.5% loss limit stay). VCP trades are not cut at once: at most 1% of the money in the share is lost (or less, when the last contraction is nearer), buying price after a gain of one risk, then each daily swing low; out when the price closes under the 20-day average.
 
 Hedging department (26 Dec 2026): `hedge.py`, `hmarket.py`, `hdesk.py`, `hedge_ev.json`, `web/hedge.js` and `tests/test_hedge.py` are the same files as in the Intelligent AI Trading branch, where they are described; `hlink.py` joins them to this app. It trades in a Paper account of its own.
+
+Correlation page (26 Dec 2026): Agents, tab "मेल और हेज". It reads the two tools `match` and `calm` of the Intelligent AI Trading app over the same read-only feed, and has the owner's own-number simulator. Information only; it does not change a trade.

@@ -341,11 +341,12 @@ def agents_get(k, q):
     if c and time.time() - c[0] < 12: return c[1]
     r = requests.get(f"{AG_URL}/api/agents/{k}", params=q, headers={"x-feed": os.environ.get("MM_AGENTS_KEY", "")}, timeout=25, allow_redirects=False); r.raise_for_status(); j = r.json()
     if len(_ag) > 60: _ag.clear()
+    if k == "intel": j = dict(at=j.get("at"), rows=[r for r in j.get("rows", []) if r.get("k") in ("match", "calm")])          # only the correlation tools are shown here
     _ag[k, q] = (time.time(), j); return j
 @app.get("/api/agents/{k}")
 async def agents_(k: str, req: Request):
     user(req, False)
-    if k not in ("arena", "desk", "lib", "find", "check", "micro"): raise HTTPException(404, "नहीं मिला")
+    if k not in ("arena", "desk", "lib", "find", "check", "micro", "intel"): raise HTTPException(404, "नहीं मिला")
     q = tuple(sorted((a, req.query_params[a][:80]) for a in ("q", "lib", "dept", "ok", "page") if a in req.query_params)) if k == "find" else (); return await ask(lambda: agents_get(k, q))
 @app.get("/api/watch")
 def watch_(req: Request):
