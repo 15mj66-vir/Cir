@@ -125,8 +125,13 @@ class PaperBroker:
 
     def kill(self, actor: str, reason: str) -> list[str]:
         """Block new orders and cancel working ones. Positions stay open, stops stay active."""
+        previous_killed = self._killed
         self._killed = True
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            self._killed = previous_killed
+            raise
         cancelled = [k for k, o in self.orders.items() if o.state in WORKING]
         for key in cancelled:
             self.cancel(key, actor)
@@ -134,8 +139,13 @@ class PaperBroker:
         return cancelled
 
     def resume(self, actor: str) -> None:
+        previous_killed = self._killed
         self._killed = False
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            self._killed = previous_killed
+            raise
         self.audit.record("resume", "global", actor)
 
     def _today(self) -> date:
