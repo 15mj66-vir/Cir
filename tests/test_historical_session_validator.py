@@ -76,3 +76,16 @@ def test_session_input_must_be_explicit_and_valid():
         validate_session_coverage(
             [], sessions=[session()], interval=timedelta(seconds=70)
         )
+
+
+def test_unordered_bars_are_reported():
+    first = datetime(2026, 12, 28, 9, 15, tzinfo=IST)
+    second = datetime(2026, 12, 28, 9, 16, tzinfo=IST)
+    third = datetime(2026, 12, 28, 9, 17, tzinfo=IST)
+    report = validate_session_coverage(
+        [first, third, second],
+        sessions=[session()],
+        interval=timedelta(minutes=1),
+    )
+    assert not report.ready
+    assert report.unordered_timestamps == (second.isoformat(),)
