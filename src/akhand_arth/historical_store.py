@@ -84,7 +84,8 @@ class HistoricalBarStore:
         if interval <= 0 or provenance.interval.total_seconds() != interval:
             raise HistoricalStoreError("bar interval must be a whole positive number of seconds")
         batch_id = hashlib.sha256(
-            f"{provenance.source_name}|{provenance.instrument_id}|{interval}|{report.sha256}".encode()
+            f"{provenance.source_name}|{provenance.source_kind}|{provenance.entitled}|"
+            f"{provenance.timezone_name}|{provenance.instrument_id}|{interval}|{report.sha256}".encode()
         ).hexdigest()
         created_at = datetime.now().astimezone().isoformat()
         inserted = 0
@@ -127,14 +128,14 @@ class HistoricalBarStore:
                         unchanged += 1
                     else:
                         self._db.execute(
-                        """
-                        INSERT INTO historical_bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            provenance.source_name, provenance.instrument_id, interval,
-                            timestamp, *values, batch_id,
-                        ),
-                    )
+                            """
+                            INSERT INTO historical_bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                provenance.source_name, provenance.instrument_id, interval,
+                                timestamp, *values, batch_id,
+                            ),
+                        )
                         inserted += 1
                     self._db.execute(
                         """
