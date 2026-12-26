@@ -108,7 +108,7 @@ def evaluate_portfolio_risk(
     if total_risk > limits.capital * limits.max_total_open_risk_fraction:
         violations.append("total open planned risk limit exceeded")
     drawdown = max(0.0, (peak_equity - current_equity) / peak_equity)
-    if drawdown >= limits.emergency_drawdown_fraction:
+    if drawdown + 1e-12 >= limits.emergency_drawdown_fraction:
         violations.append("emergency drawdown threshold reached; block new risk")
 
     return PortfolioRiskReport(
