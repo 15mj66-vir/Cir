@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 
 from .capital_allocation import (
     AllocationCandidate,
+    AssetAllocation,
     CapitalAllocationConstraints,
     CapitalAllocationReport,
     build_capital_allocation,
@@ -221,11 +222,11 @@ def build_guarded_reconciled_capital_allocation(
     proposed_total = sum(item.allocation_amount for item in adjusted_allocations.values())
     total_risk = sum(item.risk_amount for item in proposed_positions)
     violations = list(final_risk.violations)
-    if proposed_total + final_risk.gross_exposure - proposed_total > (
+    if final_risk.gross_exposure > (
         constraints.capital * constraints.max_gross_exposure_fraction + 1e-7
     ):
         violations.append("final guarded exposure exceeds gross exposure limit")
-    if proposed_total + final_risk.gross_exposure - proposed_total > (
+    if final_risk.gross_exposure > (
         constraints.capital - initial.allocation.reserved_cash + 1e-7
     ):
         violations.append("final guarded exposure breaches reserved cash")
