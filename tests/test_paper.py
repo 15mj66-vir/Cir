@@ -352,3 +352,31 @@ def test_guardian_submit_rolls_back_nonce_when_order_persistence_fails(
     assert broker._guardian_nonce_ledger.contains(
         "risk-guardian-primary", verdict["nonce"], proposal.digest
     )
+
+
+
+def test_close_persistence_failure_preserves_in_memory_position_and_pnl(
+    tmp_path, costs, clock, limits, make, monkeypatch
+):
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 1,
+        proposal.entry_price - 0.9,
+        proposal.lots * proposal.lot_size,
+    )
+    assert proposal.proposal_id in broker.positions
+    before_pnl = broker.realised_today
+
+    def fail_save(_state):
+        raise RuntimeError("simulated close persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="close persistence failure"):
+        broker.close(proposal.proposal_id, proposal.entry_price + 1, "owner")
+
+    assert proposal.proposal_id in broker.positions
+    assert broker.realised_today == before_pnl
