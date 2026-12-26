@@ -91,6 +91,7 @@ class PaperTradeLifecycle:
         filled_at: datetime,
         strategy_id: str | None = None,
         strategy_family: str | None = None,
+        strategy_version: int = 1,
         setup_tag: str = "",
     ) -> PaperEntryLifecycleResult:
         """Simulate and account an entry only when the kill switch is ARMED."""
@@ -124,6 +125,7 @@ class PaperTradeLifecycle:
                 result.fill,
                 strategy_id=strategy_id,
                 strategy_family=strategy_family,
+                strategy_version=strategy_version,
                 planned_risk_amount=receipt.planned_risk_amount,
                 setup_tag=setup_tag,
             )
