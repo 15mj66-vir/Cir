@@ -37,7 +37,11 @@ def test_ingest_is_idempotent_and_persists_provenance(tmp_path):
     assert first["inserted"] == 2
     assert second["inserted"] == 0
     assert second["unchanged"] == 2
-    assert len(store.load("NIFTY-TEST", timedelta(minutes=1))) == 2
+    loaded = store.load("NIFTY-TEST", timedelta(minutes=1))
+    assert len(loaded) == 2
+    assert all(row["batch_id"] == first["batch_id"] for row in loaded)
+    assert all(row["entitled"] and row["eligible_for_signal"] for row in loaded)
+    assert all(row["sha256"] == result.report.sha256 for row in loaded)
     store.close()
 
 
