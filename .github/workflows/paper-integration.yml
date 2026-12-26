@@ -34,6 +34,7 @@ jobs:
             tests/test_paper_system_validation.py \
             tests/test_paper_recovery.py \
             tests/test_paper_exit_execution.py \
+            tests/test_paper_accounting.py \
             tests/test_paper_trade_lifecycle.py \
             tests/test_paper_ci_analyzer.py
       - name: Run paper subsystem integration suite
