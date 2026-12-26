@@ -256,11 +256,7 @@ def test_readiness_report_passes_only_when_both_sources_and_report_align(tmp_pat
         primary_source="vendor-A",
         secondary_source="vendor-B",
         reconciliations={"NIFTY": reconciliation},
-        expected_timestamps=[
-            datetime.fromisoformat("2026-12-01T09:15:00+05:30"),
-            datetime.fromisoformat("2026-12-01T09:16:00+05:30"),
-            datetime.fromisoformat("2026-12-01T09:17:00+05:30"),
-        ] and {"NIFTY": [
+        expected_timestamps={"NIFTY": [
             datetime.fromisoformat("2026-12-01T09:15:00+05:30"),
             datetime.fromisoformat("2026-12-01T09:16:00+05:30"),
             datetime.fromisoformat("2026-12-01T09:17:00+05:30"),
