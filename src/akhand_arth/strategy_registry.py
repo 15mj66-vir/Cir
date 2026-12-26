@@ -301,7 +301,9 @@ class StrategyRegistry:
             len(evidence.evidence_sha256) != 64
             or any(ch not in "0123456789abcdef" for ch in evidence.evidence_sha256)
         ):
-            raise ValueError("promotion evidence SHA-256 must be 64 lowercase hex chars")
+            raise ValueError(
+                "promotion evidence SHA-256 must be 64 lowercase hex chars"
+            )
         timestamp = self._timestamp(approved_at)
         current = self.get_version(strategy_id, version)
         with self._connect() as db:
