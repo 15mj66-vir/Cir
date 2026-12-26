@@ -85,8 +85,8 @@ def test_parser_rejects_duplicate_or_unsorted_timestamps(tmp_path):
 def test_parser_rejects_mixed_instrument_timeframe_and_wrong_columns(tmp_path):
     store = HistoricalCandleStore(tmp_path / "market.sqlite")
     mixed = (
-        "2026-12-01T09:15:00+05:30,NIFTY,1m,100,105,99,103,1200",
-        "2026-12-01T09:16:00+05:30,BANKNIFTY,1m,103,107,102,106,1500",
+        "2026-12-01T09:15:00+05:30,BANKNIFTY,1m,100,105,99,103,1200",
+        "2026-12-01T09:16:00+05:30,NIFTY,1m,103,107,102,106,1500",
     )
     with pytest.raises(ValueError, match="exactly one instrument/timeframe"):
         store.import_csv(csv_bytes(mixed))
