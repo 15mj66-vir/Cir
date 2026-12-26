@@ -1,6 +1,8 @@
 from datetime import date, timedelta
 from math import sin
 
+import pytest
+
 from akhand_arth.costs import CostSchedule
 from akhand_arth.money_making.department import today as department_today
 from akhand_arth.money_making.engine import (
