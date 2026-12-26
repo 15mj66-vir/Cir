@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from akhand_arth.paper_accounting import PaperAccountingLedger
+from akhand_arth.paper_accounting import PaperAccountingLedger\nfrom akhand_arth.paper_continuous_monitor import PaperMonitorReport
 from akhand_arth.paper_execution import PaperFillResult, PaperSimulatedFill
 from akhand_arth.paper_exit_execution import PaperExitApproval
 from akhand_arth.paper_kill_switch import (
@@ -52,10 +52,20 @@ def test_blocked_kill_switch_prevents_entry_before_simulation(tmp_path, monkeypa
 
     controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
     controller.evaluate(
-        SimpleNamespace(
-            execution_mode="paper_only",
+        PaperMonitorReport(
             monitor_id="blocked",
+            observed_at_utc="2026-12-26T09:00:00+00:00",
             status="BLOCKED",
+            previous_status=None,
+            transition="INITIAL",
+            alerts=("test block",),
+            total_equity=10_000.0,
+            cash_fraction=0.2,
+            capital_utilization_fraction=0.8,
+            current_drawdown_fraction=0.02,
+            risk_allowed=False,
+            guardian_allowed=False,
+            accounting_reconciled=True,
         ),
         event_id="breach",
     )
@@ -189,3 +199,80 @@ def test_entry_approval_request_cannot_be_reused_after_consumption(tmp_path, mon
     service.enter(receipt(), **kwargs)
     with pytest.raises(ValueError, match="already been consumed"):
         service.enter(receipt(), **kwargs)
+
+
+def test_failed_fill_releases_in_progress_claim_for_safe_retry(tmp_path, monkeypatch):
+    import akhand_arth.paper_trade_lifecycle as lifecycle_module
+
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    service = PaperTradeLifecycle(kill_switch=controller, accounting=ledger)
+    calls = {"count": 0}
+
+    def fail_once(*args, **kwargs):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise ValueError("simulated pre-fill failure")
+        return PaperFillResult(
+            make_fill(), SimpleNamespace(allowed=True, violations=())
+        )
+
+    monkeypatch.setattr(lifecycle_module, "simulate_approved_paper_fill", fail_once)
+    kwargs = {
+        "reference_price": 90,
+        "lot_size": 1,
+        "slippage_bps": 0,
+        "brokerage": 0,
+        "other_costs": 0,
+        "existing_positions": (),
+        "risk_limits": None,
+        "current_equity": 10_000,
+        "peak_equity": 10_000,
+        "filled_at": datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
+    }
+    with pytest.raises(ValueError, match="pre-fill failure"):
+        service.enter(receipt(), **kwargs)
+    assert ledger.snapshot().positions == {}
+    result = service.enter(receipt(), **kwargs)
+    assert result.accounting_reconciled
+    assert result.open_positions == {"NIFTY": 10}
+
+
+def test_duplicate_exit_event_is_rejected_without_second_accounting_post(tmp_path):
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    from types import SimpleNamespace
+
+    ledger.record_buy(
+        SimpleNamespace(
+            execution_mode="paper_only",
+            live_order_submitted=False,
+            fill_id="fill-exit-seed",
+            approval_request_id="request-exit-seed",
+            asset="NIFTY",
+            quantity=10,
+            fill_price=90.0,
+            notional=900.0,
+            total_costs=0.0,
+            slippage_cost=0.0,
+            brokerage=0.0,
+            other_costs=0.0,
+            filled_at_utc="2026-12-26T09:00:00+00:00",
+        )
+    )
+    service = PaperTradeLifecycle(kill_switch=controller, accounting=ledger)
+    proposal = PaperExitProposal(
+        "position-1", "NIFTY", 10, 98, 99, "CALLER_MARK_AT_OR_BELOW_STOP", 99
+    )
+    approval = PaperExitApproval("position-1", "YES", True)
+    kwargs = {
+        "exit_price": 98,
+        "brokerage": 2,
+        "other_costs": 1,
+        "occurred_at": datetime(2026, 12, 26, 10, 1, tzinfo=UTC),
+    }
+    service.exit(proposal, approval, **kwargs)
+    with pytest.raises(ValueError, match="duplicate paper accounting event"):
+        service.exit(proposal, approval, **kwargs)
+    assert ledger.snapshot().positions == {}
+    assert ledger.reconcile().reconciled
