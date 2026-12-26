@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from .historical_reconciliation import ReconciliationReport
@@ -36,7 +36,7 @@ class PortfolioAnalytics:
     iterations: int
     converged: bool
     dataset_lineage: Mapping[str, tuple[str, ...]]
-    reconciliation_lineage: Mapping[str, Mapping[str, object]] = None  # type: ignore[assignment]
+    reconciliation_lineage: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
 
 
 def _normalize_series(
