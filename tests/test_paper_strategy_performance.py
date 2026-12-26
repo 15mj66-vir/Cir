@@ -2,12 +2,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from akhand_arth.strategy_registry import StrategyPromotionEvidence, StrategyRegistry
 from akhand_arth.strategy_performance import (
     ClosedStrategyTrade,
     analyze_strategy_performance,
     build_strategy_performance_from_accounting,
 )
+from akhand_arth.strategy_registry import StrategyPromotionEvidence, StrategyRegistry
 
 
 def promote(registry, strategy_id, version, approval_id):
