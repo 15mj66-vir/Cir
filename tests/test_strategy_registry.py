@@ -174,7 +174,11 @@ def test_schema_v1_evidence_migrates_to_multi_candidate_key(tmp_path):
 
 def test_candidate_requires_provenance():
     with pytest.raises(ValueError, match="at least 1 item"):
-        candidate(provenance=())
+        StrategyEntity(
+            kind=EntityKind.STRATEGY,
+            name="Unattributed Candidate",
+            definition="A candidate without a traceable source.",
+        )
 
 
 def test_blocked_candidate_requires_explanation():
