@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from copy import deepcopy
-
 import pytest
 
 from akhand_arth.exchange_source_registry import (
@@ -99,3 +97,20 @@ def test_invalid_entitlement_arguments_rejected() -> None:
     ]:
         with pytest.raises(ValueError):
             validate_data_entitlement(_entitlement(), **args)
+
+
+@pytest.mark.parametrize(
+    "expiry, reason",
+    [
+        ("not-a-date", "entitlement_expiry_invalid"),
+        ("2027-12-31T23:59:59", "entitlement_expiry_timezone_missing"),
+        ("2020-01-01T00:00:00+00:00", "entitlement_expired"),
+    ],
+)
+def test_invalid_or_expired_entitlement_fails_closed(expiry: str, reason: str) -> None:
+    item = _entitlement()
+    item["expires_at"] = expiry
+    result = validate_data_entitlement(
+        item, exchange="NSE", data_product="historical_eod", intended_use="research",
+    )
+    assert result == {"allowed": False, "reason": reason}
