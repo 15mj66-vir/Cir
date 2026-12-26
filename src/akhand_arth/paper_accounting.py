@@ -105,11 +105,11 @@ class PaperAccountingLedger:
                 )"""
             )
             db.execute(
-                \"\"\"CREATE TABLE IF NOT EXISTS paper_exit_approval_claims (
+                """CREATE TABLE IF NOT EXISTS paper_exit_approval_claims (
                     approval_id TEXT PRIMARY KEY,
                     event_id TEXT NOT NULL UNIQUE,
                     claimed_at_utc TEXT NOT NULL
-                )\"\"\"
+                )"""
             )
             existing = db.execute(
                 "SELECT initial_cash FROM paper_account WHERE singleton = 1"
