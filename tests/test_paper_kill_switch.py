@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from akhand_arth.paper_audit import PaperAuditTrail
-from akhand_arth.paper_continuous_monitor import PaperContinuousMonitor
+from akhand_arth.paper_continuous_monitor import (\n    PaperContinuousMonitor,\n    PaperMonitorReport,\n)
 from akhand_arth.paper_kill_switch import (
     PaperKillSwitchController,
     PaperPositionRiskInput,
@@ -12,13 +12,21 @@ from akhand_arth.paper_kill_switch import (
 
 
 def monitor_report(status="BLOCKED", monitor_id="monitor-1"):
-    return SimpleNamespace(
+    blocked = status == "BLOCKED"
+    return PaperMonitorReport(
         monitor_id=monitor_id,
+        observed_at_utc="2026-12-26T10:00:00+00:00",
         status=status,
-        execution_mode="paper_only",
-        accounting_reconciled=status != "BLOCKED",
-        risk_allowed=status != "BLOCKED",
-        guardian_allowed=status != "BLOCKED",
+        previous_status=None,
+        transition="INITIAL",
+        alerts=("test status",) if blocked else (),
+        total_equity=100_000.0,
+        cash_fraction=0.20,
+        capital_utilization_fraction=0.70,
+        current_drawdown_fraction=0.02 if blocked else 0.0,
+        risk_allowed=not blocked,
+        guardian_allowed=not blocked,
+        accounting_reconciled=not blocked,
     )
 
 
@@ -80,11 +88,11 @@ def test_latch_survives_restart_and_audits_events(tmp_path):
 
 def test_rejects_invalid_position_inputs_and_approval(tmp_path):
     controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
-    with pytest.raises(ValueError, match="below"):
+    with pytest.raises(ValueError, match="positive integer"):
         controller.evaluate(
             monitor_report(),
             event_id="bad-position",
-            positions=(PaperPositionRiskInput("p1", "NIFTY", 1, 100, 100),),
+            positions=(PaperPositionRiskInput("p1", "NIFTY", 0, 100, 90),),
         )
     with pytest.raises(ValueError, match="explicit YES or NO"):
         controller.recover(
