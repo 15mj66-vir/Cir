@@ -64,7 +64,7 @@ def test_registry_activation_retires_previous_active_version_with_events(tmp_pat
     assert [item.status for item in versions] == ["RETIRED", "ACTIVE"]
     events = registry.events("nifty-orb")
     assert any(item["event_type"] == "STATUS_ACTIVE_TO_RETIRED" for item in events)
-    assert any(item["event_type"] == "STATUS_DRAFT_TO_ACTIVE" for item in events)
+    assert any(item["event_type"] == "PROMOTED_TO_ACTIVE" for item in events)
 
 
 def test_registry_rejects_duplicate_ids_invalid_definitions_and_reactivation(tmp_path):
