@@ -1,6 +1,6 @@
+import sqlite3
 from datetime import UTC, datetime
 from types import SimpleNamespace
-import sqlite3
 
 import pytest
 
