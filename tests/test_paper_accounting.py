@@ -88,3 +88,36 @@ def test_accounting_rejects_insufficient_cash_and_bad_initial_capital(tmp_path):
         ledger.record_buy(fill("buy-1", 10, 100, 1, "2026-12-26T10:00:00+00:00"))
     with pytest.raises(ValueError, match="does not match existing"):
         PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=2_000)
+
+
+def test_accounting_reconciliation_matches_cash_and_open_positions(tmp_path):
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=100_000)
+    ledger.record_buy(fill("buy-1", 10, 100, 10, "2026-12-26T10:00:00+00:00"))
+    ledger.record_sell(
+        event_id="sell-1",
+        asset="NIFTY",
+        quantity=4,
+        price=120,
+        brokerage=2,
+        other_costs=3,
+        occurred_at=datetime(2026, 12, 26, 11, 0, tzinfo=UTC),
+    )
+    report = ledger.reconcile()
+    assert report.reconciled
+    assert report.expected_cash == pytest.approx(report.recorded_cash)
+    assert report.expected_positions == {"NIFTY": 6}
+    assert report.recorded_positions == {"NIFTY": 6}
+    assert report.event_count == 2
+
+
+def test_accounting_reconciliation_fails_closed_on_cash_drift(tmp_path):
+    path = tmp_path / "account.sqlite"
+    ledger = PaperAccountingLedger(path, initial_cash=100_000)
+    ledger.record_buy(fill("buy-1", 10, 100, 10, "2026-12-26T10:00:00+00:00"))
+    import sqlite3
+
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE paper_account SET cash_balance = cash_balance + 1")
+    report = ledger.reconcile()
+    assert not report.reconciled
+    assert "cash balance does not reconcile to event journal" in report.errors
