@@ -112,3 +112,101 @@ def test_registry_detects_definition_tampering_against_stored_fingerprint(tmp_pa
         )
     with pytest.raises(ValueError, match="fingerprint mismatch"):
         registry.get_version("tamper-check", 1)
+
+
+
+def test_registry_requires_passing_validation_and_minimum_samples_for_promotion(
+    tmp_path,
+):
+    registry = StrategyRegistry(tmp_path / "strategy-registry.sqlite")
+    registry.create_strategy(
+        strategy_id="promotion-check",
+        family="breakout",
+        name="Promotion Check",
+        definition={"window": 15},
+    )
+    failed_validation = StrategyPromotionEvidence(
+        validation_passed=False,
+        sample_count=100,
+        minimum_sample_count=30,
+        approval_id="approval-failed",
+        approved_by="reviewer",
+        evidence_sha256="b" * 64,
+    )
+    with pytest.raises(ValueError, match="passing validation"):
+        registry.promote_to_active(
+            strategy_id="promotion-check",
+            version=1,
+            evidence=failed_validation,
+        )
+    insufficient = StrategyPromotionEvidence(
+        validation_passed=True,
+        sample_count=29,
+        minimum_sample_count=30,
+        approval_id="approval-small-sample",
+        approved_by="reviewer",
+        evidence_sha256="c" * 64,
+    )
+    with pytest.raises(ValueError, match="sample threshold"):
+        registry.promote_to_active(
+            strategy_id="promotion-check",
+            version=1,
+            evidence=insufficient,
+        )
+    weak_policy = StrategyPromotionEvidence(
+        validation_passed=True,
+        sample_count=5,
+        minimum_sample_count=5,
+        approval_id="approval-weak-policy",
+        approved_by="reviewer",
+        evidence_sha256="d" * 64,
+    )
+    with pytest.raises(ValueError, match="sample threshold"):
+        registry.promote_to_active(
+            strategy_id="promotion-check",
+            version=1,
+            evidence=weak_policy,
+        )
+    assert registry.get_version("promotion-check", 1).status == "DRAFT"
+
+
+def test_registry_promotion_persists_approval_and_definition_fingerprint(tmp_path):
+    registry = StrategyRegistry(tmp_path / "strategy-registry.sqlite")
+    draft = registry.create_strategy(
+        strategy_id="promotion-audit",
+        family="breakout",
+        name="Promotion Audit",
+        definition={"window": 15},
+    )
+    active = promote(registry, "promotion-audit", 1, "approval-audit-001")
+    assert active.status == "ACTIVE"
+    records = registry.promotion_records("promotion-audit")
+    assert len(records) == 1
+    assert records[0]["approval_id"] == "approval-audit-001"
+    assert records[0]["definition_sha256"] == draft.definition_sha256
+    assert records[0]["sample_count"] == 60
+    assert records[0]["minimum_sample_count"] == 30
+    assert records[0]["approved_by"] == "test-reviewer"
+    assert records[0]["evidence_sha256"] == "a" * 64
+    assert any(
+        item["event_type"] == "PROMOTED_TO_ACTIVE"
+        for item in registry.events("promotion-audit")
+    )
+
+
+def test_registry_promotion_rejects_reused_approval_id(tmp_path):
+    registry = StrategyRegistry(tmp_path / "strategy-registry.sqlite")
+    registry.create_strategy(
+        strategy_id="promotion-duplicate",
+        family="breakout",
+        name="Promotion Duplicate",
+        definition={"window": 15},
+    )
+    promote(registry, "promotion-duplicate", 1, "approval-unique")
+    registry.add_version(
+        strategy_id="promotion-duplicate",
+        definition={"window": 20},
+    )
+    with pytest.raises(ValueError, match="already been used"):
+        promote(registry, "promotion-duplicate", 2, "approval-unique")
+    assert registry.get_version("promotion-duplicate", 2).status == "DRAFT"
