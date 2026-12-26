@@ -40,135 +40,67 @@ class AuditLog:
 
     def record(self, action: str, entity: str, actor: str = "system", **detail: Any) -> None:
         with self._lock:
-            entry: dict[str, Any] = {
-                "seq": len(self.entries),
-                "time": utc_now().isoformat(),
-                "actor": actor,
-                "action": action,
-                "entity": entity,
-                "detail": json.loads(json.dumps(detail, default=str)),
-                "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
-            }
-            entry["hash"] = self._hash(entry)
-            if self._path:
-                with self._path.open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(entry) + "\n")
-                    handle.flush()
-                    os.fsync(handle.fileno())
-            self.entries.append(entry)
-
-    @classmethod
-    def inspect_path(cls, path: str | Path) -> dict[str, Any]:
-        """Read-only audit-file inspection; never repairs or rewrites the source."""
-        source = Path(path)
-        if not source.exists():
-            return {
-                "status": "missing",
-                "valid_records": 0,
-                "byte_length": 0,
-                "last_complete_offset": 0,
-            }
-        raw = source.read_bytes()
-        complete_end = raw.rfind(b"\n") + 1
-        has_partial_tail = bool(raw) and not raw.endswith(b"\n")
-        complete_bytes = raw[:complete_end]
-        try:
-            decoded = complete_bytes.decode("utf-8")
-            entries = [json.loads(line) for line in decoded.splitlines()]
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return {
-                "status": "corrupt",
-                "valid_records": 0,
-                "byte_length": len(raw),
-                "last_complete_offset": complete_end,
-            }
-        if any(not isinstance(entry, dict) for entry in entries):
-            return {
-                "status": "corrupt",
-                "valid_records": 0,
-                "byte_length": len(raw),
-                "last_complete_offset": complete_end,
-            }
-        previous = "0" * 64
-        for index, entry in enumerate(entries):
-            if (
-                not all(key in entry for key in ("seq", "prev", "hash"))
-                or entry["seq"] != index
-                or entry["prev"] != previous
-                or not isinstance(entry["hash"], str)
-                or entry["hash"] != cls._hash(entry)
-            ):
-                return {
-                    "status": "corrupt",
-                    "valid_records": index,
-                    "byte_length": len(raw),
-                    "last_complete_offset": complete_end,
+            with self._writer_lock():
+                self._refresh_from_disk_locked()
+                entry: dict[str, Any] = {
+                    "seq": len(self.entries),
+                    "time": utc_now().isoformat(),
+                    "actor": actor,
+                    "action": action,
+                    "entity": entity,
+                    "detail": json.loads(json.dumps(detail, default=str)),
+                    "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
                 }
-            previous = entry["hash"]
-        return {
-            "status": "incomplete_tail" if has_partial_tail else "valid",
-            "valid_records": len(entries),
-            "byte_length": len(raw),
-            "last_complete_offset": complete_end,
-        }
-
-    def verify(self) -> bool:
-        prev = "0" * 64
-        for i, entry in enumerate(self.entries):
-            if not isinstance(entry, dict):
-                return False
-            if not all(key in entry for key in ("seq", "prev", "hash")):
-                return False
-            if (
-                entry["seq"] != i
-                or entry["prev"] != prev
-                or not isinstance(entry["hash"], str)
-                or entry["hash"] != self._hash(entry)
-            ):
-                return False
-            prev = entry["hash"]
-        return True
+                entry["hash"] = self._hash(entry)
+                if self._path:
+                    with self._path.open("a", encoding="utf-8") as handle:
+                        handle.write(json.dumps(entry) + "\\n")
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                self.entries.append(entry)
 
     def record_once(
         self, event_id: str, action: str, entity: str, actor: str = "system",
         **detail: Any,
     ) -> bool:
-        """Append once; retries must bind the event ID to the identical payload."""
+        """Append once; retries bind event ID to the identical payload across workers."""
         if not isinstance(event_id, str) or not event_id.strip():
             raise ValueError("audit event_id is required")
         normalized_detail = json.loads(json.dumps(detail, default=str))
         with self._lock:
-            existing = next(
-                (entry for entry in self.entries if entry.get("event_id") == event_id),
-                None,
-            )
-            if existing is not None:
-                same_payload = (
-                    existing.get("action") == action
-                    and existing.get("entity") == entity
-                    and existing.get("actor", "system") == actor
-                    and existing.get("detail", {}) == normalized_detail
+            with self._writer_lock():
+                self._refresh_from_disk_locked()
+                existing = next(
+                    (entry for entry in self.entries if entry.get("event_id") == event_id),
+                    None,
                 )
-                if not same_payload:
-                    raise ValueError(
-                        "audit event_id is already bound to a different payload"
+                if existing is not None:
+                    same_payload = (
+                        existing.get("action") == action
+                        and existing.get("entity") == entity
+                        and existing.get("actor", "system") == actor
+                        and existing.get("detail", {}) == normalized_detail
                     )
-                return False
-            entry: dict[str, Any] = {
-                "seq": len(self.entries),
-                "time": utc_now().isoformat(),
-                "actor": actor,
-                "action": action,
-                "entity": entity,
-                "detail": normalized_detail,
-                "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
-                "event_id": event_id,
-            }
-            entry["hash"] = self._hash(entry)
-            if self._path:
-                with self._path.open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(entry) + "\n")
-                    handle.flush()
-                    os.fsync(handle.fileno())
-            self.entries.append(entry)
-            return True
+                    if not same_payload:
+                        raise ValueError(
+                            "audit event_id is already bound to a different payload"
+                        )
+                    return False
+                entry: dict[str, Any] = {
+                    "seq": len(self.entries),
+                    "time": utc_now().isoformat(),
+                    "actor": actor,
+                    "action": action,
+                    "entity": entity,
+                    "detail": normalized_detail,
+                    "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
+                    "event_id": event_id,
+                }
+                entry["hash"] = self._hash(entry)
+                if self._path:
+                    with self._path.open("a", encoding="utf-8") as handle:
+                        handle.write(json.dumps(entry) + "\\n")
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                self.entries.append(entry)
+                return True
