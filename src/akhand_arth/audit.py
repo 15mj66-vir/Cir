@@ -34,7 +34,7 @@ class AuditLog:
             if os.name == "nt":
                 import msvcrt
                 if os.fstat(descriptor).st_size == 0:
-                    os.write(descriptor, b"\\0")
+                    os.write(descriptor, b"\0")
                 os.lseek(descriptor, 0, os.SEEK_SET)
                 msvcrt.locking(descriptor, msvcrt.LK_LOCK, 1)
             else:
@@ -61,7 +61,7 @@ class AuditLog:
             self.entries = []
             return
         raw = self._path.read_bytes()
-        if raw and not raw.endswith(b"\\n"):
+        if raw and not raw.endswith(b"\n"):
             raise ValueError(
                 "audit log has an incomplete final record; manual recovery required"
             )
@@ -96,7 +96,7 @@ class AuditLog:
                 entry["hash"] = self._hash(entry)
                 if self._path:
                     with self._path.open("a", encoding="utf-8") as handle:
-                        handle.write(json.dumps(entry) + "\\n")
+                        handle.write(json.dumps(entry) + "\n")
                         handle.flush()
                         os.fsync(handle.fileno())
                 self.entries.append(entry)
@@ -141,7 +141,7 @@ class AuditLog:
                 entry["hash"] = self._hash(entry)
                 if self._path:
                     with self._path.open("a", encoding="utf-8") as handle:
-                        handle.write(json.dumps(entry) + "\\n")
+                        handle.write(json.dumps(entry) + "\n")
                         handle.flush()
                         os.fsync(handle.fileno())
                 self.entries.append(entry)
