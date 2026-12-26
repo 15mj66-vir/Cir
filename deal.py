@@ -18,8 +18,8 @@ class Deal:
         prem = sum(p for p, l in zip(P, legs) if l[1]); fee = 47.2 * len(legs) + .0015 * lot * n * prem + sum(.0009 * p * lot * n for p, l in zip(P, legs) if not l[1]); a = assess(legs, P, S, lot * n, T, v, fee); return dict(a, legs=[list(l) for l in legs], P=P, net=sum(l[0] * p for l, p in zip(legs, P)), fee=fee, gap=sum((C[l[2], l[1]]["ask"] - C[l[2], l[1]]["bid"]) for l in legs) * lot * n)
     def make(self, s, k, n=1):
         """The trade of kind k in the name s: the best one whose largest loss is inside his limit, and the other hedges beside it."""
-        E = self.E; w, q, h, di = parts(k); lot = (E.arena.fo.get("L") or {}).get(s); cap = E.train.rule("both")["cap"]; n = max(1, min(int(n), 20))
-        if s in ("SENSEX", "BANKEX") or not lot: raise ValueError("इस नाम का असली option भाव ऐप को नहीं मिलता")
+        E = self.E; w, q, h, di = parts(k); bse = s in ("SENSEX", "BANKEX"); lot = (E.arena.fo.get("L") or {}).get(s) or (dict(SENSEX=20, BANKEX=30).get(s) if E.dh.on() else None); cap = E.train.rule("both")["cap"]; n = max(1, min(int(n), 20))
+        if bse and not E.dh.on() or not lot: raise ValueError("इस नाम का असली option भाव ऐप को नहीं मिलता")
         c = E.both.chain(s); C, S, e = c["C"], c["S"], c["e"]; T = OP.years(e); O = {cp: sorted(K for K, x in C if x == cp and K and abs(K / S - 1) < .12 and C[K, x]["bid"] > 0 and C[K, x]["ask"] > 0) for cp in (1, -1)}
         if min(map(len, O.values())) < 4: raise ValueError("इसके option में अभी ख़रीदार और बेचने वाले कम हैं")
         near = lambda x, cp: min(O[cp], key=lambda K: abs(K - x)); a0 = near(S, 1); m = C[a0, 1]; v = OP.iv((m["bid"] + m["ask"]) / 2, S, a0, T, 1) or .25; B = []

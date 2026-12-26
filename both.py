@@ -68,7 +68,7 @@ class Both:
         for s in [*IDX, *sorted(k for k in L if k not in IDX and "NIFTY" not in k), *MCX]:
             f = self.feats(s, n); q = self.quote(s); kind = "I" if s in IDX else "M" if s in MCX else "F"
             if f is None or len(f["c"]) < 210: out.append(dict(s=s, n=nm(s), kind=kind, no="इतिहास पूरा नहीं")); continue
-            live = bool(q); c = q["p"] if q else float(f["c"][-1]); prev = q["prev"] if q else float(f["c"][-2]); S, m = state(f, c, c, c); old, _ = state(f, float(f["c"][-1]), 0, 0, -2); ev = self.E.event(s) if kind == "F" else None; r = dict(s=s, n=nm(s), kind=kind, p=round(c, 2), c=round(100 * (c / prev - 1), 2), live=live, up=round(m["hh"], 2), dn=round(m["ll"], 2), t=m["t"], a=m["a"], ev=ev, st=S, new=[x for x in S if x not in old], lot=L.get(s) or (BSE[s][1] if s in BSE else None), est=s in BSE)
+            live = bool(q); c = q["p"] if q else float(f["c"][-1]); prev = q["prev"] if q else float(f["c"][-2]); S, m = state(f, c, c, c); old, _ = state(f, float(f["c"][-1]), 0, 0, -2); ev = self.E.event(s) if kind == "F" else None; r = dict(s=s, n=nm(s), kind=kind, p=round(c, 2), c=round(100 * (c / prev - 1), 2), live=live, up=round(m["hh"], 2), dn=round(m["ll"], 2), t=m["t"], a=m["a"], ev=ev, st=S, new=[x for x in S if x not in old], lot=L.get(s) or (BSE[s][1] if s in BSE else None), est=s in BSE and not self.E.dh.on())
             C = []
             for x in S:
                 for side in (("CE",) if x in UPS[:2] else ("PE",) if x in DNS[:2] else ("CE", "PE")):
@@ -93,7 +93,7 @@ class Both:
     # ---------- one hedged trade ----------
     def chain(self, s):
         """Live NSE chain. BSE gives no free live chain, so SENSEX and BANKEX premiums are the volatility of BSE's own last closes, strike by strike, carried by the live index and India VIX; such trades are marked."""
-        if s not in BSE:
+        if s not in BSE or self.E.dh.on() and D.nse_open():
             for k in range(2):
                 try: c = self.A.chain(s, lo=8); self.net["ok"] += 1; return c          # as tested: at least eight days to expiry
                 except Exception as e:
@@ -183,7 +183,7 @@ class Both:
         if b["day"] <= -.015 * 2e6: return None, "आज की 1.5% नुकसान सीमा पूरी"
         if any(p["sym"] == s for p in O): return None, "इसमें सौदा पहले से खुला है"
         if len(O) >= OPENMAX: return None, f"{OPENMAX} सौदे खुले हैं, जगह नहीं"
-        if (r["kind"] == "M" or s in BSE) and not self.E.cfg()["est_ok"]: return None, "इसका असली भाव ऐप को नहीं मिलता, और अनुमान पर सौदा बंद है"
+        if not self.E.cfg()["est_ok"] and (r["kind"] == "M" and not self.E.Q.real(s) or s in BSE and not self.E.dh.on()): return None, "इसका असली भाव ऐप को नहीं मिलता, और अनुमान पर सौदा बंद है"
         no = self.E.train.may("both", "COM" if r["kind"] == "M" else "OPT", di)
         if no: return None, no
         if r["kind"] == "M": return self.future(r, c, bud, b, why)

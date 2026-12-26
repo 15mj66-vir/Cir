@@ -124,13 +124,18 @@ COM = {  # Yahoo symbol: name, rupee unit factor from the world contract, unit t
 
 class Quotes:
     """Latest prices with their own time stamp. A price that is old, zero or far from the last close is not usable for a new order."""
-    def __init__(self): self.c = {}; self.fx = None; self.err = {}; self.ok_at = 0
+    def __init__(self): self.c = {}; self.fx = None; self.err = {}; self.ok_at = 0; self.dh = None; self.fac = {}          # dh: Dhan's live prices, when the owner has joined them; fac: MCX price over the price worked out from the world market
     def _one(self, y):
         try:
             m = chart(y, "1d", "5m")["meta"]; p = float(m["regularMarketPrice"]); q = dict(p=p, at=float(m["regularMarketTime"]), prev=float(m.get("chartPreviousClose") or p), got=time.time(), hi=m.get("regularMarketDayHigh"), lo=m.get("regularMarketDayLow"), vol=m.get("regularMarketVolume") or 0); self.c[y] = q; self.err.pop(y, None); self.ok_at = time.time(); return q
         except Exception as e: self.err[y] = type(e).__name__; return None
     def pull(self, ys):
-        with cf.ThreadPoolExecutor(6) as ex: list(ex.map(self._one, dict.fromkeys(ys)))
+        ys = list(dict.fromkeys(ys))
+        if self.dh and self.dh.on():
+            try: q = self.dh.quotes(ys); self.c.update(q); self.err.pop("Dhan", None); ys = [y for y in ys if y not in q]
+            except Exception as e: self.err["Dhan"] = type(e).__name__
+        with cf.ThreadPoolExecutor(6) as ex: list(ex.map(self._one, ys))
+    def real(self, y): q = self.c.get(y); return bool(q and q.get("rs") and time.time() - q["at"] < 900)
     @staticmethod
     def key(mkt, s): return s if mkt == "COM" or s.startswith("^") else s + ".NS"
     def get(self, mkt, s, age=600):
@@ -139,20 +144,23 @@ class Quotes:
         if time.time() - q["at"] > age: return q, "भाव पुराना है"
         if not q["p"] > 0: return q, "भाव गलत है"
         if mkt == "EQ" and not .78 < q["p"] / q["prev"] < 1.25: return q, "भाव असामान्य: split/bonus हो सकता है"
-        if mkt == "COM":
+        if mkt == "COM" and not q.get("rs"):
             f = self.c.get("INR=X")
             if not f or time.time() - f["at"] > 90000: return q, "डॉलर का भाव नहीं"
-            k = COM[s][1] * f["p"]; q = {**q, "p": q["p"] * k, "prev": q["prev"] * k, "hi": (q["hi"] or q["p"]) * k, "lo": (q["lo"] or q["p"]) * k}
+            k = COM[s][1] * f["p"] * self.fac.get(s, 1.); q = {**q, "p": q["p"] * k, "prev": q["prev"] * k, "hi": (q["hi"] or q["p"]) * k, "lo": (q["lo"] or q["p"]) * k}
         return q, None
 
 class Options:
     """NIFTY chain: NSE's live chain, else the official closing file."""
-    def __init__(self): self.c = {}; self.eod = None
+    def __init__(self): self.c = {}; self.eod = None; self.dh = None
     def expiries(self, today=False):
         X = [dt.datetime.strptime(x, "%d-%b-%Y").date() for x in nse("option-chain-contract-info", symbol="NIFTY")["expiryDates"]]; self.known = X; return [x for x in X if x > now().date() or today and x == now().date()]
     def chain(self, e, age=60):
         k = self.c.get(e)
         if k and time.time() - k["got"] < age: return k
+        if self.dh and self.dh.on() and nse_open():
+            try: S, C = self.dh.chain("NIFTY", e); self.c[e] = dict(C=C, S=S, at=time.time(), got=time.time(), src="dhan"); return self.c[e]
+            except Exception: pass
         j = nse("option-chain-v3", type="Indices", symbol="NIFTY", expiry=f"{e:%d-%b-%Y}")["records"]; C = {}
         for r in j["data"]:
             for t, cp in (("CE", 1), ("PE", -1)):

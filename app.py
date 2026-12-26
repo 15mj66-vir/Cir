@@ -45,7 +45,7 @@ async def head(r, nxt):
     return x
 @app.get("/health")
 def health():
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), both=E.both.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), dhan={k: v for k, v in E.dh.view().items() if k in ("on", "ok", "err")}, both=E.both.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -135,6 +135,7 @@ async def agents_do(r: Request):
     if a == "arena": S.set("arena_off", not j.get("v")); S.log("owner", "एजेंट मुकाबला: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "lib": S.set("lib_off", not j.get("v")); S.log("owner", "एजेंट लाइब्रेरी " + ("चालू" if j.get("v") else "बंद"))
     elif a == "ask_first": E.setc(ask_first=bool(j.get("v"))); S.log("owner", "सौदे से पहले पूछना " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "ten_off": S.set("ten_off", not j.get("v")); S.log("owner", "10 साल वाली टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "train_off": S.set("train_off", not j.get("v")); S.log("owner", "पुराने भाव पर अभ्यास " + ("चालू" if j.get("v") else "बंद"))
     elif a == "rule":
         import train as TR
@@ -159,6 +160,16 @@ async def agents_do(r: Request):
         except ValueError as e: raise HTTPException(400, str(e))
     else: raise HTTPException(400, "अनजान आदेश")
     return dict(ok=True)
+@app.get("/api/dhan")
+def dhan_view(r: Request): user(r); return out(E.dh.view())
+@app.post("/api/dhan")
+def dhan_put(r: Request, j: dict = Body(...)):
+    """The owner's Dhan key, typed by him on his own screen. It is checked with Dhan, kept in its own file and never sent back."""
+    same(r); user(r)
+    if j.get("off"): return dict(ok=True, say=E.dh.drop())
+    limited(r)
+    try: return dict(ok=True, say=E.dh.put(j.get("cid", ""), j.get("tok", "")))
+    except ValueError as e: FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(400, str(e))
 @app.get("/api/backup")
 def backup(r: Request):
     """The owner's own copy of all records, without password or sign-in data. The feed key does not open this."""

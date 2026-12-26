@@ -28,7 +28,7 @@ def test_breakdown_is_taken_only_near_the_close(E):
     breakdown(E); got = []; E.both.take = lambda r, c, tag, quiet=False: (got.append((r["s"], c["d"], c["st"], c["form"])), (True, ""))[1]
     def now(h, m): E.clock.t = E.clock.t.replace(hour=h, minute=m); E.arena.q["SBIN"].update(at=E.clock.t.timestamp()); E.both.tick(E.clock.now())
     now(11, 0); assert not got; now(14, 35); assert got == [("SBIN", -1, T.BD, "sell")]; now(14, 40); assert len(got) == 1
-    got.clear(); E.s.set("both_done", None); E.train.put(["both"], dict(sell=False), "x"); now(14, 45); assert got[0][3] == "itm"; got.clear(); E.s.set("both_done", None); E.train.put(["both"], dict(win=75, sell=False), "x"); now(14, 50); assert not got
+    got.clear(); E.s.set("both_done", None); E.train.put(["both"], dict(sell=False), "x"); now(14, 45); assert not got          # the bought form lost over ten years and is out of the plan
     E.s.set("train_rules", {}); E.s.set("plan", {**E.s.get("plan"), "breadth": .3}); now(14, 55); assert not got          # weak market
 def test_live_words_match_the_retest():
     n = 260; rng = np.random.default_rng(5); c = 100 * np.exp(np.cumsum(rng.normal(-.0005, .02, n))); o = c * (1 + rng.normal(0, .006, n)); h = np.maximum(o, c) * 1.008; l = np.minimum(o, c) * .992; v = rng.lognormal(12, .6, n); hit = set()

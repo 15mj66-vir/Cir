@@ -70,7 +70,10 @@ def test_weak_strategy_pauses_itself(E):
     assert E.modelbad("momentum") and not E.modelbad("break55")
 def test_charges_are_taken(): assert 250 < broker.charges("EQ", 1, 2e5) + broker.charges("EQ", -1, 2e5) < 520
 def test_no_real_broker_code():
-    d = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); s = "".join(open(os.path.join(d, f)).read().lower() for f in os.listdir(d) if f.endswith(".py")); assert not any(w in s for w in ("api.dhan", "kite.trade", "smartapi", "upstox.com"))
+    """Dhan is a source of prices only: one file talks to it, and only to the addresses that read. No code anywhere can send an order."""
+    import re, dhan
+    d = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); F = {f: open(os.path.join(d, f)).read().lower() for f in os.listdir(d) if f.endswith(".py")}; s = "".join(F.values()); assert not any(w in s for w in ("kite.trade", "smartapi", "upstox.com")) and [f for f in F if "api.dhan" in f or "api.dhan" in F[f]] == ["dhan.py"]
+    assert not re.search(r"""["'/](orders?|super|forever|positions|holdings|killswitch|edis|traders-control)["'/]""", F["dhan.py"]) and set(dhan.READ) == {"profile", "marketfeed/quote", "optionchain", "optionchain/expirylist"} and broker.MODE == "paper"
 def test_commodity_trades_in_whole_lots(E):
     E.setc(est_ok=True)          # the engine still works on commodity prices once a real MCX price is connected
     n = 300; x = np.linspace(100000, 108000, n); f = Q.features(x, x * 1.006, x * .994, x, np.ones(n)); f["st"][-1] = 1; f["st"][-2] = -1; E.comf = {"GC=F": ([dt.date(2026, 12, 26)] * n, f)}; E.s.set("plan", {}); t = E.clock.t.timestamp()

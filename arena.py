@@ -74,7 +74,7 @@ class Arena:
         """The limits decide the quantity. Returns the reason when nothing is bought."""
         b = B[k]; O = [p for p in self.P() if p["agent"] == k]; e = px * (1 + (SLIP if mkt == "EQ" else .0005)); per = e - stop
         cx = getattr(self.E, "cx", None); no = cx.may(k, "paper_buy", mkt, sym) if cx and not dry else None; tr = getattr(self.E, "train", None)
-        if not no and mkt == "COM" and not self.E.cfg()["est_ok"]: no = "MCX का असली भाव ऐप को नहीं मिलता, और अनुमान पर सौदा बंद है"
+        if not no and mkt == "COM" and not self.E.cfg()["est_ok"] and not self.E.Q.real(sym): no = "MCX का असली भाव ऐप को नहीं मिलता, और अनुमान पर सौदा बंद है"
         if not no and tr and not dry: no = tr.may(k, mkt); scale = scale * tr.scale(k)
         if no: return no
         if b["day"] <= -DAY * START: return "आज की 1.5% नुकसान सीमा पूरी"
@@ -201,7 +201,13 @@ class Arena:
     def pull(self, n):
         """All liquid shares at once; also the commodities through the engine's own quotes."""
         pl = (self.s.get("arena_plan") or {}).get("x") or {}; need = {x["s"] for v in pl.values() for x in v} | {p["sym"] for p in self.P() if p["mkt"] == "EQ"}; U = set(self.feats) | need
-        if U: self.q.update({k[:-3] if k.endswith(".NS") else k: v for k, v in spark(sorted(ys(s) for s in U)).items()})
+        if U:
+            Y = sorted(ys(s) for s in U); X = {}
+            if self.E.dh.on():
+                try: X = {k: v for k, v in self.E.dh.quotes(Y).items() if v["hi"] and v["lo"] and v["o"]}
+                except Exception as e: self.err["Dhan"] = type(e).__name__
+                else: self.err.pop("Dhan", None)
+            self.q.update({k[:-3] if k.endswith(".NS") else k: v for k, v in {**spark([y for y in Y if y not in X]), **X}.items()})
         if D.mcx_open(n): self.E.Q.pull(["INR=X", "GC=F", "SI=F", "CL=F"])
     def quote(self, p):
         if p["mkt"] == "COM": q, bad = self.E.Q.get("COM", p["sym"], 1500); return None if bad else q
@@ -307,6 +313,12 @@ class Arena:
         """Live chain of an index or a share, with its expiry list."""
         k = self.oc.get((sym, e or lo))
         if k and time.time() - k["got"] < 50: return k
+        dh = self.E.dh
+        if dh.on() and D.nse_open():
+            try:
+                d = e or next(x for x in dh.expiries(sym) if lo <= (x - D.now().date()).days <= 40); S, C = dh.chain(sym, d); C = {z: dict(bid=v["bid"], ask=v["ask"]) for z, v in C.items()}; return self.keep(sym, d, e or lo, C, S)
+            except Exception as x:
+                if sym in ("SENSEX", "BANKEX"): raise ValueError(f"BSE का option भाव नहीं आया ({type(x).__name__})")
         X = [dt.datetime.strptime(x, "%d-%b-%Y").date() for x in D.nse("option-chain-contract-info", symbol=sym)["expiryDates"]]; d = e or next((x for x in X if lo <= (x - D.now().date()).days <= 40), None)
         if not d: raise ValueError("expiry नहीं")
         j = D.nse("option-chain-v3", type="Indices" if "NIFTY" in sym else "Equity", symbol=sym, expiry=f"{d:%d-%b-%Y}")["records"]; C = {}
@@ -315,9 +327,11 @@ class Arena:
                 y = r.get(t)
                 if y and y.get("strikePrice"): C[float(y["strikePrice"]), cp] = dict(bid=float(y.get("buyPrice1") or 0), ask=float(y.get("sellPrice1") or 0))
         if len(C) < 10: raise ValueError("chain ख़ाली")
-        at = min({K for K, _ in C}, key=lambda K: abs(K - float(j["underlyingValue"]))); x, y = C.get((at, 1)), C.get((at, -1))
+        return self.keep(sym, d, e or lo, C, float(j["underlyingValue"]))
+    def keep(self, sym, d, k0, C, S):
+        at = min({K for K, _ in C}, key=lambda K: abs(K - S)); x, y = C.get((at, 1)), C.get((at, -1))
         if x and y and min(x["bid"], x["ask"], y["bid"], y["ask"]) > 0: C[0., 0] = dict(bid=round(at + x["bid"] - y["ask"], 2), ask=round(at + x["ask"] - y["bid"], 2))          # the future, as a CALL and a PUT at one strike trade it now
-        k = dict(C=C, S=float(j["underlyingValue"]), e=d, got=time.time()); self.oc = dict(list(self.oc.items())[-20:]); self.oc[sym, d] = self.oc[sym, e or lo] = k; return k
+        k = dict(C=C, S=S, e=d, got=time.time()); self.oc = dict(list(self.oc.items())[-20:]); self.oc[sym, d] = self.oc[sym, k0] = k; return k
     def spread(self, k, sym, di, why, B):
         """A debit spread: the largest loss is known at the start and within 0.5%; the largest gain is at least twice that."""
         LOT = (self.fo.get("L") or {}).get(sym) or (65 if sym == "NIFTY" else 0)

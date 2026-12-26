@@ -12,7 +12,8 @@ BASE = dict(off=False, side=0, trial=False, max=2, t0=930, t1=1510, cut=100, brk
 BD, RT, FAKE = "ब्रेकडाउन, volume के साथ", "रीटेस्ट, नीचे", "रिवर्सल: नकली ब्रेकआउट"; FORM = ("buy", "itm", "sell", "condor"); WORD = dict(condor="Iron Condor, दोनों तरफ़ हेज", buy="PUT ख़रीद, 1:2", itm="PUT ख़रीद, 1:1", sell="CALL बिक्री, हेज के साथ")
 REGN = {1: "ऊपर", 0: "साइडवेज़", -1: "नीचे"}; UPN = "NIFTY ऊपर के ट्रेंड में"
 # in order of choice: setup, form, only while more than half of the F&O names are above their 50-day average, and the states of NIFTY in which it gained in the retest
-PLAN = [(BD, "sell", True, (1, 0, -1)), (RT, "itm", True, (1, 0)), (BD, "itm", True, (0, -1))]
+# 26 Dec 2026: (BD, itm) was dropped. On the ten years 2016-26 it lost (PF 0.81); the two that stay made a little (PF 1.18 and 1.07), far less than in 2024-26 alone.
+PLAN = [(BD, "sell", True, (1, 0, -1)), (RT, "itm", True, (1, 0))]
 def regime(f, c=None):
     """1: NIFTY above its 20-day average and that above the 50-day one, -1: the other way round, 0: sideways."""
     if f is None: return None
@@ -136,7 +137,7 @@ class Train:
         w = self.low(k)
         if w: return w
         if k in ("oi", "opt", "fno"): return "इस एजेंट के पास जाँचा हुआ setup नहीं है"
-        if k.startswith("c_"): return None if self.E.cfg()["est_ok"] else "MCX का असली भाव नहीं मिलता"
+        if k.startswith("c_"): return None if self.E.cfg()["est_ok"] or any(self.E.Q.real(y) for y in self.E.comf) else "MCX का असली भाव नहीं मिलता"
         p = (self.E.arena.R.get(k) or {}).get("p"); return f"इसका setup जाँच में फ़ेल है (Profit Factor {p['pf']})" if p and p.get("pf") is not None and p["pf"] < 1.1 else None
     def low(self, k):
         """The owner's order of 25 Dec 2026: no trade whose tested chance of a gain is 50% or less, by any agent."""
@@ -257,7 +258,7 @@ class Train:
     def view(self):
         E = self.E; A = E.arena; R = self.rules(); st = self.s.get("train_run") or {}; P = self.s.get("train_plan"); n = D.now(); B = A.books(); r = self.rule("both"); i = st.get("i", 0); T = self.total()
         if P: P = {**P, "day": min(P["days"], (n.date() - dt.date.fromisoformat(P["a"])).days + 1), "over": n.date().isoformat() > P["b"], "gain": T - P["eq"]}
-        return dict(open=D.nse_open(n), off=A.off(), toff=bool(self.s.get("train_off")), base=BASE, all={**BASE, **R.get("*", {})}, name=NAME, own=R, ag=[dict(k=k, n=x["n"], d=x["d"], w=x["w"], opt=k in OPTS, off=self.rule(k)["off"], no=self.low(k) or (None if self.rule(k)["trial"] else self.unproven(k)), proof=(x["p"] and dict(n=x["p"]["n"], win=x["p"]["win"], pf=x["p"]["pf"])), rules=[say(f, v) for f, v in R.get(k, {}).items()], open=B[k]["open"], cl=B[k]["n"], pnl=round(B[k]["eq"] - 2e6), tr=(st.get("ag") or {}).get(k)) for k, x in A.R.items()], log=self.s.get("train_log") or [], plan=P, total=T, now=self.result(r), was=WAS, calls=CALLS, setups=SETUPS, names=sorted((A.fo.get("L") or {})), kinds=KN, kn=KINDS, reg=(lambda g: None if g is None else REGN[g])(self.regime()), caps=[dict(c=c, **self.result({**r, "cap": c})) for c in (2000, 5000, 10000)], shield=E.shield.tools(), kill=self.s.get("kill_syms") or [], proof=[dict(st=k[0], w=WORD[k[1]], **v) for k, v in PROOF.items()], a=DAYS[0], b=DAYS[-1], run=dict(d=DAYS[min(i, len(DAYS) - 1)], i=i, of=len(DAYS), pas=st.get("pas", (self.s.get("train_pas") or 0) + 1), eq=round(st.get("eq", 0)), n=st.get("n", 0), w=st.get("w", 0), T=(st.get("T") or [])[:15], c=(st.get("c") or [0])[::max(1, len(st.get("c") or [0]) // 120)], st=sorted(([k, *v] for k, v in (st.get("st") or {}).items()), key=lambda x: -x[3])), hist=self.s.get("train_hist") or [])
+        return dict(ten=E.ten.view(), open=D.nse_open(n), off=A.off(), toff=bool(self.s.get("train_off")), base=BASE, all={**BASE, **R.get("*", {})}, name=NAME, own=R, ag=[dict(k=k, n=x["n"], d=x["d"], w=x["w"], opt=k in OPTS, off=self.rule(k)["off"], no=self.low(k) or (None if self.rule(k)["trial"] else self.unproven(k)), proof=(x["p"] and dict(n=x["p"]["n"], win=x["p"]["win"], pf=x["p"]["pf"])), rules=[say(f, v) for f, v in R.get(k, {}).items()], open=B[k]["open"], cl=B[k]["n"], pnl=round(B[k]["eq"] - 2e6), tr=(st.get("ag") or {}).get(k)) for k, x in A.R.items()], log=self.s.get("train_log") or [], plan=P, total=T, now=self.result(r), was=WAS, calls=CALLS, setups=SETUPS, names=sorted((A.fo.get("L") or {})), kinds=KN, kn=KINDS, reg=(lambda g: None if g is None else REGN[g])(self.regime()), caps=[dict(c=c, **self.result({**r, "cap": c})) for c in (2000, 5000, 10000)], shield=E.shield.tools(), kill=self.s.get("kill_syms") or [], proof=[dict(st=k[0], w=WORD[k[1]], **v) for k, v in PROOF.items()], a=DAYS[0], b=DAYS[-1], run=dict(d=DAYS[min(i, len(DAYS) - 1)], i=i, of=len(DAYS), pas=st.get("pas", (self.s.get("train_pas") or 0) + 1), eq=round(st.get("eq", 0)), n=st.get("n", 0), w=st.get("w", 0), T=(st.get("T") or [])[:15], c=(st.get("c") or [0])[::max(1, len(st.get("c") or [0]) // 120)], st=sorted(([k, *v] for k, v in (st.get("st") or {}).items()), key=lambda x: -x[3])), hist=self.s.get("train_hist") or [])
 def norm2(p):
     """The words of a pattern in the same spelling as the heard text."""
     from voice import norm
