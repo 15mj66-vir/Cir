@@ -216,47 +216,48 @@ def test_calendar_rejects_missing_date_rows(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "provenance, message",
+    "provenance_values, message",
     [
         (
-            exchange_calendar_store.ExchangeCalendarProvenance(
-                source_name="",
-                source_reference="ref",
-                verification_status="unverified",
-            ),
+            {
+                "source_name": "",
+                "source_reference": "ref",
+                "verification_status": "unverified",
+            },
             "source name and reference",
         ),
         (
-            exchange_calendar_store.ExchangeCalendarProvenance(
-                source_name="source",
-                source_reference="",
-                verification_status="unverified",
-            ),
+            {
+                "source_name": "source",
+                "source_reference": "",
+                "verification_status": "unverified",
+            },
             "source name and reference",
         ),
         (
-            exchange_calendar_store.ExchangeCalendarProvenance(
-                source_name="source",
-                source_reference="ref",
-                verification_status="pending",
-            ),
+            {
+                "source_name": "source",
+                "source_reference": "ref",
+                "verification_status": "pending",
+            },
             "verification_status",
         ),
         (
-            exchange_calendar_store.ExchangeCalendarProvenance(
-                source_name="source",
-                source_reference="ref",
-                verification_status="verified",
-                verified_by="reviewer",
-                verified_at=datetime.datetime(2026, 12, 27),
-            ),
+            {
+                "source_name": "source",
+                "source_reference": "ref",
+                "verification_status": "verified",
+                "verified_by": "reviewer",
+                "verified_at": datetime.datetime(2026, 12, 27),
+            },
             "timezone-aware",
         ),
     ],
 )
-def test_invalid_calendar_provenance_is_rejected(provenance, message):
+def test_invalid_calendar_provenance_is_rejected(provenance_values, message):
     with pytest.raises(ValueError, match=message):
-        provenance.__post_init__()
+        exchange_calendar_store.ExchangeCalendarProvenance(**provenance_values)
+
 
 
 @pytest.mark.parametrize(
