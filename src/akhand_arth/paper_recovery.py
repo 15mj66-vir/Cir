@@ -56,6 +56,13 @@ def inspect_paper_recovery(
                 row[0] for row in rows if row[1] == "IN_PROGRESS"
             )
             consumed = sum(row[1] == "CONSUMED" for row in rows)
+            invalid_claims = tuple(
+                row[0] for row in rows if row[1] not in {"IN_PROGRESS", "CONSUMED"}
+            )
+            if invalid_claims:
+                errors.append(
+                    "unknown lifecycle approval states: " + ", ".join(invalid_claims)
+                )
     finally:
         connection.close()
 
