@@ -38,7 +38,7 @@ The loader reports:
 No bars are fabricated or backfilled. Invalid rows are reported and excluded from the accepted series. Duplicates are reported; the first occurrence is retained. Gaps remain visible.
 
 Two eligibility levels are intentionally separate:
-- `eligible_for_research`: accepted records are structurally usable for exploratory research. This is not a claim of licensed/live data.
+- `eligible_for_research`: accepted records are structurally usable for exploratory research; malformed, duplicate, or out-of-order records block eligibility. Gaps remain visible for exploratory analysis but block signal eligibility. This is not a claim of licensed/live data.
 - `eligible_for_signal`: requires structural validity, verified entitlement, no duplicate or out-of-order timestamps, and no configured interval gaps.
 
 An unentitled file may be used for exploration, but it cannot qualify a trading signal. A signal pipeline must also enforce its own freshness, instrument-master, session/calendar, corporate-action and strategy-specific checks.
