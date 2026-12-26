@@ -1,13 +1,13 @@
 """Fail-closed validation for daily historical bars before portfolio statistics."""
 from __future__ import annotations
 
-from collections import csv
+import csv
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
-from pathlib import Path
 from math import isfinite
+from pathlib import Path
 
 from .data import DailyBar
 
