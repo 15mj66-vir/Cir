@@ -45,7 +45,8 @@ def test_calendar_digest_is_deterministic_and_changes_with_content() -> None:
     changed["holidays"] = ["2026-01-26", "2026-01-27"]
     second = validate_versioned_exchange_calendar(changed)
     assert first["calendar_sha256"] != second["calendar_sha256"]
-    repeated = validate_versioned_exchange_calendar(_calendar())\n    assert first["calendar_sha256"] == repeated["calendar_sha256"]
+    repeated = validate_versioned_exchange_calendar(_calendar())
+    assert first["calendar_sha256"] == repeated["calendar_sha256"]
 
 
 @pytest.mark.parametrize("mutate", [
