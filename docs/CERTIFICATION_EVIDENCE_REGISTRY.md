@@ -30,3 +30,27 @@ The registry does not certify market-data truth, entitlement, exchange
 authenticity, data completeness, statistical edge or portfolio readiness.
 It is an audit layer only; no broker integration, orders or live execution
 are enabled.
+
+
+## Ingestion pipeline integration
+Use `record_ingestion_result(registry, pipeline_result)` after
+`run_historical_ingestion_pipeline(...)` returns. The adapter derives a stable
+evidence ID from the canonical pipeline result, so retrying the same result is
+idempotent. If any evidence changes, the ID changes and a distinct event is
+recorded.
+
+`build_source_diagnostics(...)` projects observed fields only:
+- Storage status, SHA-256, byte size, parsed record count and lineage ID.
+- Calendar signature verification status and returned signature evidence.
+- Explicit ingestion issue text, when present.
+
+A source is marked `verified` only when storage and its calendar signature
+both report verified. It is `blocked` when an ingestion issue exists or storage
+is not verified; otherwise it remains `pending`. Overall cross-source
+reconciliation remains a separate certification status and does not falsely
+mark each source's ingestion gates as failed.
+
+No missing-data counts, freshness, exchange session gaps, duplicate counts,
+OHLCV anomaly counts or provider authenticity are inferred by this dashboard.
+Those fields should be added only when upstream validators emit auditable
+evidence for them.
