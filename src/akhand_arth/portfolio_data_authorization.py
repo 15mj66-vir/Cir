@@ -415,8 +415,6 @@ def run_authorized_daily_portfolio_research(
             fx_as_of = date.fromisoformat(str(manifest["fx_as_of"]))
         except (TypeError, ValueError):
             return _denied_research(f"source {source_id} has invalid FX as-of date")
-        if fx_as_of > now.date() or (now.date() - fx_as_of).days > 5:
-            return _denied_research(f"source {source_id} FX metadata is future-dated or stale")
         entitlement = manifest.get("entitlement_verified") is True
         adjusted = manifest.get("adjusted") is True
         if not entitlement or not adjusted:
@@ -442,6 +440,10 @@ def run_authorized_daily_portfolio_research(
                     f"source {source_id} has an invalid candle timestamp: {exc}"
                 )
         for day, timed_rows in sorted(grouped_rows.items()):
+            if fx_as_of > day or (day - fx_as_of).days > 5:
+                return _denied_research(
+                    f"source {source_id} FX metadata is future-dated or stale for {day}"
+                )
             ordered_rows = sorted(timed_rows, key=lambda item: item[0])
             stamps = [item[0] for item in ordered_rows]
             if len(stamps) != len(set(stamps)):
