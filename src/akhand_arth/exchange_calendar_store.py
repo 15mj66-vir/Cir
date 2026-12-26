@@ -5,14 +5,13 @@ A caller must provide the calendar file and its verification attestation.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import UTC, date, datetime
-from pathlib import Path
-
 import csv
 import hashlib
 import io
 import sqlite3
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from pathlib import Path
 
 from .historical_session_validator import TradingSession
 
