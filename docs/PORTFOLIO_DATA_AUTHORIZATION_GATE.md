@@ -70,3 +70,6 @@ reconciliation output are still required before the full historical Portfolio
 Engine can run on certified multi-session data.
 
 The Portfolio package's Dhan client is read-only. No broker order APIs are invoked.
+
+
+Portfolio conversion also requires explicit `portfolio_symbol` and IANA `session_timezone` manifest fields. The exchange-local date is derived by converting each timestamp into that timezone; the exchange instrument identifier is never assumed to be the portfolio ticker. Missing or invalid identity/timezone metadata blocks conversion.
