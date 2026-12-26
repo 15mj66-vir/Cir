@@ -15,7 +15,9 @@ Risk controls: normal planned risk 0.5% (INR 10,000), exceptional planned risk 1
 2. CSV importer and SQLite daily-bar store.
 3. Instrument universe for NIFTY, BANKNIFTY, FINNIFTY, SENSEX, GOLD, SILVER, CRUDEOIL, USDINR, SPX, NASDAQ100, DJI, DAX, FTSE100, NIKKEI225, HANGSENG and VIX.
 4. Simple/log daily returns, Pearson/Spearman correlation, rolling correlation, sample covariance and EWMA covariance.
-5. Long-only, fully-invested, maximum-weight-constrained minimum-variance optimizer with diagonal shrinkage and projected-gradient solver.
+5. Long-only, fully-invested, maximum-weight-constrained minimum-variance optimizer with diagonal shrinkage, positive-semidefinite covariance validation and projected-gradient solver.
+6. Integrated `run_daily_portfolio_research` pipeline: eligible data -> returns -> correlation/covariance -> constrained allocation -> immutable research snapshot.
+7. End-to-end tests for the integrated pipeline and insufficient-history fail-closed behavior.
 6. Unit tests for configuration, coverage, ingestion, entitlement filtering, currency conversion, correlation and allocation constraints.
 
 ## Data contract
@@ -40,6 +42,22 @@ CSV columns:
 - The optimizer is long-only and uses estimated covariance; it is not a return forecast or a profit guarantee.
 - Pairwise correlation and complete-case covariance may have different observation counts; always report the sample window.
 - Production release requires feed adapters, instrument mapping, point-in-time FX, data quality checks, out-of-sample validation and independent review.
+
+## Integration API
+
+```python
+from akhand_arth.portfolio import DailyBar, run_daily_portfolio_research
+
+snapshot = run_daily_portfolio_research(
+    daily_bars,
+    symbols=("NIFTY", "BANKNIFTY"),
+    max_weight=0.50,
+)
+print(snapshot.correlation.rolling_pearson)
+print(snapshot.allocation.weights)
+```
+
+The integration returns research outputs only. It does not submit trades, bypass the YES/NO approval gate, or create a live broker session.
 
 ## Run
 ```bash
