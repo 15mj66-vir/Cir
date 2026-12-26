@@ -69,9 +69,22 @@ class HistoricalBarStore:
         interval = int(provenance.interval.total_seconds())
         if interval <= 0 or provenance.interval.total_seconds() != interval:
             raise HistoricalStoreError("bar interval must be a whole positive number of seconds")
-        batch_id = hashlib.sha256(
-            f"{provenance.source_name}|{provenance.instrument_id}|{interval}|{report.sha256}".encode()
-        ).hexdigest()
+        # Version identity includes every field that changes interpretation or eligibility.
+        # Reusing a file under a changed entitlement/timezone must create a new immutable batch.
+        identity = "|".join(
+            (
+                provenance.source_name,
+                provenance.source_kind,
+                str(provenance.entitled),
+                provenance.timezone_name,
+                provenance.instrument_id,
+                str(interval),
+                str(provenance.expected_interval.total_seconds())
+                if provenance.expected_interval is not None else "none",
+                report.sha256,
+            )
+        )
+        batch_id = hashlib.sha256(identity.encode("utf-8")).hexdigest()
         created_at = datetime.now().astimezone().isoformat()
         inserted = 0
         unchanged = 0
