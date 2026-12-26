@@ -89,8 +89,12 @@ def test_gross_exposure_limit_blocks_leveraged_portfolio():
     positions = (
         PortfolioPosition("NIFTY", 1_100_000, 2_000),
     )
+    gross_only_limits = PortfolioRiskLimits(
+        capital=2_000_000, max_asset_weight=1.0
+    )
     report = evaluate_portfolio_risk(
-        positions, limits(), current_equity=2_000_000, peak_equity=2_000_000
+        positions, gross_only_limits,
+        current_equity=2_000_000, peak_equity=2_000_000
     )
     assert not report.allowed
     assert "gross exposure limit exceeded" in report.violations
