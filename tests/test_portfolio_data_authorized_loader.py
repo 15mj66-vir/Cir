@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from akhand_arth.certification_evidence_registry import CertificationEvidenceRegistry
 from akhand_arth.historical_artifact_parser import parse_and_bind_canonical_ohlcv_csv
@@ -99,8 +100,6 @@ def test_loader_returns_rows_only_from_registered_verified_artifact(tmp_path):
 
 def test_loader_blocks_artifact_bytes_changed_after_certification(tmp_path):
     registry, root, digest, artifact_path = make_registered_artifact(tmp_path)
-    from pathlib import Path
-
     Path(artifact_path).chmod(0o644)
     with open(artifact_path, "wb") as handle:
         handle.write(ARTIFACT + b"tampered")
