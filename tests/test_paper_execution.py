@@ -109,5 +109,5 @@ def test_ledger_is_immutable_and_rejects_duplicate_approval():
     updated = ledger.append(result.fill)
     assert ledger.fills == ()
     assert len(updated.fills) == 1
-    with pytest.raises(ValueError, match="already been recorded"):
+    with pytest.raises(ValueError, match="duplicate paper fill ID"):
         updated.append(result.fill)
