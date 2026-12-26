@@ -1,0 +1,137 @@
+"""Deterministic buy-and-hold portfolio backtest on validated price observations.
+
+No data fetching, synthetic bars, forward fill, rebalancing, or order execution.
+"""
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from .portfolio_analytics import PriceObservation
+
+
+@dataclass(frozen=True)
+class PortfolioBacktestResult:
+    timestamps: tuple[datetime, ...]
+    equity_curve: tuple[float, ...]
+    period_returns: tuple[float, ...]
+    portfolio_return: float
+    annualized_volatility: float
+    max_drawdown: float
+    sharpe_ratio: float | None
+    benchmark_return: float | None
+
+
+def _normalize(
+    series: Mapping[str, Sequence[PriceObservation]], name: str
+) -> dict[datetime, float]:
+    if not series:
+        raise ValueError(f"{name} price series are required")
+    normalized: dict[datetime, float] = {}
+    for item in series:
+        stamp = item.timestamp
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            raise ValueError(f"{name} timestamps must be timezone-aware")
+        price = float(item.close)
+        if not math.isfinite(price) or price <= 0:
+            raise ValueError(f"{name} prices must be finite and positive")
+        key = stamp.astimezone(UTC)
+        if key in normalized:
+            raise ValueError(f"{name} contains duplicate timestamps")
+        normalized[key] = price
+    return normalized
+
+
+def backtest_buy_and_hold(
+    prices: Mapping[str, Sequence[PriceObservation]],
+    beginning_weights: Mapping[str, float],
+    *,
+    initial_capital: float,
+    periods_per_year: int = 252,
+    risk_free_period_return: float | None = None,
+    benchmark_prices: Sequence[PriceObservation] | None = None,
+) -> PortfolioBacktestResult:
+    """Backtest fixed initial holdings; weights drift naturally as prices move.
+
+    Every asset must have an exact common timestamp intersection. Benchmark
+    metrics are emitted only when a separately supplied benchmark series aligns
+    exactly to that intersection. Sharpe is omitted unless a per-period
+    risk-free return is explicitly supplied. Returns are gross of costs.
+    """
+    if not math.isfinite(initial_capital) or initial_capital <= 0:
+        raise ValueError("initial capital must be finite and positive")
+    if periods_per_year <= 0:
+        raise ValueError("periods per year must be positive")
+    if not prices or set(prices) != set(beginning_weights):
+        raise ValueError("prices and beginning weights must cover exactly the same assets")
+    if any(not asset.strip() for asset in prices):
+        raise ValueError("asset identifiers cannot be blank")
+    weights = dict(beginning_weights)
+    if any(not math.isfinite(w) or w < 0 for w in weights.values()):
+        raise ValueError("beginning weights must be finite and non-negative")
+    if not math.isclose(sum(weights.values()), 1.0, rel_tol=0.0, abs_tol=1e-9):
+        raise ValueError("beginning weights must sum to one")
+    if risk_free_period_return is not None and (
+        not math.isfinite(risk_free_period_return) or risk_free_period_return <= -1
+    ):
+        raise ValueError("risk-free period return must be finite and above -100%")
+
+    normalized = {asset: _normalize(values, asset) for asset, values in prices.items()}
+    common = sorted(set.intersection(*(set(values) for values in normalized.values())))
+    if len(common) < 3:
+        raise ValueError("at least three common timestamps are required")
+    if benchmark_prices is not None:
+        benchmark = _normalize(benchmark_prices, "benchmark")
+        if set(benchmark) != set(common):
+            raise ValueError("benchmark timestamps must exactly match portfolio timestamps")
+    else:
+        benchmark = None
+
+    units = {
+        asset: initial_capital * weights[asset] / normalized[asset][common[0]]
+        for asset in sorted(normalized)
+    }
+    equity = [initial_capital]
+    returns: list[float] = []
+    benchmark_return = (
+        benchmark[common[-1]] / benchmark[common[0]] - 1.0
+        if benchmark is not None else None
+    )
+    for previous, current in zip(common, common[1:], strict=True):
+        value_before = sum(
+            units[asset] * normalized[asset][previous] for asset in units
+        )
+        value_after = sum(
+            units[asset] * normalized[asset][current] for asset in units
+        )
+        period_return = value_after / value_before - 1.0
+        if not math.isfinite(period_return) or period_return <= -1:
+            raise ValueError("portfolio period return is invalid")
+        returns.append(period_return)
+        equity.append(value_after)
+
+    mean_return = sum(returns) / len(returns)
+    variance = sum((value - mean_return) ** 2 for value in returns) / (len(returns) - 1)
+    volatility = math.sqrt(variance * periods_per_year)
+    peak = equity[0]
+    max_drawdown = 0.0
+    for value in equity:
+        peak = max(peak, value)
+        max_drawdown = max(max_drawdown, (peak - value) / peak)
+    sharpe = None
+    if risk_free_period_return is not None and variance > 0:
+        excess = [value - risk_free_period_return for value in returns]
+        sharpe = (sum(excess) / len(excess)) / math.sqrt(variance) * math.sqrt(periods_per_year)
+
+    return PortfolioBacktestResult(
+        timestamps=tuple(common),
+        equity_curve=tuple(equity),
+        period_returns=tuple(returns),
+        portfolio_return=equity[-1] / initial_capital - 1.0,
+        annualized_volatility=volatility,
+        max_drawdown=max_drawdown,
+        sharpe_ratio=sharpe,
+        benchmark_return=benchmark_return,
+    )
