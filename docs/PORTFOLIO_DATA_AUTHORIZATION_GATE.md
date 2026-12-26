@@ -21,7 +21,22 @@ The caller must verify the evidence chain independently and bind the digest to t
 exact immutable artifact being consumed. A successful decision is scoped to
 paper/research only; it explicitly keeps live trading and broker orders disabled.
 
-## Current integration boundary
+## Registry and API integration
+The authenticated endpoint `POST /v1/research/portfolio/authorize-data` accepts an
+exact evidence ID and the dataset-set SHA-256. It reads the evidence from the
+append-only SQLite registry, verifies the entire hash chain, normalizes the stored
+reconciliation result, and applies the fail-closed gate. The dataset-set digest is
+computed from the sorted source-ID to immutable-artifact-SHA-256 mapping when all
+source digests are present. The expiry must be explicitly persisted in the pipeline
+result; missing expiry blocks authorization. A blocked decision returns HTTP 409.
+
+## Remaining integration boundary
+This endpoint is an authorization service, not yet a Portfolio Engine data-loader
+hook. End-to-end lineage still requires the downstream loader to call this endpoint
+(or the same registry-backed function) before consuming the exact immutable
+artifacts, and acceptance tests must prove that no uncertified artifact reaches
+portfolio calculations. No live trading or broker order path is added.
+
 This is a pure validation primitive. It does not yet retrieve evidence from SQLite,
 bind itself into the Portfolio Engine's data loader, or prove end-to-end dataset
 lineage. Those are separate integration and acceptance-test tasks. No portfolio
