@@ -89,3 +89,43 @@ def test_sqlite_ledger_rejects_unknown_order_and_invalid_transition(tmp_path):
     ledger = SQLitePaperLedger(tmp_path / "paper-ledger.sqlite")
     with pytest.raises(ValueError, match="paper order not found"):
         ledger.get("missing")
+
+
+def test_order_lifecycle_is_atomic_and_persists_across_reopen(tmp_path):
+    path = tmp_path / "paper-lifecycle.sqlite"
+    ledger = SQLitePaperLedger(path)
+    opened = ledger.create_order(
+        order_id="order-1",
+        approval_request_id="approval-1",
+        asset="NIFTY",
+        quantity=100,
+    )
+    assert opened.status is PaperOrderStatus.OPEN
+    partial = ledger.transition(
+        "order-1", PaperOrderStatus.PARTIAL, filled_quantity=25
+    )
+    assert partial.filled_quantity == 25
+    filled = ledger.transition(
+        "order-1", PaperOrderStatus.FILLED, filled_quantity=100
+    )
+    assert filled.status is PaperOrderStatus.FILLED
+    closed = SQLitePaperLedger(path).transition("order-1", PaperOrderStatus.CLOSED)
+    assert closed.status is PaperOrderStatus.CLOSED
+
+    with pytest.raises(ValueError, match="invalid paper order transition"):
+        SQLitePaperLedger(path).transition("order-1", PaperOrderStatus.OPEN)
+
+
+def test_partial_fill_cannot_decrease_or_equal_full_quantity(tmp_path):
+    ledger = SQLitePaperLedger(tmp_path / "paper-lifecycle.sqlite")
+    ledger.create_order(
+        order_id="order-2",
+        approval_request_id="approval-2",
+        asset="BANKNIFTY",
+        quantity=50,
+    )
+    ledger.transition("order-2", PaperOrderStatus.PARTIAL, filled_quantity=10)
+    with pytest.raises(ValueError, match="move backwards"):
+        ledger.transition("order-2", PaperOrderStatus.PARTIAL, filled_quantity=5)
+    with pytest.raises(ValueError, match="below total quantity"):
+        ledger.transition("order-2", PaperOrderStatus.PARTIAL, filled_quantity=50)
