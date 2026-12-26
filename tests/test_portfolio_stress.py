@@ -4,6 +4,7 @@ import pytest
 
 from akhand_arth.portfolio_stress import (
     StressScenario,
+    build_historical_stress_scenarios,
     build_covariance_stress_report,
     evaluate_stress_scenarios,
 )
@@ -279,4 +280,58 @@ def test_covariance_stress_rejects_invalid_volatility_or_correlation_shock():
         build_covariance_stress_report(
             analytics, weights={"A": 0.5, "B": 0.5},
             capital=1_000_000, correlation_stress_fraction=1.1,
+        )
+
+
+
+def test_historical_stress_scenarios_use_empirical_asset_downside_tails():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        returns={
+            "A": tuple((index - 10) / 10_000 for index in range(100)),
+            "B": tuple((index - 20) / 5_000 for index in range(100)),
+        },
+    )
+    scenarios = build_historical_stress_scenarios(
+        analytics,
+        confidence_levels=(0.95, 0.99),
+        liquidity_haircuts={"A": 0.01, "B": 0.02},
+    )
+    assert [item.name for item in scenarios] == [
+        "historical_95pct_marginal_tail",
+        "historical_99pct_marginal_tail",
+    ]
+    assert scenarios[1].shocks["A"] <= scenarios[0].shocks["A"]
+    assert scenarios[1].shocks["B"] <= scenarios[0].shocks["B"]
+    assert scenarios[0].liquidity_haircuts == {"A": 0.01, "B": 0.02}
+
+
+def test_historical_stress_rejects_short_or_misaligned_returns():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        returns={"A": (0.0,) * 20, "B": (0.0,) * 19},
+    )
+    with pytest.raises(ValueError, match="20 aligned historical returns"):
+        build_historical_stress_scenarios(analytics)
+
+
+def test_historical_stress_rejects_invalid_returns_and_haircuts():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        returns={"A": (0.0,) * 20, "B": (0.0,) * 20},
+    )
+    with pytest.raises(ValueError, match="cannot be below -100%"):
+        build_historical_stress_scenarios(
+            SimpleNamespace(
+                assets=("A", "B"),
+                converged=True,
+                returns={"A": (-1.1,) + (0.0,) * 19, "B": (0.0,) * 20},
+            )
+        )
+    with pytest.raises(ValueError, match="haircuts must be finite"):
+        build_historical_stress_scenarios(
+            analytics, liquidity_haircuts={"A": 1.2}
         )
