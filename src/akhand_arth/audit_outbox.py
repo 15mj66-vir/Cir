@@ -87,7 +87,7 @@ class SqliteAuditOutbox:
             rows = self._db.execute(
                 "SELECT event_id,payload,attempts FROM audit_outbox "
                 "WHERE delivered_at IS NULL AND (lease_until IS NULL OR lease_until <= ?) "
-                "ORDER BY created_at,event_id LIMIT ?",
+                "ORDER BY created_at,rowid LIMIT ?",
                 (stamp.isoformat(), limit),
             ).fetchall()
             for event_id, payload, attempts in rows:
