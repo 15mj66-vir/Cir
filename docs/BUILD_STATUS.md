@@ -165,3 +165,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Commit f73adaf6e36665303e7322404fd355a4549ce4df documents the storage boundary: after SQLite rollback, a process restart can reload the previous un-killed snapshot. This patch therefore proves in-process fail-closed behavior only; a separate durable emergency latch is still required before production.
 - Exact-head CI for the final code and documentation commits is pending; do not claim a pass until the current PR head has completed its workflows.
 - PR #118 remains draft/open. No merge, live order, or production deployment.
+
+
+## 2026-12-26 — independent emergency kill latch implementation
+
+- Added `EmergencyKillLatch` in `src/akhand_arth/emergency_kill_latch.py`, backed by a dedicated SQLite file/connection with full synchronous writes and integrity-checked reads.
+- `PaperBroker` accepts an explicit latch dependency, checks it during startup, trips it before attempting kill-state/audit persistence, and clears it only after an explicit resume event is durably persisted.
+- A tripped latch survives paper/audit transaction rollback and process restart; working orders restored from the rolled-back paper snapshot remain unable to fill while the latch is active.
+- Added unit coverage for latch persistence/reopen and missing-record fail-closed behavior, plus a PaperBroker regression covering audit failure, restart, blocked fills and explicit resume.
+- The latch is opt-in and local-storage-backed; deployment wiring, durable-volume operations, broker-side cancellation/reconciliation and live-execution safeguards remain outstanding. No live orders or production deployment.
+- Exact-head CI for this change is pending.
