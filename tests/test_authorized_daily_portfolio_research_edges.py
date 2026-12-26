@@ -114,7 +114,11 @@ def test_authorized_daily_research_rejects_missing_and_unselected_symbols(monkey
     missing = run(monkeypatch, loaded(source("NIFTY")))
     assert not missing["authorized"]
     assert "do not cover" in missing["reasons"][0]
-    unselected = run(monkeypatch, loaded(source("NIFTY"), source("GOLD")), symbols=("NIFTY", "SILVER"))
+    unselected = run(
+        monkeypatch,
+        loaded(source("NIFTY"), source("GOLD")),
+        symbols=("NIFTY", "SILVER"),
+    )
     assert not unselected["authorized"]
     assert "outside selected" in unselected["reasons"][0]
 
