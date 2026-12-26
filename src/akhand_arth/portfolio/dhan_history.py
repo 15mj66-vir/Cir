@@ -331,9 +331,11 @@ class DhanHistoricalDailyClient:
                 raise DhanHistoricalError(
                     f"Dhan returned duplicate daily candle for {candle.session_date}"
                 )
+            if candles and candle.session_date < candles[-1].session_date:
+                raise DhanHistoricalError("Dhan returned out-of-order daily candles")
             seen.add(candle.session_date)
             candles.append(candle)
-        return sorted(candles, key=lambda candle: candle.session_date)
+        return candles
 
     def fetch_daily(
         self,
@@ -385,6 +387,26 @@ class DhanHistoricalDailyClient:
         if len(dates) != len(set(dates)):
             raise DhanHistoricalError("overlapping Dhan chunks returned duplicate sessions")
         return output
+
+    def fetch_symbol_daily(
+        self,
+        registry: DhanHistoricalInstrumentRegistry,
+        symbol: str,
+        from_date: date,
+        to_date: date,
+        *,
+        as_of: date,
+        include_open_interest: bool = False,
+    ) -> list[HistoricalCandle]:
+        """Resolve only from a fresh dated security master, then fetch the series."""
+        registry.require_current(as_of)
+        instrument = registry.get(symbol)
+        return self.fetch_daily(
+            instrument,
+            from_date,
+            to_date,
+            include_open_interest=include_open_interest,
+        )
 
     def to_daily_bars(
         self,
