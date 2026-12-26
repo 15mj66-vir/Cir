@@ -248,6 +248,16 @@ def test_calendar_rejects_missing_date_rows(tmp_path):
                 "source_reference": "ref",
                 "verification_status": "verified",
                 "verified_by": "reviewer",
+                "verified_at": None,
+            },
+            "requires verified_at",
+        ),
+        (
+            {
+                "source_name": "source",
+                "source_reference": "ref",
+                "verification_status": "verified",
+                "verified_by": "reviewer",
                 "verified_at": datetime.datetime(2026, 12, 27),
             },
             "timezone-aware",
@@ -330,6 +340,13 @@ def test_unverified_provenance_can_be_read_back(tmp_path):
     )
     report = store.import_csv(calendar_csv(), provenance=provenance)
     assert store.read_provenance(report.dataset_sha256) == provenance
+
+
+
+def test_read_provenance_rejects_unknown_fingerprint(tmp_path):
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    with pytest.raises(ValueError, match="unknown calendar"):
+        store.read_provenance("0" * 64)
 
 
 def test_closed_only_calendar_returns_no_open_sessions(tmp_path):
