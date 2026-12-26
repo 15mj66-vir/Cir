@@ -331,6 +331,7 @@ def run_authorized_daily_portfolio_research(
     separate portfolio assets or arbitrarily promoted to canonical data.
     """
     from datetime import date, datetime as DateTime
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
     from akhand_arth.portfolio import DailyBar, run_daily_portfolio_research
 
     loaded = load_authorized_portfolio_artifacts(
@@ -364,13 +365,13 @@ def run_authorized_daily_portfolio_research(
     seen: set[tuple[date, str]] = set()
     for source_id, source in loaded["sources"].items():
         manifest = source["manifest"]
-        required = ("instrument_id", "currency", "fx_to_inr")
+        required = ("portfolio_symbol", "session_timezone", "currency", "fx_to_inr")
         missing = [key for key in required if key not in manifest]
         if missing:
             return _denied_research(
                 f"source {source_id} manifest lacks portfolio fields: {', '.join(missing)}"
             )
-        symbol = str(manifest["instrument_id"]).strip().upper()
+        symbol = str(manifest["portfolio_symbol"]).strip().upper()
         if symbol not in selected:
             return _denied_research(
                 f"source {source_id} instrument {symbol} is outside selected portfolio"
@@ -404,7 +405,11 @@ def run_authorized_daily_portfolio_research(
                 stamp = DateTime.fromisoformat(row["timestamp"].replace("Z", "+00:00"))
                 if stamp.tzinfo is None or stamp.utcoffset() is None:
                     raise ValueError("timezone missing")
-                grouped_rows.setdefault(stamp.date(), []).append((stamp, row))
+                try:
+                    session_zone = ZoneInfo(str(manifest["session_timezone"]))
+                except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError) as exc:
+                    return _denied_research(f"source {source_id} has invalid session timezone: {exc}")
+                grouped_rows.setdefault(stamp.astimezone(session_zone).date(), []).append((stamp, row))
             except (KeyError, TypeError, ValueError) as exc:
                 return _denied_research(f"source {source_id} has an invalid candle timestamp: {exc}")
         for day, timed_rows in sorted(grouped_rows.items()):
