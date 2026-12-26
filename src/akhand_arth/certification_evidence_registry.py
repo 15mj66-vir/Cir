@@ -15,7 +15,13 @@ _ALLOWED_STATUSES = {"certified_for_research", "blocked"}
 
 def _canonical_json(value: Any) -> str:
     try:
-        return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+        return json.dumps(
+            value,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
     except (TypeError, ValueError) as exc:
         raise ValueError("evidence must be finite JSON-compatible data") from exc
 
@@ -112,7 +118,8 @@ class CertificationEvidenceRegistry:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             existing = connection.execute(
-                "SELECT sequence, event_hash, payload_json FROM certification_evidence WHERE evidence_id = ?",
+                "SELECT sequence, event_hash, payload_json FROM certification_evidence "
+                "WHERE evidence_id = ?",
                 (evidence_id,),
             ).fetchone()
             if existing is not None:
@@ -125,7 +132,8 @@ class CertificationEvidenceRegistry:
                     "evidence_id": evidence_id,
                 }
             latest = connection.execute(
-                "SELECT sequence, event_hash FROM certification_evidence ORDER BY sequence DESC LIMIT 1"
+                "SELECT sequence, event_hash FROM certification_evidence "
+                "ORDER BY sequence DESC LIMIT 1"
             ).fetchone()
             previous_hash = latest["event_hash"] if latest else _GENESIS
             sequence = latest["sequence"] + 1 if latest else 1
@@ -149,7 +157,8 @@ class CertificationEvidenceRegistry:
         """Recompute every event hash and predecessor link."""
         with self._connect() as connection:
             rows = connection.execute(
-                "SELECT sequence, evidence_id, recorded_at, previous_hash, event_hash, payload_json "
+                "SELECT sequence, evidence_id, recorded_at, previous_hash, "
+                "event_hash, payload_json "
                 "FROM certification_evidence ORDER BY sequence"
             ).fetchall()
         expected_previous = _GENESIS
@@ -196,8 +205,10 @@ class CertificationEvidenceRegistry:
         with self._connect() as connection:
             totals = connection.execute(
                 "SELECT COUNT(*) AS total, "
-                "SUM(CASE WHEN json_extract(payload_json, '$.status') = 'certified_for_research' THEN 1 ELSE 0 END) AS certified, "
-                "SUM(CASE WHEN json_extract(payload_json, '$.status') = 'blocked' THEN 1 ELSE 0 END) AS blocked "
+                "SUM(CASE WHEN json_extract(payload_json, '$.status') = "
+                "'certified_for_research' THEN 1 ELSE 0 END) AS certified, "
+                "SUM(CASE WHEN json_extract(payload_json, '$.status') = "
+                "'blocked' THEN 1 ELSE 0 END) AS blocked "
                 "FROM certification_evidence"
             ).fetchone()
             recent = connection.execute(
