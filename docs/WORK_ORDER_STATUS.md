@@ -73,3 +73,14 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## Owner directive — 2026-12-26: GitHub + ChatGPT only
+
+The owner has explicitly paused all Floot work. Until the owner changes this instruction:
+- Do not access, inspect, configure, modify, deploy, or request actions in the Floot project.
+- Do not create or change Floot integrations, dashboard bindings, secrets, or app configuration.
+- Continue engineering in this GitHub repository and use ChatGPT for architecture, research, code review, test design, and coordination.
+- Keep the existing Floot project untouched; this pause does not authorize deleting or replacing it.
+- Prioritize repository-native backend, data, quant, portfolio, strategy, agent, security, test, CI, and documentation work.
+- Preserve paper-only execution, the ₹20,00,000 simulated capital baseline, the 0.5% planned per-trade risk ceiling including estimated costs, independent Risk Guardian veto, explicit human YES/NO gates, and fail-closed kill/reconciliation controls.
+- Do not merge draft PRs or enable live trading without the owner's explicit approval.
