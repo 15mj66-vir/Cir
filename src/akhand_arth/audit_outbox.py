@@ -195,7 +195,10 @@ class SqliteAuditOutbox:
         ).fetchall()
         result: list[dict[str, Any]] = []
         for row in rows:
-            event_id, payload, created_at, attempts, lease_until, lease_token, delivered_at, last_error = row
+            (
+                event_id, payload, created_at, attempts, lease_until,
+                lease_token, delivered_at, last_error,
+            ) = row
             try:
                 event = json.loads(payload)
             except (json.JSONDecodeError, TypeError) as exc:
