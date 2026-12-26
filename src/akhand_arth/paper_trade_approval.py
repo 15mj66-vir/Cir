@@ -88,7 +88,7 @@ def create_paper_trade_approval_request(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
     request_id = hashlib.sha256(
-        f"{fingerprint}|{asset}".encode("utf-8")
+        f"{fingerprint}|{asset}".encode()
     ).hexdigest()
     return PaperTradeApprovalRequest(
         proposal_fingerprint=fingerprint,
