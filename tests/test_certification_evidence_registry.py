@@ -51,7 +51,9 @@ def test_update_and_delete_are_rejected(tmp_path) -> None:
     registry.record(_report("cert-001"))
     with sqlite3.connect(path) as connection:
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
-            connection.execute("UPDATE certification_evidence SET payload_json = '{}' WHERE sequence = 1")
+            connection.execute(
+                "UPDATE certification_evidence SET payload_json = '{}' WHERE sequence = 1"
+            )
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
             connection.execute("DELETE FROM certification_evidence WHERE sequence = 1")
 
