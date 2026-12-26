@@ -209,9 +209,13 @@ class StrategyRegistry:
         metrics: dict[str, Any] | None = None,
         note: str = "",
     ) -> None:
-        if not run_id.strip():
+        if not isinstance(run_id, str) or not run_id.strip():
             raise ValueError("run_id is required")
-        metrics_json = json.dumps(metrics or {}, sort_keys=True, allow_nan=False)
+        if metrics is not None and not isinstance(metrics, dict):
+            raise ValueError("metrics must be a JSON object")
+        if not isinstance(note, str):
+            raise ValueError("note must be text")
+        metrics_json = json.dumps(metrics if metrics is not None else {}, sort_keys=True, allow_nan=False)
         self._db.execute(
             "INSERT INTO strategy_evidence VALUES (?, ?, ?, ?, ?, ?, ?)",
             (run_id, entity_id, stage.value, outcome.value, metrics_json, note,
