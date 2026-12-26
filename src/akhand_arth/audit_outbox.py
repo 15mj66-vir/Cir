@@ -186,6 +186,38 @@ class SqliteAuditOutbox:
         if cursor.rowcount != 1:
             raise AuditOutboxError("unknown, expired, or stale audit lease")
 
+
+    def snapshot(self) -> list[dict[str, Any]]:
+        """Return a read-only, decoded view of every outbox row for reconciliation."""
+        rows = self._db.execute(
+            "SELECT event_id,payload,created_at,attempts,lease_until,lease_token,"
+            "delivered_at,last_error FROM audit_outbox ORDER BY created_at,rowid"
+        ).fetchall()
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            event_id, payload, created_at, attempts, lease_until, lease_token, delivered_at, last_error = row
+            try:
+                event = json.loads(payload)
+            except (json.JSONDecodeError, TypeError) as exc:
+                raise AuditOutboxError(
+                    f"stored audit event is corrupt: {event_id}"
+                ) from exc
+            if not isinstance(event, dict):
+                raise AuditOutboxError(
+                    f"stored audit event is not an object: {event_id}"
+                )
+            result.append({
+                "event_id": event_id,
+                "event": event,
+                "created_at": created_at,
+                "attempts": attempts,
+                "lease_until": lease_until,
+                "lease_token": lease_token,
+                "delivered_at": delivered_at,
+                "last_error": last_error,
+            })
+        return result
+
     def pending_count(self) -> int:
         row = self._db.execute(
             "SELECT COUNT(*) FROM audit_outbox WHERE delivered_at IS NULL"
