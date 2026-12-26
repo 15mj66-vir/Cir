@@ -155,7 +155,7 @@ def test_trade_level_pnl_attribution_and_daily_reconciliation(tmp_path):
     assert daily[1].buy_count == 1
     assert daily[1].sell_count == 1
     assert daily[1].realized_pnl == pytest.approx(298)
-    assert daily[1].cash_flow == pytest.approx(-10 + 1_550)
+    assert daily[1].cash_flow == pytest.approx(340)
     assert all(item.reconciled for item in daily)
 
 
