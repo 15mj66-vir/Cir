@@ -4,6 +4,19 @@ from types import SimpleNamespace
 import pytest
 
 from akhand_arth.paper_accounting import PaperAccountingLedger
+from akhand_arth.strategy_registry import StrategyRegistry
+
+
+def active_registry(path):
+    registry = StrategyRegistry(path)
+    registry.create_strategy(
+        strategy_id="orb-nifty-v1",
+        family="opening-range-breakout",
+        name="NIFTY ORB",
+        definition={"window": 15},
+    )
+    registry.set_status(strategy_id="orb-nifty-v1", version=1, status="ACTIVE")
+    return registry
 
 
 def fill(fill_id, quantity, price, costs, timestamp):
@@ -214,7 +227,12 @@ def test_exit_approval_claim_and_accounting_roll_back_together(tmp_path):
 
 
 def test_buy_fill_persists_strategy_lineage_and_risk_metadata(tmp_path):
-    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=50_000)
+    registry = active_registry(tmp_path / "registry.sqlite")
+    ledger = PaperAccountingLedger(
+        tmp_path / "account.sqlite",
+        initial_cash=50_000,
+        strategy_registry=registry,
+    )
     ledger.record_buy(
         fill("lineage-fill", 5, 100, 5, "2026-12-26T09:00:00+00:00"),
         strategy_id="orb-nifty-v1",
@@ -222,7 +240,11 @@ def test_buy_fill_persists_strategy_lineage_and_risk_metadata(tmp_path):
         planned_risk_amount=250,
         setup_tag="ORB_BREAKOUT",
     )
-    reopened = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=50_000)
+    reopened = PaperAccountingLedger(
+        tmp_path / "account.sqlite",
+        initial_cash=50_000,
+        strategy_registry=registry,
+    )
     metadata = reopened.strategy_metadata()
     assert len(metadata) == 1
     assert metadata[0]["buy_fill_id"] == "lineage-fill"
@@ -261,7 +283,10 @@ def test_existing_accounting_database_migrates_strategy_version_column(tmp_path)
                 recorded_at_utc TEXT NOT NULL
             )"""
         )
-    ledger = PaperAccountingLedger(path, initial_cash=50_000)
+    registry = active_registry(tmp_path / "registry.sqlite")
+    ledger = PaperAccountingLedger(
+        path, initial_cash=50_000, strategy_registry=registry
+    )
     ledger.record_buy(
         fill("migrated-fill", 5, 100, 5, "2026-12-26T09:00:00+00:00"),
         strategy_id="orb-v1",
@@ -270,3 +295,39 @@ def test_existing_accounting_database_migrates_strategy_version_column(tmp_path)
     )
     metadata = ledger.strategy_metadata()
     assert metadata[0]["strategy_version"] == 1
+
+
+
+def test_accounting_rejects_strategy_buy_without_registry(tmp_path):
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=50_000)
+    with pytest.raises(ValueError, match="registry is required"):
+        ledger.record_buy(
+            fill("unregistered-fill", 5, 100, 5, "2026-12-26T09:00:00+00:00"),
+            strategy_id="orb-nifty-v1",
+            strategy_family="opening-range-breakout",
+            planned_risk_amount=100,
+        )
+    assert ledger.snapshot().positions == {}
+
+
+def test_accounting_rejects_draft_strategy_before_buy_post(tmp_path):
+    registry = StrategyRegistry(tmp_path / "registry.sqlite")
+    registry.create_strategy(
+        strategy_id="draft-orb",
+        family="opening-range-breakout",
+        name="Draft ORB",
+        definition={"window": 15},
+    )
+    ledger = PaperAccountingLedger(
+        tmp_path / "account.sqlite",
+        initial_cash=50_000,
+        strategy_registry=registry,
+    )
+    with pytest.raises(ValueError, match="not ACTIVE"):
+        ledger.record_buy(
+            fill("draft-fill", 5, 100, 5, "2026-12-26T09:00:00+00:00"),
+            strategy_id="draft-orb",
+            strategy_family="opening-range-breakout",
+            planned_risk_amount=100,
+        )
+    assert ledger.snapshot().positions == {}
