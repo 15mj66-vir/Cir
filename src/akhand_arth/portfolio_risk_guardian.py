@@ -91,10 +91,11 @@ def evaluate_risk_guardian(
         raise ValueError("sector mapping must cover every held and allocated asset")
     if not analytics.converged:
         raise ValueError("converged analytics are required for Risk Guardian")
-    if isinstance(stress, CovarianceStressReport):
-        if not math.isclose(stress.capital, allocation.capital, rel_tol=1e-9, abs_tol=1e-6):
+    if not isinstance(stress, CovarianceStressReport):
+        raise ValueError("a typed covariance stress report is required")
+    if not math.isclose(stress.capital, allocation.capital, rel_tol=1e-9, abs_tol=1e-6):
             raise ValueError("covariance stress capital does not match allocation capital")
-        expected_weights = {
+    expected_weights = {
             asset: (
                 existing_exposure.get(asset, 0.0)
                 + allocation.allocations.get(asset).allocation_amount
@@ -103,18 +104,18 @@ def evaluate_risk_guardian(
             ) / allocation.capital
             for asset in analytics.assets
         }
-        if set(stress.portfolio_weights) != set(analytics.assets):
-            raise ValueError("covariance stress assets do not match held and proposed portfolio")
-        if any(
+    if set(stress.portfolio_weights) != set(analytics.assets):
+        raise ValueError("covariance stress assets do not match held and proposed portfolio")
+    if any(
             not math.isclose(
                 stress.portfolio_weights[asset],
                 expected_weights[asset],
                 rel_tol=1e-7,
                 abs_tol=1e-9,
             )
-            for asset in analytics.assets
-        ):
-            raise ValueError("covariance stress weights do not match held and proposed portfolio")
+        for asset in analytics.assets
+    ):
+        raise ValueError("covariance stress weights do not match held and proposed portfolio")
     if (
         isinstance(stress.simulation_count, bool)
         or not isinstance(stress.simulation_count, int)
