@@ -1,0 +1,3 @@
+NIFTY 50 and SENSEX options inside the day, at real one-minute premiums. Data: github.com/Ved-Aghera-15/dhan-nifty-sensex-options-1min (release data-v1, from the DhanHQ API, not redistributed here); checked against NSE's closing files, median gap 0.27%. 19 SENSEX sessions with faulty index prices and one of NIFTY are left out.
+Order: pack, dense, fix, fix2, ver, bt (27 setups, 13 exits, 5 trades), learn (readings), an1, combo, rob, fin, last, last2 (writes index50.json), fly (iron flies: none of 112 paid on NIFTY), om (the older option teams: 0 of 1,980 and 0 of 144 passed), parity (index50.py against the study: 21,556 signals, none different).
+The rule was chosen after looking at all the years. Day-clustered t about 2.8. Expect less.

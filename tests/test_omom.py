@@ -45,6 +45,7 @@ def live(E, S, i, monkeypatch, vol=1000.):
         for cp in (1, -1): p = opt.price(x, K, 1.5 / 250, .13, cp); C[(float(K), cp)] = dict(p=p, bid=round(p - .1, 2), ask=round(p + .1, 2), v=vol * i, oi=1, ch=0, iv=13)
     monkeypatch.setattr(E.O, "chain", lambda e, age=60: dict(C=C, S=x, at=n.timestamp(), got=n.timestamp())); monkeypatch.setattr(E.omom, "minutes", lambda: S[:i + 1].copy()); E.omom.tick(n)
 def test_buys_call_up_put_down_and_leaves_when_it_turns(E, monkeypatch):
+    E.s.set("omom_off", False); E.s.set("play_off", False); E.s.set("omom", None)
     for up in (True, False):
         S = path(up, 120)
         for i in range(40, 56): live(E, S, i, monkeypatch)
@@ -63,7 +64,7 @@ def test_strategies_gain_where_they_should():
         K, cp, C = book(S); M = np.full(375, "side", dtype="<U4"); r = P.trade(K, cp, C, S, 60, k, s, "end", M); assert (r[2] > (-8 if k == "fly" else 0)) == good and r[2] >= -r[3] - 15, (k, r)
     assert P.room(P.legs("condor", 0, 24000.), -40.) == (60., 40.) and P.room(P.legs("buy", 1, 24000.), 100.) == (100., None)
 def test_strategy_team_trades_the_state_and_leaves_when_it_changes(E, monkeypatch):
-    S = path(stop=150)
+    E.s.set("omom_off", False); E.s.set("play_off", False); E.s.set("omom", None); S = path(stop=150)
     for i in range(60, 75): live(E, S, i, monkeypatch); E.plays.tick(D.now(), S[:i + 1], E.omom.flow(i + 1))
     O_ = E.plays.P(); assert len(O_) == 1 and O_[0]["mood"] == "up" and O_[0]["r0"] <= 5000 and O_[0]["win"] >= 2 * O_[0]["r0"] * .99 and len(O_[0]["legs"]) == 2 and O_[0]["room"]
     for i in range(75, 330): live(E, S, i, monkeypatch); E.plays.tick(D.now(), S[:i + 1], E.omom.flow(i + 1))
@@ -72,4 +73,4 @@ def test_no_trade_without_the_room_or_when_off_or_killed(E, monkeypatch):
     S = path(); go = lambda: [live(E, S, i, monkeypatch) for i in range(40, 57)]
     monkeypatch.setattr(E.room, "why", lambda *a: "ना"); go(); assert not E.omom.P() and E.omom.look
     monkeypatch.setattr(E.room, "why", lambda *a: None); E.s.set("omom_last", None); E.s.set("omom_off", True); go(); assert not E.omom.P(); E.s.set("omom_off", False); E.setc(paused=True); go(); assert not E.omom.P(); E.setc(paused=False); go(); assert E.omom.P()
-def test_momentum_is_traded_everywhere_since_his_order_of_2_40(E): assert E.s.get("wave_off") is False and E.s.get("omom_off") is False
+def test_momentum_is_traded_everywhere_since_his_order_of_2_40(E): assert E.s.get("wave_off") is False and E.s.get("momo_off") is False and E.s.get("idx50_off") is False and E.s.get("omom_off") is True and E.s.get("play_off") is True          # the older option teams passed nothing on real prices; index50.py trades in their place
