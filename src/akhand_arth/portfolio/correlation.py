@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date
 from math import sqrt
 from statistics import mean
-from typing import Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 
 def _pearson(x: Sequence[float], y: Sequence[float]) -> float:
@@ -17,7 +17,7 @@ def _pearson(x: Sequence[float], y: Sequence[float]) -> float:
     sy = sum(v * v for v in dy)
     if sx <= 0 or sy <= 0:
         raise ValueError("correlation is undefined for a constant series")
-    return sum(a * b for a, b in zip(dx, dy)) / sqrt(sx * sy)
+    return sum(a * b for a, b in zip(dx, dy, strict=True)) / sqrt(sx * sy)
 
 
 def _ranks(values: Sequence[float]) -> list[float]:
@@ -47,7 +47,7 @@ def covariance(x: Sequence[float], y: Sequence[float]) -> float:
     if len(x) != len(y) or len(x) < 2:
         raise ValueError("covariance requires paired observations")
     mx, my = mean(x), mean(y)
-    return sum((a - mx) * (b - my) for a, b in zip(x, y)) / (len(x) - 1)
+    return sum((a - mx) * (b - my) for a, b in zip(x, y, strict=True)) / (len(x) - 1)
 
 
 def ewma_covariance(x: Sequence[float], y: Sequence[float], decay: float = 0.94) -> float:
@@ -58,9 +58,9 @@ def ewma_covariance(x: Sequence[float], y: Sequence[float], decay: float = 0.94)
         raise ValueError("decay must be between 0 and 1")
     weights = [decay ** (len(x) - 1 - i) for i in range(len(x))]
     total = sum(weights)
-    mx = sum(w * v for w, v in zip(weights, x)) / total
-    my = sum(w * v for w, v in zip(weights, y)) / total
-    return sum(w * (a - mx) * (b - my) for w, a, b in zip(weights, x, y)) / total
+    mx = sum(w * v for w, v in zip(weights, x, strict=True)) / total
+    my = sum(w * v for w, v in zip(weights, y, strict=True)) / total
+    return sum(w * (a - mx) * (b - my) for w, a, b in zip(weights, x, y, strict=True)) / total
 
 
 @dataclass(frozen=True)
@@ -96,8 +96,8 @@ def build_correlation_report(
     ewma = {s: {} for s in symbols}
     for left in symbols:
         for right in symbols:
-            pearson[left][right] = 1.0 if left == right else correlation(values[left], values[right])
-            spearman[left][right] = 1.0 if left == right else correlation(values[left], values[right], "spearman")
+            pearson[left][right] = (\n                1.0 if left == right else correlation(values[left], values[right])\n            )
+            spearman[left][right] = (\n                1.0 if left == right\n                else correlation(values[left], values[right], "spearman")\n            )
             cov[left][right] = covariance(values[left], values[right])
             ewma[left][right] = ewma_covariance(values[left], values[right], ewma_decay)
 
