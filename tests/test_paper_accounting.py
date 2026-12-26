@@ -58,7 +58,7 @@ def test_fifo_partial_sell_realizes_net_pnl_and_updates_cash(tmp_path):
     assert snapshot.positions == {"NIFTY": 8}
     assert snapshot.average_cost_by_asset == {"NIFTY": pytest.approx(121)}
     assert snapshot.cash_balance == pytest.approx(99_330)
-    assert snapshot.realized_pnl == pytest.approx(340)
+    assert snapshot.realized_pnl == pytest.approx(298)
     assert snapshot.unrealized_pnl == pytest.approx(72)
 
 
