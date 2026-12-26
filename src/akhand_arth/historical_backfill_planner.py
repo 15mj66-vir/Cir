@@ -55,6 +55,7 @@ def plan_calendar_backfill(
     *,
     interval: timedelta,
     max_missing_bars: int = 10_000,
+    max_expected_bars: int = 1_000_000,
 ) -> HistoricalBackfillPlan:
     """Find missing bars inside verified sessions, excluding market closures."""
     seconds = interval.total_seconds()
@@ -66,6 +67,8 @@ def plan_calendar_backfill(
         raise ValueError("at least one explicit trading session is required")
     if max_missing_bars <= 0:
         raise ValueError("max_missing_bars must be positive")
+    if max_expected_bars <= 0:
+        raise ValueError("max_expected_bars must be positive")
 
     ordered = sorted(sessions, key=lambda item: item.start)
     normalized: list[tuple[datetime, datetime]] = []
@@ -91,8 +94,8 @@ def plan_calendar_backfill(
             cursor += interval
         previous_end = end
 
-    if len(expected) > max_missing_bars * 100:
-        raise ValueError("session schedule exceeds configured planning bound")
+    if len(expected) > max_expected_bars:
+        raise ValueError("session schedule exceeds configured expected-bar limit")
 
     start_range = normalized[0][0]
     end_range = normalized[-1][1] - interval
