@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -16,22 +17,9 @@ class AuditLog:
         self._path = Path(path) if path else None
         self._lock = threading.Lock()
         self.entries: list[dict[str, Any]] = []
-        if self._path and self._path.exists():
-            raw = self._path.read_bytes()
-            if raw and not raw.endswith(b"\n"):
-                raise ValueError(
-                    "audit log has an incomplete final record; manual recovery required"
-                )
-            try:
-                lines = raw.decode("utf-8").splitlines()
-                entries = [json.loads(line) for line in lines]
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise ValueError("audit log contains an invalid complete record") from exc
-            if any(not isinstance(entry, dict) for entry in entries):
-                raise ValueError("audit log records must be JSON objects")
-            self.entries = entries
-            if not self.verify():
-                raise ValueError("audit log is corrupted or was modified")
+        if self._path is not None:
+            with self._writer_lock():
+                self._refresh_from_disk_locked()
 
     @contextmanager
     def _writer_lock(self):
