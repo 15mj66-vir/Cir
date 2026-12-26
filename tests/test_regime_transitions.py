@@ -32,7 +32,14 @@ def test_transition_requires_consecutive_matching_snapshots():
 
 def test_unknown_snapshot_breaks_pending_candidate():
     events = confirmed_regime_transitions(
-        [snap(0), snap(1), snap(2, "bearish"), snap(3, "unknown"), snap(4, "bearish"), snap(5, "bearish")],
+        [
+            snap(0),
+            snap(1),
+            snap(2, "bearish"),
+            snap(3, "unknown"),
+            snap(4, "bearish"),
+            snap(5, "bearish"),
+        ],
         confirmations=2,
     )
     assert len(events) == 2
