@@ -26,6 +26,8 @@ def make_registered_artifact(tmp_path):
     manifest = {
         "provider": "Test Exchange",
         "instrument_id": "NIFTY",
+        "portfolio_symbol": "NIFTY",
+        "session_timezone": "Asia/Kolkata",
         "currency": "INR",
         "fx_to_inr": 1.0,
         "entitlement_verified": True,
