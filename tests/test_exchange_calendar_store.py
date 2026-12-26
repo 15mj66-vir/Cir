@@ -1,0 +1,159 @@
+import hashlib
+import sqlite3
+from datetime import UTC, date, datetime
+
+import pytest
+
+from akhand_arth.exchange_calendar_store import (
+    ExchangeCalendarProvenance,
+    ExchangeCalendarStore,
+)
+
+
+HEADER = (
+    "exchange,segment,session_date,status,session_start,session_end\n"
+)
+
+
+def calendar_csv():
+    return (
+        HEADER
+        + "NSE,CASH,2026-12-28,OPEN,"
+        + "2026-12-28T09:15:00+05:30,2026-12-28T15:30:00+05:30\n"
+        + "NSE,CASH,2026-12-29,CLOSED,,\n"
+        + "NSE,CASH,2026-12-30,OPEN,"
+        + "2026-12-30T09:15:00+05:30,2026-12-30T15:30:00+05:30\n"
+    ).encode()
+
+
+def verified_provenance():
+    return ExchangeCalendarProvenance(
+        source_name="test calendar source",
+        source_reference="calendar-file-2026",
+        verification_status="verified",
+        verified_by="test-reviewer",
+        verified_at=datetime(2026, 12, 27, tzinfo=UTC),
+    )
+
+
+def test_import_and_load_verified_exchange_sessions(tmp_path):
+    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    report = store.import_csv(calendar_csv(), provenance=verified_provenance())
+    assert report.exchange == "NSE"
+    assert report.segment == "CASH"
+    assert report.row_count == 3
+    assert report.open_sessions == 2
+    assert report.closed_sessions == 1
+    sessions = store.load_sessions(
+        report.dataset_sha256,
+        start_date=date(2026, 12, 28),
+        end_date=date(2026, 12, 30),
+    )
+    assert len(sessions) == 2
+    assert sessions[0].start.isoformat() == "2026-12-28T09:15:00+05:30"
+    assert sessions[1].end.isoformat() == "2026-12-30T15:30:00+05:30"
+
+
+def test_unverified_calendar_cannot_authorize_signal_coverage(tmp_path):
+    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    provenance = ExchangeCalendarProvenance(
+        source_name="unverified upload",
+        source_reference="local-file",
+        verification_status="unverified",
+    )
+    report = store.import_csv(calendar_csv(), provenance=provenance)
+    with pytest.raises(ValueError, match="unverified calendar"):
+        store.load_sessions(
+            report.dataset_sha256,
+            start_date=date(2026, 12, 28),
+            end_date=date(2026, 12, 30),
+        )
+    assert len(
+        store.load_sessions(
+            report.dataset_sha256,
+            start_date=date(2026, 12, 28),
+            end_date=date(2026, 12, 30),
+            require_verified=False,
+        )
+    ) == 2
+
+
+def test_duplicate_import_and_unknown_fingerprint_are_rejected(tmp_path):
+    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    report = store.import_csv(calendar_csv(), provenance=verified_provenance())
+    with pytest.raises(ValueError, match="already imported"):
+        store.import_csv(calendar_csv(), provenance=verified_provenance())
+    with pytest.raises(ValueError, match="unknown calendar"):
+        store.load_sessions(
+            "0" * 64,
+            start_date=date(2026, 12, 28),
+            end_date=date(2026, 12, 30),
+        )
+    assert len(report.dataset_sha256) == 64
+
+
+@pytest.mark.parametrize(
+    "row, message",
+    [
+        (
+            "NSE,CASH,2026-12-28,OPEN,,",
+            "requires session start and end",
+        ),
+        (
+            "NSE,CASH,2026-12-28,CLOSED,"
+            "2026-12-28T09:15:00+05:30,",
+            "closed day must not have session times",
+        ),
+        (
+            "NSE,CASH,2026-12-28,OPEN,"
+            "2026-12-28T09:15:00,2026-12-28T15:30:00",
+            "must include timezone",
+        ),
+        (
+            "NSE,CASH,2026-12-28,OPEN,"
+            "2026-12-28T15:30:00+05:30,2026-12-28T09:15:00+05:30",
+            "same-day and ordered",
+        ),
+    ],
+)
+def test_invalid_calendar_rows_are_rejected(tmp_path, row, message):
+    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    with pytest.raises(ValueError, match=message):
+        store.import_csv(
+            (HEADER + row + "\n").encode(),
+            provenance=verified_provenance(),
+        )
+
+
+def test_verified_provenance_requires_reviewer_and_timestamp():
+    with pytest.raises(ValueError, match="verified_by"):
+        ExchangeCalendarProvenance(
+            source_name="source",
+            source_reference="reference",
+            verification_status="verified",
+        )
+
+
+def test_calendar_source_bytes_are_verified_on_read(tmp_path):
+    path = tmp_path / "calendar.sqlite"
+    store = ExchangeCalendarStore(path)
+    report = store.import_csv(calendar_csv(), provenance=verified_provenance())
+    with sqlite3.connect(path) as db:
+        db.execute(
+            "UPDATE exchange_calendar_datasets SET source_bytes = ? "
+            "WHERE dataset_sha256 = ?",
+            (sqlite3.Binary(b"tampered"), report.dataset_sha256),
+        )
+    with pytest.raises(ValueError, match="source fingerprint mismatch"):
+        store.read_provenance(report.dataset_sha256)
+
+
+def test_load_rejects_reversed_date_range(tmp_path):
+    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    report = store.import_csv(calendar_csv(), provenance=verified_provenance())
+    with pytest.raises(ValueError, match="must not be after"):
+        store.load_sessions(
+            report.dataset_sha256,
+            start_date=date(2026, 12, 31),
+            end_date=date(2026, 12, 28),
+        )
