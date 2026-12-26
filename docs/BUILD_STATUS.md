@@ -106,3 +106,69 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Verified Guardian nonce + PaperBroker transaction integration — 2026-12-26 18:50 IST
+
+- Mainline snapshot inspected at commit `f907eeaae661f3ca4cc46364fddb44d0f3411ff8`.
+- `GuardianNonceLedger` accepts the caller's shared SQLite connection and exposes `consume_in_transaction()`, which requires an active caller-owned transaction and never commits independently.
+- `PaperBroker` rejects Guardian configuration without a durable `SqliteStore` and rejects a nonce ledger that does not share the store's exact connection.
+- Guarded submission verifies the signed, proposal-bound, non-veto verdict, then consumes its nonce and persists the proposed order snapshot inside the same `SqliteStore.transaction()`. The in-memory order is added only after commit.
+- Regression tests in `tests/test_paper.py` cover required verdict, restart replay rejection, invalid signature without nonce/order, and injected paper-state persistence failure rolling back nonce consumption so a valid retry can succeed. `tests/test_guardian_nonce_ledger.py` also covers shared-connection commit/rollback and transaction ownership.
+- This is source/test integration evidence on the inspected mainline snapshot; the current run did not establish a fresh exact-main CI run for this commit. Do not infer market validation or production readiness.
+- PR #108's standalone nonce primitive remains useful history but is not, by itself, the acceptance boundary; the integrated `PaperBroker.submit()` path is the relevant proof.
+
+## Strategy registry pagination — exact-head CI confirmed — 2026-12-26 18:50 IST
+
+- PR #113 head: `5ca9ad8d970b5f83ebaef98787be9708a6fee2e7`.
+- Deterministic keyset pagination and kind filtering are implemented; regression coverage retrieves 257 entities in pages of 37 without omissions or duplicates.
+- Exact-head Push run `51946382138` and Pull Request run `51946384919` completed successfully. Both runs report Python 3.11, Python 3.13 and CrewAI jobs successful.
+- Built-in strategy records remain research candidates, not proven profitable strategies. The registry has no total catalogue count ceiling; per-request page size is bounded for resource safety only.
+
+## Current blockers and next sequence
+
+1. PR #118 is still stacked on a non-main base and has an independent emergency latch implementation. Do not transplant it wholesale; reconcile its lifecycle outbox and kill semantics against the integrated mainline before selecting minimal commits.
+2. Dhan PR #114 is read-only and its latest head has green CI, but this does not verify the user's Dhan entitlement, a live authenticated session, exchange-issued sequence continuity, freshness or real-market reconnect behaviour. Those external facts remain unverified; do not request or store credentials in chat.
+3. PR #115 exact-head CI is green, but leakage-aware research still requires validated point-in-time datasets, realistic costs and untouched OOS evidence before any candidate can be promoted to paper-forward eligibility.
+4. PR #113, #114 and #115 were checked at exact heads in this run. Keep all draft/open and do not merge without explicit owner approval.
+
+Safety invariants remain unchanged: ₹20,00,000 simulated paper capital, 0.5% planned per-trade risk ceiling inclusive of estimated costs, explicit human YES/NO for each trade, independent Risk Guardian veto and kill switch. Planned risk is not a guaranteed maximum realized loss. No live orders or production deployment.
+
+
+## Continuous engineering run — 2026-12-26 19:44 IST
+
+- Repository rechecked: default branch `main`; latest inspected main commit remains `f907eeaae661f3ca4cc46364fddb44d0f3411ff8`.
+- PR #113 remains draft/open. Its current head was advanced with:
+  - `69d95ab8b3a571626e728ebfe3f95ec30a78260b`: add keyset-paginated strategy evidence retrieval, with optional stage/outcome filters and stable `(created_at, run_id)` cursor.
+  - `fa0937c5b92356c4e5bd8eb8237657d4fb03e715`: test 73 evidence rows across 11-item pages, uniqueness/completeness, outcome filtering and invalid cursor/page-size rejection.
+- Both changed files were re-fetched after the writes; implementation and regression test are present. Exact-head Push/PR workflow runs had not appeared at the time of this update. Do not infer local or CI test success.
+- Evidence pagination has no total-history ceiling; 1–1000 limits only a single page. Existing all-evidence retrieval remains available for compatibility.
+- PR #113 exact head before this addition (`5ca9ad8d970b5f83ebaef98787be9708a6fee2e7`) had successful Push run `51946382138` and PR run `51946384919`; those runs do not validate the new head.
+- PR #125 exact head `2d5f03d6f16f3575acee08b7f9f89658865a061b` has successful Push run `51959074981`; no PR-event run was returned. It remains stacked on PR #118 and is not mainline-integrated.
+- PR #118 head `bae472954e82ea5d39e45ccf2b50b2f52583ffcc` is diverged from main: 74 commits ahead and 11 behind, merge base `ba649b9df7b6ab7612a4c4b7c6557fc9f5ce05da`. Its Push run `51941980667` succeeded, but no PR-event run was returned. Do not transplant wholesale; selectively reconcile lifecycle semantics onto a fresh main-based branch.
+- PR #114 Dhan read-only adapter exact head `96e9a8d08dea8beccdbafaa3b22f952f8f7e9fd3`: successful Push runs `51947349554` and `51946010026`, plus PR run `51784498954`. Provider-issued sequence continuity and live entitlement remain unverified.
+- PR #115 walk-forward leakage regression exact head `65818e7719a2b26b63b04a5965fe5b57f1deac2a`: Push `51942175832` and PR `51942179993` successful; PR is still marked non-mergeable in the current metadata snapshot.
+- PRs #128–#132 are stacked in a dependency chain (#128 → #129 → #130 → #131 → #132). Their latest inspected Push runs were successful, but several had no PR-event run. Do not reorder or merge the chain based only on Push CI.
+- Safety remains unchanged: ₹20,00,000 simulated paper capital; 0.5% planned risk ceiling per trade inclusive of estimated costs; human YES/NO approval; independent Risk Guardian veto; kill switch; no live orders or production deployment.
+- Next: recheck exact-head CI for PR #113's new evidence pagination head; then create a fresh main-based selective outbox/lifecycle reconciliation branch only after reviewing current main implementations and PR #118/#125 diffs.
+
+
+## Continuous engineering run — 2026-12-26 20:42 IST
+
+- Rechecked open PRs and issues. PR #113 remains open/draft at exact head `fa0937c5b92356c4e5bd8eb8237657d4fb03e715`; Push run `51959747349` and PR run `51959749380` both completed successfully.
+- PR #137 market-data quality gate exact head `d59b6b2c82133678c078ae3a19b61c36b337e6af`: Push `51965280678` and PR `51965284945` successful.
+- PR #138 Dhan historical connector exact head before correction `704760bbaee42e21f53a9c462eb8d08998ce4086`: Push `51965595479` and PR `51965597505` successful, but review found a timestamp semantic defect despite CI.
+- Dhan v2 timestamps are Unix epoch seconds. The adapter initially added those values to a 1980-IST base, which would shift candle dates by decades. Corrected source in `28f64db33f2822e30de119fe9b9602c05528dbf1` to use `datetime.fromtimestamp(..., Asia/Kolkata)`; corrected fixtures in `23aa44ed8474afb767ce994e840271377408b5a0` to generate Unix epoch seconds. PR #138 body now records this correction. Exact-head Push `51966496533` and PR `51966498816` are in progress; no pass is claimed.
+- PR #136 historical CSV validator exact head `deb861d5e8aad91099e707f30902fea661676fa9` failed both Push `51965696461` and PR `51965705396`. Ruff and CrewAI passed; pytest failed because the empty-file and header-only fixtures reused the same path, so the first fixture was overwritten. Corrected the test helper to accept distinct filenames in commit `f1cd295bb86c4e95cfec7c34fe7597c4d9592db3`. Re-fetched the test file and verified distinct `empty.csv` and `header-only.csv` paths. Exact-head Push `51966465557` and PR `51966470396` are in progress; no pass is claimed.
+- PR #118 remains stacked on `chatgpt/paperbroker-audit-failure-state-recovery`, not main. Its outbox/lifecycle work is not safe to wholesale transplant; preserve SQLite transaction atomicity and separately document JSONL at-least-once delivery.
+- External Dhan entitlement, account identity and provider live feed remain unverified; no credentials or live account calls were used.
+- Next: recheck exact-head CI for PRs #136 and #138; if either fails, inspect logs and repair. Then continue a fresh main-based, narrowly scoped audit-outbox integration and strategy evidence validation.
+- Safety unchanged: ₹20,00,000 simulated paper capital, 0.5% planned per-trade risk ceiling inclusive of estimated costs, mandatory human YES/NO, independent Risk Guardian veto, kill switch, paper-only; no live orders, production deployment or PR merge without explicit owner approval.
+
+
+## CI repair follow-up — 2026-12-26 20:50 IST
+
+- PR #136 correction commit `f1cd295bb86c4e95cfec7c34fe7597c4d9592db3` passed exact-head PR workflow `51966470396` (Python 3.11, Python 3.13 and CrewAI all successful). Exact-head Push workflow `51966465557` was rechecked and all three jobs completed successfully.
+- PR #138 timestamp correction was caught by CI: Ruff UP017 rejected `timezone.utc` in the new Unix-epoch fixture. Corrected to `datetime.UTC` in commit `286bf297f614b0978fd7de517a3b4cc68a339d1f`. The prior exact-head runs `51966496533` and `51966498816` failed at Ruff before pytest; this latest head requires fresh exact-head CI and is not yet verified.
+- Re-fetched PR #138 test file after the lint correction; blob `7b112e2bb98a92be03b18e5227b66f78043ffee2` contains the UTC alias.
+- Next: check exact-head CI for PR #138 at `286bf297f614b0978fd7de517a3b4cc68a339d1f`, repair any new failures, then inspect current main and begin the narrow mainline audit-outbox reconciliation. Do not merge any PR.
