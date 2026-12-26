@@ -38,6 +38,8 @@ class PaperTradeApprovalReceipt:
     authorized: bool
     decided_at_utc: str
     reason: str
+    allocation_amount: float
+    planned_risk_amount: float
     execution_mode: str = "paper_only"
     executed: bool = False
 
@@ -125,4 +127,6 @@ def record_paper_trade_decision(
             if authorized
             else "user declined paper-trade proposal"
         ),
+        allocation_amount=request.allocation_amount,
+        planned_risk_amount=request.planned_risk_amount,
     )
