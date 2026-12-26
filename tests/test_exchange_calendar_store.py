@@ -163,7 +163,7 @@ def test_calendar_supports_explicit_overnight_commodity_session(tmp_path):
     source = (
         HEADER
         + "MCX,COMMODITY,2026-12-28,OPEN,"
-        + "2026-12-28T17:00:00+05:30,2026-12-29T23:30:00+05:30\\n"
+        + "2026-12-28T17:00:00+05:30,2026-12-29T23:30:00+05:30\n"
     ).encode()
     report = store.import_csv(source, provenance=verified_provenance())
     sessions = store.load_sessions(
