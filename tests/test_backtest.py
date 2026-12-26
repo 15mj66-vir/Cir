@@ -76,3 +76,58 @@ def test_regimes():
     assert classify_regime(synthetic.bars(60, 1, -0.02, 0.005)) is Regime.DOWN
     assert classify_regime(flat(60)) is Regime.RANGE
     assert classify_regime(flat(5)) is Regime.UNKNOWN
+
+def test_backtest_reports_drawdown_as_fraction_of_equity():
+    from datetime import UTC, datetime, timedelta
+
+    from akhand_arth.backtest import ClosedTrade, Result
+
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    trades = [
+        ClosedTrade(
+            side=Side.BUY,
+            entry_time=start,
+            exit_time=start + timedelta(minutes=1),
+            entry=100,
+            exit=110,
+            units=1,
+            net_pnl=100_000,
+            planned_loss=10_000,
+            reason="target",
+        ),
+        ClosedTrade(
+            side=Side.BUY,
+            entry_time=start + timedelta(minutes=2),
+            exit_time=start + timedelta(minutes=3),
+            entry=110,
+            exit=90,
+            units=1,
+            net_pnl=-150_000,
+            planned_loss=10_000,
+            reason="stop",
+        ),
+    ]
+    summary = Result(trades, initial_capital=2_000_000).summary()
+    assert summary["ending_equity"] == pytest.approx(1_950_000)
+    assert summary["max_equity"] == pytest.approx(2_100_000)
+    assert summary["max_closed_drawdown"] == pytest.approx(150_000)
+    assert summary["max_closed_drawdown_fraction"] == pytest.approx(150_000 / 2_100_000)
+
+
+def test_backtest_rejects_non_chronological_bars(free):
+    bars = flat(22)
+    bars[21] = bars[20]
+    with pytest.raises(ValueError, match="strictly increasing"):
+        run_backtest(
+            bars,
+            always(),
+            BacktestConfig(capital=2e6, costs=free),
+        )
+
+
+def test_backtest_config_rejects_non_positive_execution_parameters(free):
+    with pytest.raises(ValueError):
+        BacktestConfig(capital=2e6, costs=free, lot_size=0)
+    with pytest.raises(ValueError):
+        BacktestConfig(capital=2e6, costs=free, trail_atr=0)
+
