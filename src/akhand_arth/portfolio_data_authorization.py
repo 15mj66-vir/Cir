@@ -10,6 +10,7 @@ import json
 import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -205,3 +206,105 @@ def authorize_registered_portfolio_dataset(
         now=now,
         audit_chain_verified=True,
     )
+
+
+def load_authorized_portfolio_artifacts(
+    registry: Any,
+    *,
+    artifact_root: str | Path,
+    evidence_id: str,
+    dataset_sha256: str,
+    now: datetime,
+) -> dict[str, Any]:
+    """Load parsed rows only from artifacts covered by verified registry evidence.
+
+    Source namespaces and artifact digests are derived from the registry record.
+    Each artifact and its stored manifest are verified from the same byte snapshot
+    before canonical parsing. No caller-supplied file paths or manifests are trusted.
+    """
+    from akhand_arth.historical_artifact_parser import parse_and_bind_canonical_ohlcv_csv
+    from akhand_arth.immutable_artifact_store import ImmutableArtifactStore
+
+    decision = authorize_registered_portfolio_dataset(
+        registry,
+        evidence_id=evidence_id,
+        dataset_sha256=dataset_sha256,
+        now=now,
+    )
+    if not decision.get("authorized"):
+        return {
+            "authorized": False,
+            "status": "blocked",
+            "decision": decision,
+            "sources": {},
+        }
+    record = registry.get_evidence(evidence_id)
+    if record is None:
+        return _denied_loader("registered certification evidence disappeared")
+    source_diagnostics = record.get("source_diagnostics")
+    if not isinstance(source_diagnostics, Mapping) or not source_diagnostics:
+        return _denied_loader("registered source diagnostics are missing")
+
+    root = Path(artifact_root)
+    loaded: dict[str, Any] = {}
+    for source_id, diagnostic in sorted(source_diagnostics.items()):
+        if not isinstance(diagnostic, Mapping):
+            return _denied_loader(f"source {source_id} diagnostics are malformed")
+        digest = diagnostic.get("sha256")
+        if not isinstance(digest, str) or _SHA256.fullmatch(digest) is None:
+            return _denied_loader(f"source {source_id} artifact digest is invalid")
+        namespace = hashlib.sha256(source_id.encode("utf-8")).hexdigest()[:16]
+        store = ImmutableArtifactStore(root / namespace)
+        snapshot = store.read_verified(digest)
+        if snapshot.get("status") != "verified":
+            return _denied_loader(
+                f"source {source_id} immutable artifact verification failed: "
+                f"{snapshot.get('reason', snapshot.get('status'))}"
+            )
+        metadata = snapshot.get("metadata")
+        if not isinstance(metadata, Mapping) or metadata.get("source_id") != source_id:
+            return _denied_loader(f"source {source_id} artifact namespace binding failed")
+        manifest = metadata.get("manifest")
+        if not isinstance(manifest, Mapping):
+            return _denied_loader(f"source {source_id} stored manifest is missing")
+        try:
+            parsed = parse_and_bind_canonical_ohlcv_csv(snapshot["artifact"], manifest)
+        except (TypeError, ValueError) as exc:
+            return _denied_loader(f"source {source_id} canonical parse failed: {exc}")
+        if parsed.get("artifact_sha256") != digest:
+            return _denied_loader(f"source {source_id} parsed digest differs from registry")
+        if parsed.get("lineage_id") != diagnostic.get("lineage_id"):
+            return _denied_loader(f"source {source_id} parsed lineage differs from registry")
+        if not parsed.get("bars"):
+            return _denied_loader(f"source {source_id} artifact contains no bars")
+        loaded[source_id] = {
+            "artifact_sha256": digest,
+            "lineage_id": parsed["lineage_id"],
+            "manifest": dict(manifest),
+            "bars": parsed["bars"],
+            "research_only": True,
+            "live_trading_enabled": False,
+        }
+
+    return {
+        "authorized": True,
+        "status": "authorized_for_research",
+        "certification_id": evidence_id,
+        "dataset_sha256": dataset_sha256,
+        "execution_scope": "paper_or_research_only",
+        "live_trading_enabled": False,
+        "broker_orders_enabled": False,
+        "sources": loaded,
+    }
+
+
+def _denied_loader(reason: str) -> dict[str, Any]:
+    return {
+        "authorized": False,
+        "status": "blocked",
+        "execution_scope": "none",
+        "live_trading_enabled": False,
+        "broker_orders_enabled": False,
+        "reasons": [reason],
+        "sources": {},
+    }
