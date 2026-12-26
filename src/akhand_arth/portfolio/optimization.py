@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import atan2, cos, sin, sqrt
-from typing import Sequence
+from collections.abc import Sequence
 
 
 def _project_capped_simplex(values: Sequence[float], upper: float) -> list[float]:
@@ -118,7 +118,7 @@ def minimum_variance_weights(
     step = 1.0 / lipschitz
     weights = [1.0 / n] * n
     converged = False
-    for iteration in range(1, max_iterations + 1):
+    iteration = 0\n    while iteration < max_iterations:\n        iteration += 1
         gradient = [2 * sum(matrix[i][j] * weights[j] for j in range(n)) for i in range(n)]
         candidate = _project_capped_simplex(
             [weights[i] - step * gradient[i] for i in range(n)], max_weight
@@ -131,6 +131,6 @@ def minimum_variance_weights(
     variance = max(0.0, _quadratic(weights, matrix))
     daily_vol = sqrt(variance)
     return MinimumVarianceResult(
-        tuple(symbols), dict(zip(symbols, weights)), variance, daily_vol,
+        tuple(symbols), dict(zip(symbols, weights, strict=True)), variance, daily_vol,
         daily_vol * sqrt(annualization_days), iteration, converged,
     )
