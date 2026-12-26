@@ -50,6 +50,7 @@ class GatedCapitalAllocation:
     approval_required: bool = True
     risk_guardian_passed: bool = False
     risk_guardian_report: RiskGuardianReport | None = None
+    covariance_stress_report: CovarianceStressReport | None = None
 
 
 def build_reconciled_capital_allocation(
@@ -309,6 +310,36 @@ def build_guarded_reconciled_capital_allocation(
         constraints.capital - initial.allocation.reserved_cash + 1e-7
     ):
         violations.append("final guarded exposure breaches reserved cash")
+    final_stress = build_covariance_stress_report(
+        analytics,
+        weights={
+            asset: exposure / constraints.capital
+            for asset, (exposure, _) in position_totals.items()
+        } | {
+            asset: 0.0
+            for asset in analytics.assets
+            if asset not in position_totals
+        },
+        capital=constraints.capital,
+        confidence=stress.confidence,
+        simulation_count=stress.simulation_count,
+        seed=stress.seed,
+        horizon_periods=stress_horizon_periods,
+    )
+    effective_limits = guardian_limits or RiskGuardianLimits()
+    if (
+        final_stress.parametric_var / constraints.capital > effective_limits.max_var_fraction
+        or final_stress.monte_carlo_var / constraints.capital > effective_limits.max_var_fraction
+    ):
+        violations.append("final adjusted covariance VaR exceeds Risk Guardian limit")
+    if (
+        final_stress.parametric_expected_shortfall / constraints.capital
+        > effective_limits.max_stress_loss_fraction
+        or final_stress.monte_carlo_expected_shortfall / constraints.capital
+        > effective_limits.max_stress_loss_fraction
+    ):
+        violations.append("final adjusted covariance expected shortfall exceeds Risk Guardian limit")
+
     final_allocation = CapitalAllocationReport(
         allowed=not violations,
         capital=constraints.capital,
@@ -328,4 +359,5 @@ def build_guarded_reconciled_capital_allocation(
         allocation=final_allocation,
         risk_guardian_passed=not violations,
         risk_guardian_report=guardian,
+        covariance_stress_report=final_stress,
     )
