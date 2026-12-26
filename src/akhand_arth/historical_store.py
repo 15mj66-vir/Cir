@@ -99,14 +99,16 @@ class HistoricalBarStore:
                     existing = self._db.execute(
                         """
                         SELECT open, high, low, close, volume FROM historical_bars
-                        WHERE source_name=? AND instrument_id=? AND interval_seconds=? AND bar_time=?
+                        WHERE source_name=? AND instrument_id=? AND interval_seconds=?
+                        AND bar_time=?
                         """,
                         (provenance.source_name, provenance.instrument_id, interval, timestamp),
                     ).fetchone()
                     if existing is not None:
                         if tuple(existing) != values:
                             raise HistoricalStoreError(
-                                f"conflicting historical bar for {provenance.instrument_id} at {timestamp}"
+                                f"conflicting historical bar for {provenance.instrument_id} "
+                                f"at {timestamp}"
                             )
                         unchanged += 1
                         continue
@@ -121,7 +123,9 @@ class HistoricalBarStore:
                     )
                     inserted += 1
         except sqlite3.Error as exc:
-            raise HistoricalStoreError("historical transaction failed; no partial batch committed") from exc
+            raise HistoricalStoreError(
+                "historical transaction failed; no partial batch committed"
+            ) from exc
         return {
             "batch_id": batch_id,
             "inserted": inserted,
