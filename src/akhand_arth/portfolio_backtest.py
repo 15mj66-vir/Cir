@@ -73,7 +73,7 @@ def load_price_observations_from_store(
         PriceObservation(
             datetime.fromisoformat(str(row["time"])),
             float(row["close"]),
-            str(row["batch_ids"][0]) if len(row["batch_ids"]) == 1 else None,
+            dataset_batch_ids=tuple(row["batch_ids"]),
         )
         for row in rows
     )
