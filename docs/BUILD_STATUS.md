@@ -177,3 +177,5 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for this change is pending.
 
 - Follow-up hardening: latch initialization now creates the default untripped row only for a genuinely new database. If an existing latch database loses its singleton row, reopening does not recreate an untripped record; the broker startup read fails closed. Regression test now verifies this across reopen.
+
+- Exact-head CI run 51940495761 for `ce85a7a97cda17cffd351f709c3844434ac95a13` passed Python 3.11, Python 3.13 and CrewAI. An earlier run caught one Ruff E501 line-length issue; the correction was included and the final exact-head run passed.
