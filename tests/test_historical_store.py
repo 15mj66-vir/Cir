@@ -6,6 +6,7 @@ import pytest
 from akhand_arth.historical_data import HistoricalDataProvenance, load_historical_csv
 from akhand_arth.historical_reconciliation import reconcile_historical_sources
 from akhand_arth.historical_store import HistoricalBarStore, HistoricalStoreError
+from akhand_arth.portfolio_analytics import analyze_reconciled_store_sources
 from akhand_arth.portfolio_backtest import (
     backtest_reconciled_store_sources,
     load_price_observations_from_store,
@@ -389,3 +390,70 @@ def test_reconciliation_report_identity_changes_with_evidence_scope(tmp_path):
     original_id = report.report_id
     report.matched_timestamps.pop()
     assert report.report_id != original_id
+
+
+
+def test_reconciled_store_sources_feed_covariance_with_audit_lineage(tmp_path):
+    rows_a = (
+        "2026-12-01T09:15:00+05:30,100,102,99,100,10\\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,104,14\\n"
+        "2026-12-01T09:18:00+05:30,103,105,102,103,16\\n"
+    )
+    rows_b = (
+        "2026-12-01T09:15:00+05:30,200,202,199,200,10\\n"
+        "2026-12-01T09:16:00+05:30,201,203,200,202,12\\n"
+        "2026-12-01T09:17:00+05:30,202,204,201,204,14\\n"
+        "2026-12-01T09:18:00+05:30,203,205,202,203,16\\n"
+    )
+    p1 = make_result(tmp_path, rows_a, source_name="vendor-A", instrument_id="NIFTY-TEST")
+    s1 = make_result(tmp_path, rows_a, source_name="vendor-B", instrument_id="NIFTY-TEST")
+    p2 = make_result(tmp_path, rows_b, source_name="vendor-A", instrument_id="BANK-TEST")
+    s2 = make_result(tmp_path, rows_b, source_name="vendor-B", instrument_id="BANK-TEST")
+    reports = {
+        "NIFTY": reconcile_historical_sources(p1, s1),
+        "BANK": reconcile_historical_sources(p2, s2),
+    }
+    store = HistoricalBarStore(tmp_path / "history.sqlite")
+    for result in (p1, s1, p2, s2):
+        store.ingest(result)
+    result = analyze_reconciled_store_sources(
+        store,
+        {"NIFTY": "NIFTY-TEST", "BANK": "BANK-TEST"},
+        timedelta(minutes=1),
+        primary_source="vendor-A",
+        secondary_source="vendor-B",
+        reconciliations=reports,
+    )
+    assert result.converged
+    assert set(result.reconciliation_lineage) == {"BANK", "NIFTY"}
+    assert result.reconciliation_lineage["NIFTY"]["report_id"] == reports["NIFTY"].report_id
+    assert result.dataset_lineage["NIFTY"]
+    assert len(result.reconciliation_lineage["BANK"]["matched_timestamps_sha256"]) == 64
+    store.close()
+
+
+def test_reconciled_covariance_blocks_report_with_wrong_timestamp_scope(tmp_path):
+    rows = (
+        "2026-12-01T09:15:00+05:30,100,102,99,100,10\\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,104,14\\n"
+        "2026-12-01T09:18:00+05:30,103,105,102,103,16\\n"
+    )
+    primary = make_result(tmp_path, rows, source_name="vendor-A")
+    secondary = make_result(tmp_path, rows, source_name="vendor-B")
+    report = reconcile_historical_sources(primary, secondary)
+    report.matched_timestamps.pop()
+    store = HistoricalBarStore(tmp_path / "history.sqlite")
+    store.ingest(primary)
+    store.ingest(secondary)
+    with pytest.raises(ValueError, match="stored bar count does not match"):
+        analyze_reconciled_store_sources(
+            store,
+            {"NIFTY": "NIFTY-TEST"},
+            timedelta(minutes=1),
+            primary_source="vendor-A",
+            secondary_source="vendor-B",
+            reconciliations={"NIFTY": report},
+        )
+    store.close()
