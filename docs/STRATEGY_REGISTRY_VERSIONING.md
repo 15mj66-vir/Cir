@@ -24,6 +24,12 @@ The resulting evidence fingerprint is computed from a canonical payload containi
 
 The suite fails closed if any phase fails, reports insufficient samples, returns a different dataset, or omits an artifact. It then creates the evidence report consumed by the existing promotion approval handoff. The repository currently provides the orchestration contract and test doubles only; production historical-data backtest, out-of-sample forward-test, and paper execution adapters still need to be implemented and connected. This code does not claim those three real runners already exist.
 
+## Historical OHLCV dataset ingestion
+
+`historical_candle_store.py` accepts caller-supplied UTF-8 CSV bytes with the exact columns `timestamp,instrument,timeframe,open,high,low,close,volume`. It requires timezone-aware timestamps, finite positive OHLC prices, non-negative volume, internally consistent OHLC ranges, strict chronological ordering and one instrument/timeframe per import. It does not silently sort, deduplicate, fill gaps, resample, adjust corporate actions or invent missing bars.
+
+The original source bytes are stored with their SHA-256 dataset fingerprint. Imports are transactional and duplicate dataset fingerprints are rejected. Readback verifies the stored source bytes against the requested fingerprint before returning Decimal-valued candles. This is a local ingestion and integrity layer, not a live NSE/BSE/MCX connector or exchange-certified feed. Feed entitlement, symbol mapping, timezone/session calendars, corporate-action adjustment, data licensing and completeness checks remain separate integration responsibilities.
+
 ## Trade lineage
 
 Paper BUY-fill strategy metadata now includes strategy ID and strategy version, family, planned risk, setup tag, and approval request ID. The lifecycle entry method carries the strategy version into the atomic accounting write. Strategy performance reports group closed FIFO segments by both strategy ID and version.
