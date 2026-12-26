@@ -263,11 +263,42 @@ def load_verified_artifact_set(
         return denied("artifact set is not explicitly research-only")
     components = record.get("component_evidence_ids")
     component_digests = record.get("component_dataset_sha256")
-    if not isinstance(components, list) or not isinstance(component_digests, Mapping):
+    if (
+        not isinstance(components, list)
+        or len(components) < 2
+        or len(set(components)) != len(components)
+        or not isinstance(component_digests, Mapping)
+        or set(components) != set(component_digests)
+    ):
         return denied("artifact set component manifest is malformed")
     expected_sessions = record.get("expected_sessions")
-    if not isinstance(expected_sessions, Mapping):
+    if not isinstance(expected_sessions, Mapping) or not expected_sessions:
         return denied("artifact set expected session map is missing")
+    try:
+        normalized_expected = {
+            symbol: sorted(set(days)) for symbol, days in expected_sessions.items()
+        }
+        if any(
+            not isinstance(symbol, str)
+            or not symbol
+            or not days
+            or len(days) != len(expected_sessions[symbol])
+            or any(
+                not isinstance(day, str)
+                or date.fromisoformat(day).isoformat() != day
+                for day in days
+            )
+            for symbol, days in normalized_expected.items()
+        ):
+            return denied("artifact set expected session calendar is malformed")
+        expected_digest = hashlib.sha256(_canonical({
+            "components": dict(component_digests),
+            "expected_sessions": normalized_expected,
+        }).encode("utf-8")).hexdigest()
+    except (TypeError, ValueError):
+        return denied("artifact set expected session calendar is malformed")
+    if expected_digest != record.get("dataset_set_sha256"):
+        return denied("artifact set aggregate digest does not match its manifest")
 
     sessions: dict[str, dict[str, Any]] = {}
     observed: dict[str, set[str]] = {symbol: set() for symbol in expected_sessions}
