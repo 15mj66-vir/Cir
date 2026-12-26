@@ -304,8 +304,8 @@ def test_existing_accounting_database_migrates_strategy_version_column(tmp_path)
     )
     ledger.record_buy(
         fill("migrated-fill", 5, 100, 5, "2026-12-26T09:00:00+00:00"),
-        strategy_id="orb-v1",
-        strategy_family="breakout",
+        strategy_id="orb-nifty-v1",
+        strategy_family="opening-range-breakout",
         planned_risk_amount=100,
     )
     metadata = ledger.strategy_metadata()
