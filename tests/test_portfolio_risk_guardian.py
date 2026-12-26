@@ -276,8 +276,8 @@ def test_guardian_vetoes_monte_carlo_expected_shortfall_breach():
 def test_guardian_rejects_covariance_stress_from_different_portfolio_weights():
     allocation, analytics, _ = fixtures()
     analytics.covariance = {
-        "A": {"A": 0.0004, "B": 0.0001},
-        "B": {"A": 0.0001, "B": 0.0009},
+        "A": {"A": 0.000004, "B": 0.000001},
+        "B": {"A": 0.000001, "B": 0.000009},
     }
     stress = build_covariance_stress_report(
         analytics,
@@ -298,8 +298,8 @@ def test_guardian_rejects_covariance_stress_from_different_portfolio_weights():
 def test_guardian_accepts_covariance_stress_for_exact_proposed_portfolio():
     allocation, analytics, _ = fixtures()
     analytics.covariance = {
-        "A": {"A": 0.0004, "B": 0.0001},
-        "B": {"A": 0.0001, "B": 0.0009},
+        "A": {"A": 0.000004, "B": 0.000001},
+        "B": {"A": 0.000001, "B": 0.000009},
     }
     stress = build_covariance_stress_report(
         analytics,
