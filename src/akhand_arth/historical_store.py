@@ -173,6 +173,56 @@ class HistoricalBarStore:
             for row in rows
         ]
 
+    def load_signal_eligible(
+        self,
+        instrument_id: str,
+        interval: timedelta,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        source_name: str,
+    ) -> list[dict[str, float | str]]:
+        """Load one source only when every returned bar has signal-eligible provenance."""
+        if not source_name.strip():
+            raise ValueError("source_name is required for signal-eligible history")
+        seconds = int(interval.total_seconds())
+        if seconds <= 0 or interval.total_seconds() != seconds:
+            raise ValueError("interval must be a whole positive number of seconds")
+        clauses = [
+            "b.instrument_id=?", "b.interval_seconds=?", "b.source_name=?"
+        ]
+        args: list[object] = [instrument_id, seconds, source_name]
+        if start is not None:
+            if start.tzinfo is None or start.utcoffset() is None:
+                raise ValueError("start must be timezone-aware")
+            clauses.append("b.bar_time>=?")
+            args.append(start.astimezone(UTC).isoformat())
+        if end is not None:
+            if end.tzinfo is None or end.utcoffset() is None:
+                raise ValueError("end must be timezone-aware")
+            clauses.append("b.bar_time<=?")
+            args.append(end.astimezone(UTC).isoformat())
+        rows = self._db.execute(
+            "SELECT b.bar_time, b.open, b.high, b.low, b.close, b.volume, "
+            "h.eligible_for_research, h.eligible_for_signal "
+            "FROM historical_bars b JOIN historical_batches h ON h.batch_id=b.batch_id "
+            f"WHERE {' AND '.join(clauses)} ORDER BY b.bar_time",
+            args,
+        ).fetchall()
+        if not rows:
+            raise HistoricalStoreError("no stored bars match the requested source and range")
+        if any(not row[6] or not row[7] for row in rows):
+            raise HistoricalStoreError(
+                "stored history is not fully eligible for signal use"
+            )
+        return [
+            {
+                "time": row[0], "open": row[1], "high": row[2],
+                "low": row[3], "close": row[4], "volume": row[5],
+            }
+            for row in rows
+        ]
+
     def plan_backfill(
         self,
         instrument_id: str,

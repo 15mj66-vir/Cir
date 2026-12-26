@@ -32,3 +32,8 @@ Remaining work includes official/broker/vendor download adapters, resumable
 network retries, durable job checkpoints, object-store partitioning, dataset
 version promotion, access controls, retention, monitoring, reconciliation
 against independent licensed sources, and tick/trade/quote/depth history.
+
+
+## Signal-eligible reads for portfolio research
+
+load_signal_eligible reads one named source and joins each bar to its batch provenance. It rejects empty ranges and any batch not marked both research-eligible and signal-eligible. load_price_observations_from_store uses this read path to supply close-price observations to the portfolio backtester. Independent-source reconciliation remains a separate explicit gate; the store does not imply that a passing source reconciliation has occurred.

@@ -1,0 +1,194 @@
+"""Deterministic return, covariance, correlation and long-only min-variance analytics.
+
+Inputs must already be validated, aligned by timestamp, and sourced from
+eligible historical datasets. This module does not fetch or repair prices.
+"""
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+
+@dataclass(frozen=True)
+class PriceObservation:
+    timestamp: datetime
+    close: float
+
+
+@dataclass(frozen=True)
+class PortfolioAnalytics:
+    assets: tuple[str, ...]
+    observations: int
+    returns: Mapping[str, tuple[float, ...]]
+    covariance: Mapping[str, Mapping[str, float]]
+    correlation: Mapping[str, Mapping[str, float]]
+    minimum_variance_weights: Mapping[str, float]
+    daily_variance: float
+    annualized_volatility: float
+    iterations: int
+    converged: bool
+
+
+def _normalize_series(
+    prices: Mapping[str, Sequence[PriceObservation]],
+) -> tuple[tuple[str, ...], dict[str, dict[datetime, float]]]:
+    if len(prices) < 2:
+        raise ValueError("at least two assets are required")
+    assets = tuple(sorted(prices))
+    normalized: dict[str, dict[datetime, float]] = {}
+    for asset in assets:
+        if not asset.strip():
+            raise ValueError("asset identifiers cannot be blank")
+        series: dict[datetime, float] = {}
+        for item in prices[asset]:
+            stamp = item.timestamp
+            if stamp.tzinfo is None or stamp.utcoffset() is None:
+                raise ValueError(f"{asset}: timestamps must be timezone-aware")
+            value = float(item.close)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{asset}: prices must be finite and positive")
+            key = stamp.astimezone(UTC)
+            if key in series:
+                raise ValueError(f"{asset}: duplicate price timestamp")
+            series[key] = value
+        if len(series) < 3:
+            raise ValueError(f"{asset}: at least three price observations are required")
+        normalized[asset] = series
+    return assets, normalized
+
+
+def _project_simplex(values: list[float]) -> list[float]:
+    ordered = sorted(values, reverse=True)
+    cumulative = 0.0
+    rho = 0
+    theta = 0.0
+    for index, value in enumerate(ordered, start=1):
+        cumulative += value
+        candidate = (cumulative - 1.0) / index
+        if value - candidate > 0:
+            rho = index
+            theta = candidate
+    if rho == 0:
+        return [1.0 / len(values)] * len(values)
+    return [max(value - theta, 0.0) for value in values]
+
+
+def _minimum_variance(
+    covariance: list[list[float]],
+    *,
+    max_iterations: int,
+    tolerance: float,
+) -> tuple[list[float], float, int, bool]:
+    count = len(covariance)
+    lipschitz = max(sum(abs(value) for value in row) for row in covariance)
+    if lipschitz <= 1e-18:
+        weights = [1.0 / count] * count
+        return weights, 0.0, 0, True
+    step = 1.0 / lipschitz
+    weights = [1.0 / count] * count
+    converged = False
+    iterations = 0
+    while iterations < max_iterations:
+        iterations += 1
+        gradient = [
+            2.0 * sum(covariance[i][j] * weights[j] for j in range(count))
+            for i in range(count)
+        ]
+        updated = _project_simplex(
+            [weights[i] - step * gradient[i] for i in range(count)]
+        )
+        delta = max(abs(updated[i] - weights[i]) for i in range(count))
+        weights = updated
+        if delta <= tolerance:
+            converged = True
+            break
+    variance = sum(
+        weights[i] * covariance[i][j] * weights[j]
+        for i in range(count)
+        for j in range(count)
+    )
+    return weights, max(variance, 0.0), iterations, converged
+
+
+def analyze_portfolio(
+    prices: Mapping[str, Sequence[PriceObservation]],
+    *,
+    periods_per_year: int = 252,
+    max_iterations: int = 20_000,
+    tolerance: float = 1e-12,
+) -> PortfolioAnalytics:
+    """Analyze aligned simple returns and solve long-only minimum variance.
+
+    Timestamp intersection is exact after UTC normalization. No forward fill,
+    interpolation, missing-bar repair, short positions, leverage or costs.
+    """
+    if periods_per_year <= 0 or max_iterations <= 0 or tolerance <= 0:
+        raise ValueError("annualization, iteration limit and tolerance must be positive")
+    assets, series = _normalize_series(prices)
+    common = sorted(set.intersection(*(set(series[a]) for a in assets)))
+    if len(common) < 3:
+        raise ValueError("at least three common timestamps are required")
+    returns: dict[str, tuple[float, ...]] = {}
+    for asset in assets:
+        values = [series[asset][stamp] for stamp in common]
+        asset_returns = tuple(
+            values[index] / values[index - 1] - 1.0
+            for index in range(1, len(values))
+        )
+        if any(not math.isfinite(value) for value in asset_returns):
+            raise ValueError(f"{asset}: return series contains non-finite values")
+        returns[asset] = asset_returns
+
+    count = len(assets)
+    sample_count = len(common) - 1
+    means = {
+        asset: sum(returns[asset]) / sample_count
+        for asset in assets
+    }
+    covariance_matrix = [[0.0] * count for _ in range(count)]
+    for i, left in enumerate(assets):
+        for j, right in enumerate(assets):
+            covariance_matrix[i][j] = sum(
+                (a - means[left]) * (b - means[right])
+                for a, b in zip(returns[left], returns[right], strict=True)
+            ) / (sample_count - 1)
+
+    variances = [covariance_matrix[i][i] for i in range(count)]
+    if any(value <= 0 or not math.isfinite(value) for value in variances):
+        raise ValueError("each asset must have positive finite sample variance")
+    correlation_matrix = [
+        [
+            covariance_matrix[i][j] / math.sqrt(variances[i] * variances[j])
+            for j in range(count)
+        ]
+        for i in range(count)
+    ]
+    weights, portfolio_variance, iterations, converged = _minimum_variance(
+        covariance_matrix,
+        max_iterations=max_iterations,
+        tolerance=tolerance,
+    )
+    if not converged:
+        raise RuntimeError("minimum-variance optimizer did not converge")
+    return PortfolioAnalytics(
+        assets=assets,
+        observations=sample_count,
+        returns=returns,
+        covariance={
+            left: {right: covariance_matrix[i][j] for j, right in enumerate(assets)}
+            for i, left in enumerate(assets)
+        },
+        correlation={
+            left: {right: correlation_matrix[i][j] for j, right in enumerate(assets)}
+            for i, left in enumerate(assets)
+        },
+        minimum_variance_weights={
+            asset: weights[index] for index, asset in enumerate(assets)
+        },
+        daily_variance=portfolio_variance,
+        annualized_volatility=math.sqrt(portfolio_variance * periods_per_year),
+        iterations=iterations,
+        converged=converged,
+    )
