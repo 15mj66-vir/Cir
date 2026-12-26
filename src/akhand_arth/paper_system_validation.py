@@ -166,6 +166,20 @@ def validate_paper_system(
         "; ".join(audit.errors) if audit.errors else
         f"{audit.event_count} hash-chained audit events verified.",
     )
+    linked_audit = (
+        audit_trail.has_event(
+            f"proposal:{approval_request.request_id}", "GUARDED_PROPOSAL"
+        )
+        and audit_trail.has_event(
+            f"approval:{approval_receipt.request_id}", "APPROVAL"
+        )
+    )
+    add(
+        "proposal_and_approval_audit_linkage",
+        linked_audit,
+        "The exact proposal and approval receipt must both be present in the "
+        "verified audit journal.",
+    )
 
     performance_ok = performance is None or (
         math.isfinite(performance.total_return_fraction)
