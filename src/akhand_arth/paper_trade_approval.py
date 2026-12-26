@@ -56,6 +56,8 @@ def create_paper_trade_approval_request(
         raise ValueError("proposal data and analytics gates have not passed")
     if not proposal.allocation.allowed:
         raise ValueError("allocation risk gate has not passed")
+    if not getattr(proposal, "risk_guardian_passed", False):
+        raise ValueError("independent Risk Guardian gate has not passed")
     if asset not in proposal.allocation.allocations:
         raise ValueError("asset has no positive proposed allocation")
 
@@ -72,6 +74,15 @@ def create_paper_trade_approval_request(
             for key, value in sorted(proposal.dataset_batch_ids.items())
         },
         "capital": proposal.allocation.capital,
+        "risk_guardian_passed": proposal.risk_guardian_passed,
+        "risk_guardian_vetoes": list(
+            proposal.risk_guardian_report.vetoes
+            if proposal.risk_guardian_report is not None else ()
+        ),
+        "risk_guardian_scaling_factors": dict(sorted(
+            proposal.risk_guardian_report.scaling_factors.items()
+            if proposal.risk_guardian_report is not None else ()
+        )),
     }
     fingerprint = hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
