@@ -143,7 +143,7 @@ def test_invalid_signature_encoding_is_rejected() -> None:
 def test_canonical_bytes_ignore_detached_signature_metadata() -> None:
     calendar, _, _ = _signed_fixture()
     first = canonical_calendar_bytes(calendar)
-    decorated = {**calendar, "signature": "ignored", "signature_b64": "ignored", "key_id": "ignored"}
+    decorated = {\n        **calendar, "signature": "ignored",\n        "signature_b64": "ignored", "key_id": "ignored",\n    }
     assert canonical_calendar_bytes(decorated) == first
 
 
@@ -154,10 +154,10 @@ def test_canonical_bytes_ignore_detached_signature_metadata() -> None:
         (lambda entry: entry.update({"trust_status": "unverified"}), "not operator-pinned"),
         (lambda entry: entry.update({"revoked": None}), "revoked or revocation"),
         (lambda entry: entry.update({"valid_to": "invalid"}), "timezone-aware ISO-8601"),
-        (lambda entry: entry.update({"valid_from": "2025-01-01T00:00:00"}), "timezone-aware ISO-8601"),
-        (lambda entry: entry.update({"valid_from": "2027-01-01T00:00:00+00:00"}), "validity window"),
+        (\n            lambda entry: entry.update({"valid_from": "2025-01-01T00:00:00"}),\n            "timezone-aware ISO-8601",\n        ),
+        (\n            lambda entry: entry.update({"valid_from": "2027-01-01T00:00:00+00:00"}),\n            "validity window",\n        ),
         (lambda entry: entry.update({"public_key_b64": "bad"}), "base64"),
-        (lambda entry: entry.update({"public_key_b64": base64.b64encode(b"short").decode()}), "exactly 32 bytes"),
+        (\n            lambda entry: entry.update({"public_key_b64": base64.b64encode(b"short").decode()}),\n            "exactly 32 bytes",\n        ),
     ],
 )
 def test_untrusted_or_malformed_key_entries_fail_closed(key_change, message: str) -> None:
