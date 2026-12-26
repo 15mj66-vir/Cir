@@ -40,7 +40,7 @@ The validator checks:
 - identical valuation-date sets across selected instruments (prevents one-day versus multi-day return mismatches);
 - optional expected exchange-session calendars supplied by a dated calendar source.
 
-It never fills missing values, infers holidays, or silently removes duplicate rows. Missing sessions are a hard error when a calendar is supplied. Without a calendar, the report explicitly warns that calendar completeness is not proven.
+It never fills missing values, infers holidays, or silently removes duplicate rows. Missing sessions are a hard error when a calendar is supplied. Without a dated calendar, the validator rejects the data set; calendar completeness is never silently assumed.
 
 ## Enablement prerequisites
 1. User must confirm Dhan Data API entitlement is active in the Dhan account.
