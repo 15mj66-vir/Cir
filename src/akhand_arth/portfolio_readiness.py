@@ -117,8 +117,14 @@ def build_backtest_readiness_report(
             s_times = ()
             reasons.append(str(exc))
 
-        p_utc = tuple(datetime.fromisoformat(value).astimezone(UTC).isoformat() for value in p_times)
-        s_utc = tuple(datetime.fromisoformat(value).astimezone(UTC).isoformat() for value in s_times)
+        p_utc = tuple(
+            datetime.fromisoformat(value).astimezone(UTC).isoformat()
+            for value in p_times
+        )
+        s_utc = tuple(
+            datetime.fromisoformat(value).astimezone(UTC).isoformat()
+            for value in s_times
+        )
         if p_utc != s_utc:
             reasons.append("stored source timestamps do not match")
         if len(p_utc) != report.matched_bars:
