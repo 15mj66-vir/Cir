@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from akhand_arth.paper_audit import PaperAuditTrail
-from akhand_arth.paper_continuous_monitor import (\n    PaperContinuousMonitor,\n    PaperMonitorReport,\n)
+from akhand_arth.paper_continuous_monitor import PaperContinuousMonitor, PaperMonitorReport
 from akhand_arth.paper_kill_switch import (
     PaperKillSwitchController,
     PaperPositionRiskInput,
