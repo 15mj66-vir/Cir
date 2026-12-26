@@ -45,7 +45,7 @@ async def head(r, nxt):
     return x
 @app.get("/health")
 def health():
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -211,7 +211,7 @@ def angel_put(r: Request, j: dict = Body(...)):
     same(r); user(r)
     if j.get("off"): return dict(ok=True, say=E.an.drop())
     limited(r)
-    try: return dict(ok=True, say=E.an.put(j.get("key", ""), j.get("cid", ""), j.get("pin", ""), j.get("totp", ""), j.get("auto") is True))
+    try: return dict(ok=True, say=E.an.put(j.get("key", ""), j.get("cid", ""), j.get("pin", ""), j.get("totp", ""), j.get("auto") is True, j.get("px", "")))
     except ValueError as e: FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(400, str(e))
 @app.get("/api/backup")
 def backup(r: Request):

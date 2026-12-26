@@ -23,12 +23,22 @@ def secret(s):
 def code(s, t=None):
     """The six digits an authenticator shows at this moment (RFC 6238)."""
     h = hmac.new(base64.b32decode(s + "=" * (-len(s) % 8)), struct.pack(">Q", int((time.time() if t is None else t) // 30)), hashlib.sha1).digest(); o = h[-1] & 15; return f"{(struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 1000000:06d}"
+def gate(s):
+    """The owner's own Indian fixed address, written ip:port:name:password or http://name:password@ip:port."""
+    s = str(s or "").strip().removeprefix("http://").rstrip("/"); m = re.fullmatch(r"([\w.~-]+):([\w.~-]+)@([\w.-]+):(\d{2,5})", s); m = m and m.groups()
+    if not m: m = re.fullmatch(r"([\w.-]+):(\d{2,5}):([\w.~-]+):([\w.~-]+)", s); m = m and (m[3], m[4], m[1], m[2])
+    if not m: raise ValueError("Static IP की लाइन सही नहीं है। ऐसी होती है: IP:port:नाम:पासवर्ड")
+    return "http://{}:{}@{}:{}".format(*m)
 class Angel:
     name = "Angel One"; full = False          # full: its chain also tells change in OI and IV. Angel's does not, so the NIFTY option desk stays with NSE's own chain
     def __init__(self, folder, log=lambda k, t: None, http=None):
         self.p = os.path.join(folder, "angel.json"); self.log = log; self.h = http or requests.Session(); self.lock = threading.RLock(); self.ml = threading.Lock(); self.last = {}; self.k = {}; self.ids = {}; self.com = {}; self.op = {}; self.lots = {}; self.spot = {}; self.day = None; self.ok_at = 0; self.err = None; self.n = 0; self.stop = 0; self.seen = None; self.ip = None
         try: self.k = json.load(open(self.p))
         except Exception: pass
+        self.via()
+    def via(self):
+        """Angel One's calls alone go through his Indian address, when he has given one; nothing else in the app does. The traffic stays encrypted to Angel One itself."""
+        x = self.k.get("px"); self.h.proxies = {"https": x} if x else {}; self.ip = x.rsplit("@", 1)[1].rsplit(":", 1)[0] if x else None
     # ---------- the sign-in ----------
     def live(self): return bool(self.k.get("jwt")) and self.k.get("day") == D.now().date().isoformat()
     def on(self): return self.live() and time.time() > self.stop
@@ -36,7 +46,7 @@ class Angel:
         t = self.p + ".tmp"; fd = os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as f: json.dump(self.k, f)
         os.replace(t, self.p)
-    def put(self, key="", cid="", pin="", totp="", auto=False):
+    def put(self, key="", cid="", pin="", totp="", auto=False, px=""):
         """Sign in with what he typed. Key and client code may be left out when they are known. Returns words for the screen."""
         key, cid, pin = str(key or "").strip() or self.k.get("key", ""), str(cid or "").strip().upper() or self.k.get("cid", ""), str(pin or "").strip(); t = str(totp or "").strip()
         if not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", key): raise ValueError("API Key पूरी नहीं है। दोबारा कॉपी करें")
@@ -44,16 +54,22 @@ class Angel:
         if not re.fullmatch(r"\d{4,6}", pin): raise ValueError("PIN सिर्फ़ अंकों का होता है: वही जिससे Angel One ऐप खोलते हैं")
         s = secret(t) if auto else None
         if not auto and not re.fullmatch(r"\d{6}", t.replace(" ", "")): raise ValueError("authenticator ऐप का 6 अंकों का कोड डालें")
+        x = gate(px) if str(px or "").strip() else self.k.get("px")
         with self.lock:
-            old, self.k, self.stop = self.k, dict(key=key, cid=cid, **(dict(pin=pin, sec=s) if auto else {})), 0
+            if x != self.k.get("px"):
+                was = self.k.get("px"); self.k["px"] = x; self.via(); self.seen = None
+                if self.far(self.reach()):
+                    self.k.pop("px"); self.k.update({"px": was} if was else {}); self.via(); self.seen = None; raise ValueError("इस static IP से Angel One का सर्वर जवाब नहीं दे रहा। लाइन दोबारा जाँचें")
+                self.keep()
+            old, self.k, self.stop = self.k, dict(key=key, cid=cid, **({"px": x} if x else {}), **(dict(pin=pin, sec=s) if auto else {})), 0
             try: self._login(pin, code(s) if auto else t.replace(" ", "")); self.call(WHO)
             except Bad as e: self.k = old; self.stop = 0; raise ValueError(f"Angel One ने नहीं माना: {e}")
-            except requests.RequestException: self.k = old; raise ValueError("Angel One का सर्वर अभी जवाब नहीं दे रहा। थोड़ी देर में दोबारा करें")
+            except requests.RequestException: self.k = old; raise ValueError("Angel One का सर्वर ऐप के server को जवाब नहीं दे रहा। " + ("थोड़ी देर में दोबारा करें" if x else "इसके लिए भारत का static IP डालना होगा"))
             self.keep()
         self.log("owner", "Angel One का data जुड़ा (सिर्फ़ भाव पढ़ने के लिए)" + ("; रोज़ अपने आप login" if auto else "")); return "Angel One जुड़ गया। यह सिर्फ़ भाव पढ़ता है, order नहीं लगा सकता। " + ("रोज़ सुबह login अपने आप होगा।" if auto else "यह आज रात 12 बजे तक चलेगा; कल सुबह PIN और नया कोड डालना होगा।")
     def drop(self):
         with self.lock:
-            self.k = {}; self.err = None; self.stop = 0
+            self.k = {}; self.err = None; self.stop = 0; self.via()
             if os.path.exists(self.p): os.remove(self.p)
         self.log("owner", "Angel One का data हटाया"); return "Angel One की सारी जानकारी ऐप से मिटा दी।"
     def _token(self, j):
@@ -84,6 +100,8 @@ class Angel:
                 self.err = f"login नहीं माना गया: {e}। PIN और कोड दोबारा डालें"
             except (Bad, requests.RequestException) as e: self.log("system", f"Angel One का login नहीं हुआ: {type(e).__name__}")
             self.keep()
+    @staticmethod
+    def far(c): return bool(c) and not any(isinstance(x, int) for x in c.values())
     def reach(self):
         """Does its server answer this machine at all? Asked without any key, a few times a day, while nothing is joined."""
         if self.seen and time.time() - self.seen[0] < 21600: return self.seen[1]
@@ -203,7 +221,7 @@ class Angel:
         self.spot[s] = (p, time.time()); return p, C
     def view(self):
         """For the screen. Never the key, the PIN, the secret or a token, not even a part of one."""
-        a = bool(self.k.get("cid")); c = self.k.get("cid", ""); v = self.live(); return dict(on=a, live=v, ok=v and time.time() - self.ok_at < 1800 and not self.err, auto=bool(self.k.get("sec")), cid="•" * max(0, len(c) - 3) + c[-3:] if c else None, err=self.err or (None if v or not a else "आज का login बाकी है"), at=self.ok_at or None, n=self.n, seen=self.seen[1] if self.seen else None, mcx={y: f"{z[0]} {z[1]:%d-%m-%Y}" for y, z in self.com.items() if z})
+        a = bool(self.k.get("cid")); c = self.k.get("cid", ""); v = self.live(); return dict(on=a, live=v, ok=v and time.time() - self.ok_at < 1800 and not self.err, auto=bool(self.k.get("sec")), cid="•" * max(0, len(c) - 3) + c[-3:] if c else None, err=self.err or (None if v or not a else "आज का login बाकी है"), at=self.ok_at or None, n=self.n, seen=self.seen[1] if self.seen else None, far=not v and bool(self.seen) and self.far(self.seen[1]), px=bool(self.k.get("px")), mcx={y: f"{z[0]} {z[1]:%d-%m-%Y}" for y, z in self.com.items() if z})
 class Live:
     """The one door to live prices: Angel One first, Dhan behind it. What the first does not have or fails to give is asked of the second."""
     def __init__(self, *S): self.S = S

@@ -67,6 +67,12 @@ def test_the_list_is_read_in_pieces(tmp_path):
     d = D.now().date(); f = lambda n: (d + dt.timedelta(n)).strftime("%d%b%Y").upper(); r = lambda **k: dict(dict(token="1", symbol="", name="", expiry="", strike="-1.000000", lotsize="1", instrumenttype="", exch_seg="NSE"), **k)
     L = [r(symbol=f"X{i}-EQ", token=str(i)) for i in range(1100)] + [r(symbol="SBIN-BE", token="7"), r(symbol="X5-BE", token="8"), r(name="GOLD", instrumenttype="FUTCOM", exch_seg="MCX", expiry=f(2), token="a"), r(name="GOLD", instrumenttype="FUTCOM", exch_seg="MCX", expiry=f(40), token="b"), r(name="NIFTY", symbol="N100CE", instrumenttype="OPTIDX", exch_seg="NFO", expiry=f(9), strike="2810000.000000", lotsize="65", token="c"), r(name="NIFTY", symbol="N100PE", instrumenttype="OPTIDX", exch_seg="NFO", expiry=f(200), strike="1", token="z")]
     t = json.dumps(L); a = AN.Angel(str(tmp_path)); a.master(t[i:i + 777] for i in range(0, len(t), 777)); e = d + dt.timedelta(9); assert a.key("SBIN.NS") == ("NSE", "7") and a.key("X5.NS") == ("NSE", "5") and a.key("GC=F") == ("MCX", "b") and a.op["NIFTY"] == {e: [(28100., 1, "c", "NFO")]} and a.lot("NIFTY", e) == 65
+def test_through_his_indian_address(A, tmp_path):
+    x = "http://me:pw-1@13.1.2.3:8888"; assert AN.gate("13.1.2.3:8888:me:pw-1") == x == AN.gate(x); pytest.raises(ValueError, AN.gate, "13.1.2.3"); A.h.bad = {AN.WHO: requests.ConnectTimeout(), "https://apiconnect-v2.angelone.in/rest/" + AN.WHO: requests.ConnectTimeout()}
+    A.renew(); assert A.view()["far"]
+    with pytest.raises(ValueError, match="static IP"): A.put(KEY, CID, PIN, "123456", px=x)
+    assert "px" not in A.k and A.h.proxies == {}; A.h.bad = {}; A.put(KEY, CID, PIN, "123456", px=x); assert A.h.proxies == {"https": x} and A.on() and A._head()["X-ClientPublicIP"] == "13.1.2.3" and "pw-1" not in json.dumps(A.view()) and A.view()["px"] and not A.view()["far"]
+    A.put(pin=PIN, totp="111111"); assert A.k["px"] == x and AN.Angel(str(tmp_path)).h.proxies == {"https": x}; A.drop(); assert A.h.proxies == {}
 def test_screen_door():
     import test_api as T; from fastapi.testclient import TestClient
     c = TestClient(T.app.app); assert c.get("/api/angel").status_code == 401 and c.post("/api/angel", json=dict(cid="1"), headers=T.H).status_code == 401
