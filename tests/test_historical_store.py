@@ -139,3 +139,21 @@ def test_load_rejects_implicit_mix_of_multiple_sources(tmp_path):
         "NIFTY-TEST", timedelta(minutes=1), source_name="vendor-A"
     )[0]["source_name"] == "vendor-A"
     store.close()
+
+
+def test_batch_version_identity_includes_entitlement_and_manifest_is_listed(tmp_path):
+    entitled = make_result(
+        tmp_path, "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n", entitled=True
+    )
+    unentitled = make_result(
+        tmp_path, "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n", entitled=False
+    )
+    store = HistoricalBarStore(tmp_path / "history.sqlite")
+    first = store.ingest(entitled)
+    second = store.ingest(unentitled)
+    assert first["batch_id"] != second["batch_id"]
+    manifests = store.list_batches(instrument_id="NIFTY-TEST")
+    assert len(manifests) == 2
+    assert {item["eligible_for_signal"] for item in manifests} == {True, False}
+    assert {item["sha256"] for item in manifests} == {entitled.report.sha256}
+    store.close()
