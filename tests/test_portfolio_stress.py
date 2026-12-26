@@ -195,3 +195,19 @@ def test_covariance_stress_rejects_weights_above_total_capital():
             weights={"A": 0.7, "B": 0.5},
             capital=1_000_000,
         )
+
+
+
+def test_covariance_stress_fails_closed_when_covariance_pair_is_missing():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        covariance={"A": {"A": 0.0004}, "B": {"A": 0.0001, "B": 0.0009}},
+    )
+    with pytest.raises(ValueError, match="cover every analytics asset pair"):
+        build_covariance_stress_report(
+            analytics,
+            weights={"A": 0.3, "B": 0.2},
+            capital=2_000_000,
+            simulation_count=1_000,
+        )
