@@ -19,7 +19,7 @@ References:
 - Dhan support/API access: https://dhan.co/support/platforms/dhanhq-api/how-to-access-dhan-api/
 
 ## Instrument master
-A dated security-master mapping is mandatory. Never guess a security ID from a symbol. Mapping needs symbol, security ID, exchange segment, instrument type, currency, and derivative expiry code. For futures, retain dated contracts; do not silently create continuous series. For options, retain expiry/strike/right in the canonical instrument key and include OI where available.
+A dated security-master mapping is mandatory. Never guess a security ID from a symbol. Mapping needs symbol, security ID, exchange segment, instrument type, currency, derivative expiry code, and a common `source_as_of` date. The loader hashes the exact mapping file with SHA-256 and refuses stale registries when `require_current` is called. For futures, retain dated contracts; do not silently create continuous series. For options, retain expiry/strike/right in the canonical instrument key and include OI where available.
 
 Dhan's documented daily history segments cover Indian exchange/index and commodity segments. This adapter does not assert that the same endpoint provides every global index, global FX pair, or all other market classes in the user's "all" coverage. Those require separately licensed/provider-specific adapters and documented valuation cut-offs.
 
