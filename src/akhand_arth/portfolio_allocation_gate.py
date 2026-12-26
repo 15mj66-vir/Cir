@@ -188,16 +188,16 @@ def build_guarded_reconciled_capital_allocation(
     )
     if not initial.allocation.allowed:
         return initial
+    combined_exposure = {asset: 0.0 for asset in analytics.assets}
+    for position in existing_positions:
+        if position.asset not in combined_exposure:
+            raise ValueError("existing position assets must be present in analytics")
+        combined_exposure[position.asset] += position.market_value
+    for asset, item in initial.allocation.allocations.items():
+        combined_exposure[asset] += item.allocation_amount
+    if sum(combined_exposure.values()) > constraints.capital + 1e-7:
+        raise ValueError("combined portfolio exposure exceeds allocation capital")
     if stress is None:
-        combined_exposure = {asset: 0.0 for asset in analytics.assets}
-        for position in existing_positions:
-            if position.asset not in combined_exposure:
-                raise ValueError("existing position assets must be present in analytics")
-            combined_exposure[position.asset] += position.market_value
-        for asset, item in initial.allocation.allocations.items():
-            combined_exposure[asset] += item.allocation_amount
-        if sum(combined_exposure.values()) > constraints.capital + 1e-7:
-            raise ValueError("combined portfolio exposure exceeds allocation capital")
         stress = build_covariance_stress_report(
             analytics,
             weights={
