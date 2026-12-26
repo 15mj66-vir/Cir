@@ -52,6 +52,10 @@ def inputs(*, stress_var=5_000):
         minimum_variance_weights={"A": 0.6, "B": 0.4},
         correlation={"A": {"A": 1.0, "B": 0.9}, "B": {"A": 0.9, "B": 1.0}},
         covariance={"A": {"A": 0.0004, "B": 0.0001}, "B": {"A": 0.0001, "B": 0.0009}},
+        returns={
+            "A": tuple((index - 10) / 100_000 for index in range(100)),
+            "B": tuple((index - 20) / 100_000 for index in range(100)),
+        },
     )
     initial = build_reconciled_capital_allocation(
         readiness,
@@ -119,6 +123,13 @@ def test_guardian_is_integrated_and_adjusted_allocation_revalidated():
         expected_weights
     )
     assert result.covariance_stress_report.capital == result.allocation.capital
+    assert len(result.historical_stress_results) == 2
+    assert {
+        item.scenario for item in result.historical_stress_results
+    } == {
+        "historical_95pct_marginal_tail",
+        "historical_99pct_marginal_tail",
+    }
 
 
 def test_guardian_veto_blocks_final_allocation():
