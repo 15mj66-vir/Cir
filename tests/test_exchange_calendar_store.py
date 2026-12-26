@@ -213,3 +213,130 @@ def test_calendar_rejects_missing_date_rows(tmp_path):
     ).encode()
     with pytest.raises(ValueError, match="explicitly cover every date"):
         store.import_csv(source, provenance=verified_provenance())
+
+
+@pytest.mark.parametrize(
+    "provenance, message",
+    [
+        (
+            exchange_calendar_store.ExchangeCalendarProvenance(
+                source_name="",
+                source_reference="ref",
+                verification_status="unverified",
+            ),
+            "source name and reference",
+        ),
+        (
+            exchange_calendar_store.ExchangeCalendarProvenance(
+                source_name="source",
+                source_reference="",
+                verification_status="unverified",
+            ),
+            "source name and reference",
+        ),
+        (
+            exchange_calendar_store.ExchangeCalendarProvenance(
+                source_name="source",
+                source_reference="ref",
+                verification_status="pending",
+            ),
+            "verification_status",
+        ),
+        (
+            exchange_calendar_store.ExchangeCalendarProvenance(
+                source_name="source",
+                source_reference="ref",
+                verification_status="verified",
+                verified_by="reviewer",
+                verified_at=datetime.datetime(2026, 12, 27),
+            ),
+            "timezone-aware",
+        ),
+    ],
+)
+def test_invalid_calendar_provenance_is_rejected(provenance, message):
+    with pytest.raises(ValueError, match=message):
+        provenance.__post_init__()
+
+
+@pytest.mark.parametrize(
+    "payload, message",
+    [
+        (b"", "non-empty bytes"),
+        (b"\\xff", "UTF-8"),
+        (b"wrong,header\\n", "columns must exactly match"),
+        (
+            (
+                HEADER
+                + "NFO,CASH,2026-12-28,OPEN,"
+                + "2026-12-28T09:15:00+05:30,2026-12-28T15:30:00+05:30\\n"
+            ).encode(),
+            "unsupported exchange",
+        ),
+        (
+            (
+                "exchange,segment,session_date,status,session_start,session_end\\n"
+                + "NSE,,2026-12-28,CLOSED,,\\n"
+            ).encode(),
+            "segment is required",
+        ),
+        (
+            (
+                HEADER
+                + "NSE,CASH,not-a-date,CLOSED,,\\n"
+            ).encode(),
+            "invalid session_date",
+        ),
+        (
+            (
+                HEADER
+                + "NSE,CASH,2026-12-28,UNKNOWN,,\\n"
+            ).encode(),
+            "status must be OPEN or CLOSED",
+        ),
+        (
+            (
+                HEADER
+                + "NSE,CASH,2026-12-28,OPEN,"
+                + "not-a-timestamp,2026-12-28T15:30:00+05:30\\n"
+            ).encode(),
+            "invalid session_start",
+        ),
+        (
+            (
+                HEADER
+                + "NSE,CASH,2026-12-28,OPEN,"
+                + "2026-12-28T09:15:00+05:30,2026-12-28T15:30:00+05:30\\n"
+                + "BSE,CASH,2026-12-29,CLOSED,,\\n"
+            ).encode(),
+            "one calendar import must contain one exchange/segment",
+        ),
+        (HEADER.encode(), "no session dates"),
+    ],
+)
+def test_calendar_parser_rejects_malformed_sources(tmp_path, payload, message):
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    with pytest.raises(ValueError, match=message):
+        store.import_csv(payload, provenance=verified_provenance())
+
+
+def test_unverified_provenance_can_be_read_back(tmp_path):
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    provenance = exchange_calendar_store.ExchangeCalendarProvenance(
+        source_name="manual draft",
+        source_reference="draft-calendar",
+        verification_status="unverified",
+    )
+    report = store.import_csv(calendar_csv(), provenance=provenance)
+    assert store.read_provenance(report.dataset_sha256) == provenance
+
+
+def test_closed_only_calendar_returns_no_open_sessions(tmp_path):
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    source = (HEADER + "NSE,CASH,2026-12-28,CLOSED,,\\n").encode()
+    report = store.import_csv(source, provenance=verified_provenance())
+    assert store.load_sessions(
+        report.dataset_sha256,
+        start_date=datetime.date(2026, 12, 28),
+        end_date=datetime.date(2026, 12, 28),
+    ) == ()
