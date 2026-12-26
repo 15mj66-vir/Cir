@@ -96,8 +96,26 @@ def test_armed_entry_posts_fill_and_reconciles(tmp_path, monkeypatch):
     import akhand_arth.paper_trade_lifecycle as lifecycle_module
 
     controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
-    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
-    service = PaperTradeLifecycle(kill_switch=controller, accounting=ledger)
+    from akhand_arth.strategy_registry import StrategyRegistry
+
+    registry = StrategyRegistry(tmp_path / "registry.sqlite")
+    registry.create_strategy(
+        strategy_id="nifty-orb-v1",
+        family="opening-range-breakout",
+        name="NIFTY ORB",
+        definition={"window": 15},
+    )
+    registry.set_status(
+        strategy_id="nifty-orb-v1", version=1, status="ACTIVE"
+    )
+    ledger = PaperAccountingLedger(
+        tmp_path / "account.sqlite",
+        initial_cash=10_000,
+        strategy_registry=registry,
+    )
+    service = PaperTradeLifecycle(
+        kill_switch=controller, accounting=ledger, strategy_registry=registry
+    )
     risk = SimpleNamespace(allowed=True, violations=())
     monkeypatch.setattr(
         lifecycle_module,
@@ -118,7 +136,7 @@ def test_armed_entry_posts_fill_and_reconciles(tmp_path, monkeypatch):
         filled_at=datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
         strategy_id="nifty-orb-v1",
         strategy_family="opening-range-breakout",
-        strategy_version=3,
+        strategy_version=1,
         setup_tag="ORB_BREAKOUT",
     )
     assert result.accounting_reconciled
@@ -127,7 +145,7 @@ def test_armed_entry_posts_fill_and_reconciles(tmp_path, monkeypatch):
     metadata = ledger.strategy_metadata()
     assert metadata[0]["strategy_id"] == "nifty-orb-v1"
     assert metadata[0]["strategy_family"] == "opening-range-breakout"
-    assert metadata[0]["strategy_version"] == 3
+    assert metadata[0]["strategy_version"] == 1
     assert metadata[0]["planned_risk_amount"] == pytest.approx(5.0)
 
 
