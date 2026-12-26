@@ -116,9 +116,9 @@ def test_backfill_requires_aware_dates_and_bounds(tmp_path):
 def test_signal_eligible_store_adapter_feeds_portfolio_backtest(tmp_path):
     result = make_result(
         tmp_path,
-        "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n"
-        "2026-12-01T09:16:00+05:30,101,103,100,102,12\\n"
-        "2026-12-01T09:17:00+05:30,102,104,101,103,14\\n",
+        "2026-12-01T09:15:00+05:30,100,102,99,101,10\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,103,14\n",
     )
     store = HistoricalBarStore(tmp_path / "history.sqlite")
     store.ingest(result)
@@ -133,7 +133,7 @@ def test_signal_eligible_store_adapter_feeds_portfolio_backtest(tmp_path):
 def test_signal_eligible_store_adapter_rejects_unentitled_source(tmp_path):
     result = make_result(
         tmp_path,
-        "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n",
+        "2026-12-01T09:15:00+05:30,100,102,99,101,10\n",
         entitled=False,
     )
     store = HistoricalBarStore(tmp_path / "history.sqlite")
