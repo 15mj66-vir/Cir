@@ -88,3 +88,10 @@ def test_reconciliation_id_is_independent_of_source_input_order() -> None:
         {"vendor_b": bars([100]), "vendor_a": bars([100])}
     )
     assert left["reconciliation_id"] == right["reconciliation_id"]
+
+@pytest.mark.parametrize("source_id", [" vendor_a", "vendor_a ", "  "])
+def test_non_canonical_source_identifiers_are_rejected(source_id: str) -> None:
+    with pytest.raises(ValueError, match="canonical"):
+        reconcile_historical_sources(
+            {source_id: bars([100]), "vendor_b": bars([100])}
+        )
