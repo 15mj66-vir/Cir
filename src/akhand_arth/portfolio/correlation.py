@@ -71,8 +71,8 @@ def ewma_covariance(
         raise ValueError("decay must be between 0 and 1")
     weights = [decay ** (len(x) - 1 - index) for index in range(len(x))]
     total_weight = sum(weights)
-    mean_x = sum(w * value for w, value in zip(weights, x, strict=True)) / total_weight
-    mean_y = sum(w * value for w, value in zip(weights, y, strict=True)) / total_weight
+    mean_x = sum(\n        weight * value for weight, value in zip(weights, x, strict=True)\n    ) / total_weight
+    mean_y = sum(\n        weight * value for weight, value in zip(weights, y, strict=True)\n    ) / total_weight
     return sum(
         weight * (left - mean_x) * (right - mean_y)
         for weight, left, right in zip(weights, x, y, strict=True)
