@@ -136,6 +136,19 @@ def test_minimum_variance_weights_are_long_only_and_sum_to_one():
     assert result.iterations > 0
 
 
+def test_correlation_report_integrates_with_minimum_variance_optimizer():
+    panel = returns_panel(make_bars())
+    report = build_correlation_report(panel, min_observations=60)
+    result = minimum_variance_weights(
+        report.symbols,
+        report.covariance_matrix,
+        max_weight=0.8,
+    )
+    assert set(result.weights) == set(report.symbols)
+    assert sum(result.weights.values()) == pytest.approx(1.0)
+    assert result.daily_variance > 0
+
+
 def test_minimum_variance_rejects_infeasible_weight_cap_and_bad_matrix():
     with pytest.raises(ValueError, match="infeasible"):
         minimum_variance_weights(
