@@ -63,7 +63,7 @@ def test_unentitled_history_can_be_stored_for_research_but_not_signal(tmp_path):
 
 
 def test_ineligible_reimport_version_blocks_signal_read(tmp_path):
-    rows = "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n"
+    rows = "2026-12-01T09:15:00+05:30,100,102,99,101,10\n"
     entitled = make_result(tmp_path, rows, entitled=True)
     unentitled = make_result(tmp_path, rows, entitled=False)
     store = HistoricalBarStore(tmp_path / "history.sqlite")
