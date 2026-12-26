@@ -238,3 +238,33 @@ def test_create_app_rejects_unguarded_mode_by_default(tmp_path, costs, clock):
     settings = Settings(capital=2_000_000, costs=costs, limits=limits, owner="owner")
     with pytest.raises(ValueError, match="Risk Guardian keys are required"):
         create_app(settings, TOKEN, tmp_path, clock=clock)
+
+def test_api_emergency_kill_latch_survives_restart_and_requires_resume(
+    tmp_path, costs, clock
+):
+    limits = {"max_open_risk": 20_000, "max_open_trades": 2, "max_daily_loss": 10_000}
+    settings = Settings(capital=2_000_000, costs=costs, limits=limits, owner="owner")
+    with TestClient(
+        create_app(settings, TOKEN, tmp_path, clock=clock, allow_unguarded_for_tests=True),
+        headers=AUTH,
+    ) as first:
+        assert first.post("/v1/paper/kill", json={"reason": "restart safety test"}).json()["killed"]
+        assert first.get("/v1/paper/state").json()["killed"] is True
+
+    with TestClient(
+        create_app(settings, TOKEN, tmp_path, clock=clock, allow_unguarded_for_tests=True),
+        headers=AUTH,
+    ) as restarted:
+        assert restarted.get("/v1/paper/state").json()["killed"] is True
+        made = propose(restarted).json()
+        denied = decide(restarted, made)
+        assert denied.status_code == 409
+        assert "kill switch is on" in denied.json()["detail"]
+        assert restarted.post("/v1/paper/resume").json() == {"killed": False}
+        assert restarted.get("/v1/paper/state").json()["killed"] is False
+
+    with TestClient(
+        create_app(settings, TOKEN, tmp_path, clock=clock, allow_unguarded_for_tests=True),
+        headers=AUTH,
+    ) as resumed:
+        assert resumed.get("/v1/paper/state").json()["killed"] is False
