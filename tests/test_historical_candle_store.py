@@ -120,9 +120,9 @@ def test_import_rejects_naive_import_timestamp(tmp_path):
     "payload, message",
     [
         (b"", "non-empty bytes"),
-        (b"\\xff", "UTF-8"),
+        (b"\xff", "UTF-8"),
         (b"", "non-empty bytes"),
-        (b"timestamp,instrument,close\\n", "columns must exactly match"),
+        (b"timestamp,instrument,close\n", "columns must exactly match"),
         (
             HEADER.encode() + b"2026-12-01T09:15:00+05:30,NIFTY,1m",
             "malformed CSV row",
@@ -130,21 +130,21 @@ def test_import_rejects_naive_import_timestamp(tmp_path):
         (
             (
                 HEADER
-                + "2026-12-01T09:15:00+05:30,,1m,100,105,99,103,1200\\n"
+                + "2026-12-01T09:15:00+05:30,,1m,100,105,99,103,1200\n"
             ).encode(),
             "instrument and timeframe are required",
         ),
         (
             (
                 HEADER
-                + "bad-time,NIFTY,1m,100,105,99,103,1200\\n"
+                + "bad-time,NIFTY,1m,100,105,99,103,1200\n"
             ).encode(),
             "invalid timestamp",
         ),
         (
             (
                 HEADER
-                + "2026-12-01T09:15:00+05:30,NIFTY,1m,0,105,99,103,1200\\n"
+                + "2026-12-01T09:15:00+05:30,NIFTY,1m,0,105,99,103,1200\n"
             ).encode(),
             "prices must be positive",
         ),
