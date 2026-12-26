@@ -1,3 +1,4 @@
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -36,15 +37,24 @@ def fixtures(*, var=10_000, es=12_000, correlation=0.9):
             "A": {"A": 1.0, "B": correlation},
             "B": {"A": correlation, "B": 1.0},
         },
+        covariance={
+            "A": {"A": 0.000004, "B": 0.000001},
+            "B": {"A": 0.000001, "B": 0.000009},
+        },
     )
-    stress = SimpleNamespace(
+    stress = build_covariance_stress_report(
+        analytics,
+        weights={"A": 0.3, "B": 0.3},
+        capital=1_000_000,
+        simulation_count=2_000,
+        seed=11,
+    )
+    stress = replace(
+        stress,
         parametric_var=var,
         parametric_expected_shortfall=es,
         monte_carlo_var=var,
         monte_carlo_expected_shortfall=es,
-        simulation_count=2_000,
-        confidence=0.95,
-        scenario_results=(),
     )
     return allocation, analytics, stress
 
@@ -141,7 +151,7 @@ def test_guardian_vetoes_explicit_scenario_loss():
 
 def test_guardian_rejects_non_finite_stress_evidence():
     allocation, analytics, stress = fixtures()
-    stress.parametric_var = float("nan")
+    stress = replace(stress, parametric_var=float("nan"))
     with pytest.raises(ValueError, match="parametric_var must be finite"):
         evaluate_risk_guardian(
             allocation,
@@ -247,8 +257,7 @@ def test_guardian_vetoes_existing_correlated_cluster_above_limit():
 
 def test_guardian_vetoes_monte_carlo_var_even_when_parametric_var_passes():
     allocation, analytics, stress = fixtures(var=10_000, es=12_000)
-    stress.monte_carlo_var = 20_000
-    stress.monte_carlo_expected_shortfall = 22_000
+    stress = replace(stress, monte_carlo_var=20_000, monte_carlo_expected_shortfall=22_000)
     report = evaluate_risk_guardian(
         allocation,
         analytics,
@@ -262,7 +271,7 @@ def test_guardian_vetoes_monte_carlo_var_even_when_parametric_var_passes():
 
 def test_guardian_vetoes_monte_carlo_expected_shortfall_breach():
     allocation, analytics, stress = fixtures(var=10_000, es=12_000)
-    stress.monte_carlo_expected_shortfall = 20_000
+    stress = replace(stress, monte_carlo_expected_shortfall=20_000)
     report = evaluate_risk_guardian(
         allocation,
         analytics,
