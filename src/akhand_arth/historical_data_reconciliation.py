@@ -5,9 +5,8 @@ import hashlib
 import json
 import math
 from collections.abc import Mapping, Sequence
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from typing import Any
-
 
 _FIELDS = ("open", "high", "low", "close", "volume")
 
