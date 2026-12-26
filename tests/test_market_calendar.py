@@ -106,3 +106,10 @@ def test_csv_import_preserves_explicit_closed_days(tmp_path: Path):
     assert not calendar.check(
         Venue.NSE, datetime.fromisoformat("2026-12-27T10:00:00+05:30")
     ).eligible
+
+
+def test_timestamp_is_resolved_in_exchange_timezone():
+    result = make_calendar().check(
+        Venue.NSE, datetime.fromisoformat("2026-12-28T04:30:00+00:00")
+    )
+    assert result.eligible
