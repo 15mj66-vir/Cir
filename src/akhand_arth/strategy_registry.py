@@ -239,6 +239,40 @@ class StrategyRegistry:
             for r in rows
         ]
 
+
+    def list_entities(
+        self,
+        *,
+        kind: EntityKind | None = None,
+        after_id: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        """Return a deterministic page; the registry itself has no catalogue-size cap.
+
+        after_id is an exclusive keyset cursor. Callers can keep requesting pages
+        until an empty page is returned; the page-size bound is not a total-result cap.
+        """
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        clauses: list[str] = []
+        parameters: list[Any] = []
+        if kind is not None:
+            clauses.append("kind=?")
+            parameters.append(kind.value)
+        if after_id is not None:
+            clauses.append("entity_id>?")
+            parameters.append(after_id)
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        rows = self._db.execute(
+            "SELECT entity_id, payload_json, current_version "
+            "FROM strategy_entity" + where + " ORDER BY entity_id LIMIT ?",
+            (*parameters, limit),
+        ).fetchall()
+        return [
+            {"entity_id": row[0], "entity": json.loads(row[1]), "version": row[2]}
+            for row in rows
+        ]
+
     def __enter__(self) -> StrategyRegistry:
         """Return this registry for deterministic context-managed ownership."""
         return self
