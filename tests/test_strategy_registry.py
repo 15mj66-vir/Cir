@@ -135,3 +135,40 @@ def test_context_manager_closes_connection_when_body_raises(tmp_path):
 
     with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
         registry.get(StrategyEntity.stable_id(EntityKind.STRATEGY, "Trend Pullback"))
+
+
+def test_list_entities_keyset_pagination_has_no_total_catalogue_ceiling(tmp_path):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        expected = {
+            registry.register(candidate(name=f"Candidate {i:03d}", aliases=()))
+            for i in range(257)
+        }
+        collected = []
+        cursor = None
+        while True:
+            page = registry.list_entities(after_id=cursor, limit=37)
+            if not page:
+                break
+            collected.extend(item["entity_id"] for item in page)
+            cursor = page[-1]["entity_id"]
+
+        assert len(collected) == 257
+        assert len(set(collected)) == 257
+        assert set(collected) == expected
+
+
+def test_list_entities_filters_kind_and_validates_page_size(tmp_path):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        strategy_id = registry.register(candidate())
+        registry.register(
+            StrategyEntity(
+                kind=EntityKind.SETUP,
+                name="Opening Range Breakout",
+                definition="Completed-bar breakout with volume confirmation.",
+            )
+        )
+
+        page = registry.list_entities(kind=EntityKind.STRATEGY)
+        assert [item["entity_id"] for item in page] == [strategy_id]
+        with pytest.raises(ValueError, match="limit must be between 1 and 1000"):
+            registry.list_entities(limit=0)
