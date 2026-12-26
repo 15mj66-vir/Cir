@@ -138,3 +138,42 @@ def test_inspector_reports_missing_file(tmp_path):
         "byte_length": 0,
         "last_complete_offset": 0,
     }
+
+
+def test_independent_audit_workers_serialize_and_refresh_shared_file(tmp_path):
+    path = tmp_path / "shared-audit.jsonl"
+
+    def write_event(index):
+        worker = AuditLog(path)
+        return worker.record_once(
+            f"worker-event-{index}", "worker_write", "paper", "worker",
+            worker=index,
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(write_event, range(8)))
+
+    assert all(results)
+    reopened = AuditLog(path)
+    assert reopened.verify()
+    assert len(reopened.entries) == 8
+    assert [entry["seq"] for entry in reopened.entries] == list(range(8))
+    assert len({entry["event_id"] for entry in reopened.entries}) == 8
+
+
+def test_concurrent_workers_append_same_event_id_only_once(tmp_path):
+    path = tmp_path / "shared-id-audit.jsonl"
+
+    def write_same_event(_):
+        worker = AuditLog(path)
+        return worker.record_once(
+            "shared-event", "filled", "paper-order", "paper", units=10
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(write_same_event, range(8)))
+
+    assert sum(results) == 1
+    reopened = AuditLog(path)
+    assert reopened.verify()
+    assert len(reopened.entries) == 1
