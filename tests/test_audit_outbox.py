@@ -136,3 +136,36 @@ def test_corrupt_or_non_object_persisted_payload_fails_closed(tmp_path, raw_payl
     with pytest.raises(AuditOutboxError, match="payload is corrupt"):
         outbox.pending()
     db.close()
+
+
+@pytest.mark.parametrize("bad_error", [1, False, [], {}])
+def test_delivery_attempt_rejects_non_text_error(tmp_path, bad_error):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    outbox.enqueue_in_transaction("evt-1", {"action": "fill"}, created_at=NOW)
+    db.execute("COMMIT")
+
+    with pytest.raises(AuditOutboxError, match="delivery error must be text"):
+        outbox.record_delivery_attempt("evt-1", bad_error)
+
+    assert outbox.pending()[0].attempts == 0
+    db.close()
+
+
+@pytest.mark.parametrize("event_id", ["", "   ", None, 1])
+def test_mark_delivered_rejects_invalid_event_id(tmp_path, event_id):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    with pytest.raises(AuditOutboxError, match="event_id is required"):
+        outbox.mark_delivered(event_id)
+    db.close()
+
+
+@pytest.mark.parametrize("delivered_at", ["2026-12-26T17:15:00+00:00", 1, object()])
+def test_mark_delivered_rejects_non_datetime_timestamp(tmp_path, delivered_at):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    with pytest.raises(AuditOutboxError, match="must be a datetime"):
+        outbox.mark_delivered("evt-1", delivered_at=delivered_at)
+    db.close()
