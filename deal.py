@@ -74,6 +74,10 @@ class Deal:
         for x in [r] + alt: x["words"] = [f"{nm(l)}, ₹{p:,.2f}, {n} लॉट ({lot * n:,})" for l, p in zip(x["legs"], x["P"])]
         st = self.state(s, S, k)
         for x in [r] + alt: x["steps"] = self.steps(x, st, cap, TR.KN.get(k)); x["bad"] = E.shield.assess(x, TR.KN.get(k)) + [z["w"] for z in x["steps"][1:3] if not z["ok"] and not x["plan"] > cap and not x["uL"]]
+        sell = q < 0 and w not in ("ic", "ifl", "sdl", "sgl", "f")
+        for x in [r] + alt:
+            x["oc"] = E.oc.small(E.oc.report(s, di, [tuple(l) for l in x["legs"]], C, S, e, x, sell)) if w != "f" else None
+            if x["oc"] and not x["oc"]["ok"]: x["bad"].append("option की जाँच: " + x["oc"]["why"])
         return dict(s=s, n=E.voice.name(s), k=k, kn=TR.KINDS[k], di=di, S=round(S, 2), lot=lot, lots=n, e=e.isoformat(), iv=round(100 * v, 1), cap=cap, ok=ok, r=r, alt=alt, hedged=h, rec=TR.KN.get(k), open=D.nse_open(), on=E.train.rule("both")[k])
     def state(self, s, S, k):
         """Market and share right now, and whether this kind of trade fits that state."""
@@ -101,12 +105,12 @@ class Deal:
         r = next((x for x in [m["r"]] + m["alt"] if legs and [[float(y) for y in l] for l in x["legs"]] == [[float(y) for y in l] for l in legs]), None if legs else m["r"])
         if not r: return False, "भाव बदल गया। सौदा दोबारा देखकर लें"
         if r["plan"] > m["cap"]: return False, f"इसमें नुकसान ₹{r['plan']:,} तक जा सकता है, आपकी सीमा ₹{m['cap']:,} है। नहीं लिया"
-        bad = E.shield.assess(r, m["rec"]); w = E.room.why(s, di or 0, None, "आप"); bad += [w] if w else []
+        bad = E.shield.assess(r, m["rec"]) + ([] if not r.get("oc") or r["oc"]["ok"] else ["option की जाँच: " + r["oc"]["why"]]); w = E.room.why(s, di or 0, None, "आप"); bad += [w] if w else []
         if bad and not sure: return False, "जोखिम की चेतावनी, आपकी हाँ के बिना नहीं लिया: " + "; ".join(bad)          # his decision, 25 Dec 2026: the app warns, he decides
         if any(p["sym"] == s for p in E.shield.P): return False, "इस नाम में सौदा पहले से खुला है"
         no = E.train.may("both", "OPT", di, True) or E.shield.gate(s, di, r["plan"], r["mgn"], E.both.book())
         if no: return False, no
-        why = f"आपका आदेश: {TR.KINDS[k]}; " + "; ".join(r["words"]); o = dict(pre={x: r[x] for x in ("ml", "mg", "uL", "uG", "rr", "be", "pop", "ev", "dd", "run")}, agent="both", mkt="OPT", sym=s, label=f"{s} {TR.KINDS[k].split(',')[0]} {'/'.join(f'{l[2]:g}' for l in r['legs'] if l[1]) or 'FUT'}", legs=r["legs"], S0=m["S"], dir=di, exp=m["e"], e=r["net"], q=m["lot"] * n, stop=0, s0=0, best=r["net"], n=0, atr=0, px=r["net"], fee=r["fee"], gap0=r["gap"], ml=r["plan"], r0=r["plan"], mgn=r["mgn"], day=now.date().isoformat(), last=None, at=time.time(), ek=f"आपका|{k}", est=False, why=why, tl=PN.vote(E), unit="यूनिट", kind=k)
+        why = f"आपका आदेश: {TR.KINDS[k]}; " + "; ".join(r["words"]); o = dict(oc=r.get("oc"), pre={x: r[x] for x in ("ml", "mg", "uL", "uG", "rr", "be", "pop", "ev", "dd", "run")}, agent="both", mkt="OPT", sym=s, label=f"{s} {TR.KINDS[k].split(',')[0]} {'/'.join(f'{l[2]:g}' for l in r['legs'] if l[1]) or 'FUT'}", legs=r["legs"], S0=m["S"], dir=di, exp=m["e"], e=r["net"], q=m["lot"] * n, stop=0, s0=0, best=r["net"], n=0, atr=0, px=r["net"], fee=r["fee"], gap0=r["gap"], ml=r["plan"], r0=r["plan"], mgn=r["mgn"], day=now.date().isoformat(), last=None, at=time.time(), ek=f"आपका|{k}", est=False, why=why, tl=PN.vote(E), unit="यूनिट", kind=k)
         if r["tgt"]: o["mg"] = round(r["tgt"] / .85)
         if not h: o["naked"] = True
         with A.lock: E.s.addpos(o, "ARENA", "OPEN")

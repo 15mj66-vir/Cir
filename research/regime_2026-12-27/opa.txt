@@ -1,0 +1,301 @@
+kinds {0: 9174, 1: 1519, 2: 810, 3: 0} ok 0.9859167173780753
+===== BUY spreads n 3063 win 44 avg+0.069 | n 3826 win 40 avg-0.019 | n 3648 win 42 avg+0.017
+  ivrv 0..0.7          n  176 win 49 avg+0.316 | n  120 win 45 avg+0.259 | n  193 win 45 avg+0.032
+  ivrv 0.7..0.85       n  376 win 45 avg+0.048 | n  321 win 40 avg-0.069 | n  541 win 41 avg-0.024
+  ivrv 0.85..1         n  689 win 42 avg+0.043 | n  619 win 39 avg-0.045 | n  873 win 44 avg+0.007
+  ivrv 1..1.2          n  927 win 42 avg+0.054 | n 1114 win 42 avg+0.015 | n 1059 win 43 avg+0.042
+  ivrv 1.2..1.5        n  648 win 43 avg+0.026 | n 1086 win 39 avg-0.032 | n  766 win 43 avg+0.008
+  ivrv 1.5..9          n  247 win 47 avg+0.170 | n  566 win 38 avg-0.064 | n  216 win 36 avg+0.059
+  ivr -0.1..0.2        n  225 win 47 avg+0.387 | n 1519 win 42 avg-0.011 | n  402 win 44 avg+0.061
+  ivr 0.2..0.4         n  285 win 49 avg+0.113 | n  781 win 39 avg-0.037 | n  549 win 47 avg+0.104
+  ivr 0.4..0.6         n  417 win 43 avg+0.075 | n  532 win 37 avg-0.122 | n  762 win 43 avg+0.017
+  ivr 0.6..0.8         n  612 win 44 avg+0.065 | n  453 win 41 avg+0.046 | n  923 win 38 avg-0.046
+  ivr 0.8..1.1         n  668 win 41 avg+0.056 | n  368 win 39 avg+0.054 | n  901 win 42 avg-0.003
+  n 7..12              n  558 win 45 avg+0.109 | n  659 win 41 avg+0.071 | n  667 win 44 avg+0.071
+  n 12..20             n  919 win 41 avg+0.018 | n 1162 win 42 avg+0.001 | n 1108 win 42 avg+0.047
+  n 20..30             n  978 win 44 avg+0.124 | n 1285 win 37 avg-0.111 | n 1113 win 42 avg+0.003
+  n 30..60             n  608 win 45 avg+0.023 | n  720 win 42 avg+0.030 | n  760 win 41 avg-0.055
+  sdm 0..0.7           n 3032 win 44 avg+0.070 | n 3714 win 40 avg-0.022 | n 3605 win 42 avg+0.015
+  sdm 0.7..0.85        n   28 win 39 avg-0.011 | n  103 win 39 avg+0.141 | n   41 win 41 avg+0.219
+  sdm 0.85..1          n    3                | n    8 win 25 avg-0.456 | n    1               
+  sdm 1..1.2           n    0                | n    1                | n    0               
+  sdm 1.2..9           n    0                | n    0                | n    1               
+  oi 0..300            n   21 win 52 avg+0.414 | n   14 win 43 avg-0.049 | n    9 win 89 avg+0.507
+  oi 300..1000         n  241 win 41 avg-0.053 | n  187 win 40 avg-0.052 | n  191 win 41 avg+0.003
+  oi 1000..3000        n  835 win 44 avg+0.079 | n  844 win 40 avg-0.004 | n  787 win 41 avg+0.008
+  oi 3000..10000       n 1303 win 44 avg+0.042 | n 1806 win 38 avg-0.074 | n 1673 win 41 avg+0.004
+  oi 10000..1000000000.0 n  663 win 44 avg+0.145 | n  975 win 44 avg+0.075 | n  988 win 44 avg+0.045
+  vol 0..300           n   42 win 45 avg+0.187 | n   27 win 48 avg+0.015 | n   16 win 69 avg+0.263
+  vol 300..1000        n  191 win 45 avg+0.083 | n  191 win 41 avg-0.027 | n  189 win 43 avg-0.062
+  vol 1000..3000       n  463 win 44 avg+0.050 | n  622 win 39 avg+0.020 | n  582 win 40 avg+0.000
+  vol 3000..10000      n  920 win 43 avg+0.047 | n 1183 win 41 avg-0.043 | n 1254 win 42 avg-0.012
+  vol 10000..1000000000.0 n 1447 win 44 avg+0.084 | n 1803 win 39 avg-0.017 | n 1607 win 43 avg+0.052
+  pcr 0..0.4           n  224 win 38 avg-0.067 | n  206 win 51 avg+0.190 | n  123 win 51 avg+0.236
+  pcr 0.4..0.6         n 1066 win 47 avg+0.148 | n 1311 win 40 avg-0.005 | n 1180 win 43 avg+0.035
+  pcr 0.6..0.8         n 1109 win 43 avg+0.037 | n 1487 win 41 avg-0.013 | n 1442 win 43 avg-0.004
+  pcr 0.8..1.1         n  564 win 41 avg+0.075 | n  709 win 37 avg-0.099 | n  784 win 39 avg+0.022
+  pcr 1.1..9           n  100 win 35 avg-0.135 | n  113 win 35 avg-0.142 | n  119 win 41 avg-0.168
+  pain -1..-0.03       n 1192 win 44 avg-0.003 | n 1167 win 40 avg-0.042 | n 1483 win 48 avg+0.118
+  pain -0.03..-0.01    n  708 win 45 avg+0.083 | n 1122 win 40 avg-0.029 | n  794 win 44 avg+0.070
+  pain -0.01..0.01     n  505 win 41 avg+0.180 | n  722 win 40 avg+0.040 | n  539 win 39 avg-0.065
+  pain 0.01..0.03      n  373 win 44 avg+0.161 | n  553 win 41 avg-0.014 | n  430 win 34 avg-0.124
+  pain 0.03..1         n  285 win 40 avg+0.021 | n  262 win 40 avg-0.046 | n  402 win 32 avg-0.199
+  wall -1..0           n  945 win 44 avg+0.019 | n 1208 win 42 avg-0.005 | n 1456 win 48 avg+0.106
+  wall 0..0.03         n  799 win 45 avg+0.113 | n 1087 win 39 avg-0.045 | n  848 win 42 avg+0.018
+  wall 0.03..0.06      n  552 win 39 avg+0.073 | n  824 win 40 avg+0.022 | n  635 win 40 avg-0.024
+  wall 0.06..0.1       n  458 win 45 avg+0.141 | n  488 win 39 avg-0.053 | n  414 win 36 avg-0.032
+  wall 0.1..1          n  309 win 43 avg-0.005 | n  219 win 37 avg-0.049 | n  295 win 29 avg-0.270
+  ts 0..30             n  327 win 43 avg+0.138 | n  623 win 42 avg-0.001 | n  463 win 40 avg+0.010
+  ts 30..45            n  826 win 44 avg+0.109 | n 1069 win 42 avg+0.068 | n  962 win 41 avg-0.029
+  ts 45..60            n  812 win 44 avg+0.065 | n 1037 win 40 avg-0.051 | n  984 win 44 avg+0.093
+  ts 60..75            n  586 win 44 avg+0.064 | n  634 win 37 avg-0.102 | n  695 win 39 avg-0.035
+  ts 75..101           n  512 win 43 avg-0.026 | n  463 win 38 avg-0.061 | n  544 win 47 avg+0.033
+  pc -0.1..0.15        n  422 win 46 avg+0.114 | n 1335 win 42 avg-0.002 | n  329 win 36 avg+0.040
+  pc 0.15..0.3         n  436 win 43 avg+0.094 | n  761 win 36 avg-0.121 | n  394 win 41 avg-0.040
+  pc 0.3..0.5          n  599 win 45 avg+0.126 | n  678 win 39 avg-0.018 | n  604 win 45 avg+0.112
+  pc 0.5..0.7          n  626 win 40 avg-0.023 | n  543 win 42 avg+0.030 | n  828 win 45 avg+0.070
+  pc 0.7..0.85         n  531 win 42 avg+0.006 | n  264 win 42 avg+0.113 | n  752 win 42 avg-0.043
+  pc 0.85..1.1         n  449 win 47 avg+0.131 | n  245 win 40 avg-0.049 | n  741 win 40 avg-0.038
+  st -1.5..-0.5        n  589 win 42 avg+0.056 | n  757 win 40 avg-0.015 | n  695 win 41 avg+0.011
+  st -0.5..0.5         n 1018 win 43 avg+0.100 | n 1565 win 42 avg+0.014 | n 1359 win 42 avg+0.017
+  st 0.5..1.5          n 1456 win 45 avg+0.053 | n 1504 win 39 avg-0.055 | n 1594 win 43 avg+0.019
+===== SELL spreads n  255 win 56 avg-0.087 | n  268 win 59 avg-0.018 | n  281 win 53 avg-0.124
+  ivrv 0..0.7          n   20 win 60 avg-0.087 | n    6                | n   12 win 75 avg+0.141
+  ivrv 0.7..0.85       n   36 win 56 avg-0.121 | n   18 win 83 avg+0.163 | n   37 win 59 avg-0.100
+  ivrv 0.85..1         n   65 win 55 avg-0.089 | n   46 win 59 avg-0.003 | n   86 win 49 avg-0.191
+  ivrv 1..1.2          n   80 win 59 avg-0.071 | n   94 win 68 avg+0.032 | n   96 win 50 avg-0.157
+  ivrv 1.2..1.5        n   41 win 54 avg-0.068 | n   75 win 52 avg-0.082 | n   46 win 61 avg-0.021
+  ivrv 1.5..9          n   13 win 54 avg-0.134 | n   29 win 28 avg-0.229 | n    4               
+  ivr -0.1..0.2        n    9 win 44 avg-0.231 | n   55 win 65 avg+0.036 | n    6               
+  ivr 0.2..0.4         n   16 win 62 avg-0.015 | n   35 win 66 avg+0.049 | n   21 win 86 avg+0.227
+  ivr 0.4..0.6         n   13 win 38 avg-0.221 | n   52 win 54 avg-0.062 | n   45 win 56 avg-0.086
+  ivr 0.6..0.8         n   48 win 60 avg-0.067 | n   47 win 51 avg-0.065 | n   68 win 51 avg-0.144
+  ivr 0.8..1.1         n  107 win 53 avg-0.146 | n   65 win 58 avg-0.042 | n  136 win 46 avg-0.199
+  n 7..12              n   22 win 68 avg-0.047 | n   32 win 84 avg+0.144 | n   26 win 73 avg+0.073
+  n 12..20             n   84 win 62 avg-0.040 | n   57 win 65 avg+0.016 | n   61 win 77 avg+0.109
+  n 20..30             n   99 win 47 avg-0.180 | n   78 win 55 avg-0.030 | n  115 win 45 avg-0.213
+  n 30..60             n   50 win 60 avg+0.002 | n  101 win 51 avg-0.080 | n   79 win 41 avg-0.241
+  sdm 0..0.7           n  250 win 56 avg-0.085 | n  258 win 61 avg-0.001 | n  280 win 53 avg-0.126
+  sdm 0.7..0.85        n    4                | n   10 win 10 avg-0.454 | n    0               
+  sdm 0.85..1          n    1                | n    0                | n    1               
+  sdm 1..1.2           n    0                | n    0                | n    0               
+  sdm 1.2..9           n    0                | n    0                | n    0               
+  oi 0..300            n    1                | n    1                | n    1               
+  oi 300..1000         n   25 win 52 avg-0.056 | n   15 win 60 avg-0.028 | n   23 win 22 avg-0.472
+  oi 1000..3000        n   76 win 49 avg-0.167 | n   77 win 53 avg-0.084 | n   77 win 39 avg-0.304
+  oi 3000..10000       n  114 win 59 avg-0.074 | n  118 win 53 avg-0.063 | n  127 win 64 avg+0.023
+  oi 10000..1000000000.0 n   39 win 67 avg-0.002 | n   57 win 82 avg+0.171 | n   53 win 64 avg-0.060
+  vol 0..300           n    2                | n    1                | n    1               
+  vol 300..1000        n   12 win 50 avg-0.017 | n    9 win 44 avg-0.202 | n   15 win 27 avg-0.455
+  vol 1000..3000       n   27 win 63 avg+0.034 | n   33 win 52 avg-0.046 | n   34 win 29 avg-0.348
+  vol 3000..10000      n   64 win 45 avg-0.222 | n   83 win 52 avg-0.074 | n   88 win 49 avg-0.161
+  vol 10000..1000000000.0 n  150 win 61 avg-0.060 | n  142 win 67 avg+0.034 | n  143 win 65 avg-0.012
+  pcr 0..0.4           n   18 win 56 avg-0.114 | n   19 win 79 avg+0.051 | n    9 win 56 avg-0.132
+  pcr 0.4..0.6         n  106 win 62 avg-0.059 | n  114 win 62 avg+0.023 | n  103 win 65 avg-0.019
+  pcr 0.6..0.8         n   91 win 53 avg-0.114 | n   84 win 64 avg+0.029 | n   96 win 55 avg-0.090
+  pcr 0.8..1.1         n   36 win 53 avg-0.055 | n   43 win 40 avg-0.205 | n   59 win 36 avg-0.316
+  pcr 1.1..9           n    4                | n    8 win 25 avg-0.256 | n   14 win 29 avg-0.323
+  pain -1..-0.03       n  215 win 57 avg-0.085 | n  190 win 62 avg-0.000 | n  231 win 51 avg-0.148
+  pain -0.03..-0.01    n   34 win 56 avg-0.071 | n   70 win 53 avg-0.081 | n   46 win 65 avg-0.006
+  pain -0.01..0.01     n    4                | n    8 win 62 avg+0.109 | n    4               
+  pain 0.01..0.03      n    2                | n    0                | n    0               
+  pain 0.03..1         n    0                | n    0                | n    0               
+  wall -1..0           n  134 win 57 avg-0.069 | n  155 win 59 avg-0.028 | n  186 win 55 avg-0.097
+  wall 0..0.03         n   58 win 64 avg-0.012 | n   63 win 60 avg-0.001 | n   48 win 52 avg-0.147
+  wall 0.03..0.06      n   37 win 41 avg-0.293 | n   32 win 59 avg-0.005 | n   34 win 53 avg-0.189
+  wall 0.06..0.1       n   16 win 62 avg-0.006 | n   14 win 57 avg-0.064 | n    8 win 50 avg-0.136
+  wall 0.1..1          n   10 win 60 avg-0.119 | n    4                | n    5               
+  ts 0..30             n   12 win 58 avg-0.037 | n   32 win 56 avg-0.040 | n   30 win 63 avg+0.001
+  ts 30..45            n   52 win 60 avg-0.042 | n   64 win 59 avg+0.006 | n   64 win 70 avg+0.026
+  ts 45..60            n   80 win 62 avg-0.035 | n   78 win 63 avg+0.010 | n   69 win 59 avg-0.077
+  ts 60..75            n   61 win 51 avg-0.114 | n   49 win 57 avg-0.046 | n   66 win 38 avg-0.272
+  ts 75..101           n   50 win 50 avg-0.195 | n   45 win 58 avg-0.058 | n   52 win 38 avg-0.258
+  pc -0.1..0.15        n   15 win 40 avg-0.187 | n   43 win 49 avg-0.074 | n    4               
+  pc 0.15..0.3         n   22 win 73 avg+0.111 | n   47 win 62 avg-0.009 | n   14 win 64 avg+0.042
+  pc 0.3..0.5          n   33 win 61 avg-0.033 | n   65 win 60 avg-0.000 | n   34 win 62 avg-0.061
+  pc 0.5..0.7          n   43 win 53 avg-0.110 | n   47 win 55 avg-0.046 | n   52 win 56 avg-0.083
+  pc 0.7..0.85         n   62 win 44 avg-0.226 | n   28 win 64 avg-0.004 | n   66 win 48 avg-0.168
+  pc 0.85..1.1         n   80 win 65 avg-0.025 | n   38 win 68 avg+0.025 | n  111 win 50 avg-0.169
+  st -1.5..-0.5        n   20 win 75 avg+0.117 | n   20 win 60 avg+0.024 | n   17 win 76 avg+0.157
+  st -0.5..0.5         n   76 win 61 avg-0.046 | n  110 win 62 avg+0.015 | n  106 win 68 avg+0.009
+  st 0.5..1.5          n  159 win 52 avg-0.132 | n  138 win 57 avg-0.051 | n  158 win 41 avg-0.244
+===== BUY up n 1136 win 39 avg-0.000 | n 1528 win 32 avg-0.182 | n 1443 win 33 avg-0.136
+  ivrv 0..0.7          n   52 win 35 avg-0.184 | n   38 win 34 avg+0.006 | n   83 win 31 avg-0.233
+  ivrv 0.7..0.85       n  155 win 41 avg-0.052 | n  150 win 34 avg-0.229 | n  252 win 35 avg-0.105
+  ivrv 0.85..1         n  260 win 39 avg+0.054 | n  286 win 32 avg-0.201 | n  334 win 38 avg-0.122
+  ivrv 1..1.2          n  335 win 37 avg-0.079 | n  434 win 33 avg-0.162 | n  412 win 34 avg-0.075
+  ivrv 1.2..1.5        n  233 win 38 avg+0.016 | n  402 win 34 avg-0.152 | n  284 win 27 avg-0.225
+  ivrv 1.5..9          n  101 win 47 avg+0.256 | n  218 win 28 avg-0.249 | n   78 win 29 avg-0.188
+  ivr -0.1..0.2        n  102 win 29 avg-0.148 | n  625 win 34 avg-0.202 | n  160 win 15 avg-0.477
+  ivr 0.2..0.4         n  108 win 38 avg-0.116 | n  299 win 27 avg-0.317 | n  232 win 26 avg-0.362
+  ivr 0.4..0.6         n  147 win 35 avg-0.032 | n  243 win 30 avg-0.247 | n  306 win 33 avg-0.163
+  ivr 0.6..0.8         n  187 win 44 avg+0.127 | n  177 win 38 avg+0.017 | n  366 win 34 avg-0.060
+  ivr 0.8..1.1         n  237 win 47 avg+0.201 | n  117 win 36 avg+0.141 | n  326 win 44 avg+0.086
+  n 7..12              n  224 win 37 avg-0.051 | n  302 win 24 avg-0.324 | n  270 win 28 avg-0.268
+  n 12..20             n  302 win 41 avg+0.093 | n  460 win 35 avg-0.168 | n  395 win 33 avg-0.084
+  n 20..30             n  355 win 39 avg+0.026 | n  556 win 33 avg-0.195 | n  470 win 37 avg-0.057
+  n 30..60             n  255 win 40 avg-0.103 | n  210 win 38 avg+0.030 | n  308 win 31 avg-0.208
+  sdm 0..0.7           n 1122 win 39 avg+0.001 | n 1481 win 33 avg-0.188 | n 1422 win 33 avg-0.140
+  sdm 0.7..0.85        n   14 win 36 avg-0.082 | n   42 win 29 avg+0.114 | n   20 win 35 avg+0.141
+  sdm 0.85..1          n    0                | n    4                | n    0               
+  sdm 1..1.2           n    0                | n    1                | n    0               
+  sdm 1.2..9           n    0                | n    0                | n    1               
+  oi 0..300            n    7                | n    5                | n    6               
+  oi 300..1000         n   91 win 41 avg-0.001 | n   70 win 40 avg-0.096 | n   71 win 51 avg+0.179
+  oi 1000..3000        n  311 win 40 avg+0.029 | n  299 win 33 avg-0.097 | n  324 win 39 avg+0.031
+  oi 3000..10000       n  470 win 37 avg-0.037 | n  738 win 31 avg-0.235 | n  676 win 31 avg-0.215
+  oi 10000..1000000000.0 n  257 win 41 avg+0.025 | n  416 win 33 avg-0.172 | n  366 win 29 avg-0.207
+  vol 0..300           n   13 win 54 avg+0.134 | n   11 win 36 avg-0.075 | n    9 win 78 avg+0.256
+  vol 300..1000        n   73 win 37 avg-0.013 | n   62 win 35 avg-0.142 | n   77 win 40 avg-0.110
+  vol 1000..3000       n  156 win 40 avg-0.020 | n  197 win 37 avg+0.031 | n  190 win 36 avg-0.008
+  vol 3000..10000      n  316 win 37 avg-0.077 | n  404 win 32 avg-0.232 | n  471 win 31 avg-0.211
+  vol 10000..1000000000.0 n  578 win 40 avg+0.045 | n  854 win 32 avg-0.211 | n  696 win 32 avg-0.128
+  pcr 0..0.4           n   80 win 29 avg-0.215 | n   82 win 37 avg-0.128 | n   32 win 41 avg-0.106
+  pcr 0.4..0.6         n  355 win 39 avg-0.030 | n  451 win 30 avg-0.210 | n  412 win 25 avg-0.321
+  pcr 0.6..0.8         n  413 win 39 avg+0.018 | n  615 win 31 avg-0.200 | n  584 win 33 avg-0.187
+  pcr 0.8..1.1         n  251 win 41 avg+0.055 | n  340 win 36 avg-0.121 | n  363 win 40 avg+0.136
+  pcr 1.1..9           n   37 win 49 avg+0.170 | n   40 win 35 avg-0.201 | n   52 win 50 avg-0.015
+  pain -1..-0.03       n  180 win 31 avg-0.214 | n  308 win 30 avg-0.224 | n  375 win 38 avg+0.031
+  pain -0.03..-0.01    n  245 win 42 avg+0.045 | n  411 win 33 avg-0.191 | n  297 win 31 avg-0.169
+  pain -0.01..0.01     n  249 win 41 avg+0.071 | n  339 win 30 avg-0.174 | n  249 win 32 avg-0.192
+  pain 0.01..0.03      n  215 win 41 avg+0.056 | n  305 win 34 avg-0.174 | n  264 win 33 avg-0.151
+  pain 0.03..1         n  247 win 39 avg-0.011 | n  165 win 39 avg-0.106 | n  258 win 31 avg-0.271
+  wall -1..0           n  117 win 38 avg-0.037 | n  242 win 32 avg-0.162 | n  271 win 28 avg-0.223
+  wall 0..0.03         n  295 win 39 avg-0.001 | n  482 win 31 avg-0.293 | n  382 win 36 avg-0.129
+  wall 0.03..0.06      n  255 win 35 avg-0.045 | n  390 win 31 avg-0.159 | n  309 win 35 avg-0.143
+  wall 0.06..0.1       n  243 win 42 avg+0.104 | n  273 win 36 avg-0.111 | n  249 win 35 avg+0.040
+  wall 0.1..1          n  226 win 40 avg-0.043 | n  141 win 38 avg-0.035 | n  232 win 30 avg-0.225
+  ts 0..30             n  155 win 43 avg+0.114 | n  238 win 32 avg-0.217 | n  199 win 32 avg-0.116
+  ts 30..45            n  352 win 36 avg-0.055 | n  454 win 32 avg-0.167 | n  420 win 31 avg-0.226
+  ts 45..60            n  312 win 41 avg+0.011 | n  462 win 33 avg-0.203 | n  424 win 35 avg-0.063
+  ts 60..75            n  171 win 35 avg-0.069 | n  230 win 33 avg-0.168 | n  256 win 31 avg-0.165
+  ts 75..101           n  146 win 44 avg+0.065 | n  144 win 33 avg-0.121 | n  144 win 40 avg-0.063
+  pc -0.1..0.15        n  156 win 30 avg-0.113 | n  520 win 31 avg-0.231 | n  145 win 14 avg-0.470
+  pc 0.15..0.3         n  173 win 32 avg-0.142 | n  307 win 31 avg-0.202 | n  151 win 21 avg-0.426
+  pc 0.3..0.5          n  218 win 44 avg+0.099 | n  274 win 34 avg-0.143 | n  223 win 35 avg+0.084
+  pc 0.5..0.7          n  243 win 40 avg+0.006 | n  241 win 32 avg-0.229 | n  313 win 37 avg-0.113
+  pc 0.7..0.85         n  199 win 45 avg+0.071 | n   93 win 42 avg+0.170 | n  327 win 35 avg-0.194
+  pc 0.85..1.1         n  147 win 41 avg+0.029 | n   93 win 31 avg-0.182 | n  284 win 43 avg+0.058
+  st -1.5..-0.5        n  408 win 44 avg+0.116 | n  374 win 36 avg-0.086 | n  487 win 39 avg-0.049
+  st -0.5..0.5         n  456 win 38 avg-0.047 | n  648 win 30 avg-0.224 | n  598 win 31 avg-0.197
+  st 0.5..1.5          n  272 win 34 avg-0.097 | n  506 win 32 avg-0.198 | n  358 win 30 avg-0.152
+===== BUY down n 1927 win 46 avg+0.110 | n 2298 win 45 avg+0.089 | n 2205 win 48 avg+0.117
+  ivrv 0..0.7          n  124 win 56 avg+0.526 | n   82 win 50 avg+0.376 | n  110 win 55 avg+0.233
+  ivrv 0.7..0.85       n  221 win 48 avg+0.118 | n  171 win 46 avg+0.072 | n  289 win 45 avg+0.046
+  ivrv 0.85..1         n  429 win 44 avg+0.036 | n  333 win 45 avg+0.089 | n  539 win 47 avg+0.087
+  ivrv 1..1.2          n  592 win 45 avg+0.130 | n  680 win 48 avg+0.128 | n  647 win 48 avg+0.116
+  ivrv 1.2..1.5        n  415 win 46 avg+0.031 | n  684 win 42 avg+0.039 | n  482 win 52 avg+0.146
+  ivrv 1.5..9          n  146 win 47 avg+0.111 | n  348 win 45 avg+0.051 | n  138 win 39 avg+0.198
+  ivr -0.1..0.2        n  123 win 61 avg+0.832 | n  894 win 47 avg+0.123 | n  242 win 64 avg+0.417
+  ivr 0.2..0.4         n  177 win 56 avg+0.253 | n  482 win 46 avg+0.137 | n  317 win 62 avg+0.445
+  ivr 0.4..0.6         n  270 win 47 avg+0.133 | n  289 win 43 avg-0.016 | n  456 win 50 avg+0.138
+  ivr 0.6..0.8         n  425 win 45 avg+0.037 | n  276 win 42 avg+0.064 | n  557 win 41 avg-0.037
+  ivr 0.8..1.1         n  431 win 38 avg-0.024 | n  251 win 40 avg+0.013 | n  575 win 41 avg-0.054
+  n 7..12              n  334 win 51 avg+0.217 | n  357 win 55 avg+0.406 | n  397 win 54 avg+0.303
+  n 12..20             n  617 win 41 avg-0.019 | n  702 win 46 avg+0.111 | n  713 win 47 avg+0.120
+  n 20..30             n  623 win 48 avg+0.180 | n  729 win 40 avg-0.046 | n  643 win 46 avg+0.047
+  n 30..60             n  353 win 48 avg+0.113 | n  510 win 44 avg+0.030 | n  452 win 47 avg+0.049
+  sdm 0..0.7           n 1910 win 46 avg+0.110 | n 2233 win 45 avg+0.087 | n 2183 win 48 avg+0.115
+  sdm 0.7..0.85        n   14 win 43 avg+0.060 | n   61 win 46 avg+0.159 | n   21 win 48 avg+0.293
+  sdm 0.85..1          n    3                | n    4                | n    1               
+  sdm 1..1.2           n    0                | n    0                | n    0               
+  sdm 1.2..9           n    0                | n    0                | n    0               
+  oi 0..300            n   14 win 50 avg+0.513 | n    9 win 33 avg-0.391 | n    3               
+  oi 300..1000         n  150 win 41 avg-0.085 | n  117 win 40 avg-0.026 | n  120 win 36 avg-0.101
+  oi 1000..3000        n  524 win 46 avg+0.109 | n  545 win 43 avg+0.048 | n  463 win 43 avg-0.008
+  oi 3000..10000       n  833 win 47 avg+0.086 | n 1068 win 43 avg+0.038 | n  997 win 48 avg+0.153
+  oi 10000..1000000000.0 n  406 win 46 avg+0.221 | n  559 win 52 avg+0.259 | n  622 win 54 avg+0.193
+  vol 0..300           n   29 win 41 avg+0.210 | n   16 win 56 avg+0.077 | n    7               
+  vol 300..1000        n  118 win 50 avg+0.143 | n  129 win 44 avg+0.029 | n  112 win 45 avg-0.029
+  vol 1000..3000       n  307 win 47 avg+0.086 | n  425 win 40 avg+0.016 | n  392 win 41 avg+0.004
+  vol 3000..10000      n  604 win 46 avg+0.112 | n  779 win 46 avg+0.055 | n  783 win 48 avg+0.108
+  vol 10000..1000000000.0 n  869 win 46 avg+0.110 | n  949 win 46 avg+0.158 | n  911 win 52 avg+0.191
+  pcr 0..0.4           n  144 win 43 avg+0.016 | n  124 win 60 avg+0.401 | n   91 win 55 avg+0.357
+  pcr 0.4..0.6         n  711 win 51 avg+0.237 | n  860 win 45 avg+0.102 | n  768 win 53 avg+0.225
+  pcr 0.6..0.8         n  696 win 46 avg+0.048 | n  872 win 47 avg+0.119 | n  858 win 49 avg+0.121
+  pcr 0.8..1.1         n  313 win 41 avg+0.091 | n  369 win 37 avg-0.079 | n  421 win 39 avg-0.075
+  pcr 1.1..9           n   63 win 27 avg-0.314 | n   73 win 34 avg-0.110 | n   67 win 34 avg-0.286
+  pain -1..-0.03       n 1012 win 47 avg+0.034 | n  859 win 43 avg+0.023 | n 1108 win 51 avg+0.148
+  pain -0.03..-0.01    n  463 win 47 avg+0.104 | n  711 win 44 avg+0.065 | n  497 win 52 avg+0.212
+  pain -0.01..0.01     n  256 win 42 avg+0.286 | n  383 win 50 avg+0.230 | n  290 win 44 avg+0.043
+  pain 0.01..0.03      n  158 win 47 avg+0.305 | n  248 win 48 avg+0.182 | n  166 win 36 avg-0.079
+  pain 0.03..1         n   38 win 42 avg+0.230 | n   97 win 42 avg+0.056 | n  144 win 33 avg-0.071
+  wall -1..0           n  828 win 45 avg+0.027 | n  966 win 44 avg+0.035 | n 1185 win 53 avg+0.182
+  wall 0..0.03         n  504 win 48 avg+0.180 | n  605 win 46 avg+0.152 | n  466 win 46 avg+0.139
+  wall 0.03..0.06      n  297 win 43 avg+0.174 | n  434 win 49 avg+0.185 | n  326 win 44 avg+0.089
+  wall 0.06..0.1       n  215 win 49 avg+0.183 | n  215 win 43 avg+0.021 | n  165 win 36 avg-0.140
+  wall 0.1..1          n   83 win 52 avg+0.100 | n   78 win 35 avg-0.075 | n   63 win 24 avg-0.437
+  ts 0..30             n  172 win 44 avg+0.160 | n  385 win 49 avg+0.133 | n  264 win 47 avg+0.105
+  ts 30..45            n  474 win 49 avg+0.231 | n  615 win 50 avg+0.241 | n  542 win 49 avg+0.123
+  ts 45..60            n  500 win 46 avg+0.099 | n  575 win 45 avg+0.072 | n  560 win 50 avg+0.211
+  ts 60..75            n  415 win 48 avg+0.119 | n  404 win 38 avg-0.064 | n  439 win 44 avg+0.041
+  ts 75..101           n  366 win 43 avg-0.063 | n  319 win 41 avg-0.034 | n  400 win 50 avg+0.068
+  pc -0.1..0.15        n  266 win 56 avg+0.248 | n  815 win 48 avg+0.144 | n  184 win 53 avg+0.442
+  pc 0.15..0.3         n  263 win 49 avg+0.249 | n  454 win 39 avg-0.066 | n  243 win 53 avg+0.200
+  pc 0.3..0.5          n  381 win 46 avg+0.142 | n  404 win 43 avg+0.067 | n  381 win 51 avg+0.128
+  pc 0.5..0.7          n  383 win 40 avg-0.042 | n  302 win 51 avg+0.237 | n  515 win 50 avg+0.181
+  pc 0.7..0.85         n  332 win 40 avg-0.033 | n  171 win 42 avg+0.082 | n  425 win 48 avg+0.073
+  pc 0.85..1.1         n  302 win 50 avg+0.180 | n  152 win 45 avg+0.033 | n  457 win 39 avg-0.097
+  st -1.5..-0.5        n  181 win 36 avg-0.079 | n  383 win 43 avg+0.054 | n  208 win 47 avg+0.153
+  st -0.5..0.5         n  562 win 47 avg+0.219 | n  917 win 50 avg+0.182 | n  761 win 50 avg+0.186
+  st 0.5..1.5          n 1184 win 47 avg+0.088 | n  998 win 42 avg+0.017 | n 1236 win 47 avg+0.069
+===== SELL down-dir n  255 win 56 avg-0.087 | n  268 win 59 avg-0.018 | n  281 win 53 avg-0.124
+  ivrv 0..0.7          n   20 win 60 avg-0.087 | n    6                | n   12 win 75 avg+0.141
+  ivrv 0.7..0.85       n   36 win 56 avg-0.121 | n   18 win 83 avg+0.163 | n   37 win 59 avg-0.100
+  ivrv 0.85..1         n   65 win 55 avg-0.089 | n   46 win 59 avg-0.003 | n   86 win 49 avg-0.191
+  ivrv 1..1.2          n   80 win 59 avg-0.071 | n   94 win 68 avg+0.032 | n   96 win 50 avg-0.157
+  ivrv 1.2..1.5        n   41 win 54 avg-0.068 | n   75 win 52 avg-0.082 | n   46 win 61 avg-0.021
+  ivrv 1.5..9          n   13 win 54 avg-0.134 | n   29 win 28 avg-0.229 | n    4               
+  ivr -0.1..0.2        n    9 win 44 avg-0.231 | n   55 win 65 avg+0.036 | n    6               
+  ivr 0.2..0.4         n   16 win 62 avg-0.015 | n   35 win 66 avg+0.049 | n   21 win 86 avg+0.227
+  ivr 0.4..0.6         n   13 win 38 avg-0.221 | n   52 win 54 avg-0.062 | n   45 win 56 avg-0.086
+  ivr 0.6..0.8         n   48 win 60 avg-0.067 | n   47 win 51 avg-0.065 | n   68 win 51 avg-0.144
+  ivr 0.8..1.1         n  107 win 53 avg-0.146 | n   65 win 58 avg-0.042 | n  136 win 46 avg-0.199
+  n 7..12              n   22 win 68 avg-0.047 | n   32 win 84 avg+0.144 | n   26 win 73 avg+0.073
+  n 12..20             n   84 win 62 avg-0.040 | n   57 win 65 avg+0.016 | n   61 win 77 avg+0.109
+  n 20..30             n   99 win 47 avg-0.180 | n   78 win 55 avg-0.030 | n  115 win 45 avg-0.213
+  n 30..60             n   50 win 60 avg+0.002 | n  101 win 51 avg-0.080 | n   79 win 41 avg-0.241
+  sdm 0..0.7           n  250 win 56 avg-0.085 | n  258 win 61 avg-0.001 | n  280 win 53 avg-0.126
+  sdm 0.7..0.85        n    4                | n   10 win 10 avg-0.454 | n    0               
+  sdm 0.85..1          n    1                | n    0                | n    1               
+  sdm 1..1.2           n    0                | n    0                | n    0               
+  sdm 1.2..9           n    0                | n    0                | n    0               
+  oi 0..300            n    1                | n    1                | n    1               
+  oi 300..1000         n   25 win 52 avg-0.056 | n   15 win 60 avg-0.028 | n   23 win 22 avg-0.472
+  oi 1000..3000        n   76 win 49 avg-0.167 | n   77 win 53 avg-0.084 | n   77 win 39 avg-0.304
+  oi 3000..10000       n  114 win 59 avg-0.074 | n  118 win 53 avg-0.063 | n  127 win 64 avg+0.023
+  oi 10000..1000000000.0 n   39 win 67 avg-0.002 | n   57 win 82 avg+0.171 | n   53 win 64 avg-0.060
+  vol 0..300           n    2                | n    1                | n    1               
+  vol 300..1000        n   12 win 50 avg-0.017 | n    9 win 44 avg-0.202 | n   15 win 27 avg-0.455
+  vol 1000..3000       n   27 win 63 avg+0.034 | n   33 win 52 avg-0.046 | n   34 win 29 avg-0.348
+  vol 3000..10000      n   64 win 45 avg-0.222 | n   83 win 52 avg-0.074 | n   88 win 49 avg-0.161
+  vol 10000..1000000000.0 n  150 win 61 avg-0.060 | n  142 win 67 avg+0.034 | n  143 win 65 avg-0.012
+  pcr 0..0.4           n   18 win 56 avg-0.114 | n   19 win 79 avg+0.051 | n    9 win 56 avg-0.132
+  pcr 0.4..0.6         n  106 win 62 avg-0.059 | n  114 win 62 avg+0.023 | n  103 win 65 avg-0.019
+  pcr 0.6..0.8         n   91 win 53 avg-0.114 | n   84 win 64 avg+0.029 | n   96 win 55 avg-0.090
+  pcr 0.8..1.1         n   36 win 53 avg-0.055 | n   43 win 40 avg-0.205 | n   59 win 36 avg-0.316
+  pcr 1.1..9           n    4                | n    8 win 25 avg-0.256 | n   14 win 29 avg-0.323
+  pain -1..-0.03       n  215 win 57 avg-0.085 | n  190 win 62 avg-0.000 | n  231 win 51 avg-0.148
+  pain -0.03..-0.01    n   34 win 56 avg-0.071 | n   70 win 53 avg-0.081 | n   46 win 65 avg-0.006
+  pain -0.01..0.01     n    4                | n    8 win 62 avg+0.109 | n    4               
+  pain 0.01..0.03      n    2                | n    0                | n    0               
+  pain 0.03..1         n    0                | n    0                | n    0               
+  wall -1..0           n  134 win 57 avg-0.069 | n  155 win 59 avg-0.028 | n  186 win 55 avg-0.097
+  wall 0..0.03         n   58 win 64 avg-0.012 | n   63 win 60 avg-0.001 | n   48 win 52 avg-0.147
+  wall 0.03..0.06      n   37 win 41 avg-0.293 | n   32 win 59 avg-0.005 | n   34 win 53 avg-0.189
+  wall 0.06..0.1       n   16 win 62 avg-0.006 | n   14 win 57 avg-0.064 | n    8 win 50 avg-0.136
+  wall 0.1..1          n   10 win 60 avg-0.119 | n    4                | n    5               
+  ts 0..30             n   12 win 58 avg-0.037 | n   32 win 56 avg-0.040 | n   30 win 63 avg+0.001
+  ts 30..45            n   52 win 60 avg-0.042 | n   64 win 59 avg+0.006 | n   64 win 70 avg+0.026
+  ts 45..60            n   80 win 62 avg-0.035 | n   78 win 63 avg+0.010 | n   69 win 59 avg-0.077
+  ts 60..75            n   61 win 51 avg-0.114 | n   49 win 57 avg-0.046 | n   66 win 38 avg-0.272
+  ts 75..101           n   50 win 50 avg-0.195 | n   45 win 58 avg-0.058 | n   52 win 38 avg-0.258
+  pc -0.1..0.15        n   15 win 40 avg-0.187 | n   43 win 49 avg-0.074 | n    4               
+  pc 0.15..0.3         n   22 win 73 avg+0.111 | n   47 win 62 avg-0.009 | n   14 win 64 avg+0.042
+  pc 0.3..0.5          n   33 win 61 avg-0.033 | n   65 win 60 avg-0.000 | n   34 win 62 avg-0.061
+  pc 0.5..0.7          n   43 win 53 avg-0.110 | n   47 win 55 avg-0.046 | n   52 win 56 avg-0.083
+  pc 0.7..0.85         n   62 win 44 avg-0.226 | n   28 win 64 avg-0.004 | n   66 win 48 avg-0.168
+  pc 0.85..1.1         n   80 win 65 avg-0.025 | n   38 win 68 avg+0.025 | n  111 win 50 avg-0.169
+  st -1.5..-0.5        n   20 win 75 avg+0.117 | n   20 win 60 avg+0.024 | n   17 win 76 avg+0.157
+  st -0.5..0.5         n   76 win 61 avg-0.046 | n  110 win 62 avg+0.015 | n  106 win 68 avg+0.009
+  st 0.5..1.5          n  159 win 52 avg-0.132 | n  138 win 57 avg-0.051 | n  158 win 41 avg-0.244

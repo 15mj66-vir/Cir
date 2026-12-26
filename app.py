@@ -50,7 +50,7 @@ def lab_results(): return JSONResponse(dict(ride=S.get("ride"), gamma=S.get("gam
 @app.get("/health")
 def health():
     if GONE: return dict(ok=True, moved=True)
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), omom=E.omom.health(), plays=E.plays.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), plays=E.plays.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -146,6 +146,10 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
         s = r.query_params.get("s", "NIFTY").strip().upper(); d = {"-1": -1, "0": 0}.get(r.query_params.get("d"), 1)
         if s not in E.H.names and s not in room.IDX: raise HTTPException(400, "यह नाम नहीं मिला")
         return out(E.room.view(s, d, r.query_params.get("k")))
+    if k in ("optcheck", "pace"):
+        s = r.query_params.get("s", "NIFTY").strip().upper()
+        if s not in E.H.names and s not in room.IDX: raise HTTPException(400, "यह नाम नहीं मिला")
+        return out(E.oc.view(s) if k == "optcheck" else E.pace.read(s))
     if k == "train": return out(E.train.view())
     if k == "catalog": return out(CT.view(E.ml.R))
     raise HTTPException(404, "नहीं मिला")
@@ -160,6 +164,7 @@ async def agents_do(r: Request):
     elif a == "lib": S.set("lib_off", not j.get("v")); S.log("owner", "एजेंट लाइब्रेरी " + ("चालू" if j.get("v") else "बंद"))
     elif a == "ask_first": E.setc(ask_first=bool(j.get("v"))); S.log("owner", "सौदे से पहले पूछना " + ("चालू" if j.get("v") else "बंद"))
     elif a == "ten_off": S.set("ten_off", not j.get("v")); S.log("owner", "10 साल वाली टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "momo_off": S.set("momo_off", not j.get("v")); S.log("owner", "Compression और 5-10 दिन Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "wave_off": S.set("wave_off", not j.get("v")); S.log("owner", "Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "play_off": S.set("play_off", not j.get("v")); S.log("owner", "रणनीति टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "omom_off": S.set("omom_off", not j.get("v")); S.log("owner", "ऑप्शन Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))

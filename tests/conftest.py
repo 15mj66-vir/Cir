@@ -5,3 +5,10 @@ def a_chart_for_every_name(request, monkeypatch):
     if request.module.__name__.endswith("test_room"): return
     import room
     monkeypatch.setattr(room.Room, "meet", lambda self, s, d=1, k=None, who="": dict(s=s, d=d, k="move", kn="", ok=True, why="test", f=5, g=1, p=.1, A=[], talk=[["a", "b"]] * 2, x={}, who=who, at=time.time()))
+
+@pytest.fixture(autouse=True)
+def option_facts_for_every_name(request, monkeypatch):
+    """The invented option names have no closing file; tests/test_regime.py tests the checklist itself."""
+    if request.module.__name__.endswith("test_regime"): return
+    import optcheck
+    monkeypatch.setattr(optcheck.Check, "why", lambda self, *a, **k: (None, None))

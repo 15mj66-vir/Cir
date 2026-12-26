@@ -1,0 +1,1 @@
+Run after room_2026-12-27 (dl, panel, run, mkt). NIFTY minutes: github.com/technovusin/nifty50-historical-data. Rules were chosen after looking at both halves of the years, so expect less than these records.

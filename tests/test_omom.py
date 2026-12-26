@@ -72,4 +72,4 @@ def test_no_trade_without_the_room_or_when_off_or_killed(E, monkeypatch):
     S = path(); go = lambda: [live(E, S, i, monkeypatch) for i in range(40, 57)]
     monkeypatch.setattr(E.room, "why", lambda *a: "ना"); go(); assert not E.omom.P() and E.omom.look
     monkeypatch.setattr(E.room, "why", lambda *a: None); E.s.set("omom_last", None); E.s.set("omom_off", True); go(); assert not E.omom.P(); E.s.set("omom_off", False); E.setc(paused=True); go(); assert not E.omom.P(); E.setc(paused=False); go(); assert E.omom.P()
-def test_shares_team_is_off_for_new_trades(E): assert E.s.get("wave_off") is True and E.s.get("omom_off") is False
+def test_momentum_is_traded_everywhere_since_his_order_of_2_40(E): assert E.s.get("wave_off") is False and E.s.get("omom_off") is False
