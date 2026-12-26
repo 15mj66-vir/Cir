@@ -405,6 +405,8 @@ class DhanHistoricalDailyClient:
         include_open_interest: bool = False,
     ) -> list[HistoricalCandle]:
         """Resolve only from a fresh dated security master, then fetch the series."""
+        if to_date > as_of:
+            raise ValueError("to_date cannot be after the requested as_of session")
         registry.require_current(as_of)
         instrument = registry.get(symbol)
         return self.fetch_daily(
