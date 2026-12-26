@@ -50,7 +50,7 @@ def test_yes_approval_posts_simulated_exit_and_reconciles(tmp_path):
     ledger = make_account(tmp_path)
     result = simulate_approved_paper_exit(
         proposal(),
-        PaperExitApproval("position-1", "YES", True),
+        PaperExitApproval("position-1", "YES", True, approval_id="exit-approval-1"),
         exit_price=98.5,
         brokerage=2.0,
         other_costs=1.0,
@@ -70,7 +70,7 @@ def test_no_or_stale_approval_does_not_post_exit(tmp_path):
     with pytest.raises(ValueError, match="authorized YES"):
         simulate_approved_paper_exit(
             proposal(),
-            PaperExitApproval("position-1", "NO", False),
+            PaperExitApproval("position-1", "NO", False, approval_id="exit-approval-no"),
             exit_price=98.5,
             brokerage=0,
             other_costs=0,
@@ -85,7 +85,7 @@ def test_exit_cannot_exceed_position_or_use_mismatched_approval(tmp_path):
     with pytest.raises(ValueError, match="does not match"):
         simulate_approved_paper_exit(
             proposal(),
-            PaperExitApproval("another-position", "YES", True),
+            PaperExitApproval("another-position", "YES", True, approval_id="exit-approval-other"),
             exit_price=98.5,
             brokerage=0,
             other_costs=0,
@@ -98,7 +98,7 @@ def test_exit_cannot_exceed_position_or_use_mismatched_approval(tmp_path):
     with pytest.raises(ValueError, match="exceeds"):
         simulate_approved_paper_exit(
             too_large,
-            PaperExitApproval("position-1", "YES", True),
+            PaperExitApproval("position-1", "YES", True, approval_id="exit-approval-1"),
             exit_price=98.5,
             brokerage=0,
             other_costs=0,
@@ -114,7 +114,7 @@ def test_audit_trail_records_simulated_exit(tmp_path):
     audit = PaperAuditTrail(tmp_path / "audit.sqlite")
     simulate_approved_paper_exit(
         proposal(),
-        PaperExitApproval("position-1", "YES", True),
+        PaperExitApproval("position-1", "YES", True, approval_id="exit-approval-1"),
         exit_price=98.5,
         brokerage=2.0,
         other_costs=1.0,
