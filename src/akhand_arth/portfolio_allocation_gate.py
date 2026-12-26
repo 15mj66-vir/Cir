@@ -192,12 +192,44 @@ def build_guarded_reconciled_capital_allocation(
             risk_guardian_report=guardian,
         )
 
+    expected_assets = set(initial.allocation.allocations)
+    if (
+        set(guardian.adjusted_allocations) != expected_assets
+        or set(guardian.scaling_factors) != expected_assets
+    ):
+        raise ValueError("Risk Guardian output must exactly match proposed assets")
+
     adjusted_allocations: dict[str, AssetAllocation] = {}
-    proposed_positions = list(existing_positions)
+    position_totals: dict[str, tuple[float, float]] = {}
+    for position in existing_positions:
+        exposure, risk = position_totals.get(position.asset, (0.0, 0.0))
+        position_totals[position.asset] = (
+            exposure + position.market_value,
+            risk + position.risk_amount,
+        )
     for asset, amount in guardian.adjusted_allocations.items():
         original_item = initial.allocation.allocations[asset]
         factor = guardian.scaling_factors[asset]
+        if (
+            not math.isfinite(amount)
+            or amount < 0
+            or not math.isfinite(factor)
+            or not 0 <= factor <= 1
+        ):
+            raise ValueError("Risk Guardian returned invalid adjusted allocation")
+        if amount > original_item.allocation_amount + 1e-7:
+            raise ValueError("Risk Guardian cannot increase an allocation")
+        if amount > original_item.liquidity_capacity + 1e-7:
+            raise ValueError(f"{asset}: guarded allocation exceeds liquidity capacity")
         risk_amount = original_item.planned_risk_amount * factor
+        if not math.isclose(
+            risk_amount,
+            amount * original_item.planned_risk_amount
+            / original_item.allocation_amount,
+            rel_tol=1e-7,
+            abs_tol=1e-7,
+        ) if original_item.allocation_amount > 0 else amount > 1e-7:
+            raise ValueError("guarded allocation and planned risk scaling diverged")
         adjusted_allocations[asset] = AssetAllocation(
             asset=asset,
             target_weight=amount / constraints.capital,
@@ -205,9 +237,15 @@ def build_guarded_reconciled_capital_allocation(
             planned_risk_amount=risk_amount,
             liquidity_capacity=original_item.liquidity_capacity,
         )
-        proposed_positions.append(
-            PortfolioPosition(asset, amount, risk_amount)
-        )
+        exposure, risk = position_totals.get(asset, (0.0, 0.0))
+        position_totals[asset] = (exposure + amount, risk + risk_amount)
+
+    # Aggregate same-asset positions before the final gate so splitting one
+    # position into multiple rows cannot bypass its single-position risk cap.
+    proposed_positions = tuple(
+        PortfolioPosition(asset, exposure, risk)
+        for asset, (exposure, risk) in position_totals.items()
+    )
 
     risk_limits = PortfolioRiskLimits(
         capital=constraints.capital,
