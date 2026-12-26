@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from akhand_arth.paper_audit import PaperAuditTrail
 from akhand_arth.paper_continuous_monitor import (
     PaperContinuousMonitor,
     PaperMonitorLimits,
@@ -111,3 +112,15 @@ def test_monitor_rejects_duplicate_ids_naive_time_and_invalid_limits(tmp_path):
     monitor.evaluate(dashboard(), monitor_id="once", observed_at=at)
     with pytest.raises(ValueError, match="duplicate monitor"):
         monitor.evaluate(dashboard(), monitor_id="once", observed_at=at)
+
+
+def test_monitor_report_can_be_anchored_in_audit_trail(tmp_path):
+    monitor = PaperContinuousMonitor(tmp_path / "monitor.sqlite")
+    report = monitor.evaluate(
+        dashboard(), monitor_id="audit-check",
+        observed_at=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+    )
+    audit = PaperAuditTrail(tmp_path / "audit.sqlite")
+    audit.record_monitor_report(report)
+    assert audit.verify().valid
+    assert audit.verify().event_count == 1
