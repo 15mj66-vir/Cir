@@ -4,7 +4,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
+import sqlite3
 from statistics import median
+
+from .paper_trade_attribution import build_paper_trade_attribution
 
 
 @dataclass(frozen=True)
@@ -143,4 +147,69 @@ def analyze_strategy_performance(
         trade_count=sum(item.trade_count for item in results),
         strategies=tuple(results),
         errors=tuple(errors),
+    )
+
+
+
+def build_strategy_performance_from_accounting(
+    database_path: str | Path,
+) -> StrategyPerformanceReport:
+    """Join FIFO closed segments to durable BUY-fill strategy lineage.
+
+    Planned risk is allocated pro-rata from the original BUY fill quantity to
+    each closed FIFO segment. Segments without strategy metadata are excluded
+    and surfaced as errors rather than guessed or assigned to a strategy.
+    """
+    attribution = build_paper_trade_attribution(database_path)
+    if not attribution.reconciled:
+        return StrategyPerformanceReport(0, 0, (), attribution.errors)
+    with sqlite3.connect(str(database_path), timeout=10.0) as db:
+        db.row_factory = sqlite3.Row
+        metadata_rows = db.execute(
+            """SELECT buy_fill_id, strategy_id, strategy_family,
+            planned_risk_amount, setup_tag
+            FROM paper_trade_strategy_metadata"""
+        ).fetchall()
+        buy_rows = db.execute(
+            """SELECT event_id, quantity FROM paper_account_events
+            WHERE event_type = 'BUY'"""
+        ).fetchall()
+    metadata = {row["buy_fill_id"]: row for row in metadata_rows}
+    buy_quantities = {row["event_id"]: row["quantity"] for row in buy_rows}
+    closed: list[ClosedStrategyTrade] = []
+    errors: list[str] = []
+    for segment in attribution.trades:
+        lineage = metadata.get(segment.buy_fill_id)
+        if lineage is None:
+            errors.append(
+                "closed FIFO segment has no strategy lineage: "
+                + segment.buy_fill_id
+            )
+            continue
+        original_quantity = buy_quantities.get(segment.buy_fill_id)
+        if not original_quantity or original_quantity <= 0:
+            errors.append(
+                "strategy lineage has no valid source BUY quantity: "
+                + segment.buy_fill_id
+            )
+            continue
+        planned_risk = (
+            float(lineage["planned_risk_amount"])
+            * segment.quantity / original_quantity
+        )
+        closed.append(
+            ClosedStrategyTrade(
+                strategy_id=str(lineage["strategy_id"]),
+                trade_id=f"{segment.buy_fill_id}:{segment.sell_event_id}",
+                closed_at=datetime.fromisoformat(segment.exit_at_utc),
+                net_pnl=segment.realized_pnl,
+                planned_risk_amount=planned_risk,
+            )
+        )
+    report = analyze_strategy_performance(tuple(closed))
+    return StrategyPerformanceReport(
+        strategy_count=report.strategy_count,
+        trade_count=report.trade_count,
+        strategies=report.strategies,
+        errors=tuple(errors) + report.errors,
     )
