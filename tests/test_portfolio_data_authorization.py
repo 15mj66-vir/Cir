@@ -32,7 +32,7 @@ def valid_evidence():
             "vendor_feed": {
                 "status": "verified",
                 "storage_status": "verified",
-                "signature_status": "verified",
+                "calendar_signature_status": "verified",
                 "missing_record_count": 0,
                 "reconciliation_conflict_count": 0,
             },
