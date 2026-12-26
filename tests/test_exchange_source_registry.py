@@ -55,9 +55,9 @@ def test_matching_active_entitlement_allows_declared_research_use() -> None:
 @pytest.mark.parametrize(
     "change, reason",
     [
-        (lambda item: item.update({"exchange": "BSE"}), "exchange_mismatch"),
-        (lambda item: item.update({"data_product": "tick"}), "data_product_mismatch"),
-        (lambda item: item.update({"intended_use": "redistribution"}), "intended_use_mismatch"),
+        (lambda item: item.update({"exchange": "BSE"}), "entitlement_exchange_mismatch"),
+        (lambda item: item.update({"data_product": "tick"}), "entitlement_data_product_mismatch"),
+        (lambda item: item.update({"intended_use": "redistribution"}), "entitlement_intended_use_mismatch"),
         (lambda item: item.update({"agreement_status": "expired"}), "agreement_not_active"),
         (
             lambda item: item.update({"provider_verified": False}),
