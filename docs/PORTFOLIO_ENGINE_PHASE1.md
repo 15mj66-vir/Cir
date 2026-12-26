@@ -34,14 +34,15 @@ CSV columns:
 - Do not use synthetic fixtures as evidence of a market edge.
 
 ## Important limitations
-- No live NSE/BSE/MCX/Dhan/global feed is connected by this milestone.
-- No exchange data licence or redistribution entitlement is asserted.
-- The daily importer does not infer missing sessions or forward-fill prices.
+- No live NSE/BSE/MCX/Dhan/global feed has been authenticated or connected in this environment. The Dhan historical connector is implemented but tested only with fake transport.
+- No exchange data licence or Dhan Data API entitlement is asserted. Dhan connector entitlement defaults to false and must be enabled only after account-side verification.
+- The daily importer does not infer missing sessions or forward-fill prices. Complete session coverage is only proven when a dated venue-specific calendar is supplied to the validator.
 - Options-chain history, expired contracts and historical option quotes are not implemented here.
 - Greeks and dynamic hedge execution are downstream milestones; no orders can be sent from this package.
 - The optimizer is long-only and uses estimated covariance; it is not a return forecast or a profit guarantee.
 - Pairwise correlation and complete-case covariance may have different observation counts; always report the sample window.
-- Production release requires feed adapters, instrument mapping, point-in-time FX, data quality checks, out-of-sample validation and independent review.
+- Dhan daily history currently covers only its documented supported Indian segments. Global indices/FX/other asset classes need separately licensed adapters; the all-market scope is not complete.
+- Production release requires a current broker security master, account-side entitlement verification, point-in-time FX, corporate-action policy for cash equities, dated contract handling, venue calendars, out-of-sample validation and independent review.
 
 ## Integration API
 
@@ -62,7 +63,7 @@ The integration returns research outputs only. It does not submit trades, bypass
 ## Run
 ```bash
 pip install -e ".[dev]"
-pytest tests/test_portfolio_engine.py
+pytest tests/test_portfolio_engine.py tests/test_portfolio_history.py
 ```
 
 ## Acceptance gates
