@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .paper_execution import PaperSimulatedFill
+from .strategy_registry import StrategyRegistry
 
 
 @dataclass(frozen=True)
@@ -66,10 +67,17 @@ class PaperAccountingReconciliation:
 class PaperAccountingLedger:
     """SQLite-backed paper cash and FIFO position accounting."""
 
-    def __init__(self, database_path: str | Path, *, initial_cash: float) -> None:
+    def __init__(
+        self,
+        database_path: str | Path,
+        *,
+        initial_cash: float,
+        strategy_registry: StrategyRegistry | None = None,
+    ) -> None:
         if not math.isfinite(initial_cash) or initial_cash <= 0:
             raise ValueError("initial cash must be finite and positive")
         self.database_path = str(database_path)
+        self.strategy_registry = strategy_registry
         if self.database_path != ":memory:":
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
@@ -166,6 +174,10 @@ class PaperAccountingLedger:
         """Post a paper buy and optional strategy lineage atomically."""
         metadata_values = (strategy_id, strategy_family, planned_risk_amount)
         if any(value is not None for value in metadata_values):
+            if self.strategy_registry is None:
+                raise ValueError(
+                    "strategy registry is required for strategy-linked paper buys"
+                )
             if (
                 not isinstance(strategy_id, str) or not strategy_id.strip()
                 or not isinstance(strategy_family, str) or not strategy_family.strip()
@@ -178,6 +190,22 @@ class PaperAccountingLedger:
                 or not isinstance(setup_tag, str)
             ):
                 raise ValueError("complete valid strategy lineage metadata is required")
+            try:
+                registered = self.strategy_registry.get_version(
+                    strategy_id, strategy_version
+                )
+            except ValueError as exc:
+                raise ValueError(
+                    "paper buy blocked: strategy version is not registered"
+                ) from exc
+            if registered.status != "ACTIVE":
+                raise ValueError(
+                    "paper buy blocked: strategy version is not ACTIVE"
+                )
+            if registered.family != strategy_family:
+                raise ValueError(
+                    "paper buy blocked: strategy family does not match registry"
+                )
         if fill.execution_mode != "paper_only" or fill.live_order_submitted:
             raise ValueError("only non-live paper fills may be accounted")
         if not fill.fill_id or not fill.approval_request_id or not fill.asset.strip():
