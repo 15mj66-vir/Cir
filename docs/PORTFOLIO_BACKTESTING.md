@@ -32,3 +32,8 @@ The reconciliation report is bound to the instrument identifier, interval in sec
 ## Data readiness report
 
 The portfolio_readiness module builds a per-asset and portfolio-level readiness report from the historical store and per-asset reconciliation reports. It exposes source bar counts, matched bars, source agreement, signal eligibility, readiness, and explicit blocking reasons in a JSON-compatible dictionary. If a separately verified expected timestamp schedule is supplied, it also reports missing timestamps for each source and blocks readiness when coverage is incomplete. Without that schedule, the report does not infer exchange sessions, holidays, or expected bars; it only checks stored-source alignment and reconciliation scope. A ready report is a data-readiness gate, not a profitability claim or a live-trading authorization.
+
+
+## Portfolio data-quality dashboard summary
+
+`build_portfolio_data_quality_dashboard` converts the readiness report into a compact portfolio snapshot for a dashboard or downloadable JSON audit. It summarizes total, ready and blocked assets; signal-eligible assets; source disagreements; assets with an explicit expected schedule; and missing bars by source. Per-asset rows retain instrument identity, bar counts, source agreement, readiness, reasons and coverage fractions when an expected schedule exists. Coverage is deliberately `null` when no verified expected schedule was supplied; the dashboard does not invent a denominator. The summary cannot upgrade an asset's readiness or override the underlying fail-closed backtest gate.
