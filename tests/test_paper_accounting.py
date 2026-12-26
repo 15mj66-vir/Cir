@@ -4,7 +4,22 @@ from types import SimpleNamespace
 import pytest
 
 from akhand_arth.paper_accounting import PaperAccountingLedger
-from akhand_arth.strategy_registry import StrategyRegistry
+from akhand_arth.strategy_registry import StrategyPromotionEvidence, StrategyRegistry
+
+
+def promote(registry, strategy_id, version, approval_id):
+    return registry.promote_to_active(
+        strategy_id=strategy_id,
+        version=version,
+        evidence=StrategyPromotionEvidence(
+            validation_passed=True,
+            sample_count=60,
+            minimum_sample_count=30,
+            approval_id=approval_id,
+            approved_by="test-reviewer",
+            evidence_sha256="a" * 64,
+        ),
+    )
 
 
 def active_registry(path):
@@ -15,7 +30,7 @@ def active_registry(path):
         name="NIFTY ORB",
         definition={"window": 15},
     )
-    registry.set_status(strategy_id="orb-nifty-v1", version=1, status="ACTIVE")
+    promote(registry, "orb-nifty-v1", 1, "approval-orb-nifty-v1")
     return registry
 
 
