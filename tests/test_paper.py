@@ -8,7 +8,7 @@ from akhand_arth.audit import AuditLog
 from akhand_arth.cli import demo, main
 from akhand_arth.contracts import ApprovalDecision, Side
 from akhand_arth.data_quality import QualityReport
-from akhand_arth.paper import GateError, OrderState, PaperBroker
+from akhand_arth.paper import GateError, OrderState, PaperBroker, PortfolioLimits
 from akhand_arth.store import SqliteStore
 
 GOOD = QualityReport()
@@ -242,3 +242,88 @@ def test_store_rejects_non_finite_state_on_save(tmp_path):
     with pytest.raises(ValueError, match="finite number"):
         store.save(invalid)
     store.close()
+
+
+def _stored_broker(tmp_path, costs, clock, limits):
+    return PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=SqliteStore(tmp_path / "paper.db")
+    )
+
+
+def test_cancel_persistence_failure_restores_working_order(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _stored_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    original_save = broker._store.save
+
+    def fail_save(_state):
+        raise RuntimeError("simulated cancel persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="cancel persistence failure"):
+        broker.cancel(order.key, "owner")
+    assert order.state is OrderState.OPEN
+
+    monkeypatch.setattr(broker._store, "save", original_save)
+    broker.cancel(order.key, "owner")
+    restarted = _stored_broker(tmp_path, costs, clock, limits)
+    assert restarted.orders[order.key].state is OrderState.CANCELLED
+
+
+def test_kill_and_resume_persistence_failures_restore_switch_state(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _stored_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD)
+    original_save = broker._store.save
+
+    def fail_save(_state):
+        raise RuntimeError("simulated switch persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="switch persistence failure"):
+        broker.kill("owner", "test")
+    assert not broker.killed
+
+    monkeypatch.setattr(broker._store, "save", original_save)
+    broker.kill("owner", "test")
+    assert broker.killed
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="switch persistence failure"):
+        broker.resume("owner")
+    assert broker.killed
+
+
+def test_trailing_stop_persistence_failure_restores_previous_stop(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _stored_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD)
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 0.1,
+        proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+    position = broker.positions[proposal.proposal_id]
+    previous_stop = position.stop
+    original_save = broker._store.save
+
+    def fail_save(_state):
+        raise RuntimeError("simulated trailing-stop persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="trailing-stop persistence failure"):
+        broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2)
+    assert position.stop == previous_stop
+
+    monkeypatch.setattr(broker._store, "save", original_save)
+    assert broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2) > previous_stop

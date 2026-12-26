@@ -125,8 +125,13 @@ class PaperBroker:
 
     def kill(self, actor: str, reason: str) -> list[str]:
         """Block new orders and cancel working ones. Positions stay open, stops stay active."""
+        previous_killed = self._killed
         self._killed = True
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            self._killed = previous_killed
+            raise
         cancelled = [k for k, o in self.orders.items() if o.state in WORKING]
         for key in cancelled:
             self.cancel(key, actor)
@@ -134,8 +139,13 @@ class PaperBroker:
         return cancelled
 
     def resume(self, actor: str) -> None:
+        previous_killed = self._killed
         self._killed = False
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            self._killed = previous_killed
+            raise
         self.audit.record("resume", "global", actor)
 
     def _today(self) -> date:
@@ -266,8 +276,13 @@ class PaperBroker:
     def cancel(self, key: str, actor: str) -> None:
         order = self.orders[key]
         if order.state in WORKING:
+            previous_state = order.state
             order.state = OrderState.CANCELLED
-            self._save()
+            try:
+                self._save()
+            except Exception:
+                order.state = previous_state
+                raise
             self.audit.record("cancelled", key, actor, filled=order.filled)
 
     # --- exit -------------------------------------------------------------
@@ -281,9 +296,14 @@ class PaperBroker:
         else:
             new = min(pos.stop, close + multiple * atr_value)
         if new != pos.stop:
-            self.audit.record("stop_moved", key, old=pos.stop, new=new)
+            previous_stop = pos.stop
             pos.stop = new
-            self._save()
+            try:
+                self._save()
+            except Exception:
+                pos.stop = previous_stop
+                raise
+            self.audit.record("stop_moved", key, old=previous_stop, new=new)
         return new
 
     def close(self, key: str, price: float, actor: str) -> float:

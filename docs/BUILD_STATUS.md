@@ -75,3 +75,20 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## Paper cancel and kill-switch persistence rollback — 2026-12-26 14:45 IST
+
+- b89afe1565eb4e28de5cf4e4b54fe13ec9b9347f — restore a working order state when cancel snapshot persistence fails.
+- 5e923ea251cea4fe7b807190366e2ae8fbe09ca0 — restore the previous kill-switch state when kill/resume snapshot persistence fails.
+- 9505d767423e516d26e80b52ec659fd1bfa15a71 — add failure-injection tests for cancel, kill and resume persistence failures.
+- 1e4511b01ff1cfc4512389dead0bacadb440be99 — explicitly import PortfolioLimits used by guarded persistence tests.
+- Tests assert failed cancel leaves the order working; successful retry persists cancellation across restart. Failed kill/resume saves preserve the previous switch state.
+- Exact-head CI has not yet been checked for this update. No test success is claimed.
+- Remaining limitation: these are compensating in-memory rollback guards around snapshot persistence, not yet a single immutable lifecycle event outbox for fill/cancel/stop/kill/reconciliation. SQLite and JSONL remain separate stores.
+## Trailing-stop persistence rollback — 2026-12-26 14:45 IST
+
+- 119042344b1c6b810b2a95683cf76a263e618f27 — restore the previous stop in memory when snapshot persistence fails; write the stop-moved audit event only after persistence succeeds.
+- 337a4ccb7011d38382c9d5355ec2f88ef6452f47 — add failure-injection regression test and verify a later successful retry can move the stop.
+- Exact-head CI for the final ledger-updated branch head is not yet available. No test success is claimed.
+- This remains compensating state rollback, not a durable lifecycle event outbox. Stop-moved event intent and state are not yet committed atomically in one outbox transaction.
