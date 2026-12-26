@@ -258,15 +258,22 @@ def build_source_diagnostics(result: Mapping[str, Any]) -> dict[str, dict[str, A
         storage_report = storage.get(source_id)
         signature_report = signatures.get(source_id)
         issue = issues.get(source_id)
+        storage_status = (
+            storage_report.get("status")
+            if isinstance(storage_report, Mapping) else "not_available"
+        )
+        signature_status = (
+            signature_report.get("status")
+            if isinstance(signature_report, Mapping) else "not_available"
+        )
+        source_status = (
+            "blocked" if issue or storage_status != "verified"
+            else "verified" if signature_status == "verified"
+            else "pending"
+        )
         diagnostics[source_id] = {
-            "status": (
-                "blocked" if issue or result.get("status") == "blocked"
-                else "observed"
-            ),
-            "storage_status": (
-                storage_report.get("status")
-                if isinstance(storage_report, Mapping) else "not_available"
-            ),
+            "status": source_status,
+            "storage_status": storage_status,
             "sha256": (
                 storage_report.get("sha256")
                 if isinstance(storage_report, Mapping) else None
@@ -283,6 +290,7 @@ def build_source_diagnostics(result: Mapping[str, Any]) -> dict[str, dict[str, A
                 storage_report.get("lineage_id")
                 if isinstance(storage_report, Mapping) else None
             ),
+            "calendar_signature_status": signature_status,
             "calendar_signature": signature_report,
             "issue": issue,
         }
@@ -320,7 +328,7 @@ def record_ingestion_result(
         "reason": result.get("reason"),
         "source_count": len(diagnostics),
         "source_gate_count_passed": sum(
-            item.get("status") == "observed" for item in diagnostics.values()
+            item.get("status") == "verified" for item in diagnostics.values()
         ),
         "reconciliation_status": (
             certification.get("status")
