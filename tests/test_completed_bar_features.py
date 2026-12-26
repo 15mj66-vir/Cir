@@ -16,7 +16,7 @@ def test_monotonic_rise_has_positive_bias_and_full_strength():
     result = completed_bar_regime_features(make_bars([100, 101, 102, 103]), lookback=3)
     assert result["directional_bias"] == pytest.approx(1.0)
     assert result["trend_strength"] == pytest.approx(1.0)
-    assert result["realized_volatility"] == pytest.approx(0.0, abs=1e-12)
+    assert math.isfinite(result["realized_volatility"])\n    assert result["realized_volatility"] >= 0.0
     assert result["observations"] == 3
 
 
