@@ -4,8 +4,8 @@ from types import SimpleNamespace
 import pytest
 
 from akhand_arth.paper_accounting import PaperAccountingLedger
-from akhand_arth.paper_audit import PaperAuditTrail
 from akhand_arth.paper_attribution import build_paper_attribution
+from akhand_arth.paper_audit import PaperAuditTrail
 from akhand_arth.paper_performance import EquityObservation, calculate_paper_performance
 from akhand_arth.paper_risk_dashboard import build_paper_portfolio_risk_dashboard
 from akhand_arth.portfolio_risk import (
