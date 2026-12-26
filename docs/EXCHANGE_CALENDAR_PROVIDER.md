@@ -13,7 +13,9 @@ Required columns:
 
 - `OPEN` rows require timezone-aware ISO-8601 start/end timestamps.
 - `CLOSED` rows must have empty session times.
-- Dates must be unique and strictly increasing.
+- Dates must be contiguous, unique and strictly increasing; every date in the
+  declared file range must have an explicit OPEN or CLOSED row, including
+  weekends and holidays, so an omitted date cannot silently look like a closure.
 - Overnight windows are supported when explicitly specified, including
   commodity sessions that end on the following calendar date.
 - Dataset source bytes are stored and SHA-256 verified on read.
