@@ -1,5 +1,6 @@
 """Daily multi-asset portfolio research primitives; paper-only by design."""
 from .config import PortfolioEngineConfig
+from .correlation import CorrelationReport, build_correlation_report
 from .data import (
     ASSET_UNIVERSE,
     DailyBar,
@@ -7,9 +8,8 @@ from .data import (
     load_daily_csv,
     returns_panel,
 )
-from .correlation import CorrelationReport, build_correlation_report
-from .optimization import MinimumVarianceResult, minimum_variance_weights
 from .engine import PortfolioResearchSnapshot, run_daily_portfolio_research
+from .optimization import MinimumVarianceResult, minimum_variance_weights
 
 __all__ = [
     "ASSET_UNIVERSE",
