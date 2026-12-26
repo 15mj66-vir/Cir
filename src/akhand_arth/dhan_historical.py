@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from .bars import Bar
@@ -22,7 +22,6 @@ from .market_data import Venue
 IST = ZoneInfo("Asia/Kolkata")
 DHAN_HISTORICAL_URL = "https://api.dhan.co/v2/charts/historical"
 DHAN_INTRADAY_URL = "https://api.dhan.co/v2/charts/intraday"
-_DHAN_EPOCH = datetime(1980, 1, 1, tzinfo=IST)
 _INTRADAY_INTERVALS = frozenset({1, 5, 15, 25, 60})
 
 
@@ -245,7 +244,7 @@ class DhanHistoricalDataFeed:
             if isinstance(raw_timestamp, bool) or not isinstance(raw_timestamp, (int, float)):
                 raise DhanFeedError("Dhan historical response contains an invalid timestamp")
             try:
-                candle_time = _DHAN_EPOCH + timedelta(seconds=float(raw_timestamp))
+                candle_time = datetime.fromtimestamp(float(raw_timestamp), IST)
                 bar = Bar(
                     time=candle_time,
                     open=arrays["open"][index],
