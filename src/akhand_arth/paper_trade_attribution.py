@@ -81,7 +81,6 @@ def build_paper_trade_attribution(
 
     lots: dict[str, list[dict[str, object]]] = {}
     trades: list[MatchedPaperTrade] = []
-    sell_realized: dict[str, float] = {}
     sell_costs: dict[str, float] = {}
     total_closed_quantity = 0
 
@@ -168,7 +167,6 @@ def build_paper_trade_attribution(
             errors.append(
                 f"matched FIFO P&L differs from SELL journal event: {event_id}"
             )
-        sell_realized[event_id] = calculated_sell_pnl
         sell_costs[event_id] = allocated_costs_total
 
     total_pnl = sum(trade.realized_pnl for trade in trades)
