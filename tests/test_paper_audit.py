@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
@@ -8,6 +9,7 @@ from akhand_arth.paper_execution import PaperSimulatedFill
 from akhand_arth.paper_trade_approval import (
     ApprovalDecision,
     PaperTradeApprovalReceipt,
+    PaperTradeApprovalRequest,
 )
 
 
@@ -44,10 +46,47 @@ def fill():
     )
 
 
+def record_guarded_approval(audit, item):
+    allocation_item = SimpleNamespace(
+        allocation_amount=item.allocation_amount,
+        planned_risk_amount=item.planned_risk_amount,
+    )
+    guardian = SimpleNamespace(
+        allowed=True,
+        vetoes=(),
+        warnings=("sector concentration checked",),
+        scaling_factors={"NIFTY": 1.0},
+        sector_weights={"Index": 0.25},
+        correlated_clusters=(),
+    )
+    proposal = SimpleNamespace(
+        execution_mode="paper_only",
+        approval_required=True,
+        allocation=SimpleNamespace(
+            allowed=True,
+            capital=100_000,
+            allocations={item.asset: allocation_item},
+        ),
+        risk_guardian_passed=True,
+        risk_guardian_report=guardian,
+        reconciliation_report_ids={item.asset: "report-1"},
+        dataset_batch_ids={item.asset: ("batch-1",)},
+    )
+    request = PaperTradeApprovalRequest(
+        proposal_fingerprint=item.proposal_fingerprint,
+        asset=item.asset,
+        allocation_amount=item.allocation_amount,
+        planned_risk_amount=item.planned_risk_amount,
+        request_id=item.request_id,
+    )
+    audit.record_guarded_proposal(proposal, request)
+    return audit.record_approval(item)
+
+
 def test_audit_trail_records_approval_fill_and_accounting_reconciliation(tmp_path):
     audit = PaperAuditTrail(tmp_path / "audit.sqlite")
     ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=100_000)
-    audit.record_approval(receipt())
+    record_guarded_approval(audit, receipt())
     audit.record_fill(fill())
     ledger.record_buy(fill())
     audit.record_accounting_reconciliation(
