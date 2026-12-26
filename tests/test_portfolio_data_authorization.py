@@ -181,3 +181,28 @@ def test_registry_adapter_blocks_missing_or_expired_persisted_expiry(tmp_path):
     )
     assert result["authorized"] is False
     assert any("expiry" in reason for reason in result["reasons"])
+
+
+def test_registry_adapter_recomputes_digest_from_immutable_source_hashes(tmp_path):
+    registry = CertificationEvidenceRegistry(tmp_path / "evidence.db")
+    registry.record({
+        "certification_id": "digest-mismatch",
+        "status": "certified_for_research",
+        "research_only": True,
+        "live_trading_enabled": False,
+        "authority_authenticated": True,
+        "dataset_sha256": "f" * 64,
+        "expires_at": (NOW + timedelta(hours=1)).isoformat(),
+        "source_diagnostics": {
+            "feed_a": {"sha256": "1" * 64},
+            "feed_b": {"sha256": "2" * 64},
+        },
+        "reconciliation_diagnostics": {
+            "status": "matched", "missing_records": [], "conflicts": []
+        },
+    })
+    result = authorize_registered_portfolio_dataset(
+        registry, evidence_id="digest-mismatch", dataset_sha256="f" * 64, now=NOW
+    )
+    assert result["authorized"] is False
+    assert any("source artifact digests" in reason for reason in result["reasons"])
