@@ -358,6 +358,7 @@ def test_guardian_submit_rolls_back_nonce_when_order_persistence_fails(
 def test_close_persistence_failure_preserves_in_memory_position_and_pnl(
     tmp_path, costs, clock, limits, make, monkeypatch
 ):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
     broker = _guarded_broker(tmp_path, costs, clock, limits)
     proposal, approval = make()
     verdict = _guardian_verdict(proposal, clock)
