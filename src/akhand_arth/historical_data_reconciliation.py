@@ -5,7 +5,7 @@ import hashlib
 import json
 import math
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 from typing import Any
 
 
@@ -80,7 +80,7 @@ def reconcile_historical_sources(
                     "row_index": row_index,
                 })
                 continue
-            timestamp = timestamp.astimezone(timezone.utc)
+            timestamp = timestamp.astimezone(UTC)
             if timestamp in indexed:
                 issues.append({
                     "code": "DUPLICATE_TIMESTAMP",
