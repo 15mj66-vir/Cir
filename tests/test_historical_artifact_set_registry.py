@@ -339,3 +339,33 @@ def test_portfolio_adapter_blocks_stale_fx_for_session(tmp_path):
     )
     assert result["authorized"] is False
     assert "FX rate is future-dated or stale" in result["reasons"][0]
+
+
+
+def test_artifact_set_registry_detects_malformed_event_payload(tmp_path):
+    evidence, sets, _ = make_complete_set(tmp_path)
+    with sets._connect() as db:
+        db.execute("DROP TRIGGER artifact_sets_no_update")
+        db.execute(
+            "UPDATE artifact_sets SET payload_json=? WHERE set_id=?",
+            ("{malformed", "portfolio-january-sample"),
+        )
+    result = sets.verify_chain()
+    assert result == {"status": "mismatch", "failed_sequence": 1}
+
+
+def test_artifact_set_registry_detects_noncanonical_event_payload(tmp_path):
+    evidence, sets, _ = make_complete_set(tmp_path)
+    with sets._connect() as db:
+        db.execute("DROP TRIGGER artifact_sets_no_update")
+        row = db.execute(
+            "SELECT payload_json FROM artifact_sets WHERE set_id=?",
+            ("portfolio-january-sample",),
+        ).fetchone()
+        payload = json.loads(row["payload_json"])
+        db.execute(
+            "UPDATE artifact_sets SET payload_json=? WHERE set_id=?",
+            (json.dumps(payload, indent=2), "portfolio-january-sample"),
+        )
+    result = sets.verify_chain()
+    assert result == {"status": "mismatch", "failed_sequence": 1}
