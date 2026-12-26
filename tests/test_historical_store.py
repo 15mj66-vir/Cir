@@ -380,9 +380,9 @@ def test_readiness_report_blocks_missing_expected_timestamp(tmp_path):
 
 def test_reconciliation_report_identity_changes_with_evidence_scope(tmp_path):
     rows = (
-        "2026-12-01T09:15:00+05:30,100,102,99,100,10\\n"
-        "2026-12-01T09:16:00+05:30,101,103,100,102,12\\n"
-        "2026-12-01T09:17:00+05:30,102,104,101,104,14\\n"
+        "2026-12-01T09:15:00+05:30,100,102,99,100,10\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,104,14\n"
     )
     primary = make_result(tmp_path, rows, source_name="vendor-A")
     secondary = make_result(tmp_path, rows, source_name="vendor-B")
@@ -395,16 +395,16 @@ def test_reconciliation_report_identity_changes_with_evidence_scope(tmp_path):
 
 def test_reconciled_store_sources_feed_covariance_with_audit_lineage(tmp_path):
     rows_a = (
-        "2026-12-01T09:15:00+05:30,100,102,99,100,10\\n"
-        "2026-12-01T09:16:00+05:30,101,103,100,102,12\\n"
-        "2026-12-01T09:17:00+05:30,102,104,101,104,14\\n"
-        "2026-12-01T09:18:00+05:30,103,105,102,103,16\\n"
+        "2026-12-01T09:15:00+05:30,100,102,99,100,10\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,104,14\n"
+        "2026-12-01T09:18:00+05:30,103,105,102,103,16\n"
     )
     rows_b = (
-        "2026-12-01T09:15:00+05:30,200,202,199,200,10\\n"
-        "2026-12-01T09:16:00+05:30,201,203,200,202,12\\n"
-        "2026-12-01T09:17:00+05:30,202,204,201,204,14\\n"
-        "2026-12-01T09:18:00+05:30,203,205,202,203,16\\n"
+        "2026-12-01T09:15:00+05:30,200,202,199,200,10\n"
+        "2026-12-01T09:16:00+05:30,201,203,200,202,12\n"
+        "2026-12-01T09:17:00+05:30,202,204,201,204,14\n"
+        "2026-12-01T09:18:00+05:30,203,205,202,203,16\n"
     )
     p1 = make_result(tmp_path, rows_a, source_name="vendor-A", instrument_id="NIFTY-TEST")
     s1 = make_result(tmp_path, rows_a, source_name="vendor-B", instrument_id="NIFTY-TEST")
@@ -435,10 +435,10 @@ def test_reconciled_store_sources_feed_covariance_with_audit_lineage(tmp_path):
 
 def test_reconciled_covariance_blocks_report_with_wrong_timestamp_scope(tmp_path):
     rows = (
-        "2026-12-01T09:15:00+05:30,100,102,99,100,10\\n"
-        "2026-12-01T09:16:00+05:30,101,103,100,102,12\\n"
-        "2026-12-01T09:17:00+05:30,102,104,101,104,14\\n"
-        "2026-12-01T09:18:00+05:30,103,105,102,103,16\\n"
+        "2026-12-01T09:15:00+05:30,100,102,99,100,10\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,104,14\n"
+        "2026-12-01T09:18:00+05:30,103,105,102,103,16\n"
     )
     primary = make_result(tmp_path, rows, source_name="vendor-A")
     secondary = make_result(tmp_path, rows, source_name="vendor-B")
