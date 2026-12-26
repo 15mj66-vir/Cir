@@ -154,7 +154,7 @@ class HistoricalBarStore:
         start: datetime | None = None,
         end: datetime | None = None,
         source_name: str | None = None,
-    ) -> list[dict[str, float | str]]:
+    ) -> list[dict[str, float | str | bool]]:
         seconds = int(interval.total_seconds())
         if seconds <= 0 or interval.total_seconds() != seconds:
             raise ValueError("interval must be a whole positive number of seconds")
