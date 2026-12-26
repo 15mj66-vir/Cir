@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from .capital_allocation import CapitalAllocationReport
 from .portfolio_analytics import PortfolioAnalytics
+from .portfolio_risk import PortfolioPosition
 from .portfolio_stress import CovarianceStressReport, ScenarioStressResult
 
 
@@ -41,6 +42,7 @@ def evaluate_risk_guardian(
     asset_to_sector: Mapping[str, str],
     limits: RiskGuardianLimits = RiskGuardianLimits(),
     scenario_results: tuple[ScenarioStressResult, ...] = (),
+    existing_positions: tuple[PortfolioPosition, ...] = (),
 ) -> RiskGuardianReport:
     """Independently constrain sector, correlated-cluster and stress exposure.
 
@@ -66,13 +68,27 @@ def evaluate_risk_guardian(
         return RiskGuardianReport(
             False, {}, {}, {}, (), {}, ("primary allocation gate is blocked",), ()
         )
-    assets = tuple(allocation.allocations)
-    if not assets or set(assets) - set(analytics.assets):
-        raise ValueError("allocation assets must be present in analytics")
+    proposed_assets = tuple(allocation.allocations)
+    existing_exposure: dict[str, float] = {}
+    for position in existing_positions:
+        if (
+            not position.asset.strip()
+            or not math.isfinite(position.market_value)
+            or position.market_value < 0
+            or not math.isfinite(position.risk_amount)
+            or position.risk_amount < 0
+        ):
+            raise ValueError("existing positions must have valid non-negative exposure and risk")
+        existing_exposure[position.asset] = (
+            existing_exposure.get(position.asset, 0.0) + position.market_value
+        )
+    assets = tuple(dict.fromkeys((*proposed_assets, *existing_exposure)))
+    if not proposed_assets or set(assets) - set(analytics.assets):
+        raise ValueError("proposed and existing assets must be present in analytics")
     if set(assets) - set(asset_to_sector) or any(
         not asset_to_sector[asset].strip() for asset in assets
     ):
-        raise ValueError("sector mapping must cover every allocated asset")
+        raise ValueError("sector mapping must cover every held and allocated asset")
     if not analytics.converged:
         raise ValueError("converged analytics are required for Risk Guardian")
     if (
@@ -123,7 +139,8 @@ def evaluate_risk_guardian(
             raise ValueError("scenario loss fractions must be finite and non-negative")
 
     original = {
-        asset: allocation.allocations[asset].allocation_amount for asset in assets
+        asset: allocation.allocations[asset].allocation_amount
+        for asset in proposed_assets
     }
     adjusted = dict(original)
     sectors: dict[str, list[str]] = {}
@@ -133,16 +150,21 @@ def evaluate_risk_guardian(
     warnings: list[str] = []
     vetoes: list[str] = []
     for sector, members in sectors.items():
-        amount = sum(original[asset] for asset in members)
-        weight = amount / allocation.capital
+        held = sum(existing_exposure.get(asset, 0.0) for asset in members)
+        proposed = sum(adjusted.get(asset, 0.0) for asset in members)
+        weight = (held + proposed) / allocation.capital
         sector_weights[sector] = weight
-        if weight > limits.max_sector_weight + 1e-9:
-            factor = limits.max_sector_weight / weight
+        if weight > limits.max_sector_weight + 1e-9 and proposed > 0:
+            available = max(0.0, limits.max_sector_weight * allocation.capital - held)
+            factor = min(1.0, available / proposed)
             for asset in members:
-                adjusted[asset] *= factor
+                if asset in adjusted:
+                    adjusted[asset] *= factor
             warnings.append(
-                f"{sector}: allocation scaled to sector concentration ceiling"
+                f"{sector}: new allocation scaled against existing sector exposure"
             )
+        elif weight > limits.max_sector_weight + 1e-9:
+            vetoes.append(f"{sector}: existing sector exposure exceeds concentration ceiling")
 
     parent = {asset: asset for asset in assets}
 
@@ -173,15 +195,26 @@ def evaluate_risk_guardian(
         if len(members) > 1
     )
     for cluster in clusters:
-        amount = sum(adjusted[asset] for asset in cluster)
-        weight = amount / allocation.capital
-        if weight > limits.max_correlated_cluster_weight + 1e-9:
-            factor = limits.max_correlated_cluster_weight / weight
+        held = sum(existing_exposure.get(asset, 0.0) for asset in cluster)
+        proposed = sum(adjusted.get(asset, 0.0) for asset in cluster)
+        weight = (held + proposed) / allocation.capital
+        if weight > limits.max_correlated_cluster_weight + 1e-9 and proposed > 0:
+            available = max(
+                0.0,
+                limits.max_correlated_cluster_weight * allocation.capital - held,
+            )
+            factor = min(1.0, available / proposed)
             for asset in cluster:
-                adjusted[asset] *= factor
+                if asset in adjusted:
+                    adjusted[asset] *= factor
             warnings.append(
                 "high-correlation cluster " + ", ".join(cluster)
-                + ": allocation scaled"
+                + ": new allocation scaled against existing exposure"
+            )
+        elif weight > limits.max_correlated_cluster_weight + 1e-9:
+            vetoes.append(
+                "existing high-correlation cluster " + ", ".join(cluster)
+                + " exceeds concentration ceiling"
             )
 
     if stress.parametric_var / allocation.capital > limits.max_var_fraction:
@@ -196,7 +229,7 @@ def evaluate_risk_guardian(
 
     factors = {
         asset: adjusted[asset] / original[asset] if original[asset] else 1.0
-        for asset in assets
+        for asset in proposed_assets
     }
     return RiskGuardianReport(
         allowed=not vetoes,
