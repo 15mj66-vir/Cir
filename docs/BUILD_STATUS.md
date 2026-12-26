@@ -106,3 +106,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Scheduled engineering checkpoint — 2026-12-26 21:50 IST
+
+- Re-inspected repository `15mj66-vir/Cir`, open PRs and open issues. Default branch is `main`; repository write permission is available.
+- PR #113 current exact head `fa0937c5b92356c4e5bd8eb8237657d4fb03e715`: Push run `51959747349` and PR run `51959749380` both completed successfully. Python 3.11, Python 3.13 and CrewAI jobs passed. PR body updated with exact-head evidence; remains Draft/open/unmerged.
+- PR #138 current exact head `286bf297f614b0978fd7de517a3b4cc68a339d1f`: Push run `51966569804` and PR run `51966574031` both completed successfully. PR body updated to replace queued status with completed exact-head CI evidence. Historical Dhan connector remains unverified against real account entitlement/provider connectivity; no credentials or live calls used.
+- PR #113 pagination and PR #138 timestamp corrections are code-level CI validated only; no profitability or live-feed claims.
+- Open issue #107 remains the durable Guardian nonce replay-protection acceptance checklist; #104 remains the open-ended strategy discovery/evidence requirement.
+- Mainline Guardian/PaperBroker atomic nonce+order transaction was previously recorded, but lifecycle event outbox and crash recovery across SQLite/JSONL remain outstanding. PR #118/#125 are stacked/diverged and must not be wholesale transplanted.
+- Next tasks: (1) audit mainline PaperBroker/Guardian source and identify current transaction boundary; (2) port only the minimal lifecycle outbox primitive to a fresh main-based branch with failure-injection tests; (3) separately extend Dhan live WebSocket source identity/freshness/provider-sequence tests without credentials; (4) continue open-ended evidence pipeline and leakage-aware walk-forward validation.
+- Safety unchanged: paper-only, ₹20,00,000 simulated capital, 0.5% planned per-trade risk ceiling including estimated costs, mandatory human YES/NO, independent Risk Guardian veto and kill switch. No live broker orders, deployment, risk-policy changes or PR merges.
