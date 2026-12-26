@@ -211,3 +211,72 @@ def test_covariance_stress_fails_closed_when_covariance_pair_is_missing():
             capital=2_000_000,
             simulation_count=1_000,
         )
+
+
+
+def test_liquidity_haircut_is_added_to_gap_scenario_loss():
+    result = evaluate_stress_scenarios(
+        {"A": 500_000, "B": -200_000},
+        (
+            StressScenario(
+                "gap_and_illiquidity",
+                {"A": -0.05, "B": -0.03},
+                {"A": 0.02, "B": 0.03},
+            ),
+        ),
+        capital=2_000_000,
+    )[0]
+    assert result.liquidity_loss_amount == pytest.approx(16_000)
+    assert result.loss_amount == pytest.approx(35_000)
+
+
+def test_covariance_stress_can_shock_volatility_and_correlation():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        covariance={
+            "A": {"A": 0.0004, "B": 0.0001},
+            "B": {"A": 0.0001, "B": 0.0009},
+        },
+    )
+    baseline = build_covariance_stress_report(
+        analytics,
+        weights={"A": 0.5, "B": 0.5},
+        capital=2_000_000,
+        simulation_count=2_000,
+        seed=31,
+    )
+    stressed = build_covariance_stress_report(
+        analytics,
+        weights={"A": 0.5, "B": 0.5},
+        capital=2_000_000,
+        simulation_count=2_000,
+        seed=31,
+        volatility_multiplier=1.5,
+        correlation_stress_fraction=0.75,
+    )
+    assert stressed.parametric_var > baseline.parametric_var
+    assert stressed.parametric_expected_shortfall > baseline.parametric_expected_shortfall
+    assert stressed.volatility_multiplier == 1.5
+    assert stressed.correlation_stress_fraction == 0.75
+
+
+def test_covariance_stress_rejects_invalid_volatility_or_correlation_shock():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        covariance={
+            "A": {"A": 0.0004, "B": 0.0001},
+            "B": {"A": 0.0001, "B": 0.0009},
+        },
+    )
+    with pytest.raises(ValueError, match="volatility multiplier"):
+        build_covariance_stress_report(
+            analytics, weights={"A": 0.5, "B": 0.5},
+            capital=1_000_000, volatility_multiplier=0.9,
+        )
+    with pytest.raises(ValueError, match="correlation stress fraction"):
+        build_covariance_stress_report(
+            analytics, weights={"A": 0.5, "B": 0.5},
+            capital=1_000_000, correlation_stress_fraction=1.1,
+        )
