@@ -539,6 +539,7 @@ def test_exchange_calendar_loader_rejects_duplicate_stale_and_missing_venue(tmp_
             valid,
             symbols_to_venues={"GOLD": "MCX"},
             as_of=date(2026, 12, 26),
+            max_calendar_age_days=1000,
         )
 def test_exchange_calendar_loader_rejects_future_session_and_mixed_source_dates(tmp_path):
     path = tmp_path / "calendar.csv"
