@@ -2,11 +2,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-
-from akhand_arth.certification_evidence_registry import CertificationEvidenceRegistry
 from fastapi.testclient import TestClient
 
 from akhand_arth.api import Settings, create_app
+from akhand_arth.certification_evidence_registry import CertificationEvidenceRegistry
 
 TOKEN = "t" * 32
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
