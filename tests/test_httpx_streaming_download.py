@@ -31,7 +31,7 @@ def _response(
     }
     if headers:
         response_headers.update(headers)
-    return httpx.Response(status, headers=response_headers, content=body, request=request)
+    return httpx.Response(\n        status, headers=response_headers, stream=httpx.ByteStream(body), request=request\n    )
 
 
 def test_streaming_download_returns_body_and_digest_metadata() -> None:
