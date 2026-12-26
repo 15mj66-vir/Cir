@@ -235,6 +235,21 @@ class HistoricalCandleStore:
             last_timestamp_utc=last,
         )
 
+    def read_source_bytes(self, dataset_sha256: str) -> bytes:
+        """Return the exact imported source after verifying its SHA-256 identity."""
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT source_bytes FROM historical_datasets
+                WHERE dataset_sha256 = ?""",
+                (dataset_sha256,),
+            ).fetchone()
+        if row is None:
+            raise ValueError("unknown historical dataset fingerprint")
+        source_bytes = bytes(row["source_bytes"])
+        if hashlib.sha256(source_bytes).hexdigest() != dataset_sha256:
+            raise ValueError("historical dataset source fingerprint mismatch")
+        return source_bytes
+
     def read_dataset(self, dataset_sha256: str) -> tuple[HistoricalCandle, ...]:
         """Return an imported dataset in timestamp order without modifying it."""
         with self._connect() as db:
