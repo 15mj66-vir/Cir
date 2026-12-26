@@ -89,6 +89,9 @@ class PaperTradeLifecycle:
         current_equity: float,
         peak_equity: float,
         filled_at: datetime,
+        strategy_id: str | None = None,
+        strategy_family: str | None = None,
+        setup_tag: str = "",
     ) -> PaperEntryLifecycleResult:
         """Simulate and account an entry only when the kill switch is ARMED."""
         if self.kill_switch.state != "ARMED":
@@ -117,7 +120,13 @@ class PaperTradeLifecycle:
                 peak_equity=peak_equity,
                 filled_at=filled_at,
             )
-            self.accounting.record_buy(result.fill)
+            self.accounting.record_buy(
+                result.fill,
+                strategy_id=strategy_id,
+                strategy_family=strategy_family,
+                planned_risk_amount=receipt.planned_risk_amount,
+                setup_tag=setup_tag,
+            )
             with self._connect() as db:
                 db.execute(
                     "UPDATE paper_lifecycle_approvals SET status = 'CONSUMED' "
