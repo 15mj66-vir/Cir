@@ -3,10 +3,14 @@ A move begins when the change over a span (1 minute to 1 month) is several times
 `moves` counts with hindsight; `play` uses only what was known, enters and leaves at the next minute's opening price, and pays the costs."""
 import datetime as dt
 import numpy as np
-IST = dt.timezone(dt.timedelta(hours=5.5)); VER = 1; COST = .0006          # an index future, both ways: tax, fees, brokerage, slippage
+IST = dt.timezone(dt.timedelta(hours=5.5)); VER = 2; COST = .0006          # an index future, both ways: tax, fees, brokerage, slippage
 SPAN = {1: "1 मिनट", 2: "2 मिनट", 5: "5 मिनट", 15: "15 मिनट", 30: "30 मिनट", 60: "1 घंटा", 375: "1 दिन", 1875: "1 हफ़्ता", 7875: "1 महीना", 23625: "3 महीने"}; Z = (2., 3., 5.)
 EX = dict(tr2="2 गुना आम चाल जितनी वापसी", gb35="सबसे ऊँचे फ़ायदे का 35% लौटे", gb50="सबसे ऊँचे फ़ायदे का आधा लौटे", flip="उसी पैमाने की चाल पलटे")
 HOLD = ((2, "2 मिनट तक"), (5, "5 मिनट तक"), (30, "30 मिनट तक"), (375, "1 दिन तक"), (1875, "1 हफ़्ते तक"), (7875, "1 महीने तक"), (23625, "3 महीने तक"), (10 ** 9, "3 महीने से ज़्यादा"))
+OPEN = {dt.date(2024, 1, 20), dt.date(2024, 3, 2), dt.date(2024, 5, 18), dt.date(2025, 2, 1), dt.date(2026, 2, 1)}          # weekend days on which NSE published closing prices
+def real(X):
+    """Without the exchanges' mock sessions: on some Saturdays the feed carries invented prices with jumps of a thousand points in a minute."""
+    D = np.array([dt.datetime.fromtimestamp(t, IST).date().toordinal() for t in X[0]]); bad = [d for d in np.unique(D) if (d + 6) % 7 > 4 and dt.date.fromordinal(int(d)) not in OPEN]; return X[:, ~np.isin(D, bad)]
 def line(T, O, H, L, C, day=375):
     """Facts of the whole line. day: candles in a day (1 for daily prices)."""
     T = np.asarray(T); O, H, L, C = (np.asarray(x, float) for x in (O, H, L, C)); n = len(C); D = np.array([dt.datetime.fromtimestamp(t, IST).date().toordinal() for t in T]) if day > 1 else np.arange(n); a = np.r_[0, np.where(np.diff(D))[0] + 1]; k = np.searchsorted(a, np.arange(n), "right") - 1; return dict(T=T, O=O, H=H, L=L, C=C, D=D, a=a, k=k, day=day)

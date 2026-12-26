@@ -34,3 +34,6 @@ def test_fetch_builds_fixed_strikes(tmp_path):
     class Dn:
         def past(s, i, k, cp, x): n.append(k); u = [25000 + (m > 200) * 50 for m in range(375)]; return [[t0 + 60 * m for m in range(375)]] + [[10. + k] * 375 for _ in range(4)] + [[1.] * 375, [v + 50. * k for v in u], u]
     K, cp, P_, S = G.fetch(Dn(), "NIFTY", d, str(tmp_path)); assert len(n) == 42 and P_.shape[1:] == (4, 375) and S[0] == 25000 and S[300] == 25050; a = np.where((K == 25050) & (cp == 1))[0][0]; assert P_[a, 3, 0] == 11 and P_[a, 3, 300] == 10; G.fetch(Dn(), "NIFTY", d, str(tmp_path)); assert len(n) == 42
+
+def test_mock_saturdays_are_left_out():
+    import datetime as dt; f = lambda *d: dt.datetime(*d, 10, 0, tzinfo=P.IST).timestamp(); X = np.array([[f(2022, 4, 8), f(2022, 4, 9), f(2024, 5, 18), f(2024, 5, 19), f(2024, 5, 20)], [1, 2, 3, 4, 5.]]); assert P.real(X)[1].tolist() == [1, 3, 5]

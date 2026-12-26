@@ -221,7 +221,7 @@ class School:
                     if c: P.append(np.array(c, float)[:5])
                     a = b + dt.timedelta(1)
                 X = np.concatenate(P, 1); X = X[:, np.unique(X[0], return_index=True)[1]]; h = np.array([(dt.datetime.fromtimestamp(t, D.IST).hour * 60 + dt.datetime.fromtimestamp(t, D.IST).minute) for t in X[0]]); X = X[:, (h >= 555) & (h < 930) & (X[4] > 0)]; np.savez_compressed(f, t=X[0].astype(np.int64), **{k: X[i + 1].astype(np.float32) for i, k in enumerate("ohlc")})
-            x = R.line(*X); g["idx"][n] = R.report(n, x); g["jumps"][n] = R.jumps(x, (100, 200) if n == "NIFTY" else (250, 500)); self.s.set("ride", plain(g))
+            x = R.line(*R.real(X)); g["idx"][n] = R.report(n, x); g["jumps"][n] = R.jumps(x, (100, 200) if n == "NIFTY" else (250, 500)); self.s.set("ride", plain(g))
     def blast(self, last):
         """Expiry-day option buying on minute prices (gamma.py)."""
         import gamma as G

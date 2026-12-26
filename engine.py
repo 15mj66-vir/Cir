@@ -4,7 +4,7 @@ import numpy as np
 import agents as AG, orders as OD, arena as AR, desk as DK, data as D, intel as IC, microlab as ML, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
-import premarket, school, council, angel, dhan, real, opt, voice, broker, lists, both, assess, cortex, train, shield, deal, ten, trio, hlink, pfguard, dates as DT
+import premarket, school, council, angel, dhan, real, opt, voice, broker, lists, both, assess, cortex, train, shield, deal, ten, trio, chartx, hlink, pfguard, dates as DT
 START = 2_000_000.0; M = rank.M; CFG = threading.RLock()
 SECT = json.load(open(__file__.rsplit("/", 1)[0] + "/sector.json")) if "/" in __file__ else json.load(open("sector.json"))
 XW = {0: "stop loss लगा", 1: "ट्रेंड टूटा, stop के नीचे बंद", 2: "25 दिन में आगे नहीं बढ़ा", 3: "समय पूरा", 5: "आपातकालीन बंदी", 6: "आपने बंद किया"}
@@ -14,7 +14,7 @@ def greeks(S, K, T, v, cp):
 
 class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
-        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.an = angel.Angel(folder, self.s.log); self.dn = dhan.Dhan(folder, self.s.log); self.dh = self.Q.dh = self.O.dh = angel.Live(self.an, self.dn); self.real = real.Real(self, folder); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.train = train.Train(self); self.shield = shield.Shield(self); self.pfg = pfguard.Guard(self); self.deal = deal.Deal(self); self.ten = ten.Ten(self); self.trio = trio.Trio(self); self.school = school.School(self, folder); self.pm = premarket.Premarket(self); self.hedge = hlink.make(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
+        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.an = angel.Angel(folder, self.s.log); self.dn = dhan.Dhan(folder, self.s.log); self.dh = self.Q.dh = self.O.dh = angel.Live(self.an, self.dn); self.real = real.Real(self, folder); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.train = train.Train(self); self.shield = shield.Shield(self); self.pfg = pfguard.Guard(self); self.deal = deal.Deal(self); self.ten = ten.Ten(self); self.trio = trio.Trio(self); self.chartx = chartx.Chart(self); self.school = school.School(self, folder); self.pm = premarket.Premarket(self); self.hedge = hlink.make(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
         self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self); self.ic = IC.Center(self); self.cx = cortex.Cortex(self, folder); self.tape = IC.FR.Tape(folder); self.obo = OD.Watch(self.s)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")

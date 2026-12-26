@@ -42,8 +42,8 @@ def signin(res):
 @app.middleware("http")
 async def head(r, nxt):
     if GONE and r.url.path != "/health": return Response(status_code=307, headers={"Location": GONE + r.url.path + (f"?{r.url.query}" if r.url.query else ""), "Cache-Control": "no-store"})
-    x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"})
-    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/hedge.js", "/control.js", "/real.js", "/pre.js", "/morn.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
+    x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https://s.tradingview.com https://www.tradingview-widget.com; frame-ancestors 'none'"})
+    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/hedge.js", "/control.js", "/real.js", "/pre.js", "/morn.js", "/chart.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
     return x
 @app.get("/lab.json")
 def lab_results(): return JSONResponse(dict(ride=S.get("ride"), gamma=S.get("gamma")))          # results of the studies on public prices; nothing of the owner
@@ -138,6 +138,10 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     if k == "both": return out(E.both.view())
     if k == "hedge": return out(E.hedge.view())
     if k == "pm": return out(E.pm.view())
+    if k == "chart":
+        try: return out(dict(r=E.chartx.get(r.query_params.get("s", "NIFTY"), r.query_params.get("tf", "D")), names=E.H.names))
+        except ValueError as e: raise HTTPException(400, str(e))
+        except Exception: raise HTTPException(503, "इस चार्ट के भाव अभी नहीं मिले। थोड़ी देर में दोबारा करें।")
     if k == "train": return out(E.train.view())
     if k == "catalog": return out(CT.view(E.ml.R))
     raise HTTPException(404, "नहीं मिला")
@@ -264,7 +268,7 @@ def move_done(r: Request, j: dict = Body(...)):
     try: MV.done(DATA, S, j.get("url"))
     except ValueError as e: raise HTTPException(400, str(e))
     threading.Timer(1.5, lambda: os._exit(1)).start(); return dict(ok=True)
-FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "pre.js": ("pre.js", "text/javascript"), "morn.js": ("morn.js", "text/javascript"), "control.js": ("control.js", "text/javascript"), "both.js": ("both.js", "text/javascript"), "hedge.js": ("hedge.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "real.js": ("real.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "pre.js": ("pre.js", "text/javascript"), "morn.js": ("morn.js", "text/javascript"), "chart.js": ("chart.js", "text/javascript"), "lwc.js": ("lwc.js", "text/javascript"), "control.js": ("control.js", "text/javascript"), "both.js": ("both.js", "text/javascript"), "hedge.js": ("hedge.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "real.js": ("real.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
 @app.post("/mcp/{key}")
 async def mcp(key: str, r: Request):
     if not secrets.compare_digest(key.encode(), FR.door(S).encode()): raise HTTPException(404, "नहीं मिला")
