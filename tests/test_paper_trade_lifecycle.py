@@ -479,7 +479,7 @@ def test_registry_gated_entry_rejects_family_mismatch(tmp_path):
         name="NIFTY ORB",
         definition={"window": 15},
     )
-    registry.set_status(strategy_id="nifty-orb", version=1, status="ACTIVE")
+    promote(registry, "nifty-orb", 1, "approval-nifty-orb-family")
     service = PaperTradeLifecycle(
         kill_switch=controller,
         accounting=ledger,
