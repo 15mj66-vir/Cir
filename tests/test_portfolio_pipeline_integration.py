@@ -10,6 +10,7 @@ import akhand_arth.historical_store as historical_store
 import akhand_arth.portfolio_allocation_gate as portfolio_allocation_gate
 import akhand_arth.portfolio_analytics as portfolio_analytics
 import akhand_arth.portfolio_readiness as portfolio_readiness
+import akhand_arth.portfolio_risk_guardian as portfolio_risk_guardian
 
 
 INTERVAL = timedelta(minutes=1)
@@ -118,17 +119,26 @@ def test_two_source_history_flows_through_readiness_analytics_and_allocation(tmp
         assert set(analytics.dataset_lineage) == set(instruments)
         assert set(analytics.reconciliation_lineage) == set(instruments)
 
-        proposal = portfolio_allocation_gate.build_reconciled_capital_allocation(
+        proposal = portfolio_allocation_gate.build_guarded_reconciled_capital_allocation(
             readiness,
             analytics,
             reconciliations,
             capital_allocation.CapitalAllocationConstraints(capital=2_000_000),
             planned_risk_fractions={"NIFTY": 0.001, "BANKNIFTY": 0.001},
             liquidity_capacities={"NIFTY": 1_000_000, "BANKNIFTY": 1_000_000},
+            asset_to_sector={"NIFTY": "Index", "BANKNIFTY": "Index"},
+            guardian_limits=portfolio_risk_guardian.RiskGuardianLimits(
+                max_sector_weight=1.0,
+                max_correlated_cluster_weight=1.0,
+                max_stress_loss_fraction=0.5,
+                max_var_fraction=0.5,
+            ),
             current_equity=2_000_000,
             peak_equity=2_000_000,
         )
         assert proposal.allocation.allowed
+        assert proposal.risk_guardian_passed
+        assert proposal.risk_guardian_report is not None
         assert proposal.execution_mode == "paper_only"
         assert proposal.approval_required
         assert set(proposal.reconciliation_report_ids) == set(instruments)
