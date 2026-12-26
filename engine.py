@@ -2,7 +2,7 @@
 No AI model is in this path; every exit is a fixed rule. All state lives in the database, so a restart resumes."""
 import datetime as dt, json, math, os, threading, time, uuid
 import learn, market as mk, quant, radar, strategies as st
-import five, trailing, intraday, livefeed, scanner, hub
+import five, trailing, intraday, livefeed, scanner, hub, hlink
 import numpy as np
 from dhan import Dhan, DhanError, Unknown, FINAL
 
@@ -28,7 +28,7 @@ class Engine:
         self.s, self.notify = store, notify
         self.lock = threading.RLock(); self.dhan = None; self.bars = {}; self.scanning = False
         self.zone = {}; self.hist = {}; self.today = {}; self.spot = {}; self.done_bar = {}; self.quotes = {}; self.err = {}; self.beat = 0; self.stop_flag = False; self.radar = None; self.server_ip = None; self.ips = None
-        self.feed = livefeed.LiveFeed({k: v['id'] for k, v in {**scanner.UNI, **mk.INST}.items()}); self.sc = scanner.Scanner(self); self.hub = hub.Hub(self)
+        self.feed = livefeed.LiveFeed({k: v['id'] for k, v in {**scanner.UNI, **mk.INST}.items()}); self.sc = scanner.Scanner(self); self.hub = hub.Hub(self); self.hedge = hlink.make(self)
         st.MIN_RR = float(self.s.get("min_rr", st.MIN_RR))
         self.load_dhan()
 

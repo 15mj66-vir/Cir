@@ -31,7 +31,7 @@ E = Engine(S, notify); W = watch.Watch(E)
 
 @asynccontextmanager
 async def life(app):
-    if os.environ.get("MM_LOOP", "1") == "1": threading.Thread(target=E.run, daemon=True).start(); W.start()
+    if os.environ.get("MM_LOOP", "1") == "1": threading.Thread(target=E.run, daemon=True).start(); W.start(); threading.Thread(target=E.hedge.run, args=(90,), daemon=True, name="hedge").start()
     yield
     E.stop_flag = True
 app = FastAPI(lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
@@ -320,7 +320,19 @@ async def push(req: Request):
     S.x("INSERT OR REPLACE INTO push VALUES(?,?)", ep, json.dumps(d)); notify("Money Making", "सूचना चालू हो गई"); return dict(ok=1)
 
 @app.get("/health")
-def health(): return dict(ok=True, loop_age=round(time.time() - E.beat) if E.beat else None, scan=S.get("scan_day"), safe=bool(S.get("safe")), parts={k: bool(h["ok"]) and not h["bad"] for k, h in E.hub.H.items()}, shares=[E.hub.every.done, E.hub.every.day], err=bool(E.err))
+def health(): return dict(ok=True, loop_age=round(time.time() - E.beat) if E.beat else None, scan=S.get("scan_day"), safe=bool(S.get("safe")), parts={k: bool(h["ok"]) and not h["bad"] for k, h in E.hub.H.items()}, shares=[E.hub.every.done, E.hub.every.day], hedge=E.hedge.health(), err=bool(E.err))
+# ---------- hedging department (hdesk.py): Paper only ----------
+@app.get("/api/hedge")
+def hedge_(req: Request): user(req, False); return JSONResponse(json.loads(json.dumps(E.hedge.view(), default=float).replace("NaN", "null").replace("Infinity", "null")))
+@app.post("/api/hedge")
+async def hedge_do(req: Request):
+    user(req); j = await req.json(); a = j.get("a")
+    if a == "take": ok, w = await ask(lambda: E.hedge.take("BANKNIFTY" if j.get("s") == "BANKNIFTY" else "NIFTY", str(j.get("code", ""))[:20]))
+    elif a == "close": ok, w = await ask(lambda: E.hedge.close(int(j.get("id") or 0)))
+    elif a in ("off", "kill"): S.set("hedge_" + a, bool(j.get("v"))); ok, w = True, "हेजिंग विभाग: " + (("अपने आप सौदे रुके" if j.get("v") else "अपने आप सौदे चालू") if a == "off" else ("Kill Switch चालू, सब बंद होगा" if j.get("v") else "Kill Switch हटा"))
+    else: raise HTTPException(400, "अनजान आदेश")
+    if not ok: raise HTTPException(400, w)
+    return dict(ok=1, say=w)
 # ---------- agents: the same arena, departments and library as the Intelligent AI Trading app, read with a read-only key ----------
 AG_URL = os.environ.get("MM_AGENTS", "https://intelligent-ai-trading-production.up.railway.app").rstrip("/"); _ag = {}
 def agents_get(k, q):
@@ -339,5 +351,5 @@ async def agents_(k: str, req: Request):
 def watch_(req: Request):
     if not watch.allowed(req.headers.get("x-watch")): raise HTTPException(403, "यह link सही नहीं है")
     return W.view()
-F = {"/watch": "watch.html", "/": "index.html", "/sw.js": "sw.js", "/agents.js": "agents.js", "/manifest.json": "manifest.json", "/icon.svg": "icon.svg", "/icon.png": "icon.png"}
+F = {"/watch": "watch.html", "/": "index.html", "/sw.js": "sw.js", "/agents.js": "agents.js", "/hedge.js": "hedge.js", "/manifest.json": "manifest.json", "/icon.svg": "icon.svg", "/icon.png": "icon.png"}
 for path, f in F.items(): app.add_api_route(path, (lambda f=f: (lambda: FileResponse(os.path.join(HERE, "web", f))))(), methods=["GET"])
