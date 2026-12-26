@@ -24,6 +24,18 @@ class Shield:
             for p in self.P:
                 r = self.rets(p["sym"], 120)
                 if p["dir"] == di and di and r is not None and r.std() and np.corrcoef(a, r)[0, 1] > .8: return f"{p['sym']} का सौदा खुला है और दोनों लगभग साथ चलते हैं"
+        j = self.together(s, di, ml)
+        if j and j[1] > DAY * CAP and j[1] > j[0]: return f"खुले सौदे साथ चलते हैं; इसे जोड़ने पर मिला-जुला जोखिम {rp(j[1])}, दिन की सीमा {rp(DAY * CAP)}"
+    def together(self, s=None, di=0, ml=0.):
+        """Joint risk of the open trades, and with one more: planned losses added up through their correlation, not one by one. A trade without direction, or a name without history, counts in full. None without open trades."""
+        import corrlab as CL
+        P = self.P; L = [(p["sym"], p["dir"], p["ml"]) for p in P] + ([(s, di, ml)] if s else [])
+        if not P: return None
+        X = [self.rets(a, 120) for a, *_ in L]; n = len(L); C = np.ones((n, n))
+        for i in range(n):
+            for k in range(i):
+                a, b = X[i], X[k]; C[i, k] = C[k, i] = np.corrcoef(a, b)[0, 1] * L[i][1] * L[k][1] if L[i][1] and L[k][1] and a is not None and b is not None and a.std() and b.std() else 1.
+        z = np.array([x[2] for x in L], float); m = len(P); return CL.joint(z[:m], C[:m, :m]), CL.joint(z, C)
     @staticmethod
     def assess(r, rec=None):
         """His rule of 25 Dec 2026: the risk is judged first, and a trade that is more likely to lose is not entered. r: the trade laid out at the present prices; rec: the tested record of its kind. Returns the reasons against it."""
@@ -59,6 +71,7 @@ class Shield:
             if len(ok) > 1:
                 sg = np.array([P[i]["dir"] or 1 for i in ok], float); M = np.array([X[i] for i in ok]) * sg[:, None]; q = np.array([P[i]["ml"] for i in ok], float); q /= q.sum(); cv = np.cov(M); hh = (q @ np.sqrt(np.diag(cv))) ** 2 / (q @ cv @ q); e = np.linalg.eigvalsh(np.corrcoef(M))[-1] / len(ok)
         add("T-100", "एक जैसे सौदों की भीड़", "—" if hh is None else f"{min(k, max(1, hh)):.1f} / {k}", none if not k else "एक ही सौदा है" if hh is None else f"{k} सौदे असल में इतने अलग सौदों जितना फैलाव देते हैं। 0.8 से ज़्यादा साथ चलने वाला नाम नहीं लेता।", True)
+        jt = self.together(); add("T-824", "सब सौदों का मिला-जुला जोखिम", rp(jt[0]) if jt else "—", f"आपसी मेल जोड़कर। नया सौदा इसे {rp(DAY * CAP)} से ऊपर ले जाए तो नहीं लिया जाता। उल्टी दिशा के सौदे इसे घटाते हैं।" if jt else none, True)
         add("PMIE", "अच्छे सौदे पहले", "50% से ऊपर", "जाँचे हुए setup में से बेहतर औसत वाला पहले। 50% या कम जीत वाला कभी नहीं।", True)
         add("T-446", "सब एक साथ तो नहीं चल रहे", "—" if hh is None else f"{100 * e:.0f}%", "दो या ज़्यादा खुले सौदे चाहिए" if hh is None else "चाल एक ही कारण से। " + ("60% से ऊपर: फैलाव कमज़ोर" if e > .6 else "फैलाव ठीक है"))
         mv = [(x, self.book(1 + x)) for x in (-.1, -.05, .05, .1)] if k else []; add("T-098", "झटके की जाँच", rp(min(g for _, g in mv)) if mv else "—", "; ".join(f"सब शेयर {100 * x:+.0f}%: {'+' if g >= 0 else '−'}{rp(g)}" for x, g in mv) + "। अनुमान, option के मॉडल भाव से।" if mv else none)

@@ -256,6 +256,8 @@ import extra as EX                                              # five more, and
 TOOLS += EX.TOOLS; SLOW |= EX.SLOW
 import free as FR                                              # the fourth set: names that waited for paid data, done with free data
 TOOLS += FR.TOOLS; SLOW |= FR.SLOW; EX.FORM.update(FR.FORM)
+import corrlab as CL                                           # how markets move together, from the chat of 26 Dec 2026
+TOOLS += CL.TOOLS; SLOW |= CL.SLOW; EX.FORM.update(CL.FORM)
 def trim():
     """Give the memory of a finished round back to the server, which has under 1 GB."""
     import ctypes, gc

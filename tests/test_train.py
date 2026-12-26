@@ -96,7 +96,7 @@ def test_take_obeys_switch_limit_and_clock(E):
     d = desk(E, 1000); E.clock.t = E.clock.t.replace(hour=11, minute=0); assert "सीमा" in d.take("SBIN", "csn")[1]; E.train.put(["*"], dict(csn=False), "x"); assert "बटन" in d.take("SBIN", "csn")[1]; E.clock.t = E.clock.t.replace(hour=14, minute=56); assert "2:55" in d.take("SBIN", "fbn")[1]; E.clock.t = E.clock.t.replace(hour=20); assert "बंद" in d.take("SBIN", "csh")[1]
 def test_risk_desk(E):
     E.deal; b = E.both.book(); G = E.shield.gate; assert G("SBIN", 1, 2000, 2000, b) is None and "सीमा" in G("SBIN", 1, 10500, 10500, b) and "1.5%" in G("SBIN", 1, 5000, 5000, {**b, "day": -26000}) and "margin" in G("SBIN", 1, 5000, 5e6, b); E.s.set("kill_syms", ["SBIN"]); assert "रोके" in G("SBIN", 1, 100, 100, b); E.s.set("kill_syms", [])
-    assert len(E.shield.tools()["L"]) == 19; E.s.set("train_rules", {}); naked(E, "csh", 2000); x = {t["id"]: t for t in E.shield.tools()["L"]}; assert x["T-434"]["v"] != "—" and x["T-098"]["v"] != "—"
+    assert len(E.shield.tools()["L"]) == 20; E.s.set("train_rules", {}); naked(E, "csh", 2000); x = {t["id"]: t for t in E.shield.tools()["L"]}; assert x["T-434"]["v"] != "—" and x["T-098"]["v"] != "—"
 def test_strategy_follows_the_market_state():
     f = dict(c=np.array([110.]), e20=np.array([105.]), e50=np.array([100.])); assert T.regime(f) == 1 and T.regime(f, 104.) == 0 and T.regime(dict(c=np.array([90.]), e20=np.array([95.]), e50=np.array([100.]))) == -1 and all(set(p[3]) <= {1, 0, -1} for p in T.PLAN)
 def test_a_trade_likely_to_lose_is_never_entered(E):
