@@ -183,10 +183,8 @@ def analyze_portfolio(
             asset: tuple(sorted({
                 batch_id
                 for item in prices[asset]
-                for batch_id in (
-                    *((item.dataset_batch_ids)),
-                    *((item.dataset_batch_id,) if item.dataset_batch_id is not None else ()),
-                )
+                for batch_id in item.dataset_batch_ids
+                + ((item.dataset_batch_id,) if item.dataset_batch_id is not None else ())
             }))
             for asset in assets
         },
