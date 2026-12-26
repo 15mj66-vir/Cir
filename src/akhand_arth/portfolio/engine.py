@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable
+from collections.abc import Iterable
 
 from .config import PortfolioEngineConfig
 from .correlation import CorrelationReport, build_correlation_report
