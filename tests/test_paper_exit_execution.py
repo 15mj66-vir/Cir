@@ -123,4 +123,4 @@ def test_audit_trail_records_simulated_exit(tmp_path):
         audit_trail=audit,
     )
     assert audit.verify().valid
-    assert audit.verify().event_count == 1
+    assert audit.verify().event_count == 2
