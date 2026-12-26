@@ -167,6 +167,29 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - PR #118 remains draft/open. No merge, live order, or production deployment.
 
 
+## 2026-12-26 — independent emergency kill latch implementation
+
+- Added `EmergencyKillLatch` in `src/akhand_arth/emergency_kill_latch.py`, backed by a dedicated SQLite file/connection with full synchronous writes and integrity-checked reads.
+- `PaperBroker` accepts an explicit latch dependency, checks it during startup, trips it before attempting kill-state/audit persistence, and clears it only after an explicit resume event is durably persisted.
+- A tripped latch survives paper/audit transaction rollback and process restart; working orders restored from the rolled-back paper snapshot remain unable to fill while the latch is active.
+- Added unit coverage for latch persistence/reopen and missing-record fail-closed behavior, plus a PaperBroker regression covering audit failure, restart, blocked fills and explicit resume.
+- The latch is opt-in and local-storage-backed; deployment wiring, durable-volume operations, broker-side cancellation/reconciliation and live-execution safeguards remain outstanding. No live orders or production deployment.
+- Exact-head CI for this change is pending.
+
+- Follow-up hardening: latch initialization now creates the default untripped row only for a genuinely new database. If an existing latch database loses its singleton row, reopening does not recreate an untripped record; the broker startup read fails closed. Regression test now verifies this across reopen.
+
+- Exact-head CI run 51940495761 for `ce85a7a97cda17cffd351f709c3844434ac95a13` passed Python 3.11, Python 3.13 and CrewAI. An earlier run caught one Ruff E501 line-length issue; the correction was included and the final exact-head run passed.
+
+
+## 2026-12-26 — API emergency latch wiring
+
+- FastAPI `create_app()` now provisions `emergency-kill.sqlite3` in its data directory and injects the independent latch into PaperBroker; app shutdown closes both SQLite connections.
+- Added an API restart regression: kill, recreate the app, verify kill remains active and denies proposal approval, explicitly resume, then recreate and verify the latch remains cleared.
+- This makes the current paper API use the latch by default. Durable volume provisioning and operational backup/access controls remain deployment responsibilities; no live broker adapter is connected.
+- Exact-head CI for API wiring is pending.
+
+- Exact-head CI run 51940653755 for `32376f4b473fea8e391d116ac2416735c86a33fa` passed Python 3.11, Python 3.13 and CrewAI after API latch wiring and restart regression tests.
+
 ## 2026-12-26 — durable kill latch and audit-line recovery (Claude, stacked on PR #118)
 
 - `kill_latch.py`: a kill is written to its own fsynced file before SQLite. A restart after a failed save stays killed and cancels the orders the kill meant to cancel. An unreadable latch counts as killed.
@@ -175,3 +198,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - A failed audit write is rolled back to the last good length, so the next entry cannot join a broken line.
 - `/v1/paper/state` has a new `notices` list explaining why the switch is on.
 - Local run: 355 passed, 1 skipped, coverage 90.05%. Paper only; no merge, live order or deployment.
+
+
+## 2026-12-26 — one kill latch (PR #125 merged forward onto PR #118)
+
+- PR #125 and PR #118 had each added a kill latch. Only `EmergencyKillLatch` (PR #118) remains; `kill_latch.py` and its `KILL_SWITCH_ON` file are removed. This also removes the reviewed fault where a folder fsync failure in `KillLatch.clear()` let the kill turn off after a restart.
+- Fixed in `PaperBroker`: a failed latch write no longer stops `kill()` from cancelling orders and saving to SQLite, and an order left working by an unsaved kill is cancelled instead of filling after resume.
+- Regression tests make SQLite itself refuse latch writes during kill and resume, then restart.
+- Paper only. PR #125 remains draft; not merged.

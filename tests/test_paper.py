@@ -715,3 +715,52 @@ def test_resume_outbox_failure_keeps_kill_switch_durable(
     assert not broker.killed
     assert store.load()["killed"] is False
     assert outbox.pending_count() == 1
+
+def test_emergency_kill_latch_survives_audit_failure_and_process_restart(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError, SqliteAuditOutbox
+    from akhand_arth.emergency_kill_latch import EmergencyKillLatch
+
+    store = SqliteStore(tmp_path / "paper-with-emergency-latch.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    latch_path = tmp_path / "independent-emergency-latch.db"
+    latch = EmergencyKillLatch(latch_path)
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        audit_outbox=outbox, emergency_kill_latch=latch,
+    )
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.drain_audit_outbox()
+
+    original_enqueue = outbox.enqueue_in_transaction
+    def fail_kill(event, **kwargs):
+        if event["action"] == "kill":
+            raise AuditOutboxError("simulated paper audit outage")
+        return original_enqueue(event, **kwargs)
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_kill)
+    with pytest.raises(GateError, match="durable kill audit transaction failed"):
+        broker.kill("owner", "operator emergency")
+
+    assert broker.killed and latch.tripped
+    assert order.state is OrderState.OPEN
+    latch.close()
+
+    reopened_latch = EmergencyKillLatch(latch_path)
+    restarted = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        audit_outbox=outbox, emergency_kill_latch=reopened_latch,
+    )
+    assert restarted.killed
+    restarted.on_quote("X", 99.9, 100, 100)
+    assert restarted.orders[order.key].filled == 0
+    assert restarted.orders[order.key].state is OrderState.OPEN
+
+    # Only an explicit, successfully persisted resume may clear the latch.
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
+    restarted.resume("owner")
+    assert not restarted.killed and not reopened_latch.tripped
+    reopened_latch.close()

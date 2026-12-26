@@ -1,13 +1,12 @@
 """Kill switch and audit log after failed saves, half-written lines and restarts."""
 import json
-import os
 
 import pytest
 
 from akhand_arth.audit import AuditLog
 from akhand_arth.audit_outbox import SqliteAuditOutbox
 from akhand_arth.data_quality import QualityReport
-from akhand_arth.kill_latch import KillLatch
+from akhand_arth.emergency_kill_latch import EmergencyKillLatch
 from akhand_arth.paper import GateError, OrderState, PaperBroker, PortfolioLimits
 from akhand_arth.store import SqliteStore
 
@@ -23,7 +22,7 @@ def start(request, tmp_path, costs, clock):
             PortfolioLimits(max_open_risk=20_000, max_open_trades=5, max_daily_loss=10_000),
             AuditLog(tmp_path / "audit.jsonl"), clock, store=store,
             audit_outbox=SqliteAuditOutbox(store.connection) if request.param else None,
-            kill_latch=KillLatch(tmp_path / "KILL"),
+            emergency_kill_latch=EmergencyKillLatch(tmp_path / "KILL"),
         )
 
     return build
@@ -67,7 +66,7 @@ def test_failed_kill_survives_restart(start, make, monkeypatch):
 def test_restart_stays_killed_even_if_saving_still_fails(start, make, monkeypatch):
     broker = start()
     open_position_and_order(broker, make)
-    KillLatch(broker._kill_latch._path).engage("owner", "stop")
+    broker._emergency_kill_latch.trip("owner", "stop")
 
     def fail(*_args, **_kwargs):
         raise OSError("disk full")
@@ -84,45 +83,58 @@ def test_restart_stays_killed_even_if_saving_still_fails(start, make, monkeypatc
     assert again.orders["waiting"].state is OrderState.CANCELLED and not start().killed
 
 
-def test_kill_when_the_latch_cannot_be_written(start, monkeypatch):
-    def fail(*_args):
-        raise OSError("read-only")
+def latch_disk(broker, *, writable):
+    """Make SQLite itself refuse the latch write, as a full or read-only disk would."""
+    state = "OFF" if writable else "ON"
+    broker._emergency_kill_latch._db.execute(f"PRAGMA query_only={state}")
 
+
+def test_kill_when_the_latch_cannot_be_written(start, make, monkeypatch):
     broker = start()
-    monkeypatch.setattr(broker._kill_latch, "engage", fail)
-    broker.kill("owner", "stop")  # SQLite alone is durable
-    assert start().killed
+    open_position_and_order(broker, make)
+    latch_disk(broker, writable=False)
+    assert broker.kill("owner", "stop") == ["waiting"]  # the paper database alone is durable
+    again = start()
+    assert again.killed and again.orders["waiting"].state is OrderState.CANCELLED
+    latch_disk(broker, writable=True)
     broker.resume("owner")
+    latch_disk(broker, writable=False)
     break_saves(monkeypatch, broker)
     with pytest.raises(GateError, match="MAY TURN OFF"):
         broker.kill("owner", "stop")
     assert broker.killed
 
 
-def test_failed_resume_stays_killed(start, make, monkeypatch):
+def test_failed_resume_stays_killed_after_restart(start, monkeypatch):
     broker = start()
     broker.kill("owner", "stop")
-    with monkeypatch.context() as patch:
-        patch.setattr(broker._kill_latch, "clear", lambda: os.stat("/no/such/file"))
-        with pytest.raises(GateError, match="stays on"):
-            broker.resume("owner")
-    assert broker.killed and start().killed
+    latch_disk(broker, writable=False)
+    with pytest.raises(GateError, match="stays on"):
+        broker.resume("owner")
+    assert broker.killed
+    broker = start()
+    assert broker.killed and broker.notices
     with monkeypatch.context() as patch:
         break_saves(patch, broker)
         with pytest.raises(Exception, match="disk full"):
             broker.resume("owner")
-    assert broker.killed and broker._kill_latch.engaged and start().killed
+    assert broker.killed and broker._emergency_kill_latch.tripped and start().killed
+    broker.resume("owner")
+    assert not start().killed
 
 
-def test_unreadable_latch_counts_as_killed(tmp_path, monkeypatch):
-    latch = KillLatch(tmp_path / "KILL")
-    assert not latch.engaged
-
-    def denied(_path):
-        raise PermissionError
-
-    monkeypatch.setattr("akhand_arth.kill_latch.os.lstat", denied)
-    assert latch.engaged
+def test_latch_refuses_anonymous_changes_and_a_missing_record(start):
+    broker = start()
+    latch = broker._emergency_kill_latch
+    for change in (lambda: latch.trip(" ", "stop"), lambda: latch.reset(" ")):
+        with pytest.raises(ValueError, match="required"):
+            change()
+    latch._db.execute("DELETE FROM emergency_kill_latch")
+    for change in (lambda: latch.trip("owner", "stop"), lambda: latch.reset("owner")):
+        with pytest.raises(RuntimeError, match="missing"):
+            change()
+    with pytest.raises(GateError, match="trading disabled"):
+        start()
 
 
 def test_half_written_audit_line_starts_killed_with_stops_working(start, make, tmp_path):

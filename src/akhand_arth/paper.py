@@ -22,10 +22,10 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import QualityReport
+from .emergency_kill_latch import EmergencyKillLatch
 from .guardian_nonce_ledger import GuardianNonceLedger, GuardianNonceLedgerError
 from .guardian_verifier import GuardianVerdictVerifier, GuardianVerificationError
 from .instruments import InstrumentMaster
-from .kill_latch import KillLatch
 from .risk import evaluate_risk
 from .store import SqliteStore
 
@@ -86,7 +86,7 @@ class PaperBroker:
         guardian_verifier: GuardianVerdictVerifier | None = None,
         guardian_nonce_ledger: GuardianNonceLedger | None = None,
         audit_outbox: SqliteAuditOutbox | None = None,
-        kill_latch: KillLatch | None = None,
+        emergency_kill_latch: EmergencyKillLatch | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -109,19 +109,29 @@ class PaperBroker:
         self._guardian_verifier = guardian_verifier
         self._guardian_nonce_ledger = guardian_nonce_ledger
         self._audit_outbox = audit_outbox
-        self._kill_latch = kill_latch
+        self._emergency_kill_latch = emergency_kill_latch
         self.notices: list[str] = []
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
-        self._recover_safety()
+        if emergency_kill_latch is not None:
+            try:
+                tripped = emergency_kill_latch.tripped
+            except Exception as exc:
+                self._killed = True
+                raise GateError(
+                    f"emergency kill latch unavailable; trading disabled: {exc}"
+                ) from exc
+        else:
+            tripped = False
+        self._recover_safety(tripped)
 
-    def _recover_safety(self) -> None:
+    def _recover_safety(self, tripped: bool) -> None:
         """Start killed after an interrupted kill or a repaired audit log. Stops keep working."""
         recovery = self.audit.unhandled_recovery
         if recovery:
             reason = f"unfinished audit entry moved to {recovery['detail']['kept_in']}"
-        elif self._kill_latch and self._kill_latch.engaged and (
+        elif tripped and (
             not self._killed or any(o.state in WORKING for o in self.orders.values())
         ):
             reason = "an earlier kill was not fully saved"
@@ -221,13 +231,13 @@ class PaperBroker:
         ]
 
     def kill(self, actor: str, reason: str) -> list[str]:
-        """Fail closed: the switch stays on in memory and in the latch file if a save fails."""
+        """Fail closed: the switch stays on in memory and in the latch if a save fails."""
         self._killed = True
         latch_error = None
-        if self._kill_latch:
+        if self._emergency_kill_latch:
             try:
-                self._kill_latch.engage(actor, reason)
-            except OSError as exc:
+                self._emergency_kill_latch.trip(actor, reason)
+            except Exception as exc:
                 latch_error = str(exc)
         previous_states, cancelled = self._cancel_working()
         detail: dict[str, object] = {"reason": reason, "cancelled": cancelled}
@@ -244,7 +254,7 @@ class PaperBroker:
             # memory, but never reopen the kill switch after a failed kill attempt.
             for key, state in previous_states.items():
                 self.orders[key].state = state
-            durable = self._kill_latch is not None and latch_error is None
+            durable = self._emergency_kill_latch is not None and latch_error is None
             after = "stays on after a restart" if durable else "MAY TURN OFF after a restart"
             raise GateError(f"kill switch is on and {after}; saving failed: {exc}") from exc
         return cancelled
@@ -265,10 +275,10 @@ class PaperBroker:
             for key, state in previous_states.items():
                 self.orders[key].state = state
             raise
-        if self._kill_latch:
+        if self._emergency_kill_latch:
             try:
-                self._kill_latch.clear()
-            except OSError as exc:
+                self._emergency_kill_latch.reset(actor)
+            except Exception as exc:
                 self._killed = True
                 raise GateError(f"kill switch stays on; its latch was not cleared: {exc}") from exc
         self.notices.clear()

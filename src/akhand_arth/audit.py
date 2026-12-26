@@ -9,7 +9,17 @@ from pathlib import Path
 from typing import Any
 
 from .contracts import utc_now
-from .kill_latch import sync_folder
+
+
+def sync_folder(folder: Path) -> None:
+    """Make a created, replaced or removed file name durable. Windows cannot fsync a folder."""
+    if os.name == "nt":
+        return
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(handle)
+    finally:
+        os.close(handle)
 
 
 class AuditLog:
