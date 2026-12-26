@@ -181,8 +181,7 @@ class PaperBroker:
         return self._killed
 
     def kill(self, actor: str, reason: str) -> list[str]:
-        """Block new orders and atomically cancel working orders with audit intent."""
-        previous_killed = self._killed
+        """Fail closed: keep the in-process switch latched if durable kill fails."""
         cancelled = [key for key, order in self.orders.items() if order.state in WORKING]
         previous_states = {key: self.orders[key].state for key in cancelled}
         self._killed = True
@@ -204,7 +203,9 @@ class PaperBroker:
         try:
             self._persist_lifecycle_events(events)
         except Exception:
-            self._killed = previous_killed
+            # SQLite rolled back the cancellation snapshot, so restore working-order
+            # memory, but never reopen the kill switch after a failed kill attempt.
+            self._killed = True
             for key, state in previous_states.items():
                 self.orders[key].state = state
             raise
