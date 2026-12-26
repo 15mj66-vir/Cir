@@ -104,8 +104,21 @@ def test_strategy_performance_joins_fifo_segments_to_persisted_buy_lineage(tmp_p
     from types import SimpleNamespace
 
     from akhand_arth.paper_accounting import PaperAccountingLedger
+    from akhand_arth.strategy_registry import StrategyRegistry
 
-    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=50_000)
+    registry = StrategyRegistry(tmp_path / "registry.sqlite")
+    registry.create_strategy(
+        strategy_id="orb-v1",
+        family="breakout",
+        name="ORB V1",
+        definition={"window": 15},
+    )
+    registry.set_status(strategy_id="orb-v1", version=1, status="ACTIVE")
+    ledger = PaperAccountingLedger(
+        tmp_path / "account.sqlite",
+        initial_cash=50_000,
+        strategy_registry=registry,
+    )
     fill = SimpleNamespace(
         execution_mode="paper_only",
         live_order_submitted=False,
