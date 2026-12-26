@@ -74,11 +74,14 @@ def build_panel(
 
     A market in ``closes_after_calendar`` (New York, seen from Mumbai) is read as of the day
     BEFORE each calendar date: that is the last close known when the calendar market shuts.
-    Rows where any price is older than ``max_age_days`` are dropped, never filled.
+    A row is kept only when every market has a price of its own that no earlier kept row used.
+    A holiday therefore joins two days into one move for ALL markets; a one-day move is never
+    set against a two-day move, and an old price is never carried forward.
     """
     names = tuple(prices)
     ordered = {n: sorted(d for d, v in prices[n].items() if np.isfinite(v)) for n in names}
     where = dict.fromkeys(names, -1)
+    used = dict.fromkeys(names, -1)
     dates: list[date] = []
     levels: list[list[float]] = []
     for day in calendar:
@@ -91,10 +94,13 @@ def build_panel(
             where[n] = i
             if i < 0 or (day - keys[i]).days > max_age_days:
                 break
+            if i == used[n] if late else keys[i] != day:
+                break
             row.append(prices[n][keys[i]])
         if len(row) == len(names):
             dates.append(day)
             levels.append(row)
+            used = dict(where)
     if len(levels) < 3:
         raise ValueError("not enough overlapping history")
     px = np.asarray(levels, float)

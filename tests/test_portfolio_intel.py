@@ -63,9 +63,21 @@ def test_old_prices_are_dropped_not_filled():
     days = [date(2026, 1, k) for k in range(1, 21)]
     a = {d: 100.0 + i for i, d in enumerate(days)}
     b = {d: 50.0 for d in days[:5]}
-    assert build_panel(days, {"a": a, "b": b}, max_age_days=2).dates[-1] == days[6]
+    assert build_panel(days, {"a": a, "b": b}, max_age_days=2).dates[-1] == days[4]
     with pytest.raises(ValueError):
         build_panel(days, {"a": a, "b": {days[0]: 1.0}}, max_age_days=0)
+
+
+def test_a_holiday_joins_two_days_for_every_market():
+    days = [date(2026, 1, k) for k in range(5, 11)]
+    a = {d: 100.0 * 1.1**i for i, d in enumerate(days)}
+    b = {d: v for d, v in a.items() if d != days[2]}
+    same = build_panel(days, {"a": a, "b": b})
+    assert days[2] not in same.dates
+    assert np.allclose(same.column("a"), same.column("b"))
+    abroad = build_panel(days, {"a": a, "b": b}, frozenset({"b"}))
+    assert days[3] not in abroad.dates  # b has nothing new on the day after its holiday
+    assert (abroad.column("b") > 0).all()
 
 
 # --- correlation --------------------------------------------------------------------------
