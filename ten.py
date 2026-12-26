@@ -68,7 +68,7 @@ class Ten:
         pl = self.s.get("ten_plan") or {}
         if self.bars_ready() and pl.get("day") != self.E.H.days[-1].isoformat(): self.evening(); pl = self.s.get("ten_plan")
         if not D.nse_open(n): return
-        today = n.date().isoformat(); O = self.P(); got = {p["sym"] for p in O}; fresh = sum(p["day"] == today for p in O + self.P("CLOSED")); go = not self.off() and pl.get("for_") == today and pl.get("g") != 1 and fresh < NEW and dt.time(9, 16) <= n.time() < dt.time(15, 0); want = [r for r in pl.get("rows", []) if r["s"] not in got] if go else []
+        today = n.date().isoformat(); O = self.P(); got = {p["sym"] for p in O}; fresh = sum(p["day"] == today for p in O + self.P("CLOSED")); go = not self.off() and not self.E.killed() and pl.get("for_") == today and pl.get("g") != 1 and fresh < NEW and dt.time(9, 16) <= n.time() < dt.time(15, 0); want = [r for r in pl.get("rows", []) if r["s"] not in got] if go else []
         self.E.Q.pull([p["sym"] + ".NS" for p in O] + [r["s"] + ".NS" for r in want[:6]])
         with self.lock:
             for p in O:
@@ -76,6 +76,7 @@ class Ten:
                 if bad: continue
                 p["px"] = q["p"]
                 if q["p"] <= p["stop"]: self.sell(p, q["p"], "stop लगा")
+                elif self.E.emergency(): self.sell(p, q["p"], self.E.emergency())
                 else: self.s.put(p)
             O = self.P(); done = {p["sym"] for p in self.P("CLOSED") if p["day"] == today}
             for r in want[:6]:

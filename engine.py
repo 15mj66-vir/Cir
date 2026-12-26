@@ -217,8 +217,13 @@ class Engine:
     def tight(self, sym):
         """A share whose price may move only 5% or less a day can lock at the limit, and then no stop works there."""
         b = (self.s.get("bands") or {}).get(sym); return f"circuit सीमा सिर्फ़ {b:g}% है; भाव वहाँ अटके तो stop काम नहीं करता" if b and b <= 5 else None
+    def killed(self):
+        """The owner's Kill Switch, one word for every team: no new trade anywhere while it is on."""
+        c = self.cfg(); return "Kill Switch चालू है, नए सौदे बंद" if c["paused"] or c["emergency"] else None
+    def emergency(self): return "आपातकालीन बंदी" if self.cfg()["emergency"] else None
     def halted(self):
-        """The exchange itself stops the whole market when the index falls 10%; no new trade on such a day."""
+        """The Kill Switch, or the exchange itself: it stops the whole market when the index falls 10%. No new trade then."""
+        if self.killed(): return self.killed()
         q = self.both.quote("NIFTY") or {}; return "NIFTY आज 10% या ज़्यादा गिरा है, नया सौदा बंद" if q.get("prev") and q["p"] <= .9 * q["prev"] else None
     def submit(self, key, t, sym, strat, sname, score, ag, atr, label=None):
         w = t["mkt"] == "EQ" and (self.tight(sym) or self.halted())
@@ -325,7 +330,7 @@ class Engine:
                 if (ex - n.date()).days <= 0 or n.date() == ex: w = "expiry"
                 if w: p["status"] = "CLOSED"; p["xw"] = w; p["closed"] = time.time(); p["R"] = round(r, 2); self.s.log("lab", f"लैब: {p['label']} बंद, ₹{p['pnl']:+,.0f} (नकली, 1 लॉट)")
                 self.s.put(p)
-        if n.time() > dt.time(11, 0): return
+        if n.time() > dt.time(11, 0) or self.killed(): return
         for k, (on, legs, a, b) in T.items():
             if not on or any(p["strat"] == k for p in P) or self.s.get(f"lab:{k}:{n.date()}"): continue
             E = [e for e in self.O.expiries() if a <= (e - n.date()).days <= b]

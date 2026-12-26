@@ -184,7 +184,7 @@ class Both:
         if any(p["sym"] == s for p in O): return None, "इसमें सौदा पहले से खुला है"
         if len(O) >= OPENMAX: return None, f"{OPENMAX} सौदे खुले हैं, जगह नहीं"
         if not self.E.cfg()["est_ok"] and (r["kind"] == "M" and not self.E.Q.real(s) or s in BSE and not self.E.dh.on()): return None, "इसका असली भाव ऐप को नहीं मिलता, और अनुमान पर सौदा बंद है"
-        no = self.E.train.may("both", "COM" if r["kind"] == "M" else "OPT", di)
+        no = self.E.killed() or self.E.train.may("both", "COM" if r["kind"] == "M" else "OPT", di)
         if no: return None, no
         if r["kind"] == "M": return self.future(r, c, bud, b, why)
         try: p, bad = dict(sell=self.plan_sell, itm=self.plan_itm).get(c.get("form"), self.plan)(s, di, bud)
@@ -212,7 +212,7 @@ class Both:
         eq, mc = D.nse_open(n), D.mcx_open(n)
         if not (eq or mc) and self.X and time.time() - self.at < 1800: return
         self.scan(n); self.tidy()
-        if self.A.off() or not (eq and dt.time(9, 30) <= n.time() < dt.time(15, 10) or mc and dt.time(9, 15) <= n.time() < dt.time(22, 30)): return
+        if self.A.off() or self.E.killed() or not (eq and dt.time(9, 30) <= n.time() < dt.time(15, 10) or mc and dt.time(9, 15) <= n.time() < dt.time(22, 30)): return
         d = n.date().isoformat(); done = self.E.s.get("both_done") or {}; done = done if done.get("d") == d else dict(d=d, x=[], g=0, t={}, seen={}, last=0); W = []; rule = self.E.train.rule("both"); now = time.time(); known = done.setdefault("seen", {}); gap = now - done.get("last", 0) > 300 and n.time() > dt.time(9, 35); done["last"] = now
         for r in self.X:
             if r.get("no") or not r["live"] or r["ev"] or r["kind"] == "M" or r["s"] in BSE: continue

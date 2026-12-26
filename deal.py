@@ -91,6 +91,7 @@ class Deal:
     def take(self, s, k, n=1, legs=None, sure=False):
         """The owner's own order: open it now with fake money. Returns (done, words)."""
         E = self.E; A = E.arena; now = D.now(); w, q, h, di = parts(k); t = now.time()
+        if E.killed(): return False, E.killed()
         if not D.nse_open(now) or t < dt.time(9, 20): return False, "बाज़ार बंद है। यह सौदा बाज़ार खुलने पर (9:20 के बाद) ले सकते हैं"
         if not h and t >= dt.time(14, 55): return False, "नेकेड सौदा 2:55 के बाद नहीं खुलता, क्योंकि 3 बजे उसे हेज या बंद करना होता है"
         if not E.train.rule("both")[k]: return False, f"{TR.KINDS[k]} का बटन बंद है। पहले उसे चालू करें"

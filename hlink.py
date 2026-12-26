@@ -17,7 +17,7 @@ class Link:
     def put(self, k, v): self.E.s.set(k, v)
     def log(self, t): self.E.s.log("trade", t); self.E.note("हेजिंग विभाग", t)
     def cap(self): return float(self.E.train.rule("both")["cap"])
-    def halted(self): return "नई एंट्री रुकी है (Kill Switch)" if self.E.cfg()["paused"] or self.E.cfg()["emergency"] else self.E.halted()
+    def halted(self): return self.E.halted()
     def others(self, d):
         out = []
         for p in self.E.s.pos("ARENA", "OPEN") + self.E.s.pos("OPT", "OPEN"):

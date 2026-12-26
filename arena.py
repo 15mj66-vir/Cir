@@ -76,6 +76,7 @@ class Arena:
         cx = getattr(self.E, "cx", None); no = cx.may(k, "paper_buy", mkt, sym) if cx and not dry else None; tr = getattr(self.E, "train", None)
         if not no and mkt == "COM" and not self.E.cfg()["est_ok"] and not self.E.Q.real(sym): no = "MCX का असली भाव ऐप को नहीं मिलता, और अनुमान पर सौदा बंद है"
         if not no and tr and not dry: no = tr.may(k, mkt); scale = scale * tr.scale(k)
+        if not no and not dry: no = self.E.killed()
         if not no and mkt == "EQ": no = self.E.tight(sym) or self.E.halted()
         if no: return no
         if b["day"] <= -DAY * START: return "आज की 1.5% नुकसान सीमा पूरी"
@@ -217,7 +218,7 @@ class Arena:
         """A futures trade of either side: the stop follows the price at 2 ATR, only ever closer, and never gives back a gain of two risks."""
         s = p["side"]; per = abs(p["e"] - p["s0"]); p["px"] = c; p["best"] = max(p["best"] * s, c * s) * s; g = (p["best"] - p["e"]) * s / per; st = [p["stop"] * s, p["best"] * s - 2 * p["atr"]] + ([p["e"] * s + per] if g >= 2 else []) + ([p["e"] * s] if g >= 1 else []); p["stop"] = max(st) * s
         if (c - p["stop"]) * s <= 0: self.sell(p, c, "stop लगा" if (p["stop"] - p["e"]) * s < 0 else "साथ चलता stop लगा")
-        elif p.get("flag"): self.sell(p, c, p["flag"])
+        elif p.get("flag") or self.E.emergency(): self.sell(p, c, p.get("flag") or self.E.emergency())
         else: self.s.put(p)
     def protect(self, eq, mc):
         d = D.now().date().isoformat()
@@ -230,7 +231,7 @@ class Arena:
             p["best"] = max(p["best"], q["p"]); x = Q.EXIT[p["mkt"]]; g = (p["best"] - p["e"]) / (p["e"] - p["s0"]) if p["e"] > p["s0"] else 0; p["stop"] = max(p["stop"], p["best"] - x["trail"] * p["atr"], p["e"] * 1.004 if g >= x["be"] else 0)     # live: the stop climbs with the price and never falls
             p["px"] = q["p"]; lo = q["lo"] if p["day"] < d and p["mkt"] == "EQ" else q["p"]
             if min(lo, q["p"]) <= p["stop"]: self.sell(p, min(p["stop"], q["p"]), "stop लगा" if p["stop"] < p["e"] else "ऊपर खिसका stop लगा, फ़ायदा सुरक्षित")
-            elif p.get("flag"): self.sell(p, q["p"], p["flag"])
+            elif p.get("flag") or self.E.emergency(): self.sell(p, q["p"], p.get("flag") or self.E.emergency())
             else: self.s.put(p)
     def morning(self, n, B):
         pl = self.s.get("arena_plan") or {}
@@ -337,7 +338,7 @@ class Arena:
         """A debit spread: the largest loss is known at the start and within 0.5%; the largest gain is at least twice that."""
         LOT = (self.fo.get("L") or {}).get(sym) or (65 if sym == "NIFTY" else 0)
         if not LOT: return "लॉट की जानकारी नहीं"
-        cx = getattr(self.E, "cx", None); no = cx.may(k, "paper_buy", "OPT", sym) if cx else None; tr = self.E.train; no = no or tr.may(k, "OPT", di)
+        cx = getattr(self.E, "cx", None); no = self.E.killed() or (cx.may(k, "paper_buy", "OPT", sym) if cx else None); tr = self.E.train; no = no or tr.may(k, "OPT", di)
         if no: return no
         if not tr.rule(k)["cbh" if di > 0 else "pbh"]: return "आपका नियम: ऑप्शन ख़रीद बंद"
         if k == "fno" and not tr.rule(k)["trial"] and train.grade("ऊपर टूटा" if di > 0 else "नीचे टूटा", "CE" if di > 0 else "PE", self.E.both.strong) != "g": return "इस हालत की strategy पुराने असली भावों की जाँच में नहीं टिकी"
@@ -377,7 +378,7 @@ class Arena:
                 if (ex - n.date()).days <= 0 and n.time() > dt.time(15, 20): self.sell(p, p["px"] if len(p["legs"]) != 2 or p.get("naked") or not all(x[1] for x in p["legs"]) else 0. if p["e"] >= 0 else -abs(p["legs"][1][2] - p["legs"][0][2]), "expiry पर भाव नहीं मिला, पूरा नुकसान माना")
                 continue
             if p.get("dd") != d: p["dd"] = d; p["dpnl"] = self.pnl(p)
-            p["px"] = v; p["best"] = max(p["best"], v); g = self.pnl(p); top = (p["best"] - p["e"]) * p["q"]; w = p["flag"] if p.get("flag") else "नेकेड सौदे का stop लगा" if p.get("naked") and g <= -p["ml"] else "expiry से पहले बंद" if (ex - n.date()).days <= 1 else "नुकसान की सीमा, आगे नहीं रुके" if self.E.train.rule(p["agent"])["cut"] < 100 and g < -self.E.train.rule(p["agent"])["cut"] / 100 * p["ml"] else "लक्ष्य के पास, फ़ायदा ले लिया" if p.get("mg") and g >= .85 * p["mg"] else "setup टूटा" if self.E.train.rule(p["agent"])["brk"] and self.broke(p) else "ट्रेंड पलटा" if p["dir"] and T.get(p["sym"], 0) == -p["dir"] else "ऊपर से 40% फ़ायदा लौटा" if top > .6 * p["ml"] and g < .6 * top and not (p.get("mg") and p["mg"] < 1.5 * p["ml"]) else None
+            p["px"] = v; p["best"] = max(p["best"], v); g = self.pnl(p); top = (p["best"] - p["e"]) * p["q"]; w = p.get("flag") or self.E.emergency() if p.get("flag") or self.E.emergency() else "नेकेड सौदे का stop लगा" if p.get("naked") and g <= -p["ml"] else "expiry से पहले बंद" if (ex - n.date()).days <= 1 else "नुकसान की सीमा, आगे नहीं रुके" if self.E.train.rule(p["agent"])["cut"] < 100 and g < -self.E.train.rule(p["agent"])["cut"] / 100 * p["ml"] else "लक्ष्य के पास, फ़ायदा ले लिया" if p.get("mg") and g >= .85 * p["mg"] else "setup टूटा" if self.E.train.rule(p["agent"])["brk"] and self.broke(p) else "ट्रेंड पलटा" if p["dir"] and T.get(p["sym"], 0) == -p["dir"] else "ऊपर से 40% फ़ायदा लौटा" if top > .6 * p["ml"] and g < .6 * top and not (p.get("mg") and p["mg"] < 1.5 * p["ml"]) else None
             if not w and p.get("naked") and n.time() >= dt.time(15, 0): w = self.E.both.night(p, C, n)
             if w:
                 self.sell(p, v, w)
@@ -431,7 +432,7 @@ class Arena:
                 try: self.indices(); self.trends()
                 except Exception as e: self.err["सूचकांक"] = type(e).__name__
                 else: self.err.pop("सूचकांक", None)
-            if self.off():
+            if self.off() or self.E.killed():
                 if eq: self.option(n, B)
                 return
             if eq and dt.time(9, 16) <= n.time() < dt.time(11, 0): self.morning(n, B)
