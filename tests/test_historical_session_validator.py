@@ -90,3 +90,48 @@ def test_unordered_bars_are_reported():
     )
     assert not report.ready
     assert report.unordered_timestamps == (second.isoformat(),)
+
+
+def test_session_end_timezone_and_order_are_validated():
+    with pytest.raises(ValueError, match="session end must be timezone-aware"):
+        TradingSession(
+            datetime(2026, 12, 28, 9, 15, tzinfo=IST),
+            datetime(2026, 12, 28, 9, 18),
+        )
+    with pytest.raises(ValueError, match="session end must be later than start"):
+        TradingSession(
+            datetime(2026, 12, 28, 9, 18, tzinfo=IST),
+            datetime(2026, 12, 28, 9, 15, tzinfo=IST),
+        )
+
+
+@pytest.mark.parametrize("interval", [timedelta(0), timedelta(seconds=-1)])
+def test_non_positive_bar_intervals_are_rejected(interval):
+    with pytest.raises(ValueError, match="whole positive number"):
+        validate_session_coverage([], sessions=[session()], interval=interval)
+
+
+def test_overlapping_explicit_sessions_are_rejected():
+    sessions = [
+        TradingSession(
+            datetime(2026, 12, 28, 9, 15, tzinfo=IST),
+            datetime(2026, 12, 28, 9, 17, tzinfo=IST),
+        ),
+        TradingSession(
+            datetime(2026, 12, 28, 9, 16, tzinfo=IST),
+            datetime(2026, 12, 28, 9, 18, tzinfo=IST),
+        ),
+    ]
+    with pytest.raises(ValueError, match="must not overlap"):
+        validate_session_coverage(
+            [], sessions=sessions, interval=timedelta(minutes=1)
+        )
+
+
+def test_naive_observed_timestamp_is_rejected():
+    with pytest.raises(ValueError, match="observed bar timestamps must be timezone-aware"):
+        validate_session_coverage(
+            [datetime(2026, 12, 28, 9, 15)],
+            sessions=[session()],
+            interval=timedelta(minutes=1),
+        )
