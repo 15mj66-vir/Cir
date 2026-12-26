@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, date, datetime, timedelta
+
+from akhand_arth.certification_evidence_registry import CertificationEvidenceRegistry
+from akhand_arth.historical_artifact_parser import parse_and_bind_canonical_ohlcv_csv
+from akhand_arth.historical_artifact_set_registry import (
+    HistoricalArtifactSetRegistry,
+    load_verified_artifact_set,
+)
+from akhand_arth.immutable_artifact_store import ImmutableArtifactStore
+
+NOW = datetime(2026, 12, 27, 12, 0, tzinfo=UTC)
+
+
+def add_session_evidence(tmp_path, registry, symbol, day, close):
+    source_id = f"nse_{symbol.lower()}"
+    session_id = day.isoformat()
+    timestamp = f"{day.isoformat()}T09:15:00+05:30"
+    artifact = (
+        "timestamp,session_id,is_complete,open,high,low,close,volume\n"
+        f"{timestamp},{session_id},true,{close - 1},{close + 1},"
+        f"{close - 2},{close},1000\n"
+    ).encode()
+    manifest = {
+        "provider": "Test Exchange",
+        "instrument_id": symbol,
+        "portfolio_symbol": symbol,
+        "session_timezone": "Asia/Kolkata",
+        "currency": "INR",
+        "fx_to_inr": 1.0,
+        "entitlement_verified": True,
+        "adjusted": True,
+        "timeframe": "1m",
+        "session_id": session_id,
+        "schema_version": "1",
+        "retrieved_at": timestamp,
+        "record_count": 1,
+        "byte_size": len(artifact),
+        "sha256": hashlib.sha256(artifact).hexdigest(),
+    }
+    parsed = parse_and_bind_canonical_ohlcv_csv(artifact, manifest)
+    namespace = hashlib.sha256(source_id.encode()).hexdigest()[:16]
+    stored = ImmutableArtifactStore(tmp_path / "artifacts" / namespace).put(
+        artifact,
+        metadata={
+            "source_id": source_id,
+            "manifest": manifest,
+            "lineage_id": parsed["lineage_id"],
+        },
+    )
+    digest = hashlib.sha256(
+        json.dumps(
+            {source_id: stored["sha256"]},
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode()
+    ).hexdigest()
+    evidence_id = f"cert-{symbol}-{day.isoformat()}"
+    registry.record({
+        "certification_id": evidence_id,
+        "status": "certified_for_research",
+        "authority_authenticated": True,
+        "research_only": True,
+        "live_trading_enabled": False,
+        "dataset_sha256": digest,
+        "expires_at": (NOW + timedelta(days=30)).isoformat(),
+        "source_diagnostics": {
+            source_id: {
+                "status": "verified",
+                "storage_status": "verified",
+                "calendar_signature_status": "verified",
+                "missing_record_count": 0,
+                "reconciliation_conflict_count": 0,
+                "sha256": stored["sha256"],
+                "lineage_id": parsed["lineage_id"],
+            }
+        },
+        "reconciliation_diagnostics": {
+            "status": "matched",
+            "missing_records": [],
+            "conflicts": [],
+        },
+    })
+    return evidence_id
+
+
+def make_complete_set(tmp_path):
+    evidence = CertificationEvidenceRegistry(tmp_path / "evidence.db")
+    first = date(2026, 1, 5)
+    second = date(2026, 1, 6)
+    ids = [
+        add_session_evidence(tmp_path, evidence, symbol, day, close)
+        for symbol, day, close in (
+            ("NIFTY", first, 100),
+            ("GOLD", first, 200),
+            ("NIFTY", second, 101),
+            ("GOLD", second, 202),
+        )
+    ]
+    sets = HistoricalArtifactSetRegistry(tmp_path / "artifact_sets.db")
+    sets.record_set(
+        evidence,
+        set_id="portfolio-january-sample",
+        component_evidence_ids=ids,
+        expected_sessions={
+            "NIFTY": [first, second],
+            "GOLD": [first, second],
+        },
+        expires_at=NOW + timedelta(days=7),
+    )
+    return evidence, sets, ids
+
+
+def test_artifact_set_loads_complete_verified_multi_session_coverage(tmp_path):
+    evidence, sets, _ = make_complete_set(tmp_path)
+    result = load_verified_artifact_set(
+        sets,
+        evidence,
+        artifact_root=tmp_path / "artifacts",
+        set_id="portfolio-january-sample",
+        now=NOW,
+    )
+    assert result["authorized"] is True
+    assert result["status"] == "verified_complete_session_set"
+    assert set(result["sessions"]) == {"2026-01-05", "2026-01-06"}
+    assert result["sessions"]["2026-01-05"]["NIFTY"]["bars"][0]["close"] == 100
+    assert result["broker_orders_enabled"] is False
+
+
+def test_artifact_set_blocks_missing_session_component(tmp_path):
+    evidence = CertificationEvidenceRegistry(tmp_path / "evidence.db")
+    first = date(2026, 1, 5)
+    second = date(2026, 1, 6)
+    ids = [
+        add_session_evidence(tmp_path, evidence, "NIFTY", first, 100),
+        add_session_evidence(tmp_path, evidence, "GOLD", first, 200),
+        add_session_evidence(tmp_path, evidence, "NIFTY", second, 101),
+    ]
+    sets = HistoricalArtifactSetRegistry(tmp_path / "artifact_sets.db")
+    sets.record_set(
+        evidence,
+        set_id="incomplete",
+        component_evidence_ids=ids,
+        expected_sessions={"NIFTY": [first, second], "GOLD": [first, second]},
+        expires_at=NOW + timedelta(days=7),
+    )
+    result = load_verified_artifact_set(
+        sets, evidence, artifact_root=tmp_path / "artifacts",
+        set_id="incomplete", now=NOW,
+    )
+    assert result["authorized"] is False
+    assert "session coverage mismatch" in result["reasons"][0]
+
+
+def test_artifact_set_blocks_component_artifact_tampering(tmp_path):
+    evidence, sets, _ = make_complete_set(tmp_path)
+    record = evidence.get_evidence("cert-NIFTY-2026-01-05")
+    source_id = "nse_nifty"
+    digest = record["source_diagnostics"][source_id]["sha256"]
+    namespace = hashlib.sha256(source_id.encode()).hexdigest()[:16]
+    artifact_path = tmp_path / "artifacts" / namespace / digest[:2] / digest
+    artifact_path.chmod(0o644)
+    artifact_path.write_bytes(artifact_path.read_bytes() + b"tampered")
+    result = load_verified_artifact_set(
+        sets, evidence, artifact_root=tmp_path / "artifacts",
+        set_id="portfolio-january-sample", now=NOW,
+    )
+    assert result["authorized"] is False
+    assert "artifact verification failed" in result["reasons"][0]
