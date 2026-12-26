@@ -1,5 +1,6 @@
-import pytest
 from pathlib import Path
+
+import pytest
 
 from akhand_arth.bars import BarCSVError, load_bars_csv
 
