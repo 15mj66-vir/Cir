@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -13,11 +13,8 @@ from akhand_arth.dhan_historical import (
 from akhand_arth.market_data import Venue
 
 IST = ZoneInfo("Asia/Kolkata")
-BASE = datetime(1980, 1, 1, tzinfo=IST)
-
-
 def epoch(value):
-    return int((value - BASE).total_seconds())
+    return int(value.astimezone(timezone.utc).timestamp())
 
 
 def payload():
