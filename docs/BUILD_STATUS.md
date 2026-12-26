@@ -118,3 +118,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Next: inspect PR #118 actual head/base and dependency ancestry against current main; do not transplant the diverged stack wholesale. Reconcile lifecycle changes selectively or keep the verified PR as a reviewable dependency. Continue with Dhan provider sequence/entitlement validation and open-ended strategy evidence/OOS work.
 
 Safety unchanged: ₹20,00,000 simulated paper capital; 0.5% planned per-trade risk ceiling inclusive of estimated costs; mandatory human YES/NO; independent Risk Guardian veto; kill switch. No live orders, credentials, production deployment, risk-policy change or PR merge.
+
+
+## Scheduled engineering run 9 — 2026-12-27 01:46 IST
+
+- PR #113 current head `eb87cf555f1aa54ec6c8b7dbb7c2e828a156163f` adds runtime validation that evidence metrics are JSON objects, notes are text and run IDs are nonblank strings. Regression tests cover list/string/number/bool metrics and non-text notes; rejected inputs must leave no evidence row.
+- PR #113 source blob `eba0da5913c91797ed85d75058062a93021462f8`; test blob `95b940f9bee73e04aaed4fb55a67ad7a7595e72b`, fetched from the exact head. Push run `52002861268` is in progress; PR run `52002865715` is queued. No pass claimed.
+- PR #118 actual metadata head is `d239f5e4a0c656561d22745955f4c68fab94870f` (base `chatgpt/paperbroker-audit-failure-state-recovery`, not main). Exact-head Push run `51999371073` passed Python 3.11, Python 3.13 and CrewAI. Exact-head PR-event lookup returned no run. The PR body was corrected to distinguish current metadata from historical SHA notes.
+- PR #143 prior checkpoint head `690fde3857a51d51b344aa4aab27211d9a4b0b81`: Push `51996202507` and PR `51996213735` both passed Python 3.11, Python 3.13 and CrewAI.
+- Public GitHub issue #104 remains open and explicitly requires an open-ended strategy catalogue, provenance, blocked/failed/inconclusive visibility, point-in-time data and leakage-aware OOS evidence. Issue #3 remains open for the full P0–P12 scope.
+- Next: inspect PR #113 exact-head CI `52002861268` / `52002865715`; fix any lint/test failures. Then review PR #118's full 16-file diff and compare its stacked base with main before any selective lifecycle-outbox port. Preserve Draft/open and no merge without owner approval.
+- Safety: paper only; ₹20,00,000 simulated capital; 0.5% planned per-trade risk ceiling including estimated costs; mandatory human YES/NO; independent Risk Guardian veto and kill switch. No live orders, credentials, production deployment or risk-policy changes.
