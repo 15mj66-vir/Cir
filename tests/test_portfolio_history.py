@@ -389,3 +389,15 @@ def test_exchange_calendar_loader_rejects_unverified_source(tmp_path):
             as_of=date(2026, 12, 26),
         )
 
+
+def test_dhan_candle_conversion_preserves_full_ohlcv_and_source_timestamp():
+    candle = HistoricalCandle(
+        date(2025, 1, 2), "NIFTY", 100, 105, 99, 103, 1000, 1735756200, 250000
+    )
+    bar = client(FakeHistoricalTransport()).to_daily_bars(
+        [candle], instrument()
+    )[0]
+    assert (bar.open, bar.high, bar.low, bar.close) == (100, 105, 99, 103)
+    assert bar.volume == 1000
+    assert bar.open_interest == 250000
+    assert bar.source_timestamp == 1735756200
