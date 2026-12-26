@@ -29,7 +29,13 @@ class PortfolioEngineConfig:
             raise ValueError("this project configuration requires full options risk coverage")
         if not self.approval_required:
             raise ValueError("YES/NO approval must remain mandatory")
-        if not (0 < self.normal_planned_risk_fraction <= self.exceptional_planned_risk_fraction < self.emergency_loss_trigger_fraction < 1):
+        valid_risk = (
+            0 < self.normal_planned_risk_fraction
+            <= self.exceptional_planned_risk_fraction
+            < self.emergency_loss_trigger_fraction
+            < 1
+        )
+        if not valid_risk:
             raise ValueError("risk fractions must satisfy normal <= exceptional < emergency < 1")
         if self.minimum_observations < 2:
             raise ValueError("minimum_observations must be at least 2")
