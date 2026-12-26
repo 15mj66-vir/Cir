@@ -188,7 +188,7 @@ def test_other_damage_is_still_refused_and_left_untouched(tmp_path, damage):
     path = tmp_path / "a.jsonl"
     bad = b"".join(damage(write_log(path).splitlines(keepends=True)))
     path.write_bytes(bad)
-    with pytest.raises(ValueError, match="corrupted or was modified"):
+    with pytest.raises(ValueError, match="audit log (is corrupted|contains|records)"):
         AuditLog(path)
     assert path.read_bytes() == bad and len(list(tmp_path.iterdir())) == 1
 

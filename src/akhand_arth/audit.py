@@ -46,9 +46,15 @@ class AuditLog:
             else:
                 good = raw + b"\n"  # complete entry that only lost its newline
         try:
-            self.entries = [json.loads(line) for line in good.splitlines()]
+            entries = [json.loads(line) for line in good.splitlines()]
+        except ValueError as exc:
+            raise ValueError("audit log contains an invalid complete record") from exc
+        if any(not isinstance(entry, dict) for entry in entries):
+            raise ValueError("audit log records must be JSON objects")
+        self.entries = entries
+        try:
             intact = self.verify()
-        except (ValueError, KeyError, TypeError) as exc:
+        except (KeyError, TypeError) as exc:
             raise ValueError("audit log is corrupted or was modified") from exc
         if not intact:
             raise ValueError("audit log is corrupted or was modified")

@@ -190,6 +190,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 - Exact-head CI run 51940653755 for `32376f4b473fea8e391d116ac2416735c86a33fa` passed Python 3.11, Python 3.13 and CrewAI after API latch wiring and restart regression tests.
 
+
 ## 2026-12-26 — durable kill latch and audit-line recovery (Claude, stacked on PR #118)
 
 - `kill_latch.py`: a kill is written to its own fsynced file before SQLite. A restart after a failed save stays killed and cancels the orders the kill meant to cancel. An unreadable latch counts as killed.
@@ -206,3 +207,18 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Fixed in `PaperBroker`: a failed latch write no longer stops `kill()` from cancelling orders and saving to SQLite, and an order left working by an unsaved kill is cancelled instead of filling after resume.
 - Regression tests make SQLite itself refuse latch writes during kill and resume, then restart.
 - Paper only. PR #125 remains draft; not merged.
+
+
+## 2026-12-26 — JSONL audit startup integrity
+
+- Commit `37073c2205078a802ec4d0b1366ab6fce312422d` hardens `AuditLog` startup: a non-empty file without a final newline is rejected as an incomplete final record; invalid UTF-8/JSON, non-object records and hash-chain/schema failures are rejected with explicit errors.
+- Startup does not truncate, rewrite, quarantine or silently repair audit history. The original bytes remain untouched on failure; operator-led recovery remains a separate controlled procedure.
+- Commit `97b9ab0ad2870a50a8c7b9fc3e3ae87988947f5d` adds five regressions for round-trip, truncated-tail fail-closed behavior, complete malformed JSON, non-object records and hash tampering.
+- Current head at this log entry: `97b9ab0ad2870a50a8c7b9fc3e3ae87988947f5d`. Exact-head CI has not yet appeared; no pass is claimed.
+- This detects an incomplete final record but does not establish whether the final bytes were lost before reaching the filesystem, nor does it create a distributed transaction between SQLite and JSONL. Keep at-least-once delivery semantics and event-ID deduplication.
+
+## 2026-12-26 — audit recovery reconciled with PR #118 (Claude, PR #125)
+
+- PR #118 (bae4729) refuses to start on an unfinished last audit line; PR #125 keeps that line in a separate file and starts killed. PR #125's behaviour is kept, because a stopped engine cannot watch the stops of open positions.
+- PR #118's separate errors for invalid and non-object records, and its tests for them, are kept. Its incomplete-record test now checks the kept evidence and the recovery flag.
+- Paper only; nothing merged into main.
