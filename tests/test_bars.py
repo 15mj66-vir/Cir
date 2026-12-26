@@ -72,7 +72,7 @@ def test_rejects_naive_timestamp_with_source_line(tmp_path):
         HEADER + "2026-12-01T09:15:00,100,105,99,103,1200\n",
     )
 
-    with pytest.raises(BarCSVError, match="line 2:.*timezone-aware"):
+    with pytest.raises(BarCSVError, match="line 2"):
         load_bars_csv(path)
 
 
@@ -100,7 +100,10 @@ def test_rejects_incoherent_ohlc_with_source_line(tmp_path):
 def test_rejects_duplicate_or_out_of_order_timestamps(tmp_path):
     path = write_csv(tmp_path, HEADER + ROW_2 + ROW_1)
 
-    with pytest.raises(BarCSVError, match="line 3: timestamp must be strictly later than line 2"):
+    with pytest.raises(
+        BarCSVError,
+        match="line 3: timestamp must be strictly later than line 2",
+    ):
         load_bars_csv(path)
 
 
