@@ -11,7 +11,6 @@ from akhand_arth.historical_artifact_parser import parse_and_bind_canonical_ohlc
 from akhand_arth.historical_bar_quality import validate_historical_bars
 from akhand_arth.historical_data_reconciliation import reconcile_historical_sources
 from akhand_arth.historical_source_provenance import verify_historical_source_manifest
-from akhand_arth.historical_artifact_parser import parse_and_bind_canonical_ohlcv_csv
 
 
 def certify_historical_dataset(
