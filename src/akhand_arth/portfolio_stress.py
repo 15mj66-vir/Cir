@@ -27,6 +27,58 @@ class ScenarioStressResult:
     liquidity_loss_amount: float = 0.0
 
 
+def build_historical_stress_scenarios(
+    analytics: object,
+    *,
+    confidence_levels: tuple[float, ...] = (0.95, 0.99),
+    liquidity_haircuts: Mapping[str, float] | None = None,
+) -> tuple[StressScenario, ...]:
+    """Build adverse per-asset shock scenarios from validated analytics returns.
+
+    Each asset's empirical lower-tail return is selected independently. This
+    is a conservative marginal-tail stress, not a joint historical day or a
+    forecast. Callers must provide validated analytics from aligned sources.
+    """
+    assets = tuple(getattr(analytics, "assets", ()))
+    returns = getattr(analytics, "returns", None)
+    if not getattr(analytics, "converged", False) or len(assets) < 2:
+        raise ValueError("converged multi-asset analytics are required")
+    if not isinstance(returns, Mapping) or set(returns) != set(assets):
+        raise ValueError("historical returns must exactly cover analytics assets")
+    lengths = {len(returns[asset]) for asset in assets}
+    if len(lengths) != 1 or not lengths or next(iter(lengths)) < 20:
+        raise ValueError("at least 20 aligned historical returns are required")
+    if not confidence_levels or len(set(confidence_levels)) != len(confidence_levels):
+        raise ValueError("confidence levels must be non-empty and unique")
+    for confidence in confidence_levels:
+        if not math.isfinite(confidence) or not 0.5 < confidence < 1:
+            raise ValueError("confidence levels must be between 0.5 and 1")
+    haircuts = dict(liquidity_haircuts or {})
+    if set(haircuts) - set(assets):
+        raise ValueError("liquidity haircuts contain unknown analytics assets")
+    for haircut in haircuts.values():
+        if not math.isfinite(haircut) or not 0 <= haircut <= 1:
+            raise ValueError("liquidity haircuts must be finite fractions in [0, 1]")
+
+    scenarios: list[StressScenario] = []
+    for confidence in confidence_levels:
+        shocks: dict[str, float] = {}
+        for asset in assets:
+            series = tuple(float(value) for value in returns[asset])
+            if any(not math.isfinite(value) or value < -1 for value in series):
+                raise ValueError("historical returns must be finite and cannot be below -100%")
+            ordered = sorted(series)
+            tail_index = max(0, min(len(ordered) - 1, math.floor(
+                (1.0 - confidence) * len(ordered)
+            )))
+            shocks[asset] = min(0.0, ordered[tail_index])
+        label = f"historical_{int(round(confidence * 100))}pct_marginal_tail"
+        scenarios.append(
+            StressScenario(label, shocks, haircuts)
+        )
+    return tuple(scenarios)
+
+
 def evaluate_stress_scenarios(
     positions: Mapping[str, float],
     scenarios: tuple[StressScenario, ...],
