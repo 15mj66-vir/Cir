@@ -5,6 +5,7 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Mapping
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -51,7 +52,7 @@ class CertificationEvidenceRegistry:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript("""
                 CREATE TABLE IF NOT EXISTS certification_evidence (
@@ -119,7 +120,7 @@ class CertificationEvidenceRegistry:
         payload = self._normalize_report(report)
         payload_json = _canonical_json(payload)
         evidence_id = payload["certification_id"]
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             existing = connection.execute(
                 "SELECT sequence, event_hash, payload_json FROM certification_evidence "
@@ -161,7 +162,7 @@ class CertificationEvidenceRegistry:
         """Return one immutable evidence payload by its exact certification ID."""
         if not isinstance(evidence_id, str) or not evidence_id.strip():
             raise ValueError("evidence_id must be a non-empty string")
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             row = connection.execute(
                 "SELECT sequence, evidence_id, recorded_at, previous_hash, "
                 "event_hash, payload_json FROM certification_evidence "
@@ -181,7 +182,7 @@ class CertificationEvidenceRegistry:
 
     def verify_chain(self) -> dict[str, Any]:
         """Recompute every event hash and predecessor link."""
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             rows = connection.execute(
                 "SELECT sequence, evidence_id, recorded_at, previous_hash, "
                 "event_hash, payload_json "
@@ -228,7 +229,7 @@ class CertificationEvidenceRegistry:
         """Return aggregate certification health and recent evidence."""
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
             raise ValueError("limit must be an integer from 1 to 500")
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             totals = connection.execute(
                 "SELECT COUNT(*) AS total, "
                 "SUM(CASE WHEN json_extract(payload_json, '$.status') = "
