@@ -347,3 +347,23 @@ def test_guardian_validates_covariance_stress_including_existing_positions():
         existing_positions=(PortfolioPosition("A", 100_000, 500),),
     )
     assert report.allowed
+
+
+
+def test_guardian_rejects_untyped_covariance_stress_evidence():
+    allocation, analytics, stress = fixtures()
+    untyped = SimpleNamespace(
+        parametric_var=stress.parametric_var,
+        parametric_expected_shortfall=stress.parametric_expected_shortfall,
+        monte_carlo_var=stress.monte_carlo_var,
+        monte_carlo_expected_shortfall=stress.monte_carlo_expected_shortfall,
+        simulation_count=stress.simulation_count,
+        confidence=stress.confidence,
+    )
+    with pytest.raises(ValueError, match="typed covariance stress report"):
+        evaluate_risk_guardian(
+            allocation,
+            analytics,
+            untyped,
+            asset_to_sector={"A": "Index", "B": "Index"},
+        )
