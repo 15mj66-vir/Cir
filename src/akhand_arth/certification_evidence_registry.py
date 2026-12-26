@@ -107,7 +107,9 @@ class CertificationEvidenceRegistry:
             "signature_reports": report.get("signature_reports"),
             "ingestion_issues": report.get("ingestion_issues"),
             "source_diagnostics": report.get("source_diagnostics"),
-        "reconciliation_diagnostics": report.get("reconciliation_diagnostics"),
+            "reconciliation_diagnostics": report.get("reconciliation_diagnostics"),
+            "dataset_sha256": report.get("dataset_sha256"),
+            "expires_at": report.get("expires_at"),
         }
         _canonical_json(payload)
         return payload
@@ -154,6 +156,28 @@ class CertificationEvidenceRegistry:
                 "evidence_id": evidence_id,
                 "previous_hash": previous_hash,
             }
+
+    def get_evidence(self, evidence_id: str) -> dict[str, Any] | None:
+        """Return one immutable evidence payload by its exact certification ID."""
+        if not isinstance(evidence_id, str) or not evidence_id.strip():
+            raise ValueError("evidence_id must be a non-empty string")
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT sequence, evidence_id, recorded_at, previous_hash, "
+                "event_hash, payload_json FROM certification_evidence "
+                "WHERE evidence_id = ?",
+                (evidence_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "sequence": row["sequence"],
+            "evidence_id": row["evidence_id"],
+            "recorded_at": row["recorded_at"],
+            "previous_hash": row["previous_hash"],
+            "event_hash": row["event_hash"],
+            **json.loads(row["payload_json"]),
+        }
 
     def verify_chain(self) -> dict[str, Any]:
         """Recompute every event hash and predecessor link."""
@@ -404,6 +428,20 @@ def record_ingestion_result(
         and isinstance(certification_chain.get("certification"), Mapping)
     ):
         certification_chain = certification_chain["certification"]
+    source_digests = {
+        source_id: item.get("sha256")
+        for source_id, item in diagnostics.items()
+    }
+    dataset_sha256 = None
+    if source_digests and all(
+        isinstance(value, str)
+        and len(value) == 64
+        and all(char in "0123456789abcdef" for char in value)
+        for value in source_digests.values()
+    ):
+        dataset_sha256 = hashlib.sha256(
+            _canonical_json(source_digests).encode("utf-8")
+        ).hexdigest()
     certification_payload = {
         "certification_id": f"ingestion-{result_digest}",
         "status": status,
@@ -428,6 +466,8 @@ def record_ingestion_result(
         "signature_reports": signature_reports,
         "ingestion_issues": result.get("ingestion_issues") or {},
         "source_diagnostics": diagnostics,
+        "dataset_sha256": dataset_sha256,
+        "expires_at": result.get("expires_at"),
         "reconciliation_diagnostics": (
             certification_chain.get("reconciliation")
             if isinstance(certification_chain, Mapping) else None
