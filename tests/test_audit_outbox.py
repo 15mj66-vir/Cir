@@ -228,3 +228,25 @@ def test_release_rejects_non_text_error(tmp_path):
     with pytest.raises(AuditOutboxError, match="error must be text"):
         queue.release("evt", claimed["lease_token"], 42)
     db.close()
+
+
+def test_snapshot_returns_all_rows_without_claiming_or_mutating_them(tmp_path):
+    db = sqlite3.connect(tmp_path / "snapshot.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction(
+        {"action": "filled", "entity": "paper-1", "detail": {"units": 2}},
+        event_id="evt-snapshot",
+    )
+    db.execute("COMMIT")
+
+    before = queue.pending_count()
+    rows = queue.snapshot()
+
+    assert len(rows) == 1
+    assert rows[0]["event_id"] == "evt-snapshot"
+    assert rows[0]["event"]["detail"]["units"] == 2
+    assert rows[0]["delivered_at"] is None
+    assert queue.pending_count() == before
+    assert queue.claim(now=datetime(2026, 12, 27, tzinfo=UTC))[0]["event_id"] == "evt-snapshot"
+    db.close()
