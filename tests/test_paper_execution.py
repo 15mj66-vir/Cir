@@ -33,6 +33,10 @@ def approved_receipt():
         allocation=allocation,
         reconciliation_report_ids={"NIFTY": "report-1"},
         dataset_batch_ids={"NIFTY": ("batch-1",)},
+        risk_guardian_passed=True,
+        risk_guardian_report=SimpleNamespace(
+            allowed=True, vetoes=(), scaling_factors={"NIFTY": 1.0}
+        ),
     )
     request = create_paper_trade_approval_request(proposal, asset="NIFTY")
     return record_paper_trade_decision(
