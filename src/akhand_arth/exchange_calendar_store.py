@@ -102,7 +102,9 @@ class ExchangeCalendarStore:
         return db
 
     @staticmethod
-    def _parse_timestamp(value: str, field: str, row_number: int) -> datetime.datetime
+    def _parse_timestamp(
+        value: str, field: str, row_number: int
+    ) -> datetime.datetime:
         try:
             parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
         except ValueError as exc:
