@@ -1,4 +1,3 @@
-import hashlib
 import sqlite3
 from datetime import UTC, date, datetime
 
@@ -112,7 +111,7 @@ def test_duplicate_import_and_unknown_fingerprint_are_rejected(tmp_path):
         (
             "NSE,CASH,2026-12-28,OPEN,"
             "2026-12-28T15:30:00+05:30,2026-12-28T09:15:00+05:30",
-            "same-day and ordered",
+            "session end must be later than start",
         ),
     ],
 )
@@ -157,3 +156,20 @@ def test_load_rejects_reversed_date_range(tmp_path):
             start_date=date(2026, 12, 31),
             end_date=date(2026, 12, 28),
         )
+
+
+def test_calendar_supports_explicit_overnight_commodity_session(tmp_path):
+    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    source = (
+        HEADER
+        + "MCX,COMMODITY,2026-12-28,OPEN,"
+        + "2026-12-28T17:00:00+05:30,2026-12-29T23:30:00+05:30\\n"
+    ).encode()
+    report = store.import_csv(source, provenance=verified_provenance())
+    sessions = store.load_sessions(
+        report.dataset_sha256,
+        start_date=date(2026, 12, 28),
+        end_date=date(2026, 12, 28),
+    )
+    assert len(sessions) == 1
+    assert sessions[0].end.date() == date(2026, 12, 29)
