@@ -1,8 +1,8 @@
 """Deterministic regime transition confirmation over ordered snapshots."""
 from __future__ import annotations
 
-from datetime import datetime
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any
 
 _TRENDS = {"bullish", "bearish", "sideways", "unknown"}
