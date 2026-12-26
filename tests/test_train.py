@@ -71,7 +71,7 @@ def book(S=100., n=16):
     a, b = C[S, 1], C[S, -1]; C[0., 0] = dict(bid=S + a["bid"] - b["ask"], ask=S + a["ask"] - b["bid"]); return C
 import opt as OP, deal
 def desk(E, cap=2000, lot=500):
-    E.arena.fo = dict(L=dict(SBIN=lot)); e = D.now().date() + dt.timedelta(20); E.both.chain = lambda s: dict(C=book(), S=100., e=e, got=0); E.train.put(["*"], dict(cap=cap, **{k: True for k in T.KINDS}), "x"); f = bars(False); E.both.feats = lambda s, n: f
+    E.arena.fo = dict(L=dict(SBIN=lot)); e = D.now().date() + dt.timedelta(20); E.both.chain = lambda s: dict(C=book(), S=100., e=e, got=0); E.train.put(["*"], dict(cap=cap, **{k: True for k in T.KINDS}), "x"); f = dict(bars(False)); f["d"] = [730000 + i for i in range(len(f["c"]))]; E.both.feats = lambda s, n: f
     return E.deal
 def test_every_kind_of_trade_is_laid_out(E):
     d = desk(E)

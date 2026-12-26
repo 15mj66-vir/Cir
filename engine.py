@@ -4,7 +4,7 @@ import numpy as np
 import agents as AG, orders as OD, arena as AR, desk as DK, data as D, intel as IC, microlab as ML, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
-import dhan, opt, voice, broker, lists, both, assess, cortex, train, shield, deal, ten, hlink
+import dhan, opt, voice, broker, lists, both, assess, cortex, train, shield, deal, ten, hlink, pfguard, dates as DT
 START = 2_000_000.0; M = rank.M
 SECT = json.load(open(__file__.rsplit("/", 1)[0] + "/sector.json")) if "/" in __file__ else json.load(open("sector.json"))
 XW = {0: "stop loss लगा", 1: "ट्रेंड टूटा, stop के नीचे बंद", 2: "25 दिन में आगे नहीं बढ़ा", 3: "समय पूरा", 5: "आपातकालीन बंदी", 6: "आपने बंद किया"}
@@ -14,7 +14,7 @@ def greeks(S, K, T, v, cp):
 
 class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
-        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.dh = self.Q.dh = self.O.dh = dhan.Dhan(folder, self.s.log); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.train = train.Train(self); self.shield = shield.Shield(self); self.deal = deal.Deal(self); self.ten = ten.Ten(self); self.hedge = hlink.make(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
+        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.dh = self.Q.dh = self.O.dh = dhan.Dhan(folder, self.s.log); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.train = train.Train(self); self.shield = shield.Shield(self); self.pfg = pfguard.Guard(self); self.deal = deal.Deal(self); self.ten = ten.Ten(self); self.hedge = hlink.make(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
         self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self); self.ic = IC.Center(self); self.cx = cortex.Cortex(self, folder); self.tape = IC.FR.Tape(folder); self.obo = OD.Watch(self.s)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")
@@ -120,7 +120,7 @@ class Engine:
         for p in self.open():
             f = cuts.get(p["sym"]) if p["mkt"] == "EQ" else None
             if f: self.split(p, f)
-        _, o, h, l, c = D.index("^NSEI", "NIFTY 50", self.H.days[-1]); self.nf = Q.features(o, h, l, c, np.ones(len(c)))
+        ds, o, h, l, c = D.index("^NSEI", "NIFTY 50", self.H.days[-1]); self.nf = dict(Q.features(o, h, l, c, np.ones(len(c))), d=[DT.num(x) for x in ds])
         S = rank.scan(self.H); names = {s: j for j, s in enumerate(self.H.names)}; g = {}
         for s in S["feats"]:
             x = S["RS"][names[s], -1]
@@ -161,7 +161,7 @@ class Engine:
         for y in ("GC=F", "SI=F", "CL=F", "NG=F"):
             ds, o, h, l, c, v, _ = D.daily(y); x = []; last = fc[0]
             for d in ds: last = fx.get(d, last); x.append(last)
-            x = np.array(x) * D.COM[y][1]; k = [i for i, d in enumerate(ds) if d < cut]; r = self.mcx_ratio(y, float(c[k[-1]] * x[k[-1]])); x = x * r; f = Q.features(*(a[k] * x[k] for a in (o, h, l, c)), np.maximum(v[k], 1)); out[y] = ([ds[i] for i in k], f)
+            x = np.array(x) * D.COM[y][1]; k = [i for i, d in enumerate(ds) if d < cut]; r = self.mcx_ratio(y, float(c[k[-1]] * x[k[-1]])); x = x * r; f = Q.features(*(a[k] * x[k] for a in (o, h, l, c)), np.maximum(v[k], 1)); f["d"] = [DT.num(ds[i]) for i in k]; out[y] = ([ds[i] for i in k], f)
         self.comf = out
         self.arena.commodity_bars(out)
         with self.lock:
@@ -176,7 +176,7 @@ class Engine:
     def corr(self, a):
         def f(p):
             try:
-                i, j = self.H.names.index(a), self.H.names.index(p["sym"]); x = np.diff(np.log(self.S["C"][[i, j], -61:]), axis=1); return float(np.corrcoef(x)[0, 1])
+                i, j = self.H.names.index(a), self.H.names.index(p["sym"]); x = DT.rows(self.S["C"][[i, j], -75:], 40, 60); return float(np.corrcoef(x)[0, 1]) if x is not None and x.std(1).min() > 0 else 0.0
             except Exception: return 0.0
         return f
     def decide(self, key, sym, act, why, **k):
@@ -225,6 +225,9 @@ class Engine:
         if w: self.decide(key, sym, "VETO", w, ag=ag, label=label or sym); return False
         A = self.account(); qty, C = RK.review(t, A, self.open()); qty = round(qty, 6); label = label or sym; no = [c for c in C if not c["ok"]]
         if not qty: self.decide(key, sym, "VETO", "Risk Guardian: " + "; ".join(f"{c['n']}: {c['w']}" for c in no[:2]), ag=ag, checks=C, label=label); return False
+        try: w = self.pfg.why(t, qty, A["eq"]); self.err.pop("Portfolio Guardian", None)
+        except Exception as e: w = None; self.err["Portfolio Guardian"] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()          # the fifteen checks above have already passed
+        if w: self.decide(key, sym, "VETO", w, ag=ag, checks=C, label=label); return False
         if (broker.needs_yes() or self.cfg()["ask_first"] and strat != "owner") and not t.get("yes"):
             old = next((x for x in self.s.get("dec") or [] if x["key"] == key), None)
             if not old or old["act"] != "मंज़ूरी चाहिए":

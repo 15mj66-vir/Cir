@@ -54,7 +54,7 @@ class Both:
             with cf.ThreadPoolExecutor(5) as ex: B.update({k: v for k, v in ex.map(one, want) if v})
             self.E.s.set("midcp", dict(sorted(B.items())[-320:]))
         if len(B) < 210: return None
-        a = np.array([v for _, v in sorted(B.items())], float).T; self.mc = (d, Q.features(*a, np.ones(a.shape[1]))); return self.mc[1]
+        a = np.array([v for _, v in sorted(B.items())], float).T; self.mc = (d, dict(Q.features(*a, np.ones(a.shape[1])), d=[dt.date.fromisoformat(k).toordinal() for k in sorted(B)])); return self.mc[1]
     def quote(self, s):
         if s in MCX: q, bad = self.E.Q.get("COM", s, 1500); return None if bad else q
         if s in IDX: q = self.E.Q.c.get(IDX[s][1]); return q if q and time.time() - q["at"] < 1200 else None

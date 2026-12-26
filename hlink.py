@@ -3,13 +3,14 @@ import datetime as dt, numpy as np
 import data as D, hedge as H, hdesk
 YS = dict(NIFTY=("^NSEI", "NIFTY 50"), BANKNIFTY=("^NSEBANK", "NIFTY BANK"))
 class Link:
-    def __init__(self, E): self.E, self.b = E, {}
+    def __init__(self, E): self.E, self.b, self.dd = E, {}, {}
     def nse(self, p, **q): return D.nse(p, **q)
     def bars(self, s):
         """Closed days only. Days that Yahoo has not sent yet come from NSE's file, without volume."""
         d = D.last_done(); k = self.b.get(s)
         if k and k[0] == d: return k[1]
-        y, n = YS[s]; ds, o, h, l, c = D.index(y, n, d); z = D.daily(y); V = dict(zip(z[0], z[5])); r = (o, h, l, c, np.array([V.get(x, 0.) for x in ds])); self.b[s] = (d, r); return r
+        y, n = YS[s]; ds, o, h, l, c = D.index(y, n, d); z = D.daily(y); V = dict(zip(z[0], z[5])); r = (o, h, l, c, np.array([V.get(x, 0.) for x in ds])); self.dd[s] = [x.toordinal() for x in ds]; self.b[s] = (d, r); return r
+    def days(self, s): self.bars(s); return self.dd[s]
     def now(self): return D.now()
     def is_open(self): return D.nse_open()
     def get(self, k): return True if k == "hedge_kill" and self.E.cfg()["emergency"] else self.E.s.get(k)

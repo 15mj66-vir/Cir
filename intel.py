@@ -258,6 +258,10 @@ import free as FR                                              # the fourth set:
 TOOLS += FR.TOOLS; SLOW |= FR.SLOW; EX.FORM.update(FR.FORM)
 import corrlab as CL                                           # how markets move together, from the chat of 26 Dec 2026
 TOOLS += CL.TOOLS; SLOW |= CL.SLOW; EX.FORM.update(CL.FORM)
+import pfguard as PG                                           # every open trade as one book, and the Portfolio Guardian
+TOOLS += PG.TOOLS; EX.FORM.update(PG.FORM)
+import multi as MU                                             # sixteen markets in rupees, from the chat of 26 Dec 2026
+TOOLS += MU.TOOLS; SLOW |= MU.SLOW; EX.FORM.update(MU.FORM)
 def trim():
     """Give the memory of a finished round back to the server, which has under 1 GB."""
     import ctypes, gc

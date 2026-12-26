@@ -102,7 +102,9 @@ def daily(sym, rng="2y"):
     for i, t in enumerate(j["timestamp"]):
         v = [q[k][i] for k in ("open", "high", "low", "close")]
         if None in v or min(v) <= 0: continue
-        R.append((dt.datetime.fromtimestamp(t, IST).date(), v[0], max(v), min(v), v[3], float(q["volume"][i] or 0)))
+        d = dt.datetime.fromtimestamp(t, IST).date()
+        if R and R[-1][0] == d: R.pop()          # Yahoo sends today's running price as a second row
+        R.append((d, v[0], max(v), min(v), v[3], float(q["volume"][i] or 0)))
     return [r[0] for r in R], *[np.array([r[k] for r in R], float) for k in range(1, 6)], j["meta"]
 
 def index_day(d):

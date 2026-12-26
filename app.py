@@ -170,6 +170,20 @@ async def agents_do(r: Request):
         except ValueError as e: raise HTTPException(400, str(e))
     else: raise HTTPException(400, "अनजान आदेश")
     return dict(ok=True)
+@app.post("/api/bars16")
+async def bars16(r: Request):
+    """The owner's own daily prices of the sixteen markets, as CSV. {"off": true} goes back to the free source."""
+    same(r); user(r)
+    if int(r.headers.get("content-length") or 0) > 4000000: raise HTTPException(413, "फ़ाइल 4 MB से छोटी रखें")
+    j = await r.json(); import multi as MU
+    if j.get("off"): MU.bars().drop(); say = "आपकी CSV हटाई; अब मुफ़्त स्रोत के भाव"
+    else:
+        try: L = await run_in_threadpool(MU.load_csv, str(j.get("t", ""))[:4000000])
+        except ValueError as e: raise HTTPException(400, str(e))
+        n = {}
+        for x in L: n[x[1]] = n.get(x[1], 0) + 1
+        MU.bars().replace(L); few = [s for s, k in n.items() if k < 260]; say = f"{len(L):,} भाव, {len(n)} बाज़ार जुड़े" + (f"। {', '.join(few)} में 260 दिन से कम हैं, इसलिए वे अभी इस्तेमाल नहीं होंगे" if few else "")
+    (E.ic.R.get("multi") or {}).pop("hr", None); S.log("owner", "16 बाज़ार: " + say); return dict(ok=True, say=say + "। अगले हिसाब में दिखेगा")
 @app.get("/api/dhan")
 def dhan_view(r: Request): user(r); return out(E.dh.view())
 @app.post("/api/dhan")

@@ -2,7 +2,7 @@
 From the owner's 345-page file of 24 Dec 2026 (GM-UFIOS V1, V2, V3). An engine either computes on real data or says what it is waiting for; nothing here invents a reading. None of it can place an order: the `micro` agent in arena.py buys only under the same limits as every other agent."""
 import datetime as dt, math, re, threading, time, traceback
 import numpy as np
-import data as D, micromath as X, microdata as MD, risk as RK
+import data as D, dates as DT, micromath as X, microdata as MD, risk as RK
 class Wait(Exception): pass                                    # the data will come by itself
 class No(Exception): pass                                      # the data cannot be had with what the app has
 SRC = dict(book=("NSE order book, 5 स्तर", 60, "अनुमान: अलग-अलग order नहीं दिखते"), m1=("1 मिनट के भाव", 600, ""), chain=("NIFTY option chain", 120, ""), fo=("NSE F&O दिन की फ़ाइल", 90000, "दिन के बंद भाव"), eod=("NSE दिन की फ़ाइल", 90000, "दिन के बंद भाव"), deals=("NSE bulk/block deal", 90000, ""), part=("NSE participant OI", 90000, "दिन के बंद भाव"), world=("विदेशी बाज़ार", 90000, ""), news=("ख़बरें", 1800, ""), fil=("कंपनियों की घोषणाएँ", 1800, ""), auc=("NSE pre-open auction", 90000, ""), own=("ऐप का अपना रिकॉर्ड", 600, ""), rule=("तय नियम", 0, ""), none=("डेटा नहीं", 0, ""))
@@ -83,7 +83,10 @@ class Ctx:
     def rets(self): return self.once("rets", lambda: np.clip(np.nan_to_num(self.C()[0][:, 1:] / self.C()[0][:, :-1] - 1, posinf=0, neginf=0), -.25, .25))
     def core(self, n=250):
         """Daily returns of the heaviest names, one row each."""
-        def f(): C, _ = self.C(); N = self.E.H.names; s = [a for a in MD.CORE if a in N]; return s, np.diff(np.log(C[[N.index(a) for a in s], -n - 1:]), axis=1)
+        def f():
+            C, _ = self.C(); N = self.E.H.names; s = [a for a in MD.CORE if a in N and np.isfinite(C[N.index(a), -n - 1:]).sum() > .9 * n]; r = DT.rows(C[[N.index(a) for a in s], -n - 1:])
+            if r is None: raise Wait("शेयरों के साझा दिन काफ़ी नहीं")
+            return s, r
         return self.once("core", f)
     def factors(self):
         """Five factors ranked across the market each week for the last 60 sessions, with the return that followed: information coefficient by horizon."""

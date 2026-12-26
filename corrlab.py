@@ -3,7 +3,7 @@ The app already had the 120-day table of shares, the lower-tail link, HRP, risk 
 Same contract as intel.py: real data or a plain wait, never an order. `joint` is read by shield.py, where it can only refuse a trade."""
 import json, os
 import numpy as np
-import data as D
+import data as D, dates as DT
 AS = {"^NSEI": "NIFTY", "^NSEBANK": "BANKNIFTY", "^CNXIT": "IT शेयर", "^GSPC": "अमेरिका (S&P 500)", "GOLDBEES.NS": "सोना", "LTGILTBEES.NS": "सरकारी बॉन्ड", "BZ=F": "कच्चा तेल", "INR=X": "डॉलर"}
 HOLD = ("^NSEI", "^NSEBANK", "^CNXIT", "GOLDBEES.NS", "LTGILTBEES.NS")                       # what money can be put in without a loan
 try: REC = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "corrlab.json")))
@@ -67,21 +67,18 @@ def broke(x, y, a=20, b=120):
 def kind(r): return "साथ-साथ" if r >= .7 else "थोड़ा साथ" if r >= .3 else "अलग-अलग" if r > -.3 else "उल्टी तरफ़"
 # ---------- the two tools of the market tab ----------
 def closes(F):
-    """Daily closes of the eight markets on NIFTY's own days, about two years."""
+    """Moves of the eight markets over the days all of them have a real price, about two years. A holiday anywhere joins two days into one move for every market; no old price is carried forward."""
     import intel as I, wide as W
     def f():
         P = {}
         for y in AS:
             try: r = W.net("2y" + y, lambda y=y: [np.asarray(v) for v in D.daily(y, "2y")[:5]])
             except I.Wait: continue
-            P[y] = {str(d)[:10]: float(c) for d, c in zip(r[0], r[4])}
+            P[y] = DT.series(r[0], clean(r[4]))
         if "^NSEI" not in P or len(P) < 5: raise I.Wait("आठ बाज़ारों का डेटा आ रहा है")
-        dy = sorted(P["^NSEI"]); X = {}
-        for y, p in P.items():
-            ks = sorted(p); j = np.searchsorted(ks, dy, "right") - 1; v = np.array([p[ks[i]] if i >= 0 else np.nan for i in j]); late = (np.datetime64(dy[-1]) - np.datetime64(ks[-1])).astype(int)
-            if late <= 6 and np.isfinite(v[-260:]).all() and len(v) >= 260: X[y] = np.diff(np.log(clean(v[np.isfinite(v)])))[-400:]
+        end = max(P["^NSEI"]); P = {y: p for y, p in P.items() if len(p) >= 300}; d, X, out = DT.returns(P, 260, end, keep=400)
         if "^NSEI" not in X or len(X) < 5: raise I.Wait("आठ बाज़ारों का डेटा अधूरा है")
-        n = min(map(len, X.values())); return dy[-n:], {k: v[-n:] for k, v in X.items()}
+        return d, X
     return F.x.once("corr8", f)
 def pair(X, a, b):
     """Two series ready to compare. America and oil close hours after Mumbai, and Yahoo's dollar day runs by London time, so with them both sides are taken over two days."""
@@ -96,17 +93,16 @@ def t_match(F):
     A, B = REC.get("alarm"), REC.get("bad")
     if B: R.append([f"10 साल के {B['n']} सबसे बुरे हफ़्तों में", f"NIFTY {B['avg']['NIFTY']:+.1f}%, BANKNIFTY {B['avg']['BANKNIFTY']:+.1f}%, सोना {B['avg']['GOLD_ETF']:+.1f}%, सरकारी बॉन्ड {B['avg']['LTGILT']:+.1f}%"])
     if A: R.append(["साथ टूटने की घंटी का पुराना रिकॉर्ड", f"10 साल में {A['episodes']} बार; अगले 20 दिन में 3% से ज़्यादा गिरावट {A['down']}% बार, आम दिनों में {A['dbase']}%। यह गिरावट का संकेत नहीं है"])
-    R.append(["सीमा", "अमेरिका, कच्चा तेल और डॉलर मुंबई के समय पर बंद नहीं होते, इसलिए उनका मेल दो-दो दिन की चाल से"]); nm = [AS[k] for k in K_]
+    R.append(["सीमा", "अमेरिका, कच्चा तेल और डॉलर मुंबई के समय पर बंद नहीं होते, इसलिए उनका मेल दो-दो दिन की चाल से"]); R.append(["तारीख़ों का मिलान", f"सिर्फ़ वे {len(d)} दिन लिए जिन पर सभी {len(K_)} बाज़ारों का अपना असली भाव है; छुट्टी के दिन पुराना भाव नहीं भरा"]); nm = [AS[k] for k in K_]
     return None, "साथ बदला: " + "; ".join(al) if al else f"NIFTY के साथ BANKNIFTY {C[0][K_.index('^NSEBANK')]:+.2f}, सोना {C[0][K_.index('GOLDBEES.NS')]:+.2f}" if {"^NSEBANK", "GOLDBEES.NS"} <= set(K_) else "मेल की तालिका तैयार", R, None, None, None, dict(mat=dict(n=nm, m=[[round(v, 2) for v in r] for r in C]))
 def held(F):
     """Open share trades of every paper account, in rupees, joined by name: names, rupees, 250 daily returns of each."""
-    import deep as DP
     N = F.H.names; V = {}
     for q in F.E.s.pos("ARENA", "OPEN") + F.E.s.pos("MAIN", "OPEN") + F.E.s.pos("TEN", "OPEN"):
         if q.get("mkt", "EQ") == "EQ" and q.get("sym") in N: V[q["sym"]] = V.get(q["sym"], 0) + float(q.get("q") or q.get("have") or 0) * float(q.get("px") or q.get("mark") or q.get("e") or q.get("entry") or 0) * q.get("side", 1)
-    S = [s for s, v in V.items() if v]; return S, np.array([V[s] for s in S], float), DP.panel(F)["r"][[N.index(s) for s in S]][:, -250:] if S else None
+    S = [s for s, v in V.items() if v]; r = DT.rows(F.C[[N.index(s) for s in S]], keep=250) if S else None; return (S, np.array([V[s] for s in S], float), r) if r is not None else ([], np.zeros(0), None)
 def t_calm(F):
-    d, X = closes(F); K_ = [k for k in HOLD if k in X]; Z = np.array([X[k][-250:] for k in K_]).T; S, k = ledoit(Z); w = minvar(S, .4); e = np.full(len(K_), 1 / len(K_)); yr = lambda u: 100 * (u @ S @ u * 248) ** .5; pc = lambda u: ", ".join(f"{AS[K_[i]]} {100 * u[i]:.0f}%" for i in np.argsort(-u) if u[i] > .005)
+    d, X = closes(F); K_ = [k for k in HOLD if k in X]; Z = np.array([X[k][-250:] for k in K_]).T; S, k = ledoit(Z); w = minvar(S, .4); e = np.full(len(K_), 1 / len(K_)); per = 250 / max((d[-1] - d[-251]) / 365.25, .5); yr = lambda u: 100 * (u @ S @ u * per) ** .5; pc = lambda u: ", ".join(f"{AS[K_[i]]} {100 * u[i]:.0f}%" for i in np.argsort(-u) if u[i] > .005)
     R = [["सबसे शांत बँटवारा, एक में 40% से ज़्यादा नहीं", pc(w)], ["साल का उतार-चढ़ाव", f"इससे {yr(w):.1f}%, सब में बराबर बाँटें तो {yr(e):.1f}%, सिर्फ़ NIFTY {yr(np.eye(len(K_))[0]):.1f}%"], ["बराबर बाँटने पर जोखिम कहाँ से आता है", pc(np.maximum(share(S, e), 0))], ["Ledoit-Wolf ने तालिका कितनी सुधारी", f"{100 * k:.0f}%"]]
     if "^NSEBANK" in X: b, ef, _ = hedge(X["^NSEBANK"], X["^NSEI"]); R.append(["BANKNIFTY को NIFTY से हेज करना", f"₹1 लाख BANKNIFTY के सामने ₹{b:.2f} लाख NIFTY; पिछले सवा साल में उतार-चढ़ाव का {100 * max(ef, 0):.0f}% कटा" if ef > 0 else "अभी यह हेज काम नहीं कर रहा"])
     n, V, r = held(F)

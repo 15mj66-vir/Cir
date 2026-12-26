@@ -20,7 +20,7 @@ def test_hedge_ratio_is_found(): x = G(10).normal(size=600); y = 1.3 * x + .3 * 
 def test_wrong_price_is_dropped_and_a_real_fall_is_kept(): assert K.clean([100, 101, 1, 1, 102, 103])[2] == 101 and list(K.clean([100, 80, 78, 79, 80])) == [100, 80, 78, 79, 80]
 class Obj: pass
 def desk(P):
-    e = Obj(); e.s = Obj(); e.s.pos = lambda *a: P; e.s.get = lambda k: None; e.halted = lambda: None; s = SH.Shield(e); f = G(12).normal(size=121); B = {n: .78 ** .5 * f + .22 ** .5 * G(20 + i).normal(size=121) for i, n in enumerate("ABCDEFGH")}; s.rets = lambda n, k=250: B.get(n); return s
+    e = Obj(); e.s = Obj(); e.s.pos = lambda *a: P; e.s.get = lambda k: None; e.halted = lambda: None; s = SH.Shield(e); f = G(12).normal(size=121); B = {n: .78 ** .5 * f + .22 ** .5 * G(20 + i).normal(size=121) for i, n in enumerate("ABCDEFGH")}; s.closes = lambda n: {740000 + i: v for i, v in enumerate(np.exp(np.cumsum(.01 * np.r_[0, B[n]])))} if n in B else None; return s
 T = lambda s, d, ml=5000: dict(agent="both", mkt="OPT", sym=s, dir=d, ml=ml)
 def test_joint_risk_adds_up_same_side_and_cancels_opposite_side():
     a = desk([T("A", 1), T("B", 1)]).together(); b = desk([T("A", 1), T("B", -1)]).together(); n = desk([T("A", 0), T("B", 1)]).together(); assert 8500 < a[0] < 10000 and b[0] < 5500 and abs(n[0] - 10000) < 1 and desk([]).together() is None

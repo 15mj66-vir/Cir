@@ -399,7 +399,7 @@ class Arena:
         """Daily features of an index, finished days only."""
         K = self.__dict__.setdefault("_ix", {}); k = K.get(y)
         if not k or k[0] != n.date():
-            try: nm = {"^NSEBANK": "NIFTY BANK", "NIFTY_FIN_SERVICE.NS": "NIFTY FINANCIAL SERVICES"}.get(y); up = min(D.last_done(n), n.date() - dt.timedelta(1)); x = D.index(y, nm, up) if nm else D.daily(y, "2y"); i = [j for j, d in enumerate(x[0]) if d < n.date()]; k = K[y] = (n.date(), Q.features(*(a[i] for a in x[1:5]), np.ones(len(i))))
+            try: nm = {"^NSEBANK": "NIFTY BANK", "NIFTY_FIN_SERVICE.NS": "NIFTY FINANCIAL SERVICES"}.get(y); up = min(D.last_done(n), n.date() - dt.timedelta(1)); x = D.index(y, nm, up) if nm else D.daily(y, "2y"); i = [j for j, d in enumerate(x[0]) if d < n.date()]; k = K[y] = (n.date(), dict(Q.features(*(a[i] for a in x[1:5]), np.ones(len(i))), d=[x[0][j].toordinal() for j in i]))
             except Exception: return None
         return k[1]
     def trends(self):

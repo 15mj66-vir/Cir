@@ -1,15 +1,21 @@
 """The risk desk of the agents' option account: the seventeen risk tools of the owner's Super Hub (akhandRisk, riskEngine, profitProtectionEngine, akhandSafety, profitMaximizationEngine), worked on this app's own open and finished trades.
 Gates stop a new trade; the others only show a number. Nothing here can raise the owner's 0.5% a trade or 1.5% a day, and exits are never stopped."""
 import datetime as dt, math
-import numpy as np, data as D
+import numpy as np, data as D, dates as DT
 CAP, TRADE, DAY = 2e6, .005, .015
 rp = lambda x: f"₹{abs(x):,.0f}"
 class Shield:
     def __init__(self, E): self.E = E
     @property
     def P(self): return [p for p in self.E.s.pos("ARENA", "OPEN") if p["agent"] == "both" and p["mkt"] == "OPT"]
-    def rets(self, s, n=250):
-        f = self.E.both.feats(s, D.now()); return None if f is None or len(f["c"]) < n + 2 else np.diff(np.log(f["c"][-n - 1:]))
+    def closes(self, s):
+        """{day: close} of one name, or None. The days travel with the prices, so that two names are never matched by position."""
+        f = self.E.both.feats(s, D.now())
+        if f is None: return None
+        H = self.E.H; d = f.get("d") if f.get("d") is not None else [H.days[i].toordinal() for i in f["ix"]] if f.get("ix") is not None else None; return DT.series(d, f["c"]) if d is not None else None
+    def same(self, L, n=250, need=60):
+        """Moves of these names over the same days: {name: moves}. A name without enough history, or with an old last price, is missing from the answer; the callers count it as full risk."""
+        P = {s: self.closes(s) for s in dict.fromkeys(L)}; P = {s: p for s, p in P.items() if p}; return DT.returns(P, need, keep=n)[1] if P else {}
     # ---------- gates before a new trade ----------
     def gate(self, s, di, ml, mgn, b):
         """None when the trade may go on, else the reason. ml: planned loss, mgn: money it holds, b: the account."""
@@ -19,11 +25,10 @@ class Shield:
         if ml > TRADE * b["eq"] + 1: return f"जोखिम {rp(ml)}, सीमा {rp(TRADE * b['eq'])}"
         if b["day"] - ml < -DAY * CAP: return f"यह सौदा हारे तो आज का नुकसान 1.5% ({rp(DAY * CAP)}) पार हो जाएगा"
         if b["used"] + mgn > b["eq"]: return "खाते में इतनी margin नहीं बची"
-        a = self.rets(s, 120)
-        if a is not None and a.std():
+        if di:
             for p in self.P:
-                r = self.rets(p["sym"], 120)
-                if p["dir"] == di and di and r is not None and r.std() and np.corrcoef(a, r)[0, 1] > .8: return f"{p['sym']} का सौदा खुला है और दोनों लगभग साथ चलते हैं"
+                X = self.same([s, p["sym"]], 120); a, r = X.get(s), X.get(p["sym"])
+                if p["dir"] == di and a is not None and a.std() and r is not None and r.std() and np.corrcoef(a, r)[0, 1] > .8: return f"{p['sym']} का सौदा खुला है और दोनों लगभग साथ चलते हैं"
         j = self.together(s, di, ml)
         if j and j[1] > DAY * CAP and j[1] > j[0]: return f"खुले सौदे साथ चलते हैं; इसे जोड़ने पर मिला-जुला जोखिम {rp(j[1])}, दिन की सीमा {rp(DAY * CAP)}"
     def together(self, s=None, di=0, ml=0.):
@@ -31,7 +36,7 @@ class Shield:
         import corrlab as CL
         P = self.P; L = [(p["sym"], p["dir"], p["ml"]) for p in P] + ([(s, di, ml)] if s else [])
         if not P: return None
-        X = [self.rets(a, 120) for a, *_ in L]; n = len(L); C = np.ones((n, n))
+        Z = self.same([a for a, *_ in L], 120); X = [Z.get(a) for a, *_ in L]; n = len(L); C = np.ones((n, n))
         for i in range(n):
             for k in range(i):
                 a, b = X[i], X[k]; C[i, k] = C[k, i] = np.corrcoef(a, b)[0, 1] * L[i][1] * L[k][1] if L[i][1] and L[k][1] and a is not None and b is not None and a.std() and b.std() else 1.
@@ -67,7 +72,7 @@ class Shield:
         bn = E.s.get("bands") or {}; add("T-817", "Circuit Band और Index Halt", f"{sum(v <= 5 for v in bn.values()):,} शेयर" if bn else "सूची आ रही है", "इन शेयरों में रोज़ की सीमा 5% या कम है। भाव वहाँ अटके तो stop नहीं लगता, इसलिए इनमें सौदा नहीं। NIFTY 10% गिरे तो उस दिन नया सौदा नहीं।", True)
         k = len(P); hh = None
         if k > 1:
-            X = [self.rets(p["sym"], 120) for p in P]; ok = [i for i, x in enumerate(X) if x is not None and x.std()]
+            Z = self.same([p["sym"] for p in P], 120); X = [Z.get(p["sym"]) for p in P]; ok = [i for i, x in enumerate(X) if x is not None and x.std()]
             if len(ok) > 1:
                 sg = np.array([P[i]["dir"] or 1 for i in ok], float); M = np.array([X[i] for i in ok]) * sg[:, None]; q = np.array([P[i]["ml"] for i in ok], float); q /= q.sum(); cv = np.cov(M); hh = (q @ np.sqrt(np.diag(cv))) ** 2 / (q @ cv @ q); e = np.linalg.eigvalsh(np.corrcoef(M))[-1] / len(ok)
         add("T-100", "एक जैसे सौदों की भीड़", "—" if hh is None else f"{min(k, max(1, hh)):.1f} / {k}", none if not k else "एक ही सौदा है" if hh is None else f"{k} सौदे असल में इतने अलग सौदों जितना फैलाव देते हैं। 0.8 से ज़्यादा साथ चलने वाला नाम नहीं लेता।", True)
@@ -75,11 +80,11 @@ class Shield:
         add("PMIE", "अच्छे सौदे पहले", "50% से ऊपर", "जाँचे हुए setup में से बेहतर औसत वाला पहले। 50% या कम जीत वाला कभी नहीं।", True)
         add("T-446", "सब एक साथ तो नहीं चल रहे", "—" if hh is None else f"{100 * e:.0f}%", "दो या ज़्यादा खुले सौदे चाहिए" if hh is None else "चाल एक ही कारण से। " + ("60% से ऊपर: फैलाव कमज़ोर" if e > .6 else "फैलाव ठीक है"))
         mv = [(x, self.book(1 + x)) for x in (-.1, -.05, .05, .1)] if k else []; add("T-098", "झटके की जाँच", rp(min(g for _, g in mv)) if mv else "—", "; ".join(f"सब शेयर {100 * x:+.0f}%: {'+' if g >= 0 else '−'}{rp(g)}" for x, g in mv) + "। अनुमान, option के मॉडल भाव से।" if mv else none)
-        H = [x for x in (self.rets(p["sym"]) for p in P) if x is not None] if k else []
+        Z = self.same([p["sym"] for p in P] + ["NIFTY"]) if k else {}; H = [Z[p["sym"]] for p in P if p["sym"] in Z]
         if k and len(H) == k:
             G = np.array([sum(self.move(p, math.exp(h[j])) or 0 for p, h in zip(P, H)) for j in range(len(H[0]))]); q = np.quantile(G, .05); add("T-434", "VaR और Expected Shortfall", rp(q), f"पिछले 250 दिनों की चाल पर: 100 में 95 दिन नुकसान {rp(min(q, 0))} से कम; बाकी बुरे दिनों का औसत {rp(G[G <= q].mean())}"); add("T-517", "पुराने सबसे बुरे दिन", rp(G.min()), f"250 दिनों का सबसे बुरा दिन आज दोहराए तो {'नुकसान' if G.min() < 0 else 'फ़ायदा'} {rp(G.min())}")
         else: add("T-434", "VaR और Expected Shortfall", "—", none if not k else "किसी नाम का इतिहास पूरा नहीं"); add("T-517", "पुराने सबसे बुरे दिन", "—", none if not k else "किसी नाम का इतिहास पूरा नहीं")
-        N = self.rets("NIFTY"); bt = "—"; t = none
+        N = Z.get("NIFTY"); bt = "—"; t = none
         if k and N is not None and len(H) == k:
             be = [np.cov(h, N)[0, 1] / N.var(ddof=1) for h in H]; g = sum((self.move(p, 1 + .01 * z) or 0) for p, z in zip(P, be)); bt = ("+" if g >= 0 else "−") + rp(g); t = "NIFTY 1% चढ़े तो इतना असर। शून्य के पास हो तो बाज़ार की दिशा का जोखिम कम।"
         add("T-512", "Beta (NIFTY का असर)", bt, t)
