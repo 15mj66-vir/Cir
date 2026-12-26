@@ -6,9 +6,8 @@ idempotent; conflicting values for an existing source/instrument/time fail close
 from __future__ import annotations
 
 import hashlib
-import json
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from .historical_data import HistoricalDataResult
@@ -93,7 +92,7 @@ class HistoricalBarStore:
                     ),
                 )
                 for bar in result.bars:
-                    timestamp = bar.time.isoformat()
+                    timestamp = bar.time.astimezone(UTC).isoformat()
                     values = (
                         bar.open, bar.high, bar.low, bar.close, bar.volume
                     )
@@ -148,12 +147,12 @@ class HistoricalBarStore:
             if start.tzinfo is None or start.utcoffset() is None:
                 raise ValueError("start must be timezone-aware")
             clauses.append("bar_time>=?")
-            args.append(start.isoformat())
+            args.append(start.astimezone(UTC).isoformat())
         if end is not None:
             if end.tzinfo is None or end.utcoffset() is None:
                 raise ValueError("end must be timezone-aware")
             clauses.append("bar_time<=?")
-            args.append(end.isoformat())
+            args.append(end.astimezone(UTC).isoformat())
         if source_name is not None:
             clauses.append("source_name=?")
             args.append(source_name)
