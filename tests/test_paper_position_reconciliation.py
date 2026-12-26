@@ -1,14 +1,14 @@
 import sqlite3
 from datetime import UTC, datetime
+from types import SimpleNamespace
+
+import pytest
 
 from akhand_arth.paper_accounting import PaperAccountingLedger
 from akhand_arth.position_reconciliation import reconcile_paper_positions
-import pytest
 
 
 def make_fill(fill_id, quantity, price, costs, timestamp):
-    from types import SimpleNamespace
-
     return SimpleNamespace(
         execution_mode="paper_only",
         live_order_submitted=False,
