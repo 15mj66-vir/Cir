@@ -111,10 +111,10 @@ def test_covariance_stress_rejects_invalid_weights_or_unconverged_analytics():
             capital=1_000_000,
         )
     analytics.converged = True
-    with pytest.raises(ValueError, match="sum to one"):
+    with pytest.raises(ValueError, match="cannot exceed total capital"):
         build_covariance_stress_report(
             analytics,
-            weights={"A": 0.4, "B": 0.4},
+            weights={"A": 0.6, "B": 0.6},
             capital=1_000_000,
         )
 
@@ -156,3 +156,42 @@ def test_covariance_stress_rejects_non_positive_semidefinite_matrix():
             simulation_count=1_000,
         )
 
+
+
+def test_covariance_stress_preserves_uninvested_cash_without_renormalizing():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        covariance={
+            "A": {"A": 0.0004, "B": 0.0001},
+            "B": {"A": 0.0001, "B": 0.0009},
+        },
+    )
+    result = build_covariance_stress_report(
+        analytics,
+        weights={"A": 0.3, "B": 0.2},
+        capital=2_000_000,
+        simulation_count=1_000,
+        seed=11,
+    )
+    assert result.capital == 2_000_000
+    assert result.portfolio_weights == {"A": 0.3, "B": 0.2}
+    assert sum(result.portfolio_weights.values()) == pytest.approx(0.5)
+    assert result.parametric_var > 0
+
+
+def test_covariance_stress_rejects_weights_above_total_capital():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        covariance={
+            "A": {"A": 0.0004, "B": 0.0001},
+            "B": {"A": 0.0001, "B": 0.0009},
+        },
+    )
+    with pytest.raises(ValueError, match="cannot exceed total capital"):
+        build_covariance_stress_report(
+            analytics,
+            weights={"A": 0.7, "B": 0.5},
+            capital=1_000_000,
+        )
