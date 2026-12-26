@@ -815,3 +815,31 @@ def test_sink_append_then_stale_ack_retries_without_duplicate_or_release(
     assert len(broker.audit.entries) == 1
     assert outbox.pending_count() == 0
     assert release_calls == []
+
+
+def test_restart_audit_mismatch_latches_paper_broker_closed(
+    tmp_path, costs, clock, make
+):
+    audit_path = tmp_path / "restart-audit.jsonl"
+    audit = AuditLog(audit_path)
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock, audit=audit)
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD)
+    assert broker.drain_audit_outbox() == 1
+    assert outbox.pending_count() == 0
+    assert audit.verify()
+
+    # Simulate loss of a previously acknowledged audit sink record.
+    audit_path.unlink()
+    recovered_audit = AuditLog(audit_path)
+    recovered = PaperBroker(
+        2_000_000, costs, broker.limits, audit=recovered_audit, clock=clock,
+        store=store, audit_outbox=outbox,
+    )
+
+    assert recovered.killed
+    assert recovered._startup_audit_report["status"] == "mismatch"
+    assert store.load()["killed"] is True
+    next_proposal, next_approval = make("p2", instrument="Y")
+    with pytest.raises(GateError, match="kill switch is on"):
+        recovered.submit(next_proposal, next_approval, GOOD)
