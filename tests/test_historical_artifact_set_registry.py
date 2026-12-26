@@ -16,7 +16,7 @@ from akhand_arth.immutable_artifact_store import ImmutableArtifactStore
 NOW = datetime(2026, 12, 27, 12, 0, tzinfo=UTC)
 
 
-def add_session_evidence(tmp_path, registry, symbol, day, close):
+def add_session_evidence(tmp_path, registry, symbol, day, close, fx_as_of=None):
     source_id = f"nse_{symbol.lower()}"
     session_id = day.isoformat()
     timestamp = f"{day.isoformat()}T09:15:00+05:30"
@@ -32,7 +32,7 @@ def add_session_evidence(tmp_path, registry, symbol, day, close):
         "session_timezone": "Asia/Kolkata",
         "currency": "INR",
         "fx_to_inr": 1.0,
-        "fx_as_of": day.isoformat(),
+        "fx_as_of": (fx_as_of or day).isoformat(),
         "entitlement_verified": True,
         "adjusted": True,
         "timeframe": "1m",
@@ -222,3 +222,120 @@ def test_verified_artifact_set_runs_daily_portfolio_research(tmp_path):
     assert snapshot.bar_count == 122
     assert set(snapshot.allocation.weights) == {"GOLD", "NIFTY"}
     assert result["broker_orders_enabled"] is False
+
+
+
+def test_artifact_set_record_is_idempotent_and_rejects_conflicting_reuse(tmp_path):
+    evidence, sets, ids = make_complete_set(tmp_path)
+    first = sets.record_set(
+        evidence,
+        set_id="portfolio-january-sample",
+        component_evidence_ids=ids,
+        expected_sessions={
+            "NIFTY": [date(2026, 1, 5), date(2026, 1, 6)],
+            "GOLD": [date(2026, 1, 5), date(2026, 1, 6)],
+        },
+        expires_at=NOW + timedelta(days=7),
+    )
+    assert first["status"] == "already_recorded"
+    assert sets.get_set("portfolio-january-sample")["research_only"] is True
+    try:
+        sets.record_set(
+            evidence,
+            set_id="portfolio-january-sample",
+            component_evidence_ids=ids,
+            expected_sessions={"NIFTY": [date(2026, 1, 5)]},
+            expires_at=NOW + timedelta(days=7),
+        )
+    except ValueError as exc:
+        assert "different artifact set" in str(exc)
+    else:
+        raise AssertionError("conflicting set ID reuse must be rejected")
+
+
+def test_artifact_set_rejects_duplicate_or_naive_inputs(tmp_path):
+    evidence, _, ids = make_complete_set(tmp_path)
+    sets = HistoricalArtifactSetRegistry(tmp_path / "new_sets.db")
+    try:
+        sets.record_set(
+            evidence,
+            set_id="duplicate",
+            component_evidence_ids=[ids[0], ids[0]],
+            expected_sessions={"NIFTY": [date(2026, 1, 5)]},
+            expires_at=NOW + timedelta(days=7),
+        )
+    except ValueError as exc:
+        assert "unique" in str(exc)
+    else:
+        raise AssertionError("duplicate evidence IDs must be rejected")
+    try:
+        sets.record_set(
+            evidence,
+            set_id="naive",
+            component_evidence_ids=ids,
+            expected_sessions={"NIFTY": [date(2026, 1, 5)]},
+            expires_at=datetime(2026, 12, 27),
+        )
+    except ValueError as exc:
+        assert "timezone-aware" in str(exc)
+    else:
+        raise AssertionError("naive expiry must be rejected")
+
+
+def test_artifact_set_loader_blocks_expired_set(tmp_path):
+    evidence, sets, _ = make_complete_set(tmp_path)
+    record = sets.get_set("portfolio-january-sample")
+    assert record is not None
+    result = load_verified_artifact_set(
+        sets,
+        evidence,
+        artifact_root=tmp_path / "artifacts",
+        set_id="portfolio-january-sample",
+        now=NOW + timedelta(days=8),
+    )
+    assert result["authorized"] is False
+    assert "expired" in result["reasons"][0]
+
+
+def test_portfolio_adapter_rejects_invalid_observation_threshold(tmp_path):
+    evidence, sets, _ = make_complete_set(tmp_path)
+    result = run_verified_artifact_set_portfolio_research(
+        sets,
+        evidence,
+        artifact_root=tmp_path / "artifacts",
+        set_id="portfolio-january-sample",
+        now=NOW,
+        minimum_return_observations=1,
+    )
+    assert result["authorized"] is False
+    assert "integer >= 2" in result["reasons"][0]
+
+
+def test_portfolio_adapter_blocks_stale_fx_for_session(tmp_path):
+    evidence = CertificationEvidenceRegistry(tmp_path / "evidence.db")
+    first = date(2026, 1, 5)
+    ids = [
+        add_session_evidence(
+            tmp_path, evidence, "NIFTY", first, 100,
+            fx_as_of=first - timedelta(days=6),
+        ),
+        add_session_evidence(tmp_path, evidence, "GOLD", first, 200),
+    ]
+    sets = HistoricalArtifactSetRegistry(tmp_path / "artifact_sets.db")
+    sets.record_set(
+        evidence,
+        set_id="stale-fx",
+        component_evidence_ids=ids,
+        expected_sessions={"NIFTY": [first], "GOLD": [first]},
+        expires_at=NOW + timedelta(days=7),
+    )
+    result = run_verified_artifact_set_portfolio_research(
+        sets,
+        evidence,
+        artifact_root=tmp_path / "artifacts",
+        set_id="stale-fx",
+        now=NOW,
+        minimum_return_observations=2,
+    )
+    assert result["authorized"] is False
+    assert "FX rate is future-dated or stale" in result["reasons"][0]
