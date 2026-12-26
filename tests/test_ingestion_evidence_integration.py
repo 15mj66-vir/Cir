@@ -23,13 +23,20 @@ def test_pipeline_result_is_recorded_and_source_diagnostics_are_retained(tmp_pat
                 "lineage_id": "lineage-a",
             }
         },
-        "signature_reports": {},
+        "signature_reports": {
+            "feed_a": {
+                "status": "verified",
+                "signature_verified": True,
+            }
+        },
         "ingestion_issues": {"feed_b": "download timed out"},
         "certification": None,
     }
 
     diagnostics = build_source_diagnostics(result)
     assert diagnostics["feed_a"]["record_count"] == 4
+    assert diagnostics["feed_a"]["status"] == "verified"
+    assert diagnostics["feed_b"]["status"] == "blocked"
     assert diagnostics["feed_b"]["issue"] == "download timed out"
 
     first = record_ingestion_result(registry, result)
