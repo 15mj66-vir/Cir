@@ -10,7 +10,7 @@ from akhand_arth.historical_artifact_parser import (
 )
 
 
-def _artifact(rows: str = "2026-01-05T09:15:00+05:30,S1,true,99.5,101,99,100,1000\n") -> tuple[bytes, dict[str, object]]:
+def _artifact(\n    rows: str = "2026-01-05T09:15:00+05:30,S1,true,99.5,101,99,100,1000\\n",\n) -> tuple[bytes, dict[str, object]]:
     data = (",".join(CANONICAL_COLUMNS) + "\n" + rows).encode("utf-8")
     return data, {
         "provider": "fixture",
