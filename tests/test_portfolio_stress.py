@@ -6,6 +6,7 @@ from akhand_arth.portfolio_stress import (
     StressScenario,
     build_historical_stress_scenarios,
     build_covariance_stress_report,
+    build_portfolio_risk_attribution,
     evaluate_stress_scenarios,
 )
 
@@ -334,4 +335,61 @@ def test_historical_stress_rejects_invalid_returns_and_haircuts():
     with pytest.raises(ValueError, match="haircuts must be finite"):
         build_historical_stress_scenarios(
             analytics, liquidity_haircuts={"A": 1.2}
+        )
+
+
+
+def test_portfolio_risk_attribution_reconciles_euler_var_and_es():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        covariance={
+            "A": {"A": 0.0004, "B": 0.0001},
+            "B": {"A": 0.0001, "B": 0.0009},
+        },
+    )
+    stress = build_covariance_stress_report(
+        analytics,
+        weights={"A": 0.6, "B": 0.4},
+        capital=2_000_000,
+        confidence=0.95,
+        simulation_count=1_000,
+        seed=7,
+    )
+    report = build_portfolio_risk_attribution(analytics, stress)
+    assert sum(report.variance_contribution.values()) == pytest.approx(
+        report.total_volatility**2
+    )
+    assert sum(report.volatility_contribution.values()) == pytest.approx(
+        report.total_volatility
+    )
+    assert sum(report.var_contribution.values()) == pytest.approx(report.total_var)
+    assert sum(report.expected_shortfall_contribution.values()) == pytest.approx(
+        report.total_expected_shortfall
+    )
+    assert sum(report.contribution_fraction.values()) == pytest.approx(1.0)
+    assert report.correlation_effect_variance == pytest.approx(
+        report.total_volatility**2 - report.standalone_variance
+    )
+
+
+def test_portfolio_risk_attribution_rejects_mismatched_stress_assets():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        covariance={
+            "A": {"A": 0.0004, "B": 0.0001},
+            "B": {"A": 0.0001, "B": 0.0009},
+        },
+    )
+    stress = build_covariance_stress_report(
+        analytics,
+        weights={"A": 0.6, "B": 0.4},
+        capital=2_000_000,
+        simulation_count=1_000,
+    )
+    from dataclasses import replace
+    with pytest.raises(ValueError, match="exactly cover analytics assets"):
+        build_portfolio_risk_attribution(
+            analytics, replace(stress, portfolio_weights={"A": 1.0})
         )
