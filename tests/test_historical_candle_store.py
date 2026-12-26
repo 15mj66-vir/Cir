@@ -114,3 +114,64 @@ def test_import_rejects_naive_import_timestamp(tmp_path):
             csv_bytes(),
             imported_at=datetime(2026, 12, 26),
         )
+
+
+@pytest.mark.parametrize(
+    "payload, message",
+    [
+        (b"", "non-empty bytes"),
+        (b"\\xff", "UTF-8"),
+        (b"", "non-empty bytes"),
+        (b"timestamp,instrument,close\\n", "columns must exactly match"),
+        (
+            HEADER.encode() + b"2026-12-01T09:15:00+05:30,NIFTY,1m",
+            "malformed CSV row",
+        ),
+        (
+            (
+                HEADER
+                + "2026-12-01T09:15:00+05:30,,1m,100,105,99,103,1200\\n"
+            ).encode(),
+            "instrument and timeframe are required",
+        ),
+        (
+            (
+                HEADER
+                + "bad-time,NIFTY,1m,100,105,99,103,1200\\n"
+            ).encode(),
+            "invalid timestamp",
+        ),
+        (
+            (
+                HEADER
+                + "2026-12-01T09:15:00+05:30,NIFTY,1m,0,105,99,103,1200\\n"
+            ).encode(),
+            "prices must be positive",
+        ),
+    ],
+)
+def test_parser_rejects_additional_invalid_csv_inputs(tmp_path, payload, message):
+    store = HistoricalCandleStore(tmp_path / "market.sqlite")
+    with pytest.raises(ValueError, match=message):
+        store.import_csv(payload)
+
+
+def test_read_methods_reject_unknown_dataset(tmp_path):
+    store = HistoricalCandleStore(tmp_path / "market.sqlite")
+    with pytest.raises(ValueError, match="unknown historical dataset"):
+        store.read_source_bytes("0" * 64)
+    with pytest.raises(ValueError, match="unknown historical dataset"):
+        store.read_dataset("0" * 64)
+
+
+def test_read_source_bytes_detects_tampering(tmp_path):
+    path = tmp_path / "market.sqlite"
+    store = HistoricalCandleStore(path)
+    report = store.import_csv(csv_bytes())
+    with sqlite3.connect(path) as db:
+        db.execute(
+            "UPDATE historical_datasets SET source_bytes = ? WHERE dataset_sha256 = ?",
+            (sqlite3.Binary(b"altered"), report.dataset_sha256),
+        )
+    with pytest.raises(ValueError, match="source fingerprint mismatch"):
+        store.read_source_bytes(report.dataset_sha256)
