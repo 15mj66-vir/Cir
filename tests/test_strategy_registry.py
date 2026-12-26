@@ -137,6 +137,44 @@ def test_context_manager_closes_connection_when_body_raises(tmp_path):
         registry.get(StrategyEntity.stable_id(EntityKind.STRATEGY, "Trend Pullback"))
 
 
+
+def test_list_evidence_keyset_pages_preserve_all_rows_and_filters(tmp_path):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        for index in range(73):
+            registry.record_evidence(
+                entity_id,
+                f"run-{index:03d}",
+                EvidenceStage.BACKTEST if index % 2 == 0 else EvidenceStage.RESEARCH,
+                EvidenceStatus.PASSED if index % 3 else EvidenceStatus.FAILED,
+                metrics={"sample": index},
+            )
+
+        collected = []
+        cursor = None
+        while True:
+            page = registry.list_evidence(entity_id, after=cursor, limit=11)
+            if not page:
+                break
+            collected.extend(item["run_id"] for item in page)
+            cursor = (page[-1]["created_at"], page[-1]["run_id"])
+
+        assert len(collected) == 73
+        assert len(set(collected)) == 73
+        assert set(collected) == {f"run-{index:03d}" for index in range(73)}
+
+        failed = registry.list_evidence(
+            entity_id, outcome=EvidenceStatus.FAILED, limit=100
+        )
+        assert len(failed) == 25
+        assert all(item["outcome"] == "failed" for item in failed)
+        with pytest.raises(ValueError, match="limit must be between 1 and 1000"):
+            registry.list_evidence(entity_id, limit=0)
+        with pytest.raises(ValueError, match="evidence cursor requires"):
+            registry.list_evidence(entity_id, after=("", "run-001"))
+
+
+
 def test_list_entities_keyset_pagination_has_no_total_catalogue_ceiling(tmp_path):
     with StrategyRegistry(tmp_path / "registry.db") as registry:
         expected = {
