@@ -645,3 +645,33 @@ def test_reconciliation_mismatch_durably_records_protective_kill(
     assert [entry["action"] for entry in broker.audit.entries[-3:]] == [
         "kill", "cancelled", "reconciled"
     ]
+
+def test_pending_kill_lifecycle_events_survive_sqlite_reopen(
+    tmp_path, costs, clock, make
+):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+
+    path = tmp_path / "paper-lifecycle.db"
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    assert broker.kill("owner", "restart recovery test") == [order.key]
+    assert outbox.pending_count() == 3
+    store.close()
+
+    reopened = SqliteStore(path)
+    reopened_outbox = SqliteAuditOutbox(reopened.connection)
+    audit = AuditLog(tmp_path / "recovered-audit.jsonl")
+    recovered = PaperBroker(
+        2_000_000, costs, broker.limits, audit=audit, clock=clock,
+        store=reopened, audit_outbox=reopened_outbox,
+    )
+    assert recovered.killed
+    assert recovered.orders[order.key].state is OrderState.CANCELLED
+    assert reopened_outbox.pending_count() == 3
+    assert recovered.drain_audit_outbox() == 3
+    assert [entry["action"] for entry in audit.entries] == [
+        "submitted", "kill", "cancelled"
+    ]
+    assert audit.verify()
+    assert reopened_outbox.pending_count() == 0
