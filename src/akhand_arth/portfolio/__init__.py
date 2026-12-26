@@ -17,7 +17,11 @@ from .data import (
 )
 from .engine import PortfolioResearchSnapshot, run_daily_portfolio_research
 from .optimization import MinimumVarianceResult, minimum_variance_weights
-from .validation import (\n    DailyDataValidationReport,\n    DailyDataValidator,\n    load_exchange_sessions_csv,\n)
+from .validation import (
+    DailyDataValidationReport,
+    DailyDataValidator,
+    load_exchange_sessions_csv,
+)
 
 __all__ = [
     "ASSET_UNIVERSE",
