@@ -129,3 +129,27 @@ def test_walk_forward_rejects_invalid_purge_and_embargo(costs, kwargs):
             [{"atr_mult": 1.5}], BacktestConfig(capital=2e6, costs=costs),
             600, 300, **kwargs,
         )
+
+
+def test_walk_forward_purge_and_embargo_boundaries_hold_for_every_fold(costs):
+    bars = synthetic.bars(1800, 37)
+    config = BacktestConfig(capital=2e6, costs=costs)
+    grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
+    train, test, purge, embargo = 600, 250, 17, 11
+
+    _, folds = walk_forward(
+        bars, library()["liquidity-sweep"], grid, config, train, test,
+        purge_bars=purge, embargo_bars=embargo,
+    )
+
+    assert len(folds) >= 3
+    for index, fold in enumerate(folds):
+        start = train + index * (test + embargo)
+        expected_end = min(start + test, len(bars))
+        assert fold["train_start_index"] == start - train
+        assert fold["train_end_index"] == start - purge
+        assert fold["test_end_index"] == expected_end
+        assert fold["train_end_index"] < start
+        if index:
+            assert fold["test_start"] == bars[start].time
+            assert start == folds[index - 1]["test_end_index"] + embargo
