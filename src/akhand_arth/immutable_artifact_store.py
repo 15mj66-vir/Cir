@@ -94,13 +94,15 @@ class ImmutableArtifactStore:
         }
         manifest_bytes = self._canonical_json(manifest)
 
+        deduplicated = data_path.exists()
         if data_path.exists():
             if data_path.read_bytes() != artifact:
                 raise ValueError("content-addressed artifact collision or corruption")
         else:
             temp_path = self._write_temp(folder, artifact)
             try:
-                self._publish(temp_path, data_path)
+                published = self._publish(temp_path, data_path)
+                deduplicated = not published
             finally:
                 temp_path.unlink(missing_ok=True)
             if data_path.read_bytes() != artifact:
@@ -128,7 +130,7 @@ class ImmutableArtifactStore:
             "byte_size": len(artifact),
             "artifact_path": str(data_path),
             "manifest_path": str(manifest_path),
-            "deduplicated": data_path.exists(),
+            "deduplicated": deduplicated,
         }
 
     def verify(self, digest: str) -> dict[str, Any]:
