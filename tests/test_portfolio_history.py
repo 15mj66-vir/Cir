@@ -1,0 +1,213 @@
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from akhand_arth.portfolio.dhan_history import (
+    DHAN_HISTORICAL_URL,
+    DhanHistoricalDailyClient,
+    DhanHistoricalError,
+    DhanHistoricalInstrument,
+    HistoricalCandle,
+)
+from akhand_arth.portfolio.data import DailyBar
+from akhand_arth.portfolio.validation import DailyDataValidator
+
+IST = ZoneInfo("Asia/Kolkata")
+
+
+class FakeHistoricalTransport:
+    def __init__(self, response=None):
+        self.response = response or {
+            "status": "success",
+            "data": {
+                "open": [100.0, 102.0],
+                "high": [105.0, 106.0],
+                "low": [99.0, 101.0],
+                "close": [103.0, 104.0],
+                "volume": [1000, 1200],
+                "timestamp": [
+                    int(datetime(2025, 1, 2, 0, 0, tzinfo=IST).timestamp()),
+                    int(datetime(2025, 1, 3, 0, 0, tzinfo=IST).timestamp()),
+                ],
+                "open_interest": [0, 0],
+            },
+        }
+        self.calls = []
+
+    def post(self, url, *, headers, payload, timeout_seconds):
+        self.calls.append((url, dict(headers), dict(payload), timeout_seconds))
+        return self.response
+
+
+def instrument():
+    return DhanHistoricalInstrument(
+        symbol="NIFTY",
+        security_id="13",
+        exchange_segment="IDX_I",
+        instrument="INDEX",
+    )
+
+
+def client(transport, **kwargs):
+    return DhanHistoricalDailyClient(
+        client_id="client",
+        access_token="secret",
+        entitlement_verified=True,
+        transport=transport,
+        min_request_interval_seconds=0,
+        **kwargs,
+    )
+
+
+def test_dhan_daily_history_payload_uses_non_inclusive_to_date():
+    transport = FakeHistoricalTransport()
+    result = client(transport).fetch_daily(
+        instrument(), date(2025, 1, 2), date(2025, 1, 3)
+    )
+    assert len(result) == 2
+    url, headers, payload, _ = transport.calls[0]
+    assert url == DHAN_HISTORICAL_URL
+    assert headers["access-token"] == "secret"
+    assert payload == {
+        "securityId": "13",
+        "exchangeSegment": "IDX_I",
+        "instrument": "INDEX",
+        "expiryCode": 0,
+        "oi": False,
+        "fromDate": "2025-01-02",
+        "toDate": "2025-01-04",
+    }
+
+
+def test_timestamp_is_converted_to_india_session_date():
+    candles = client(FakeHistoricalTransport()).fetch_daily(
+        instrument(), date(2025, 1, 2), date(2025, 1, 3)
+    )
+    assert [candle.session_date for candle in candles] == [
+        date(2025, 1, 2), date(2025, 1, 3)
+    ]
+
+
+def test_dhan_daily_history_chunks_requests_without_overlap():
+    transport = FakeHistoricalTransport({"status": "success", "data": {
+        "open": [], "high": [], "low": [], "close": [], "volume": [], "timestamp": []
+    }})
+    source = client(transport, max_days_per_request=2)
+    source.fetch_daily(instrument(), date(2025, 1, 1), date(2025, 1, 5))
+    assert len(transport.calls) == 3
+    assert transport.calls[0][2]["fromDate"] == "2025-01-01"
+    assert transport.calls[0][2]["toDate"] == "2025-01-03"
+    assert transport.calls[1][2]["fromDate"] == "2025-01-03"
+    assert transport.calls[1][2]["toDate"] == "2025-01-05"
+    assert transport.calls[2][2]["fromDate"] == "2025-01-05"
+    assert transport.calls[2][2]["toDate"] == "2025-01-06"
+
+
+def test_dhan_response_mismatched_arrays_are_rejected():
+    response = {"status": "success", "data": {
+        "open": [100], "high": [101], "low": [99], "close": [100],
+        "volume": [10, 20], "timestamp": [1735756200]
+    }}
+    with pytest.raises(DhanHistoricalError, match="mismatched"):
+        client(FakeHistoricalTransport(response)).fetch_daily(
+            instrument(), date(2025, 1, 2), date(2025, 1, 2)
+        )
+
+
+def test_dhan_response_rejects_bad_ohlc():
+    response = {"status": "success", "data": {
+        "open": [110], "high": [105], "low": [99], "close": [103],
+        "volume": [10], "timestamp": [1735756200]
+    }}
+    with pytest.raises(DhanHistoricalError, match="schema validation"):
+        client(FakeHistoricalTransport(response)).fetch_daily(
+            instrument(), date(2025, 1, 2), date(2025, 1, 2)
+        )
+
+
+def test_dhan_failure_status_is_sanitized():
+    with pytest.raises(DhanHistoricalError, match="successful"):
+        client(FakeHistoricalTransport({"status": "failure", "remarks": "token secret"})).fetch_daily(
+            instrument(), date(2025, 1, 2), date(2025, 1, 2)
+        )
+
+
+def test_instrument_mapping_rejects_unsupported_expiry_code():
+    with pytest.raises(ValueError, match="documented values"):
+        DhanHistoricalInstrument("NIFTY", "13", "IDX_I", "INDEX", expiry_code=3)
+
+
+def test_historical_candle_validates_ohlcv():
+    with pytest.raises(ValueError, match="high must be"):
+        HistoricalCandle(date(2025, 1, 2), "NIFTY", 100, 99, 90, 95, 10, 1)
+
+
+def make_bars(symbol, offset=0, source="dhanhq-historical-daily"):
+    return [
+        DailyBar(
+            date(2025, 1, index + 1), symbol, 100 + index + offset,
+            "INR", 1, source, True, True
+        )
+        for index in range(65)
+    ]
+
+
+def test_validator_accepts_entitled_adjusted_aligned_daily_bars():
+    bars = make_bars("NIFTY") + make_bars("BANKNIFTY", 10)
+    report = DailyDataValidator().validate(
+        bars, symbols=("NIFTY", "BANKNIFTY"), minimum_return_observations=60
+    )
+    assert report.eligible
+    assert report.common_return_observations == 64
+    assert report.rejected_bar_count == 0
+
+
+def test_validator_rejects_synthetic_or_unadjusted_or_unentitled_data():
+    bars = make_bars("NIFTY") + make_bars("BANKNIFTY", 10)
+    bars[0] = DailyBar(date(2025, 1, 1), "NIFTY", 100, "INR", 1, "test-fixture", True, True)
+    bars[-1] = DailyBar(
+        bars[-1].session_date, "BANKNIFTY", bars[-1].close, "INR", 1,
+        "dhan", False, False
+    )
+    report = DailyDataValidator().validate(
+        bars, symbols=("NIFTY", "BANKNIFTY"), minimum_return_observations=60
+    )
+    assert not report.eligible
+    assert any("synthetic/test source" in reason for reason in report.errors)
+    assert any("entitlement is not verified" in reason for reason in report.errors)
+
+
+def test_validator_rejects_duplicate_sessions_and_insufficient_history():
+    bars = make_bars("NIFTY")[:20] + make_bars("BANKNIFTY", 10)[:20]
+    bars.append(bars[0])
+    report = DailyDataValidator().validate(
+        bars, symbols=("NIFTY", "BANKNIFTY"), minimum_return_observations=60
+    )
+    assert not report.eligible
+    assert any("duplicate session" in reason for reason in report.errors)
+    assert any("requires at least" in reason for reason in report.errors)
+
+
+def test_validator_checks_supplied_exchange_calendar():
+    bars = make_bars("NIFTY") + make_bars("BANKNIFTY", 10)
+    expected = [date(2025, 1, index + 1) for index in range(66)]
+    report = DailyDataValidator().validate(
+        bars,
+        symbols=("NIFTY", "BANKNIFTY"),
+        minimum_return_observations=60,
+        expected_sessions={"NIFTY": expected, "BANKNIFTY": expected},
+    )
+    assert not report.eligible
+    assert any("missing 1 expected" in reason for reason in report.errors)
+
+
+def test_unadjusted_dhan_candles_do_not_claim_adjustment():
+    candle = HistoricalCandle(
+        date(2025, 1, 2), "NIFTY", 100, 105, 99, 103, 1000, 1735756200
+    )
+    bars = client(FakeHistoricalTransport()).to_daily_bars(
+        [candle], instrument(), corporate_action_adjusted=False
+    )
+    assert bars[0].adjusted is False
+    assert bars[0].entitlement_verified is True
