@@ -37,7 +37,7 @@ def test_invalid_weights_returns_and_benchmark_are_rejected():
     with pytest.raises(ValueError, match="sum to one"):
         attribute_portfolio_performance({"A": 0.02}, {"A": 0.8})
     with pytest.raises(ValueError, match="non-negative"):
-        attribute_portfolio_performance({"A": 0.02}, {"A": 1.1})
+        attribute_portfolio_performance({"A": 0.02, "B": 0.01}, {"A": 1.1, "B": -0.1})
     with pytest.raises(ValueError, match="below -100%"):
         attribute_portfolio_performance({"A": -1.1}, {"A": 1.0})
     with pytest.raises(ValueError, match="benchmark return"):
