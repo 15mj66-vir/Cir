@@ -50,3 +50,18 @@ use, the store's signal-eligible read fails closed before analytics can run.
 Directly constructed `PriceObservation` inputs may omit batch IDs; in that
 case the corresponding lineage tuple is empty. Such direct mathematical
 calculations must not be represented as store-backed or source-reconciled runs.
+
+
+## Reconciliation-gated covariance and minimum-variance analytics
+
+`analyze_reconciled_store_sources` is the audited entry point for covariance,
+correlation and minimum-variance results. It requires one passing independent
+source report per asset, reads both sources from the historical store, and
+checks exact instrument, interval, source identity, matched-bar count and
+ordered UTC timestamp coverage. It calculates analytics from the primary
+source only after the secondary source independently confirms the same series.
+The result retains both dataset batch lineage and reconciliation report IDs,
+plus a SHA-256 fingerprint of the exact matched timestamp coverage. Direct
+`analyze_portfolio` remains available for mathematical calculations, but
+without a reconciliation lineage it must not be described as independently
+source-verified.
