@@ -75,3 +75,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## SQLite usage-budget connection lifecycle — 2026-12-26
+
+- Fresh-main Draft PR #122: `chatgpt/sqlite-usage-budget-close-init-r11-2026-12-26`.
+- `SQLiteUsageBudget.__init__` previously used the sqlite connection context manager, which commits/rolls back but does not close the connection.
+- Replaced it with `contextlib.closing` and an explicit schema commit before close.
+- Added `test_sqlite_budget_initialization_closes_schema_connection`, which captures ResourceWarning during constructor cleanup.
+- Commits: `b20a40fa58203f4bb731fbab40d179aebb085c3b`, `0ee9241111afac196975e1a7c57ccb82f1ed2bf2`.
+- Exact-head CI is pending; no local or CI pass is claimed.
+- Next: inspect Python 3.13 ResourceWarning job evidence, then audit remaining SQLite connection ownership in PR #90/#91 without assuming the reported warning originates in provider_gateway.py.
