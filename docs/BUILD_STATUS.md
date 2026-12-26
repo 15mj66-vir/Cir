@@ -165,3 +165,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Commit f73adaf6e36665303e7322404fd355a4549ce4df documents the storage boundary: after SQLite rollback, a process restart can reload the previous un-killed snapshot. This patch therefore proves in-process fail-closed behavior only; a separate durable emergency latch is still required before production.
 - Exact-head CI for the final code and documentation commits is pending; do not claim a pass until the current PR head has completed its workflows.
 - PR #118 remains draft/open. No merge, live order, or production deployment.
+
+
+## 2026-12-26 — durable kill latch and audit-line recovery (Claude, stacked on PR #118)
+
+- `kill_latch.py`: a kill is written to its own fsynced file before SQLite. A restart after a failed save stays killed and cancels the orders the kill meant to cancel. An unreadable latch counts as killed.
+- `resume()` saves to SQLite first and clears the latch last; any failure leaves the switch on. It never revives orders left over from an unsaved kill.
+- `audit.py`: an unfinished last line no longer stops the engine from starting. It is kept in a separate file, recorded in the hash chain, and the broker starts killed. Damage anywhere else is still refused and the file is left untouched.
+- A failed audit write is rolled back to the last good length, so the next entry cannot join a broken line.
+- `/v1/paper/state` has a new `notices` list explaining why the switch is on.
+- Local run: 355 passed, 1 skipped, coverage 90.05%. Paper only; no merge, live order or deployment.

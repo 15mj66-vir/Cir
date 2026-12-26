@@ -238,3 +238,25 @@ def test_create_app_rejects_unguarded_mode_by_default(tmp_path, costs, clock):
     settings = Settings(capital=2_000_000, costs=costs, limits=limits, owner="owner")
     with pytest.raises(ValueError, match="Risk Guardian keys are required"):
         create_app(settings, TOKEN, tmp_path, clock=clock)
+
+
+def test_api_restart_after_failed_kill_and_torn_audit_stays_killed(
+    start, tmp_path, monkeypatch
+):
+    from akhand_arth.store import SqliteStore
+
+    def fail(*_args):
+        raise OSError("disk full")
+
+    client = start()
+    with monkeypatch.context() as patch:
+        patch.setattr(SqliteStore, "save", fail)
+        reply = client.post("/v1/paper/kill", json={"reason": "test"})
+    assert reply.status_code == 409 and "kill switch is on" in reply.json()["detail"]
+    with (tmp_path / "audit.jsonl").open("ab") as handle:
+        handle.write(b'{"seq"')
+    again = start()
+    state = again.get("/v1/paper/state").json()
+    assert state["killed"] and state["notices"] and state["audit_intact"]
+    assert again.post("/v1/paper/resume").json() == {"killed": False}
+    assert start().get("/v1/paper/state").json()["notices"] == []

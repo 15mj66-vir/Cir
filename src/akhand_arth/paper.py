@@ -25,6 +25,7 @@ from .data_quality import QualityReport
 from .guardian_nonce_ledger import GuardianNonceLedger, GuardianNonceLedgerError
 from .guardian_verifier import GuardianVerdictVerifier, GuardianVerificationError
 from .instruments import InstrumentMaster
+from .kill_latch import KillLatch
 from .risk import evaluate_risk
 from .store import SqliteStore
 
@@ -85,6 +86,7 @@ class PaperBroker:
         guardian_verifier: GuardianVerdictVerifier | None = None,
         guardian_nonce_ledger: GuardianNonceLedger | None = None,
         audit_outbox: SqliteAuditOutbox | None = None,
+        kill_latch: KillLatch | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -107,9 +109,32 @@ class PaperBroker:
         self._guardian_verifier = guardian_verifier
         self._guardian_nonce_ledger = guardian_nonce_ledger
         self._audit_outbox = audit_outbox
+        self._kill_latch = kill_latch
+        self.notices: list[str] = []
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
+        self._recover_safety()
+
+    def _recover_safety(self) -> None:
+        """Start killed after an interrupted kill or a repaired audit log. Stops keep working."""
+        recovery = self.audit.unhandled_recovery
+        if recovery:
+            reason = f"unfinished audit entry moved to {recovery['detail']['kept_in']}"
+        elif self._kill_latch and self._kill_latch.engaged and (
+            not self._killed or any(o.state in WORKING for o in self.orders.values())
+        ):
+            reason = "an earlier kill was not fully saved"
+        else:
+            return
+        self.notices.append(f"kill switch is on: {reason}")
+        try:
+            self.kill("system", reason)
+            if recovery:
+                self.audit.record("audit_recovery_handled", "audit")
+        except Exception as exc:  # start anyway, killed, so open positions keep their stops
+            self._killed = True
+            self.notices.append(f"startup safety record failed: {exc}")
 
     # --- storage ----------------------------------------------------------
     def _state_payload(self, extra_order: Order | None = None) -> dict:
@@ -180,45 +205,73 @@ class PaperBroker:
     def killed(self) -> bool:
         return self._killed
 
-    def kill(self, actor: str, reason: str) -> list[str]:
-        """Fail closed: keep the in-process switch latched if durable kill fails."""
-        cancelled = [key for key, order in self.orders.items() if order.state in WORKING]
-        previous_states = {key: self.orders[key].state for key in cancelled}
-        self._killed = True
-        for key in cancelled:
+    def _cancel_working(self) -> tuple[dict[str, OrderState], list[str]]:
+        previous = {k: o.state for k, o in self.orders.items() if o.state in WORKING}
+        for key in previous:
             self.orders[key].state = OrderState.CANCELLED
-        events = [
+        return previous, list(previous)
+
+    def _cancel_events(self, keys: list[str], actor: str) -> list[dict[str, object]]:
+        return [
             {
-                "action": "kill", "entity": "global", "actor": actor,
-                "detail": {"reason": reason, "cancelled": cancelled},
-            },
-            *[
-                {
-                    "action": "cancelled", "entity": key, "actor": actor,
-                    "detail": {"filled": self.orders[key].filled},
-                }
-                for key in cancelled
-            ],
+                "action": "cancelled", "entity": key, "actor": actor,
+                "detail": {"filled": self.orders[key].filled},
+            }
+            for key in keys
+        ]
+
+    def kill(self, actor: str, reason: str) -> list[str]:
+        """Fail closed: the switch stays on in memory and in the latch file if a save fails."""
+        self._killed = True
+        latch_error = None
+        if self._kill_latch:
+            try:
+                self._kill_latch.engage(actor, reason)
+            except OSError as exc:
+                latch_error = str(exc)
+        previous_states, cancelled = self._cancel_working()
+        detail: dict[str, object] = {"reason": reason, "cancelled": cancelled}
+        if latch_error:
+            detail["latch_error"] = latch_error
+        events = [
+            {"action": "kill", "entity": "global", "actor": actor, "detail": detail},
+            *self._cancel_events(cancelled, actor),
         ]
         try:
             self._persist_lifecycle_events(events)
-        except Exception:
+        except Exception as exc:
             # SQLite rolled back the cancellation snapshot, so restore working-order
             # memory, but never reopen the kill switch after a failed kill attempt.
-            self._killed = True
             for key, state in previous_states.items():
                 self.orders[key].state = state
-            raise
+            durable = self._kill_latch is not None and latch_error is None
+            after = "stays on after a restart" if durable else "MAY TURN OFF after a restart"
+            raise GateError(f"kill switch is on and {after}; saving failed: {exc}") from exc
         return cancelled
 
     def resume(self, actor: str) -> None:
+        """Save first and clear the latch last, so an interrupted resume stays killed."""
         previous_killed = self._killed
+        # Orders still working here belong to a kill that was never saved; do not revive them.
+        previous_states, cancelled = self._cancel_working() if previous_killed else ({}, [])
         self._killed = False
         try:
-            self._persist_lifecycle_event("resume", "global", actor)
+            self._persist_lifecycle_events([
+                *self._cancel_events(cancelled, actor),
+                {"action": "resume", "entity": "global", "actor": actor, "detail": {}},
+            ])
         except Exception:
             self._killed = previous_killed
+            for key, state in previous_states.items():
+                self.orders[key].state = state
             raise
+        if self._kill_latch:
+            try:
+                self._kill_latch.clear()
+            except OSError as exc:
+                self._killed = True
+                raise GateError(f"kill switch stays on; its latch was not cleared: {exc}") from exc
+        self.notices.clear()
 
     def _today(self) -> date:
         """The trading day in India; a UTC day would roll over at 5:30 am."""

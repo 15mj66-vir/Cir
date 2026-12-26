@@ -39,6 +39,7 @@ from .data_quality import check_events
 from .guardian_nonce_ledger import GuardianNonceLedger
 from .guardian_verifier import GuardianVerdictVerifier
 from .instruments import InstrumentMaster
+from .kill_latch import KillLatch
 from .market_data import QuoteEvent
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .paper import GateError, PaperBroker, PortfolioLimits
@@ -144,6 +145,7 @@ def create_app(
         instruments=instruments,
         guardian_verifier=guardian_verifier,
         guardian_nonce_ledger=guardian_ledger,
+        kill_latch=KillLatch(folder / "KILL_SWITCH_ON"),
     )
     lock = Lock()  # FastAPI runs these handlers in threads; the broker is single-threaded
     proposals: dict[str, TradeProposal] = {}
@@ -295,6 +297,7 @@ def create_app(
             return {
                 "mode": "paper",
                 "killed": broker.killed,
+                "notices": list(broker.notices),
                 "capital": settings.capital,
                 "realised_today": broker.realised_today,
                 "audit_intact": broker.audit.verify(),
