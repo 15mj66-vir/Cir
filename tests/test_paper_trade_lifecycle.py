@@ -331,3 +331,142 @@ def test_lifecycle_audit_chain_records_entry_and_verifies(tmp_path, monkeypatch)
     verification = audit.verify()
     assert verification.valid
     assert verification.event_count == 1
+
+
+def test_registry_gated_entry_rejects_draft_before_claim_or_simulation(
+    tmp_path, monkeypatch
+):
+    import akhand_arth.paper_trade_lifecycle as lifecycle_module
+    from akhand_arth.strategy_registry import StrategyRegistry
+
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    registry = StrategyRegistry(tmp_path / "registry.sqlite")
+    registry.create_strategy(
+        strategy_id="nifty-orb",
+        family="breakout",
+        name="NIFTY ORB",
+        definition={"window": 15},
+    )
+    service = PaperTradeLifecycle(
+        kill_switch=controller,
+        accounting=ledger,
+        strategy_registry=registry,
+    )
+
+    def should_not_run(*args, **kwargs):
+        raise AssertionError("draft strategy must not reach fill simulation")
+
+    monkeypatch.setattr(lifecycle_module, "simulate_approved_paper_fill", should_not_run)
+    with pytest.raises(ValueError, match="not ACTIVE"):
+        service.enter(
+            receipt(),
+            reference_price=90,
+            lot_size=1,
+            slippage_bps=0,
+            brokerage=0,
+            other_costs=0,
+            existing_positions=(),
+            risk_limits=None,
+            current_equity=10_000,
+            peak_equity=10_000,
+            filled_at=datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
+            strategy_id="nifty-orb",
+            strategy_family="breakout",
+            strategy_version=1,
+        )
+    assert ledger.snapshot().positions == {}
+    with sqlite3.connect(ledger.database_path) as db:
+        claims = db.execute(
+            "SELECT COUNT(*) FROM paper_lifecycle_approvals"
+        ).fetchone()[0]
+    assert claims == 0
+
+
+def test_registry_gated_entry_accepts_only_matching_active_version(
+    tmp_path, monkeypatch
+):
+    import akhand_arth.paper_trade_lifecycle as lifecycle_module
+    from akhand_arth.strategy_registry import StrategyRegistry
+
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    registry = StrategyRegistry(tmp_path / "registry.sqlite")
+    registry.create_strategy(
+        strategy_id="nifty-orb",
+        family="breakout",
+        name="NIFTY ORB",
+        definition={"window": 15},
+    )
+    registry.set_status(strategy_id="nifty-orb", version=1, status="ACTIVE")
+    service = PaperTradeLifecycle(
+        kill_switch=controller,
+        accounting=ledger,
+        strategy_registry=registry,
+    )
+    monkeypatch.setattr(
+        lifecycle_module,
+        "simulate_approved_paper_fill",
+        lambda *args, **kwargs: PaperFillResult(
+            make_fill(), SimpleNamespace(allowed=True, violations=())
+        ),
+    )
+    result = service.enter(
+        receipt(),
+        reference_price=90,
+        lot_size=1,
+        slippage_bps=0,
+        brokerage=0,
+        other_costs=0,
+        existing_positions=(),
+        risk_limits=None,
+        current_equity=10_000,
+        peak_equity=10_000,
+        filled_at=datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
+        strategy_id="nifty-orb",
+        strategy_family="breakout",
+        strategy_version=1,
+        setup_tag="ORB",
+    )
+    assert result.accounting_reconciled
+    metadata = ledger.strategy_metadata()
+    assert metadata[0]["strategy_id"] == "nifty-orb"
+    assert metadata[0]["strategy_version"] == 1
+
+
+def test_registry_gated_entry_rejects_family_mismatch(tmp_path):
+    from akhand_arth.strategy_registry import StrategyRegistry
+
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    registry = StrategyRegistry(tmp_path / "registry.sqlite")
+    registry.create_strategy(
+        strategy_id="nifty-orb",
+        family="breakout",
+        name="NIFTY ORB",
+        definition={"window": 15},
+    )
+    registry.set_status(strategy_id="nifty-orb", version=1, status="ACTIVE")
+    service = PaperTradeLifecycle(
+        kill_switch=controller,
+        accounting=ledger,
+        strategy_registry=registry,
+    )
+    with pytest.raises(ValueError, match="family does not match"):
+        service.enter(
+            receipt(),
+            reference_price=90,
+            lot_size=1,
+            slippage_bps=0,
+            brokerage=0,
+            other_costs=0,
+            existing_positions=(),
+            risk_limits=None,
+            current_equity=10_000,
+            peak_equity=10_000,
+            filled_at=datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
+            strategy_id="nifty-orb",
+            strategy_family="mean-reversion",
+            strategy_version=1,
+        )
+    assert ledger.snapshot().positions == {}
