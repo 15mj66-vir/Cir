@@ -84,3 +84,19 @@ together. At least 20 aligned observations are required. The source data must
 already have passed the two-source reconciliation and readiness gates. This
 does not establish that the sample is representative or that future losses
 are bounded by historical outcomes.
+
+## Historical downside stress in the allocation gate
+
+The guarded allocation gate now automatically derives 95% and 99% empirical
+marginal-tail scenarios from the same converged analytics return series that
+passed the historical readiness and two-source reconciliation checks. It
+evaluates those shocks against existing holdings plus the initial proposed
+allocation and sends the results to the Risk Guardian alongside any explicit
+caller-provided scenarios.
+
+After Guardian scaling, the gate evaluates the historical scenarios again
+against the final adjusted exposure. A final scenario loss above the configured
+Guardian stress-loss fraction blocks the allocation. The final scenario
+results are exposed on the gated result for audit. No historical tail is
+treated as a guaranteed maximum loss or as a substitute for gap, liquidity,
+and forward-looking stress tests.
