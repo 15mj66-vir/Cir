@@ -26,7 +26,7 @@ Correlation and allocation: 5 Jan 2010 to 18 Dec 2026. Options: Jan 2016 to Nov 
   DCC-GARCH (0.199) are the best and equal, so use 250-day.
 - After a breakdown alert the pair went back towards its old value in 67 of 102 cases. Alerts mean review, not exit.
 - Allocation, walk-forward from Jan 2014: maximum drawdown 38% (Nifty), 21% (equal weight), 11% (risk parity),
-  8% (minimum variance). Returns fall too: 12.2%, 11.5%, 8.5%, 7.2% a year.
+  8% (minimum variance). Returns fall too: 12.2%, 11.4%, 8.5%, 7.2% a year.
 - Short monthly strangles, 3 lots each of Nifty and Bank Nifty at today's size, after costs: unhedged lost
   Rs 40.5 lakh; with a daily futures hedge made Rs 18.2 lakh; the same hedge done one day late made Rs 2.5 lakh.
 - No unhedged or 5-delta-wing structure passes the 0.5% limit. The narrow one-lot condors that pass lost money
