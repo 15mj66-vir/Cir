@@ -59,7 +59,9 @@ def test_policy_rejects_redirects_and_invalid_limits() -> None:
 
 
 def _validate(**overrides):
-    body = b"timestamp,open\n2026-01-01,100\n"
+    body = b"timestamp,open
+2026-01-01,100
+"
     args = {
         "requested_url": "https://archives.nseindia.com/data.csv",
         "final_url": "https://archives.nseindia.com/data.csv",
@@ -95,7 +97,10 @@ def test_valid_response_returns_hash_and_provenance_metadata() -> None:
         ({"final_url": "https://www.mcxindia.com/data.csv"}, "redirects or URL rewriting"),
         ({"body": "not-bytes"}, "body must be bytes"),
         ({"headers": {"Content-Type": "application/json"}}, "content type"),
-        ({"headers": {"Content-Type": "text/csv", "Content-Length": "x"}}, "invalid Content-Length"),
+        (
+            {"headers": {"Content-Type": "text/csv", "Content-Length": "x"}},
+            "invalid Content-Length",
+        ),
         ({"headers": {"Content-Type": "text/csv", "Content-Length": "3"}}, "does not match"),
         ({"headers": {"Content-Type": "text/csv", "Content-Length": "2048"}}, "maximum"),
         ({"body": b"x" * 1025}, "maximum size"),
