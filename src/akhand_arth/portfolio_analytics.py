@@ -5,10 +5,14 @@ eligible historical datasets. This module does not fetch or repair prices.
 """
 from __future__ import annotations
 
+import hashlib
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+
+from .historical_reconciliation import ReconciliationReport
+from .historical_store import HistoricalBarStore
 
 
 @dataclass(frozen=True)
@@ -32,6 +36,7 @@ class PortfolioAnalytics:
     iterations: int
     converged: bool
     dataset_lineage: Mapping[str, tuple[str, ...]]
+    reconciliation_lineage: Mapping[str, Mapping[str, object]] = None  # type: ignore[assignment]
 
 
 def _normalize_series(
@@ -203,4 +208,116 @@ def analyze_portfolio(
         annualized_volatility=math.sqrt(portfolio_variance * periods_per_year),
         iterations=iterations,
         converged=converged,
+    )
+
+
+
+def analyze_reconciled_store_sources(
+    store: HistoricalBarStore,
+    instrument_ids: Mapping[str, str],
+    interval: timedelta,
+    *,
+    primary_source: str,
+    secondary_source: str,
+    reconciliations: Mapping[str, ReconciliationReport],
+    periods_per_year: int = 252,
+    max_iterations: int = 20_000,
+    tolerance: float = 1e-12,
+    start: datetime | None = None,
+    end: datetime | None = None,
+) -> PortfolioAnalytics:
+    """Run covariance/min-variance analytics with exact two-source audit evidence.
+
+    Each asset requires a passing report whose source names, instrument,
+    interval and complete ordered UTC timestamp list exactly match both
+    signal-eligible stored source series. Analytics use the primary series;
+    no averaging or silent source substitution occurs.
+    """
+    if not primary_source.strip() or not secondary_source.strip():
+        raise ValueError("both source names are required")
+    if primary_source == secondary_source:
+        raise ValueError("independent source names must be distinct")
+    if not instrument_ids or set(instrument_ids) != set(reconciliations):
+        raise ValueError("one reconciliation report is required for every asset")
+    prices: dict[str, tuple[PriceObservation, ...]] = {}
+    lineage: dict[str, Mapping[str, object]] = {}
+    for asset, instrument_id in instrument_ids.items():
+        if not asset.strip() or not instrument_id.strip():
+            raise ValueError("asset and instrument identifiers cannot be blank")
+        report = reconciliations[asset]
+        if not report.eligible_for_signal or report.reasons or report.discrepancies:
+            raise ValueError(f"{asset}: reconciliation is not signal-eligible")
+        if report.primary_only_timestamps or report.secondary_only_timestamps:
+            raise ValueError(f"{asset}: reconciliation contains unmatched timestamps")
+        if (
+            report.instrument_id != instrument_id
+            or report.interval_seconds != int(interval.total_seconds())
+        ):
+            raise ValueError(f"{asset}: reconciliation instrument or interval does not match")
+        if (
+            report.primary_source != primary_source
+            or report.secondary_source != secondary_source
+        ):
+            raise ValueError(f"{asset}: reconciliation source identities do not match")
+        def read_source(source_name: str) -> tuple[dict[str, object], ...]:
+            rows = store.load_signal_eligible(
+                instrument_id, interval, source_name=source_name, start=start, end=end
+            )
+            return tuple(rows)
+        primary_rows = read_source(primary_source)
+        secondary_rows = read_source(secondary_source)
+        p_times = tuple(
+            datetime.fromisoformat(str(row["time"])).astimezone(UTC).isoformat()
+            for row in primary_rows
+        )
+        s_times = tuple(
+            datetime.fromisoformat(str(row["time"])).astimezone(UTC).isoformat()
+            for row in secondary_rows
+        )
+        expected_times = tuple(report.matched_timestamps)
+        if p_times != s_times:
+            raise ValueError(f"{asset}: stored source timestamps differ")
+        if len(p_times) < 3 or len(p_times) != report.matched_bars:
+            raise ValueError(f"{asset}: stored bar count does not match reconciliation report")
+        if p_times != expected_times:
+            raise ValueError(f"{asset}: stored timestamps do not match reconciliation report")
+        prices[asset] = tuple(
+            PriceObservation(
+                datetime.fromisoformat(str(row["time"])),
+                float(row["close"]),
+                dataset_batch_ids=tuple(row["batch_ids"]),
+            )
+            for row in primary_rows
+        )
+        timestamp_payload = "\\n".join(p_times)
+        lineage[asset] = {
+            "report_id": report.report_id,
+            "instrument_id": instrument_id,
+            "interval_seconds": int(interval.total_seconds()),
+            "primary_source": primary_source,
+            "secondary_source": secondary_source,
+            "matched_bars": len(p_times),
+            "matched_timestamps_sha256": hashlib.sha256(
+                timestamp_payload.encode("utf-8")
+            ).hexdigest(),
+        }
+    result = analyze_portfolio(
+        prices,
+        periods_per_year=periods_per_year,
+        max_iterations=max_iterations,
+        tolerance=tolerance,
+    )
+    return PortfolioAnalytics(
+        assets=result.assets,
+        observations=result.observations,
+        returns=result.returns,
+        covariance=result.covariance,
+        correlation=result.correlation,
+        minimum_variance_weights=result.minimum_variance_weights,
+        daily_variance=result.daily_variance,
+        annualized_volatility=result.annualized_volatility,
+        iterations=result.iterations,
+        converged=result.converged,
+        dataset_lineage=result.dataset_lineage,
+        reconciliation_lineage=lineage,
     )
