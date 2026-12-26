@@ -108,10 +108,13 @@ def test_audit_trail_records_approval_fill_and_accounting_reconciliation(tmp_pat
     audit.record_accounting_reconciliation(
         reconciliation_id="recon-1", ledger=ledger
     )
+    audit.record_daily_performance_reconciliation(
+        reconciliation_id="daily-1", ledger=ledger
+    )
 
     result = PaperAuditTrail(tmp_path / "audit.sqlite").verify()
     assert result.valid
-    assert result.event_count == 4
+    assert result.event_count == 5
     assert len(result.last_hash) == 64
 
 
