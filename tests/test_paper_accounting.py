@@ -1,0 +1,88 @@
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+import pytest
+
+from akhand_arth.paper_accounting import PaperAccountingLedger
+
+
+def fill(fill_id, quantity, price, costs, timestamp):
+    return SimpleNamespace(
+        fill_id=fill_id,
+        approval_request_id=f"approval-{fill_id}",
+        asset="NIFTY",
+        quantity=quantity,
+        fill_price=price,
+        notional=quantity * price,
+        total_costs=costs,
+        slippage_cost=costs / 2,
+        brokerage=costs / 4,
+        other_costs=costs / 4,
+        filled_at_utc=timestamp,
+        execution_mode="paper_only",
+        live_order_submitted=False,
+    )
+
+
+def test_buy_cash_debit_mark_to_market_and_restart_recovery(tmp_path):
+    path = tmp_path / "account.sqlite"
+    ledger = PaperAccountingLedger(path, initial_cash=100_000)
+    ledger.record_buy(fill("buy-1", 100, 100, 100, "2026-12-26T10:00:00+00:00"))
+
+    reopened = PaperAccountingLedger(path, initial_cash=100_000)
+    snapshot = reopened.snapshot(marks={"NIFTY": 110})
+    assert snapshot.cash_balance == pytest.approx(89_900)
+    assert snapshot.positions == {"NIFTY": 100}
+    assert snapshot.market_value == pytest.approx(11_000)
+    assert snapshot.unrealized_pnl == pytest.approx(900)
+    assert snapshot.total_equity == pytest.approx(100_900)
+
+
+def test_fifo_partial_sell_realizes_net_pnl_and_updates_cash(tmp_path):
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=100_000)
+    ledger.record_buy(fill("buy-1", 10, 100, 10, "2026-12-26T10:00:00+00:00"))
+    ledger.record_buy(fill("buy-2", 10, 120, 10, "2026-12-26T10:01:00+00:00"))
+
+    realized = ledger.record_sell(
+        event_id="sell-1",
+        asset="NIFTY",
+        quantity=12,
+        price=130,
+        brokerage=5,
+        other_costs=5,
+        occurred_at=datetime(2026, 12, 26, 11, 0, tzinfo=UTC),
+    )
+    snapshot = ledger.snapshot(marks={"NIFTY": 130})
+    assert realized == pytest.approx(340)
+    assert snapshot.positions == {"NIFTY": 8}
+    assert snapshot.cash_balance == pytest.approx(98_420)
+    assert snapshot.realized_pnl == pytest.approx(340)
+    assert snapshot.unrealized_pnl == pytest.approx(80)
+
+
+def test_accounting_rejects_oversell_and_duplicate_sell(tmp_path):
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=50_000)
+    ledger.record_buy(fill("buy-1", 10, 100, 0, "2026-12-26T10:00:00+00:00"))
+    args = {
+        "event_id": "sell-1",
+        "asset": "NIFTY",
+        "quantity": 11,
+        "price": 110,
+        "brokerage": 0,
+        "other_costs": 0,
+        "occurred_at": datetime(2026, 12, 26, 11, 0, tzinfo=UTC),
+    }
+    with pytest.raises(ValueError, match="exceeds available"):
+        ledger.record_sell(**args)
+    args["quantity"] = 2
+    ledger.record_sell(**args)
+    with pytest.raises(ValueError, match="duplicate paper accounting event"):
+        ledger.record_sell(**args)
+
+
+def test_accounting_rejects_insufficient_cash_and_bad_initial_capital(tmp_path):
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=1_000)
+    with pytest.raises(ValueError, match="insufficient paper cash"):
+        ledger.record_buy(fill("buy-1", 10, 100, 1, "2026-12-26T10:00:00+00:00"))
+    with pytest.raises(ValueError, match="does not match existing"):
+        PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=2_000)
