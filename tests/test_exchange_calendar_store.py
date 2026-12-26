@@ -1,12 +1,9 @@
+import datetime
 import sqlite3
-from datetime import UTC, date, datetime
 
 import pytest
 
-from akhand_arth.exchange_calendar_store import (
-    ExchangeCalendarProvenance,
-    ExchangeCalendarStore,
-)
+import akhand_arth.exchange_calendar_store as exchange_calendar_store
 
 
 HEADER = (
@@ -26,17 +23,17 @@ def calendar_csv():
 
 
 def verified_provenance():
-    return ExchangeCalendarProvenance(
+    return exchange_calendar_store.ExchangeCalendarProvenance(
         source_name="test calendar source",
         source_reference="calendar-file-2026",
         verification_status="verified",
         verified_by="test-reviewer",
-        verified_at=datetime(2026, 12, 27, tzinfo=UTC),
+        verified_at=datetime.datetime(2026, 12, 27, tzinfo=datetime.UTC),
     )
 
 
 def test_import_and_load_verified_exchange_sessions(tmp_path):
-    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
     report = store.import_csv(calendar_csv(), provenance=verified_provenance())
     assert report.exchange == "NSE"
     assert report.segment == "CASH"
@@ -45,8 +42,8 @@ def test_import_and_load_verified_exchange_sessions(tmp_path):
     assert report.closed_sessions == 1
     sessions = store.load_sessions(
         report.dataset_sha256,
-        start_date=date(2026, 12, 28),
-        end_date=date(2026, 12, 30),
+        start_date=datetime.datetime.datetime.date(2026, 12, 28),
+        end_date=datetime.datetime.datetime.date(2026, 12, 30),
     )
     assert len(sessions) == 2
     assert sessions[0].start.isoformat() == "2026-12-28T09:15:00+05:30"
@@ -54,8 +51,8 @@ def test_import_and_load_verified_exchange_sessions(tmp_path):
 
 
 def test_unverified_calendar_cannot_authorize_signal_coverage(tmp_path):
-    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
-    provenance = ExchangeCalendarProvenance(
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    provenance = exchange_calendar_store.ExchangeCalendarProvenance(
         source_name="unverified upload",
         source_reference="local-file",
         verification_status="unverified",
@@ -64,29 +61,29 @@ def test_unverified_calendar_cannot_authorize_signal_coverage(tmp_path):
     with pytest.raises(ValueError, match="unverified calendar"):
         store.load_sessions(
             report.dataset_sha256,
-            start_date=date(2026, 12, 28),
-            end_date=date(2026, 12, 30),
+            start_date=datetime.datetime.datetime.date(2026, 12, 28),
+            end_date=datetime.datetime.datetime.date(2026, 12, 30),
         )
     assert len(
         store.load_sessions(
             report.dataset_sha256,
-            start_date=date(2026, 12, 28),
-            end_date=date(2026, 12, 30),
+            start_date=datetime.datetime.datetime.date(2026, 12, 28),
+            end_date=datetime.datetime.datetime.date(2026, 12, 30),
             require_verified=False,
         )
     ) == 2
 
 
 def test_duplicate_import_and_unknown_fingerprint_are_rejected(tmp_path):
-    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
     report = store.import_csv(calendar_csv(), provenance=verified_provenance())
     with pytest.raises(ValueError, match="already imported"):
         store.import_csv(calendar_csv(), provenance=verified_provenance())
     with pytest.raises(ValueError, match="unknown calendar"):
         store.load_sessions(
             "0" * 64,
-            start_date=date(2026, 12, 28),
-            end_date=date(2026, 12, 30),
+            start_date=datetime.datetime.datetime.date(2026, 12, 28),
+            end_date=datetime.datetime.datetime.date(2026, 12, 30),
         )
     assert len(report.dataset_sha256) == 64
 
@@ -116,7 +113,7 @@ def test_duplicate_import_and_unknown_fingerprint_are_rejected(tmp_path):
     ],
 )
 def test_invalid_calendar_rows_are_rejected(tmp_path, row, message):
-    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
     with pytest.raises(ValueError, match=message):
         store.import_csv(
             (HEADER + row + "\n").encode(),
@@ -126,7 +123,7 @@ def test_invalid_calendar_rows_are_rejected(tmp_path, row, message):
 
 def test_verified_provenance_requires_reviewer_and_timestamp():
     with pytest.raises(ValueError, match="verified_by"):
-        ExchangeCalendarProvenance(
+        exchange_calendar_store.ExchangeCalendarProvenance(
             source_name="source",
             source_reference="reference",
             verification_status="verified",
@@ -135,7 +132,7 @@ def test_verified_provenance_requires_reviewer_and_timestamp():
 
 def test_calendar_source_bytes_are_verified_on_read(tmp_path):
     path = tmp_path / "calendar.sqlite"
-    store = ExchangeCalendarStore(path)
+    store = exchange_calendar_store.ExchangeCalendarStore(path)
     report = store.import_csv(calendar_csv(), provenance=verified_provenance())
     with sqlite3.connect(path) as db:
         db.execute(
@@ -148,18 +145,18 @@ def test_calendar_source_bytes_are_verified_on_read(tmp_path):
 
 
 def test_load_rejects_reversed_date_range(tmp_path):
-    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
     report = store.import_csv(calendar_csv(), provenance=verified_provenance())
     with pytest.raises(ValueError, match="must not be after"):
         store.load_sessions(
             report.dataset_sha256,
-            start_date=date(2026, 12, 31),
-            end_date=date(2026, 12, 28),
+            start_date=datetime.datetime.datetime.date(2026, 12, 31),
+            end_date=datetime.datetime.datetime.date(2026, 12, 28),
         )
 
 
 def test_calendar_supports_explicit_overnight_commodity_session(tmp_path):
-    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
     source = (
         HEADER
         + "MCX,COMMODITY,2026-12-28,OPEN,"
@@ -168,11 +165,11 @@ def test_calendar_supports_explicit_overnight_commodity_session(tmp_path):
     report = store.import_csv(source, provenance=verified_provenance())
     sessions = store.load_sessions(
         report.dataset_sha256,
-        start_date=date(2026, 12, 28),
-        end_date=date(2026, 12, 28),
+        start_date=datetime.datetime.datetime.date(2026, 12, 28),
+        end_date=datetime.datetime.datetime.date(2026, 12, 28),
     )
     assert len(sessions) == 1
-    assert sessions[0].end.date() == date(2026, 12, 29)
+    assert sessions[0].end.date() == datetime.datetime.datetime.date(2026, 12, 29)
 
 
 def test_loaded_exchange_calendar_sessions_feed_coverage_validator(tmp_path):
@@ -180,7 +177,7 @@ def test_loaded_exchange_calendar_sessions_feed_coverage_validator(tmp_path):
 
     from akhand_arth.historical_session_validator import validate_session_coverage
 
-    store = ExchangeCalendarStore(tmp_path / "calendar.sqlite")
+    store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
     source = (
         HEADER
         + "NSE,CASH,2026-12-28,OPEN,"
@@ -189,17 +186,17 @@ def test_loaded_exchange_calendar_sessions_feed_coverage_validator(tmp_path):
     report = store.import_csv(source, provenance=verified_provenance())
     sessions = store.load_sessions(
         report.dataset_sha256,
-        start_date=date(2026, 12, 28),
-        end_date=date(2026, 12, 28),
+        start_date=datetime.datetime.datetime.date(2026, 12, 28),
+        end_date=datetime.datetime.datetime.date(2026, 12, 28),
     )
-    session_timezone = datetime.fromisoformat(
+    session_timezone = datetime.datetime.fromisoformat(
         "2026-12-28T09:15:00+05:30"
     ).tzinfo
     observed = tuple(
-        datetime(2026, 12, 28, 9, minute, tzinfo=session_timezone)
+        datetime.datetime(2026, 12, 28, 9, minute, tzinfo=session_timezone)
         for minute in (15, 16, 17)
     )
     validation = validate_session_coverage(
-        observed, sessions=sessions, interval=timedelta(minutes=1)
+        observed, sessions=sessions, interval=datetime.timedelta(minutes=1)
     )
     assert validation.ready
