@@ -10,7 +10,7 @@ HOLD = ((2, "2 मिनट तक"), (5, "5 मिनट तक"), (30, "30 म
 OPEN = {dt.date(2024, 1, 20), dt.date(2024, 3, 2), dt.date(2024, 5, 18), dt.date(2025, 2, 1), dt.date(2026, 2, 1)}          # weekend days on which NSE published closing prices
 def real(X):
     """Without the exchanges' mock sessions: on some Saturdays the feed carries invented prices with jumps of a thousand points in a minute."""
-    D = np.array([dt.datetime.fromtimestamp(t, IST).date().toordinal() for t in X[0]]); bad = [d for d in np.unique(D) if (d + 6) % 7 > 4 and dt.date.fromordinal(int(d)) not in OPEN]; return X[:, ~np.isin(D, bad)]
+    D = np.array([dt.datetime.fromtimestamp(t, IST).date().toordinal() for t in X[0]]); bad = [d for d in np.unique(D) if (d + 6) % 7 > 4 and dt.date.fromordinal(int(d)) not in OPEN]; ok = ~np.isin(D, bad); return [np.asarray(q)[ok] for q in X]
 def line(T, O, H, L, C, day=375):
     """Facts of the whole line. day: candles in a day (1 for daily prices)."""
     T = np.asarray(T); O, H, L, C = (np.asarray(x, float) for x in (O, H, L, C)); n = len(C); D = np.array([dt.datetime.fromtimestamp(t, IST).date().toordinal() for t in T]) if day > 1 else np.arange(n); a = np.r_[0, np.where(np.diff(D))[0] + 1]; k = np.searchsorted(a, np.arange(n), "right") - 1; return dict(T=T, O=O, H=H, L=L, C=C, D=D, a=a, k=k, day=day)
