@@ -32,6 +32,7 @@ def test_import_persists_verified_dataset_and_returns_decimal_candles(tmp_path):
     assert report.instrument == "NIFTY"
     assert report.timeframe == "1m"
     assert len(report.dataset_sha256) == 64
+    assert store.read_source_bytes(report.dataset_sha256) == source
     candles = store.read_dataset(report.dataset_sha256)
     assert len(candles) == 2
     assert candles[0].timestamp_utc == "2026-12-01T03:45:00+00:00"
