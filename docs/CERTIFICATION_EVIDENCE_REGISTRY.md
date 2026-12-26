@@ -54,3 +54,18 @@ No missing-data counts, freshness, exchange session gaps, duplicate counts,
 OHLCV anomaly counts or provider authenticity are inferred by this dashboard.
 Those fields should be added only when upstream validators emit auditable
 evidence for them.
+
+
+## Historical data quality diagnostics
+The ingestion adapter now unwraps the nested certification result and records
+validator-produced evidence per source: structural OHLCV status and issue-code
+counts, exchange-session status and issue-code counts, and artifact provenance
+status. Cross-source reconciliation diagnostics preserve missing-record counts
+per source and conflict participation counts, plus the full reconciliation
+report. These values are copied from upstream validator outputs; the dashboard
+does not synthesize missing bars or infer market-data freshness.
+
+A source is `verified` only when its storage, signed-calendar verification,
+and source certification stages pass. It is `blocked` on an ingestion issue,
+storage failure, or failed source certification; otherwise it remains
+`pending`. Reconciliation remains a separate dataset-level gate.
