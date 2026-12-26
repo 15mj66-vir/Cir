@@ -5,6 +5,7 @@ import pytest
 from akhand_arth.strategy_performance import (
     ClosedStrategyTrade,
     analyze_strategy_performance,
+    build_strategy_performance_from_accounting,
 )
 
 
@@ -95,3 +96,52 @@ def test_strategy_metrics_reject_naive_timestamps():
     )
     assert report.trade_count == 0
     assert any("timezone-aware" in item for item in report.errors)
+
+
+
+def test_strategy_performance_joins_fifo_segments_to_persisted_buy_lineage(tmp_path):
+    from datetime import UTC
+    from types import SimpleNamespace
+
+    from akhand_arth.paper_accounting import PaperAccountingLedger
+
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=50_000)
+    fill = SimpleNamespace(
+        execution_mode="paper_only",
+        live_order_submitted=False,
+        fill_id="buy-orb",
+        approval_request_id="approval-orb",
+        asset="NIFTY",
+        quantity=10,
+        fill_price=100.0,
+        notional=1_000.0,
+        total_costs=10.0,
+        slippage_cost=5.0,
+        brokerage=2.5,
+        other_costs=2.5,
+        filled_at_utc="2026-12-26T09:00:00+00:00",
+    )
+    ledger.record_buy(
+        fill,
+        strategy_id="orb-v1",
+        strategy_family="breakout",
+        planned_risk_amount=100,
+        setup_tag="ORB",
+    )
+    ledger.record_sell(
+        event_id="sell-orb",
+        asset="NIFTY",
+        quantity=5,
+        price=120,
+        brokerage=2,
+        other_costs=3,
+        occurred_at=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+    )
+    report = build_strategy_performance_from_accounting(ledger.database_path)
+    assert report.errors == ()
+    assert report.strategy_count == 1
+    assert report.trade_count == 1
+    metric = report.strategies[0]
+    assert metric.strategy_id == "orb-v1"
+    assert metric.expectancy_per_trade == pytest.approx(87)
+    assert metric.average_r_multiple == pytest.approx(1.74)
