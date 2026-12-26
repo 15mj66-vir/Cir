@@ -19,7 +19,11 @@ from akhand_arth.money_making.regimes import Trend, trend_at
 from akhand_arth.money_making.scoring import composite_score, passes_gate
 from akhand_arth.money_making.selector import Selection, select
 from akhand_arth.money_making.validation import (
-    by_regime, equity_metrics, monte_carlo, random_benchmark, trade_metrics,
+    by_regime,
+    equity_metrics,
+    monte_carlo,
+    random_benchmark,
+    trade_metrics,
 )
 
 COSTS = CostSchedule(
