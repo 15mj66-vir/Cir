@@ -90,7 +90,8 @@ def _minimum_variance(
     weights = [1.0 / count] * count
     converged = False
     iterations = 0
-    for iterations in range(1, max_iterations + 1):
+    while iterations < max_iterations:
+        iterations += 1
         gradient = [
             2.0 * sum(covariance[i][j] * weights[j] for j in range(count))
             for i in range(count)
