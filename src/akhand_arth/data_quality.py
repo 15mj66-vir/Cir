@@ -24,34 +24,55 @@ def check_events(
     allow_provenance: frozenset[str] = frozenset({"exchange", "vendor"}),
     clock_tolerance: timedelta = timedelta(seconds=1),
 ) -> QualityReport:
-    """Events must be in the order received, so late or repeated ones are visible."""
+    """Validate an ordered event window before it can support a proposal.
+
+    The caller must supply an aware clock and positive freshness window. Events
+    remain in receive order so sequence gaps, duplicates and reordering cannot
+    be hidden by sorting. Empty provenance allow-lists intentionally deny all
+    event origins.
+    """
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
+    if max_age <= timedelta(0):
+        raise ValueError("max_age must be positive")
+    if clock_tolerance < timedelta(0):
+        raise ValueError("clock_tolerance cannot be negative")
+
     items = list(events)
     if not items:
         return QualityReport(["no market data"])
+
     reasons: set[str] = set()
     last: dict[tuple[str, str, str], int] = {}
     newest: dict[tuple[str, str, str], datetime] = {}
-    for e in items:
-        m = e.metadata
-        key = (m.source_id, m.venue, m.instrument_id)
-        if m.provenance not in allow_provenance:
-            reasons.add(f"origin not allowed: {m.provenance}")
-        if not m.entitled:
+    future_limit = now + clock_tolerance
+
+    for event in items:
+        metadata = event.metadata
+        key = (metadata.source_id, metadata.venue.value, metadata.instrument_id)
+
+        if metadata.provenance not in allow_provenance:
+            reasons.add(f"origin not allowed: {metadata.provenance}")
+        if not metadata.entitled:
             reasons.add("data entitlement not verified")
-        if m.event_time > now + clock_tolerance:
+        if metadata.event_time > future_limit:
             reasons.add("event is dated in the future")
-        if key in last:
-            if m.sequence_id <= last[key]:
+
+        previous_sequence = last.get(key)
+        if previous_sequence is not None:
+            if metadata.sequence_id <= previous_sequence:
                 reasons.add("duplicate or out-of-order sequence")
-            elif m.sequence_id > last[key] + 1:
+            elif metadata.sequence_id > previous_sequence + 1:
                 reasons.add("sequence gap")
-        last[key] = m.sequence_id
-        newest[key] = max(newest.get(key, m.event_time), m.event_time)
-        if isinstance(e, DepthSnapshot):
-            if not e.bids or not e.asks:
+        last[key] = metadata.sequence_id
+        newest[key] = max(newest.get(key, metadata.event_time), metadata.event_time)
+
+        if isinstance(event, DepthSnapshot):
+            if not event.bids or not event.asks:
                 reasons.add("one-sided book")
-            elif e.bids[0].price >= e.asks[0].price:
+            elif event.bids[0].price >= event.asks[0].price:
                 reasons.add("crossed or locked book")
-    if any(now - t > max_age for t in newest.values()):
+
+    if any(now - event_time > max_age for event_time in newest.values()):
         reasons.add("stale data")
     return QualityReport(sorted(reasons))
