@@ -83,7 +83,11 @@ def calculate_paper_performance(
         raise ValueError("initial equity must be finite and positive")
     if not math.isfinite(annual_risk_free_rate) or annual_risk_free_rate < 0:
         raise ValueError("annual risk-free rate must be finite and non-negative")
-    if isinstance(periods_per_year, bool) or not isinstance(periods_per_year, int) or periods_per_year <= 0:
+    if (
+        isinstance(periods_per_year, bool)
+        or not isinstance(periods_per_year, int)
+        or periods_per_year <= 0
+    ):
         raise ValueError("periods per year must be a positive integer")
     previous_time: datetime | None = None
     peak = initial_equity
