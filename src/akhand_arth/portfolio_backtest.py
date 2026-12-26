@@ -4,10 +4,10 @@ No data fetching, synthetic bars, forward fill, rebalancing, or order execution.
 """
 from __future__ import annotations
 
+import hashlib
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-import hashlib
 from datetime import UTC, datetime, timedelta
 
 from .historical_reconciliation import ReconciliationReport
