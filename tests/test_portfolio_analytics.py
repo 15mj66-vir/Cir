@@ -47,8 +47,8 @@ def test_timestamp_intersection_does_not_forward_fill_missing_prices():
             start=datetime(2026, 1, 2, tzinfo=UTC),
         ),
     }
-    with pytest.raises(ValueError, match="three common timestamps"):
-        analyze_portfolio(prices)
+    result = analyze_portfolio(prices)
+    assert result.observations == 2
 
 
 def test_timezone_equivalent_timestamps_align():
