@@ -143,7 +143,13 @@ class HistoricalBarStore:
                         (batch_id, source_name, instrument_id, interval_seconds, bar_time)
                         VALUES (?, ?, ?, ?, ?)
                         """,
-                        (batch_id, provenance.source_name, provenance.instrument_id, interval, timestamp),
+                        (
+                            batch_id,
+                            provenance.source_name,
+                            provenance.instrument_id,
+                            interval,
+                            timestamp,
+                        ),
                     )
         except sqlite3.Error as exc:
             raise HistoricalStoreError(
