@@ -1,0 +1,3 @@
+Which method works in which market and phase: 38 methods, four exits, eight phases, market trend and VIX, all NSE shares including dead ones, June 2015 to 24 December 2026. 2016-21 chooses, 2022-26 judges.
+`mkp.py` builds the table from the daily files of `train10y_2026-12-26/dl.py`, `ph.py` marks phases and results, `an.py` lists every pair (`an.json`), `g2.py` tests the traders' own market filters, `port.py` runs the pairs as one account.
+195 of 5,270 pairs were chosen, 74 held; of those not chosen 7.5% did. Kept for the owner's decision: Minervini dip above the 200-day NIFTY average, RSI(2) dip in momentum phase, the 30 strongest of the year each month.
