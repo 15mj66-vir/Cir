@@ -204,7 +204,7 @@ class HistoricalBarStore:
         start: datetime | None = None,
         end: datetime | None = None,
         source_name: str,
-    ) -> list[dict[str, float | str]]:
+    ) -> list[dict[str, object]]:
         """Load one source only when every returned bar has signal-eligible provenance."""
         if not source_name.strip():
             raise ValueError("source_name is required for signal-eligible history")
