@@ -24,7 +24,7 @@ The reported trade-equity drawdown is a strategy-level cumulative P&L drawdown, 
 
 ## Data linkage limitation
 
-The current accounting journal records fills and exits but does not yet persist a canonical strategy ID on every order/lot. This module therefore requires an upstream mapping from matched trade IDs to strategy IDs. It does not guess strategy membership from asset names or timing.
+Accounting stores immutable strategy ID/version lineage against each BUY fill. The performance builder joins FIFO closed segments to that lineage. When a StrategyRegistry is supplied, it also verifies that each referenced version exists, its stored definition still matches its SHA-256 fingerprint, and its registered family matches the accounting metadata. Missing registry verification does not alter the computed trade math, so production reporting should pass the same registry used by the paper-entry gate.
 
 ## Safety
 
