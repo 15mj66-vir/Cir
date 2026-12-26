@@ -172,12 +172,7 @@ class PaperAccountingLedger:
         setup_tag: str = "",
     ) -> None:
         """Post a paper buy and optional strategy lineage atomically."""
-        metadata_values = (strategy_id, strategy_family, planned_risk_amount)
-        if any(value is not None for value in metadata_values):
-            if self.strategy_registry is None:
-                raise ValueError(
-                    "strategy registry is required for strategy-linked paper buys"
-                )
+        if strategy_id is not None or strategy_family is not None:
             if (
                 not isinstance(strategy_id, str) or not strategy_id.strip()
                 or not isinstance(strategy_family, str) or not strategy_family.strip()
@@ -190,6 +185,10 @@ class PaperAccountingLedger:
                 or not isinstance(setup_tag, str)
             ):
                 raise ValueError("complete valid strategy lineage metadata is required")
+            if self.strategy_registry is None:
+                raise ValueError(
+                    "strategy registry is required for strategy-linked paper buys"
+                )
             try:
                 registered = self.strategy_registry.get_version(
                     strategy_id, strategy_version
