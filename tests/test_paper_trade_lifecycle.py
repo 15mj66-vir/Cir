@@ -376,6 +376,8 @@ def test_registry_gated_entry_rejects_draft_before_claim_or_simulation(
             strategy_version=1,
         )
     assert ledger.snapshot().positions == {}
+    import sqlite3
+
     with sqlite3.connect(ledger.database_path) as db:
         claims = db.execute(
             "SELECT COUNT(*) FROM paper_lifecycle_approvals"
