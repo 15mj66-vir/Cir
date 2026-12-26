@@ -118,7 +118,9 @@ class PaperBroker:
                 self._killed = self._killed or emergency_kill_latch.tripped
             except Exception as exc:
                 self._killed = True
-                raise GateError(f"emergency kill latch unavailable; trading disabled: {exc}") from exc
+                raise GateError(
+                    f"emergency kill latch unavailable; trading disabled: {exc}"
+                ) from exc
 
     # --- storage ----------------------------------------------------------
     def _state_payload(self, extra_order: Order | None = None) -> dict:
