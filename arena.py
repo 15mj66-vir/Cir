@@ -1,7 +1,7 @@
 """Agent arena: every trading agent has its own paper account and full authority over it, from the morning plan to the evening review. Separate from the main paper account.
 No broker, key or token is reachable from here. The risk limits are applied by this file, not by the agents: 0.5% of the account per trade, 1.5% a day, 20% in one position, stops never move back."""
 import csv, io, datetime as dt, json, math, threading, time, traceback, concurrent.futures as cf
-import panel as PN
+import council as CO, panel as PN
 import numpy as np, requests
 import data as D, train, guests as GU, microsig as MS, quant as Q, tactics as TC
 from broker import charges
@@ -80,6 +80,7 @@ class Arena:
         if not no and tr and not dry: no = tr.may(k, mkt); scale = scale * tr.scale(k)
         if not no and not dry: no = self.E.killed()
         if not no and mkt == "EQ": no = self.E.tight(sym) or self.E.halted()
+        if not no and not dry: no = CO.why(self.E, sym, 1)
         if no: return no
         t = None if dry else PN.vote(self.E); scale = min(scale, 1.) * PN.size(t, 1)
         if b["day"] <= -DAY * START: return "आज की 1.5% नुकसान सीमा पूरी"
@@ -342,7 +343,7 @@ class Arena:
         """A debit spread: the largest loss is known at the start and within 0.5%; the largest gain is at least twice that."""
         LOT = (self.fo.get("L") or {}).get(sym) or (65 if sym == "NIFTY" else 0)
         if not LOT: return "लॉट की जानकारी नहीं"
-        cx = getattr(self.E, "cx", None); no = self.E.killed() or (cx.may(k, "paper_buy", "OPT", sym) if cx else None); tr = self.E.train; no = no or tr.may(k, "OPT", di)
+        cx = getattr(self.E, "cx", None); no = self.E.killed() or (cx.may(k, "paper_buy", "OPT", sym) if cx else None); tr = self.E.train; no = no or tr.may(k, "OPT", di) or CO.why(self.E, sym, di)
         if no: return no
         if not tr.rule(k)["cbh" if di > 0 else "pbh"]: return "आपका नियम: ऑप्शन ख़रीद बंद"
         if k == "fno" and not tr.rule(k)["trial"] and train.grade("ऊपर टूटा" if di > 0 else "नीचे टूटा", "CE" if di > 0 else "PE", self.E.both.strong) != "g": return "इस हालत की strategy पुराने असली भावों की जाँच में नहीं टिकी"

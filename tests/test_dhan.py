@@ -25,7 +25,7 @@ def test_only_reading_is_possible(H):
     H.put("1100000000", TOK); src = open(DH.__file__).read()
     for p in ("orders", "super/orders", "positions", "killswitch", "RenewToken"):
         with pytest.raises(DH.Bad): H.call(p, {})
-    assert "/orders" not in src and "positions" not in src and len(DH.READ) == 4
+    assert "/orders" not in src and "positions" not in src and len(DH.READ) == 5
 def test_the_key_is_checked_kept_apart_and_never_shown(H, tmp_path):
     with pytest.raises(ValueError): H.put("abc", TOK)
     with pytest.raises(ValueError): H.put("1100000000", "short")

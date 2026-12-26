@@ -8,7 +8,7 @@ def side(p): return p.get("side") or p.get("dir") or (1 if p.get("mkt") != "OPT"
 def record(s):
     """{tool: [times right, times spoken]} over the finished paper trades that carried the tools' words."""
     o = {}
-    for b in ("ARENA", "TEN"):
+    for b in ("ARENA", "TEN", "DAY"):
         for p in s.pos(b, "CLOSED"):
             t, d, g = p.get("tl"), side(p), p.get("pnl")
             if not t or not d or not g: continue
@@ -32,7 +32,7 @@ def t_vote(F):
     from intel import TOOLS, Wait, clip
     E = F.E; t = vote(E); nm = {k: n for k, n, *_ in TOOLS}; o = record(E.s)
     if not t: raise Wait("पहले बाकी tools का हिसाब आएगा")
-    n = sum(bool(p.get("tl")) for b in ("ARENA", "TEN") for p in E.s.pos(b, "OPEN") + E.s.pos(b, "CLOSED")); L = sorted(t["v"].items(), key=lambda x: -abs(x[1])); T = sorted(((r[0] / r[1], r[1], k) for k, r in o.items() if r[1] >= 5), reverse=True); up, dn = size(t, 1), size(t, -1)
+    n = sum(bool(p.get("tl")) for b in ("ARENA", "TEN", "DAY") for p in E.s.pos(b, "OPEN") + E.s.pos(b, "CLOSED")); L = sorted(t["v"].items(), key=lambda x: -abs(x[1])); T = sorted(((r[0] / r[1], r[1], k) for k, r in o.items() if r[1] >= 5), reverse=True); up, dn = size(t, 1), size(t, -1)
     R = [["ख़रीद के नए सौदे", "पूरी मात्रा" if up == 1 else "आधी मात्रा"], ["गिरावट वाले नए सौदे", "पूरी मात्रा" if dn == 1 else "आधी मात्रा (एक लॉट से कम नहीं हो सकता)"], ["सबसे ज़ोर से बोलने वाले", "; ".join(f"{nm.get(k, k)} {'▲' if v > 0 else '▼'}" for k, v in L[:4])], ["कितने सौदों पर tools की राय दर्ज", str(n)], *[[f"सही निकला: {nm.get(k, k)}", f"{100 * a:.0f}% ({m} सौदे), वज़न {weight(o[k]):.2f}"] for a, m, k in T[:4]], *[[f"गलत निकला: {nm.get(k, k)}", f"{100 * a:.0f}% ({m} सौदे), वज़न {weight(o[k]):.2f}"] for a, m, k in T[4:][-3:]], ["नियम", "tools मात्रा सिर्फ़ घटा सकते हैं; सौदा बनाना, बढ़ाना या सीमा बदलना उनके बस में नहीं"]]
     if not T: R.insert(4, ["किस tool की राय सही निकली", "कम से कम 5 बंद सौदों के बाद दिखेगा"])
     return None, f"{len(L)} tools की राय हर नए सौदे से जुड़ती है: अभी {'ऊपर' if t['d'] >= MIN else 'नीचे' if t['d'] <= -MIN else 'कोई साफ़ पक्ष नहीं'} ({t['d']:+.2f})", R, None

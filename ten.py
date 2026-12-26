@@ -2,7 +2,7 @@
 State of the market first (NIFTY against its 50- and 200-day averages), then the setups that paid in that state, at most two new shares a day, bought on the next session. Stop three ATR below, raised under the highest close by five ATR, out after 90 sessions.
 It wins fewer than half of its trades: the few large gains pay for the many small losses. That is why it is kept apart from the main account, whose agents need a record above 50%."""
 import datetime as dt, json, math, os, threading, time, traceback
-import panel as PN
+import council as CO, panel as PN
 import numpy as np
 import data as D, quant as Q
 from broker import charges, SLIP
@@ -81,7 +81,7 @@ class Ten:
                 else: self.s.put(p)
             O = self.P(); done = {p["sym"] for p in self.P("CLOSED") if p["day"] == today}
             for r in want[:6]:
-                if self.E.tight(r["s"]) or self.E.halted(): continue          # a share that can lock at 5%, or a day the exchange itself stops
+                if self.E.tight(r["s"]) or self.E.halted() or CO.why(self.E, r["s"], 1): continue          # a share that can lock at 5%, or a day the exchange itself stops
                 if fresh >= NEW or len(O) >= MAXP: break
                 q, bad = self.E.Q.get("EQ", r["s"])
                 if bad or r["s"] in done or abs(q["p"] - r["c"]) > r["a"]: continue          # too far from the evening's price: it is no longer the trade that was tested

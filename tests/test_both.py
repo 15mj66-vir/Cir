@@ -14,6 +14,8 @@ def test_fall_gives_a_hedged_put_and_rise_a_hedged_call(E):
     for up, c, side in ((False, 95., -1), (True, 166., 1)):
         setup(E, up, c); r = row(E); assert r["C"][0]["d"] == side and r["new"]; pid, w = E.both.enter(r, r["C"][0]); p = next(p for p in E.s.pos("ARENA", "OPEN") if p["id"] == pid)
         assert [l[:2] for l in p["legs"]] == [[1, side], [-1, side]] and (p["legs"][1][2] - p["legs"][0][2]) * side > 0 and p["mg"] >= 2 * p["ml"] and p["ml"] <= 10000 and "हेज" in w; p["agent"] = "x"; E.s.put(p)
+        if not up: assert "ख़िलाफ़" in E.both.enter(r, {**r["C"][0], "d": 1})[1]          # no team bets against another; the next case needs an empty table
+        E.s.x("DELETE FROM pos")
 def test_no_pair_below_one_to_two(E):
     C = setup(E, False, 95.)
     for k in C: C[k] = dict(bid=C[k]["bid"] * .82, ask=C[k]["ask"] * 1.0)

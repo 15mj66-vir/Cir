@@ -1,7 +1,7 @@
 """Both sides: every F&O share, every index with options, SENSEX, BANKEX and MCX, ready for a rise (CALL) and for a fall (PUT).
 The market condition of each name picks the strategy by what that strategy earned on NSE's real closing premiums (evid.json) and by its own finished trades since. Every option trade is hedged: one leg bought, one sold, so the largest loss is known before entry, and the largest gain must be at least twice that."""
 import datetime as dt, json, os, threading, time
-import numpy as np, panel as PN, broker, bsefo as BF, data as D, opt as OP, quant as Q, risk as RK, train as TR
+import numpy as np, council as CO, panel as PN, broker, bsefo as BF, data as D, opt as OP, quant as Q, risk as RK, train as TR
 from broker import charges
 HERE = os.path.dirname(os.path.abspath(__file__)); EV = json.load(open(os.path.join(HERE, "evid.json"))); UPS, DNS = ("ऊपर टूटा", "ऊपर के ट्रेंड में वापसी", "ऊपर टूटा, ट्रेंड बिना"), ("नीचे टूटा", "नीचे के ट्रेंड में वापसी", "नीचे टूटा, ट्रेंड बिना")
 IDX = dict(NIFTY=("NIFTY 50", "^NSEI"), BANKNIFTY=("BANK NIFTY", "^NSEBANK"), FINNIFTY=("FIN NIFTY", "NIFTY_FIN_SERVICE.NS"), MIDCPNIFTY=("MIDCAP NIFTY", "NIFTY_MID_SELECT.NS"), NIFTYNXT50=("NIFTY NEXT 50", "^NSMIDCP"), SENSEX=("SENSEX", "^BSESN"), BANKEX=("BANKEX", "BSE-BANK.BO"))
@@ -184,7 +184,7 @@ class Both:
         if any(p["sym"] == s for p in O): return None, "इसमें सौदा पहले से खुला है"
         if len(O) >= OPENMAX: return None, f"{OPENMAX} सौदे खुले हैं, जगह नहीं"
         if not self.E.cfg()["est_ok"] and (r["kind"] == "M" and not self.E.Q.real(s) or s in BSE and not self.E.dh.on()): return None, "इसका असली भाव ऐप को नहीं मिलता, और अनुमान पर सौदा बंद है"
-        no = self.E.killed() or self.E.train.may("both", "COM" if r["kind"] == "M" else "OPT", di)
+        no = self.E.killed() or self.E.train.may("both", "COM" if r["kind"] == "M" else "OPT", di) or CO.why(self.E, s, di)
         if no: return None, no
         if r["kind"] == "M": return self.future(r, c, bud, b, why)
         try: p, bad = dict(sell=self.plan_sell, itm=self.plan_itm).get(c.get("form"), self.plan)(s, di, bud)
