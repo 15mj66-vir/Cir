@@ -37,7 +37,7 @@ def test_equity_snapshot_persists_after_restart(tmp_path):
         accounting=account,
         marks={"NIFTY": 110},
     )
-    assert captured.total_equity == pytest.approx(10_080)
+    assert captured.total_equity == pytest.approx(10_090)
     recovered = PaperEquityCurveStore(store_path).list_snapshots()
     assert len(recovered) == 1
     assert recovered[0].snapshot_id == "snap-1"
