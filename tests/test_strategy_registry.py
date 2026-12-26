@@ -26,7 +26,8 @@ def test_registry_creates_immutable_versions_and_persists_history(tmp_path):
     )
     assert second.version == 2
     assert second.status == "DRAFT"
-    assert registry.get_version("nifty-orb", 1).definition["entry"]["window_minutes"] == 15
+    first_version = registry.get_version("nifty-orb", 1)
+    assert first_version.definition["entry"]["window_minutes"] == 15
 
     reopened = StrategyRegistry(path)
     assert [item.version for item in reopened.list_versions("nifty-orb")] == [1, 2]
