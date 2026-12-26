@@ -54,7 +54,7 @@ def completed_bar_regime_features(
 
     returns = [
         math.log(current / previous)
-        for previous, current in zip(closes, closes[1:])
+        for previous, current in zip(closes, closes[1:], strict=False)
     ]
     total_abs_movement = sum(abs(value) for value in returns)
     net_movement = sum(returns)
