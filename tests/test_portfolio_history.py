@@ -210,7 +210,7 @@ def test_unadjusted_dhan_candles_do_not_claim_adjustment():
     bars = client(FakeHistoricalTransport()).to_daily_bars(
         [candle], instrument(), corporate_action_adjusted=False
     )
-    assert bars[0].adjusted is True
+    assert bars[0].adjusted is False
     assert bars[0].entitlement_verified is True
 
 def test_instrument_registry_requires_validated_source_digest_and_unique_symbols(tmp_path):
@@ -257,3 +257,16 @@ def test_requested_open_interest_must_be_returned():
             include_open_interest=True,
         )
 
+
+def test_instrument_registry_rejects_stale_snapshot(tmp_path):
+    path = tmp_path / "instruments.csv"
+    path.write_text(
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code\\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0\\n",
+        encoding="utf-8",
+    )
+    registry = DhanHistoricalInstrumentRegistry.from_csv(
+        path, source_as_of=date(2026, 12, 20), source_file_sha256="b" * 64
+    )
+    with pytest.raises(DhanHistoricalError, match="stale"):
+        registry.require_current(date(2026, 12, 26), max_age_days=1)
