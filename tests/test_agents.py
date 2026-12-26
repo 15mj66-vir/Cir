@@ -9,6 +9,6 @@ def test_agents_need_login_and_only_read(monkeypatch):
 def test_correlation_page_takes_only_its_two_tools(monkeypatch):
     class R:
         def raise_for_status(s): pass
-        def json(s): return dict(at=1, rows=[dict(k=k) for k in ("lead", "match", "calm", "vol")])
+        def json(s): return dict(at=1, rows=[dict(k=k) for k in ("lead", "match", "calm", "multi", "vol")])
     import requests
-    app._ag.clear(); monkeypatch.setattr(requests, "get", lambda *a, **k: R()); assert [r["k"] for r in app.agents_get("intel", ())["rows"]] == ["match", "calm"]; app._ag.clear()
+    app._ag.clear(); monkeypatch.setattr(requests, "get", lambda *a, **k: R()); assert [r["k"] for r in app.agents_get("intel", ())["rows"]] == ["match", "calm", "multi"]; app._ag.clear()
