@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from akhand_arth.paper_ledger import PaperOrderStatus, SQLitePaperLedger
 from akhand_arth.paper_execution import simulate_approved_paper_fill
+from akhand_arth.paper_ledger import PaperOrderStatus, SQLitePaperLedger
 from akhand_arth.paper_trade_approval import (
     create_paper_trade_approval_request,
     record_paper_trade_decision,
