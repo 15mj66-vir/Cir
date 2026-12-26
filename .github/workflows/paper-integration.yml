@@ -27,7 +27,11 @@ jobs:
       - name: Lint paper modules and integration tests
         run: |
           ruff check src/akhand_arth/paper_system_validation.py \
-            tests/test_paper_system_validation.py
+            src/akhand_arth/paper_recovery.py \
+            src/akhand_arth/paper_ci_analyzer.py \
+            tests/test_paper_system_validation.py \
+            tests/test_paper_recovery.py \
+            tests/test_paper_ci_analyzer.py
       - name: Run paper subsystem integration suite
         run: |
           pytest tests/test_paper_*.py -ra \
