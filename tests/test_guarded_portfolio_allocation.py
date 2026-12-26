@@ -1,3 +1,4 @@
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -5,7 +6,9 @@ import pytest
 from akhand_arth.capital_allocation import CapitalAllocationConstraints
 from akhand_arth.portfolio_allocation_gate import (
     build_guarded_reconciled_capital_allocation,
+    build_reconciled_capital_allocation,
 )
+from akhand_arth.portfolio_stress import build_covariance_stress_report
 
 
 def inputs(*, stress_var=5_000):
@@ -48,14 +51,34 @@ def inputs(*, stress_var=5_000):
         dataset_lineage={"A": ("batch-A",), "B": ("batch-B",)},
         minimum_variance_weights={"A": 0.6, "B": 0.4},
         correlation={"A": {"A": 1.0, "B": 0.9}, "B": {"A": 0.9, "B": 1.0}},
+        covariance={"A": {"A": 0.0004, "B": 0.0001}, "B": {"A": 0.0001, "B": 0.0009}},
     )
-    stress = SimpleNamespace(
+    initial = build_reconciled_capital_allocation(
+        readiness,
+        analytics,
+        reports,
+        CapitalAllocationConstraints(capital=2_000_000),
+        planned_risk_fractions={"A": 0.001, "B": 0.001},
+        liquidity_capacities={"A": 1_000_000, "B": 1_000_000},
+        current_equity=2_000_000,
+        peak_equity=2_000_000,
+    )
+    stress = build_covariance_stress_report(
+        analytics,
+        weights={
+            asset: item.allocation_amount / 2_000_000
+            for asset, item in initial.allocation.allocations.items()
+        },
+        capital=2_000_000,
+        simulation_count=2_000,
+        seed=17,
+    )
+    stress = replace(
+        stress,
         parametric_var=stress_var,
         parametric_expected_shortfall=stress_var * 1.2,
         monte_carlo_var=stress_var,
         monte_carlo_expected_shortfall=stress_var * 1.2,
-        simulation_count=2_000,
-        confidence=0.95,
     )
     return readiness, analytics, reports, stress
 
