@@ -151,7 +151,7 @@ def test_exit_requires_yes_and_updates_fifo_accounting(tmp_path):
     with pytest.raises(ValueError, match="authorized YES"):
         service.exit(
             proposal,
-            PaperExitApproval("position-1", "NO", False),
+            PaperExitApproval("position-1", "NO", False, approval_id="exit-approval-no"),
             exit_price=98,
             brokerage=0,
             other_costs=0,
@@ -159,7 +159,7 @@ def test_exit_requires_yes_and_updates_fifo_accounting(tmp_path):
         )
     result = service.exit(
         proposal,
-        PaperExitApproval("position-1", "YES", True),
+        PaperExitApproval("position-1", "YES", True, approval_id="exit-approval-1"),
         exit_price=98,
         brokerage=2,
         other_costs=1,
@@ -263,7 +263,7 @@ def test_duplicate_exit_event_is_rejected_without_second_accounting_post(tmp_pat
     proposal = PaperExitProposal(
         "position-1", "NIFTY", 10, 98, 99, "CALLER_MARK_AT_OR_BELOW_STOP", 99
     )
-    approval = PaperExitApproval("position-1", "YES", True)
+    approval = PaperExitApproval("position-1", "YES", True, approval_id="exit-approval-1")
     kwargs = {
         "exit_price": 98,
         "brokerage": 2,
