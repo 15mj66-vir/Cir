@@ -9,6 +9,7 @@ prices, overwrite data or silently repair discrepancies.
 
 ## Comparison contract
 
+- Source identifiers must be non-empty canonical strings with no leading or trailing whitespace.
 - Timestamp values must be timezone-aware ISO-8601 strings and are normalized
   to UTC for alignment.
 - OHLCV values must be finite numeric values.
