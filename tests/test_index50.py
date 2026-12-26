@@ -95,3 +95,9 @@ def test_the_microphone_reaches_the_engine(E):
     from voice import norm
     V = E.voice; assert "रोक दिए" in V.hear(norm("निफ्टी वाले इंजन के नए सौदे रोक दो"))["say"] and E.i50.off() and "चालू" in V.hear(norm("इंजन चालू करो"))["say"] and not E.i50.off()
     assert "खुला नहीं" in V.hear(norm("इंजन का हाल बताओ"))["say"]
+def test_every_trade_has_a_chart(monkeypatch):
+    I, now = engine(monkeypatch, falling()); L = I.trades(); assert len(L) == X.EV["acc"]["n"] and sum(t[5] for t in L) == pytest.approx(X.EV["acc"]["total"], abs=400)
+    for j in (0, len(L) // 2, len(L) - 1): t = I.trades(j); assert len(t["c"]) == 75 and t["a"] < t["z"] and (t["stop"][0][1] - t["x0"]) * t["sd"] < 0 and all((b[1] - a[1]) * t["sd"] >= 0 for a, b in zip(t["stop"], t["stop"][1:]))
+    with pytest.raises(ValueError): I.trades(len(L))
+    for m in range(5, 375): now.n = Clock(m).n; I.tick(now.n)
+    t = I.trades(live=1); json.dumps(t, default=float); assert t["z"] > t["a"] and len(t["c"]) >= 70 and len(t["stop"]) > 3

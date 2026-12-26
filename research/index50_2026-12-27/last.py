@@ -4,7 +4,7 @@ T_=[i for i in good if not bt.NAMES[i].endswith('_m') and 'retest' not in bt.NAM
 def carry(x):
     i=np.where(np.isfinite(x),np.arange(len(x)),0);np.maximum.accumulate(i,out=i);return x[i]
 Q={ix:bt.load(ix) for ix in D};LOT=dict(NIFTY=65,SENSEX=20)
-def go(cut=1.,risk=5000,mx=2,callrisk=.5,verbose=0,gap=.3,pd=.6,ip=1.,sd=1.,ds=2.):
+def go(cut=1.,risk=5000,mx=2,callrisk=.5,verbose=0,gap=.3,pd=.6,ip=1.,sd=1.,ds=2.,trail=6.):
     out=[]
     for ix in D:
         day,G,R,T,X,P=D[ix];q=Q[ix];st=float(q['step']);k=(X[:,I['inPD']]>ip)&(X[:,I['strad']]<sd)&(X[:,I['dist']]>ds)&np.isin(G[:,0],T_)&((G[:,3]<0)|((X[:,I['gap']]<gap)&(X[:,I['pday']]<pd)));k=np.where(k)[0];k=k[np.lexsort((G[k,0],G[k,2],G[k,1]))];ld=-1
@@ -24,7 +24,7 @@ def go(cut=1.,risk=5000,mx=2,callrisk=.5,verbose=0,gap=.3,pd=.6,ip=1.,sd=1.,ds=2
                 y=S[m];top=max(top,y) if s>0 else min(top,y)
                 if (y-stp)*s<=0:w='stop';break
                 if cut and p[m]-e2<=-cut*per:w='कटा';break
-                v=top-s*5*A;stp=max(stp,v) if s>0 else min(stp,v);m+=1
+                v=top-s*trail*A;stp=max(stp,v) if s>0 else min(stp,v);m+=1
             z=m+1 if m<360 else 360;x=o[z] if np.isfinite(o[z]) else p[z];x2=x-max(.05,.0025*x);qty=N*LOT[ix];pnl=(x2-e2)*qty-.00175*(e+x)*qty-47.2;out.append((day[d],ix,s,int(G[a,0]),pnl,pnl/risk,N,z-m0));free=z;n+=1
     return out
 def rep(o,t=''):

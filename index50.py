@@ -1,7 +1,7 @@
 """NIFTY 50 and SENSEX options inside the day (27 Dec 2026, the owner's order: an engine of its own and a team of agents of its own for this alone, with special tools for both).
 What was learned from (research/index50_2026-12-27): 1,232 sessions of NIFTY and 844 of SENSEX, Nov 2021 to Nov 2026, at real one-minute premiums of every strike near the money. 27 setups, 13 ways out, 5 kinds of option trade. No setup earned by itself. They earned, PUTs in all four samples, when three things held together: the index is a whole range of yesterday away from the middle of yesterday, the CALL and PUT at the money cost together less than 1% of the index, and the stop has room for two usual five-minute candles. A CALL needs a quiet opening besides. The rule was chosen after looking at all the years, so expect less.
-Bought: one CALL or PUT two strikes in the money. Out: a stop five usual candles behind the best price, drawn along every minute; the planned loss; or 15:15. Paper only, in an account of its own of 10 lakh. It can send no order."""
-import datetime as dt, json, math, os, threading, time, traceback
+Bought: one CALL or PUT two strikes in the money. Out: a stop six usual candles behind the best price, drawn along every minute; a loss a quarter above the plan (at the plan itself it cut trades whose stop on the index still stood: diag.py, imp.py); or 15:15. Paper only, in an account of its own of 10 lakh. It can send no order."""
+import datetime as dt, gzip, json, math, os, threading, time, traceback
 import numpy as np
 import data as D, opt
 EV = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index50.json"))); RULE = EV["rule"]
@@ -207,6 +207,8 @@ class Index50:
                 if (y - p["stop"]) * d <= 0: hit = True; break
                 v = p["top"] - d * RULE["trail"] * p["a"]; p["stop"] = max(p["stop"], v) if d > 0 else min(p["stop"], v)
             p["m"] = len(S)
+            if abs(p["path"][-1][1] - p["stop"]) > .05 and len(S) - p["path"][-1][0] >= 5: p["path"].append([len(S), round(p["stop"], 1)])
+            p["day5"] = [[round(float(v), 1) for v in r] for r in zip(*(a[0][:len(S) // 5] for a in bars(np.r_[S, np.full(W - len(S), np.nan)][None])))]
         e = dt.date.fromisoformat(p["exp"])
         try: c = self.chain(s, n, 8) if e >= n.date() else None; z = c and c[2] == e and c[1].get((p["K"], d))
         except Exception: z = None
@@ -219,7 +221,7 @@ class Index50:
             if over and (p["day"] != n.date().isoformat() or n.hour * 60 + n.minute - 555 >= OUT + 5): self.sell(p, max(0., (u - p["K"]) * d), "दिन ख़त्म, option का भाव नहीं आया; index से निकली कम से कम क़ीमत पर हिसाब")          # never carried overnight, and never at a hoped-for price
             return
         if S is not None: p["last"] = float(S[-1])
-        w = self.E.emergency() or ("आपने बंद किया" if p.get("flag") else "stop लगा" if p.get("hit") else "तय नुकसान पूरा" if self.gain(p) <= -p["r0"] else "3:15, दिन ख़त्म" if over else None)
+        w = self.E.emergency() or ("आपने बंद किया" if p.get("flag") else "stop लगा" if p.get("hit") else "नुकसान की हद पूरी" if self.gain(p) <= -RULE["cut"] * p["r0"] else "3:15, दिन ख़त्म" if over else None)
         self.sell(p, b, w) if w else self.s.put(p)
     def tick(self, n):
         if not D.nse_open(n): return
@@ -261,7 +263,7 @@ class Index50:
         _, C, e, _ = self.ch[s]; lot = self.lot(s, e); x = z["ask"]; N, per = size(x, dist, lot); N = min(N, math.floor(.2 * START / (x * lot)))
         if N < 1: return f"{SETUP[w]}, पर एक lot में भी नुकसान ₹{RULE['plan']:,.0f} से ऊपर जा सकता है"
         x0 = float(S[-1]); q = N * lot; talk = [[TOOLS[i][0], v[1], v[0]] for i, v in A["R"].items()]
-        p = dict(sym=s, mkt="OPT", side=d, K=float(A["K"]), exp=e.isoformat(), label=f"{IDX[s]['n']} {A['K']:,.0f} {'CALL' if d > 0 else 'PUT'}", e=x, px=z["bid"], q=q, lots=N, S=x0, stop=x0 - d * dist, stop0=x0 - d * dist, top=x0, a=a, m=len(S), r0=per * q + FEE, day=n.date().isoformat(), setup=w, gk=A.get("gk"), aim=x0 + 2 * d * dist, talk=talk, at=time.time()); r = self.E.room.meet(s, d, "day", self.TITLE) if getattr(self.E, "room", None) else None
+        p = dict(sym=s, mkt="OPT", side=d, K=float(A["K"]), exp=e.isoformat(), label=f"{IDX[s]['n']} {A['K']:,.0f} {'CALL' if d > 0 else 'PUT'}", e=x, px=z["bid"], q=q, lots=N, S=x0, stop=x0 - d * dist, stop0=x0 - d * dist, top=x0, a=a, m=len(S), path=[[len(S), round(x0 - d * dist, 1)]], dist=dist, lv=[round(v, 1) for v in (self.k[s].PH, self.k[s].PL, *A["zone"])], r0=per * q + FEE, day=n.date().isoformat(), setup=w, gk=A.get("gk"), aim=x0 + 2 * d * dist, talk=talk, at=time.time()); r = self.E.room.meet(s, d, "day", self.TITLE) if getattr(self.E, "room", None) else None
         p["room"] = dict(rg=((r or {}).get("rg") or {}).get("g"), ok=bool(r and r["ok"]), f=r["f"] if r else 0, g=r["g"] if r else 0, why=r["why"] if r else "", kn=r["kn"] if r else "", at=time.time(), talk=[[t[0], t[1]] for t in talk]); self.s.addpos(p, self.BOOK, "OPEN")          # the big meeting is heard and written down; it reads the day's trend, which did not help this trade in the test, so it has no veto here
         self.s.log("trade", f"{self.TITLE}: {p['label']} ख़रीदा, ₹{x:,.2f}, {N} lot, index stop {p['stop']:,.0f}, योजना का नुकसान ₹{p['r0']:,.0f}। {SETUP[w]}"); self.tell(f"{p['label']} ख़रीदा, ₹{x:,.2f}, {N} lot", f"{SETUP[w]}। Index stop {p['stop']:,.0f}, योजना का नुकसान ₹{p['r0']:,.0f}। Paper सौदा।"); return p["label"] + " ख़रीदा"
     def run(self):
@@ -281,6 +283,24 @@ class Index50:
         O, C = self.P(), self.P("CLOSED"); f = lambda p: dict(id=p["id"], s=p["sym"], n=p["label"], w=SETUP[p["setup"]], e=round(p["e"], 2), px=round(p["px"], 2), lots=p["lots"], q=p["q"], S=round(p["S"]), stop=round(p["stop"]), stop0=round(p["stop0"]), top=round(p["top"]), aim=round(p["aim"]), ml=round(p["r0"]), d=p["day"], xw=p.get("xw"), gk=p.get("gk"), talk=p.get("talk"), pnl=round(p.get("pnl", self.gain(p)))); open_ = D.nse_open()
         T = {s: dict(n=v["n"], look=self.look.get(s) if open_ else "बाज़ार बंद है", lv=self.levels(s), x=(self.A.get(s) or {}).get("x") if open_ else None, side=(self.A.get(s) or {}).get("side") if open_ else None, tools=[dict(k=k, n=t[0], d=t[1], v=(r := ((self.A.get(s) or {}).get("R") or {}).get(k) if open_ else None) and r[0], w=r and r[1], no=bool(r and r[0] is None)) for k, t in TOOLS.items()]) for s, v in IDX.items()}
         return dict(off=self.off(), open=open_, eq=round(self.eq()), pos=[f(p) for p in O], closed=[f(p) for p in C[::-1][:30]], nc=len(C), win=round(100 * sum(p["pnl"] > 0 for p in C) / len(C)) if C else None, idx=T, ev=EV, setup=SETUP)
+    def past(self):
+        """The trades of the five-year test with their charts, read once."""
+        if not hasattr(self, "T"): self.T = json.loads(gzip.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index50_trades.json.gz")).read())
+        return self.T
+    def trades(self, i=None, live=None):
+        """The list for the chart page, or one trade with its candles, stop and premium. live: a trade of the paper account by its number."""
+        if live is not None:
+            p = next((p for p in self.P() + self.P("CLOSED") if p["id"] == int(live)), None)
+            if not p or "path" not in p: raise ValueError("इस सौदे का चार्ट नहीं है")
+            f = lambda y: (y - p["S"]) * p["side"]; o = p["status"] == "OPEN"; z = p["m"]; C = p.get("day5") or []; H = [c[1] if p["side"] > 0 else c[2] for c in C[p["path"][0][0] // 5:]]
+            return dict(d=p["day"], s=p["sym"], sd=p["side"], w=SETUP[p["setup"]], K=p["K"], n=p["lots"], q=p["q"], a=p["path"][0][0], z=None if o else z, e=p["e"], x=p["px"], pnl=round(p.get("pnl", self.gain(p))), out=p.get("xw"), x0=p["S"], y0=p.get("last", p["S"]), bp=max((f(h) for h in H), default=0), gp=f(p.get("last", p["S"])), dist=p["dist"], stop=p["path"] + [[z, round(p["stop"], 1)]], c=C, p=[], ph=p["lv"][0], pl=p["lv"][1], lo=p["lv"][2], hi=p["lv"][3], k=None)
+        T = self.past()
+        if i is not None:
+            if not 0 <= int(i) < len(T): raise ValueError("यह सौदा नहीं मिला")
+            t = T[int(i)]; return dict(t, w=self.named(t["w"]))
+        return [[j, t["d"], t["s"], t["sd"], self.named(t["w"]), t["pnl"], t["k"], t["K"]] for j, t in enumerate(T)]
+    @staticmethod
+    def named(w): return SETUP["comp" if w.startswith("comp") else "mom" if w.startswith("mom") else w]
     def health(self): return dict(off=self.off(), open=len(self.P()), closed=len(self.P("CLOSED")), eq=round(self.eq()), look=self.look, src=self.src)
 def fill(v):
     """Missing minutes take the price before them."""

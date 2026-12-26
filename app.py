@@ -139,6 +139,9 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     if k == "hedge": return out(E.hedge.view())
     if k == "pm": return out(E.pm.view())
     if k == "idx50": return out(E.i50.view())
+    if k == "idx50t":
+        try: return out(E.i50.trades(r.query_params.get("i"), r.query_params.get("live")))
+        except ValueError as e: raise HTTPException(400, str(e))
     if k == "chart":
         try: return out(dict(r=E.chartx.get(r.query_params.get("s", "NIFTY"), r.query_params.get("tf", "D")), names=E.H.names))
         except ValueError as e: raise HTTPException(400, str(e))
