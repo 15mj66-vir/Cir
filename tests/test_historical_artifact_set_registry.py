@@ -9,6 +9,7 @@ from akhand_arth.historical_artifact_parser import parse_and_bind_canonical_ohlc
 from akhand_arth.historical_artifact_set_registry import (
     HistoricalArtifactSetRegistry,
     load_verified_artifact_set,
+    run_verified_artifact_set_portfolio_research,
 )
 from akhand_arth.immutable_artifact_store import ImmutableArtifactStore
 
@@ -171,3 +172,52 @@ def test_artifact_set_blocks_component_artifact_tampering(tmp_path):
     )
     assert result["authorized"] is False
     assert "artifact verification failed" in result["reasons"][0]
+
+
+
+def test_verified_artifact_set_runs_daily_portfolio_research(tmp_path):
+    evidence = CertificationEvidenceRegistry(tmp_path / "evidence.db")
+    sessions = []
+    day = date(2026, 1, 5)
+    while len(sessions) < 61:
+        if day.weekday() < 5:
+            sessions.append(day)
+        day += timedelta(days=1)
+
+    component_ids = []
+    for index, session_day in enumerate(sessions):
+        component_ids.append(
+            add_session_evidence(
+                tmp_path, evidence, "NIFTY", session_day,
+                100 + index * 0.5 + (index % 4) * 0.2,
+            )
+        )
+        component_ids.append(
+            add_session_evidence(
+                tmp_path, evidence, "GOLD", session_day,
+                200 + index * 0.3 + (index % 5) * 0.25,
+            )
+        )
+
+    sets = HistoricalArtifactSetRegistry(tmp_path / "artifact_sets.db")
+    sets.record_set(
+        evidence,
+        set_id="complete-60-return-observations",
+        component_evidence_ids=component_ids,
+        expected_sessions={"NIFTY": sessions, "GOLD": sessions},
+        expires_at=NOW + timedelta(days=7),
+    )
+    result = run_verified_artifact_set_portfolio_research(
+        sets,
+        evidence,
+        artifact_root=tmp_path / "artifacts",
+        set_id="complete-60-return-observations",
+        now=NOW,
+    )
+    assert result["authorized"] is True
+    snapshot = result["portfolio_snapshot"]
+    assert snapshot.validation.eligible is True
+    assert snapshot.validation.common_return_observations == 60
+    assert snapshot.bar_count == 122
+    assert set(snapshot.allocation.weights) == {"GOLD", "NIFTY"}
+    assert result["broker_orders_enabled"] is False
