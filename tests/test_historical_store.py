@@ -143,10 +143,10 @@ def test_load_rejects_implicit_mix_of_multiple_sources(tmp_path):
 
 def test_batch_version_identity_includes_entitlement_and_manifest_is_listed(tmp_path):
     entitled = make_result(
-        tmp_path, "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n", entitled=True
+        tmp_path, "2026-12-01T09:15:00+05:30,100,102,99,101,10\n", entitled=True
     )
     unentitled = make_result(
-        tmp_path, "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n", entitled=False
+        tmp_path, "2026-12-01T09:15:00+05:30,100,102,99,101,10\n", entitled=False
     )
     store = HistoricalBarStore(tmp_path / "history.sqlite")
     first = store.ingest(entitled)
