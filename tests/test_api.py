@@ -163,3 +163,26 @@ def test_calculators(client):
     body = {"capital": 2e6, "entry_price": 100, "stop_price": 95}
     assert client.post("/v1/risk", json=body).json()["allowed"] is False
     assert client.post("/v1/risk", json=body | {"risk_fraction": 0.02}).status_code == 422
+
+
+def test_historical_evidence_dashboard_is_authenticated_and_read_only(client):
+    denied = client.get(
+        "/v1/research/historical-data/evidence",
+        headers={"Authorization": "Bearer wrong"},
+    )
+    assert denied.status_code == 401
+
+    response = client.get("/v1/research/historical-data/evidence?limit=10")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["dashboard"]["total_certifications"] == 0
+    assert payload["audit_chain"]["status"] == "verified"
+    assert payload["data_scope"] == "historical_research_certification"
+    assert payload["live_trading_enabled"] is False
+    assert payload["broker_orders_enabled"] is False
+
+
+def test_historical_evidence_dashboard_rejects_invalid_limit(client):
+    assert client.get(
+        "/v1/research/historical-data/evidence?limit=0"
+    ).status_code == 422
