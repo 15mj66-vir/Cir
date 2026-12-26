@@ -124,3 +124,66 @@ def test_audit_trail_records_simulated_exit(tmp_path):
     )
     assert audit.verify().valid
     assert audit.verify().event_count == 2
+
+
+def test_exit_approval_is_single_use_even_if_exit_inputs_change_after_restart(tmp_path):
+    ledger = make_account(tmp_path)
+    approval = PaperExitApproval(
+        "position-1", "YES", True, approval_id="one-time-exit-yes-001"
+    )
+    kwargs = {
+        "exit_price": 98.5,
+        "brokerage": 2.0,
+        "other_costs": 1.0,
+        "occurred_at": datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+    }
+    simulate_approved_paper_exit(
+        proposal(), approval, accounting=ledger, **kwargs
+    )
+    reopened = PaperAccountingLedger(
+        tmp_path / "account.sqlite", initial_cash=10_000
+    )
+    with pytest.raises(ValueError, match="exit approval has already been consumed"):
+        simulate_approved_paper_exit(
+            proposal(),
+            approval,
+            exit_price=97.0,
+            brokerage=0.0,
+            other_costs=0.0,
+            occurred_at=datetime(2026, 12, 26, 10, 1, tzinfo=UTC),
+            accounting=reopened,
+        )
+    assert reopened.snapshot().positions == {}
+    assert reopened.reconcile().reconciled
+
+
+def test_exit_approval_claim_rolls_back_when_sell_is_rejected(tmp_path):
+    ledger = make_account(tmp_path)
+    approval = PaperExitApproval(
+        "position-1", "YES", True, approval_id="retry-after-invalid-quantity"
+    )
+    too_large = PaperExitProposal(
+        "position-1", "NIFTY", 11, 98, 99, "CALLER_MARK_AT_OR_BELOW_STOP", 99
+    )
+    with pytest.raises(ValueError, match="exceeds"):
+        simulate_approved_paper_exit(
+            too_large,
+            approval,
+            exit_price=98.5,
+            brokerage=0,
+            other_costs=0,
+            occurred_at=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+            accounting=ledger,
+        )
+    # Validation failed before the transaction: the same approval remains usable
+    # for the corrected proposal.
+    result = simulate_approved_paper_exit(
+        proposal(),
+        approval,
+        exit_price=98.5,
+        brokerage=0,
+        other_costs=0,
+        occurred_at=datetime(2026, 12, 26, 10, 1, tzinfo=UTC),
+        accounting=ledger,
+    )
+    assert result.posted_to_accounting
