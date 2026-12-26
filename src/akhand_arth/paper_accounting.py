@@ -104,6 +104,13 @@ class PaperAccountingLedger:
                     occurred_at_utc TEXT NOT NULL
                 )"""
             )
+            db.execute(
+                \"\"\"CREATE TABLE IF NOT EXISTS paper_exit_approval_claims (
+                    approval_id TEXT PRIMARY KEY,
+                    event_id TEXT NOT NULL UNIQUE,
+                    claimed_at_utc TEXT NOT NULL
+                )\"\"\"
+            )
             existing = db.execute(
                 "SELECT initial_cash FROM paper_account WHERE singleton = 1"
             ).fetchone()
@@ -225,6 +232,16 @@ class PaperAccountingLedger:
         costs = brokerage + other_costs
         gross = quantity * price
         with self._connect() as db:
+            if approval_id is not None:
+                if not approval_id.strip():
+                    raise ValueError("exit approval ID cannot be blank")
+                try:
+                    db.execute(
+                        "INSERT INTO paper_exit_approval_claims VALUES (?, ?, ?)",
+                        (approval_id, event_id, occurred_at.astimezone(UTC).isoformat()),
+                    )
+                except sqlite3.IntegrityError as exc:
+                    raise ValueError("exit approval has already been consumed") from exc
             duplicate = db.execute(
                 "SELECT 1 FROM paper_account_events WHERE event_id = ?", (event_id,)
             ).fetchone()
