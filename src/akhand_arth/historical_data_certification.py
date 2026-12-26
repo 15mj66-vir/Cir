@@ -303,3 +303,77 @@ def certify_historical_artifacts_with_calendars(
         "research_only": True,
         "live_trading_enabled": False,
     }
+
+
+
+def certify_historical_artifacts_with_signed_calendars(
+    sources: Mapping[str, Mapping[str, Any]],
+    *,
+    trusted_keys: Mapping[str, Mapping[str, Any]],
+    absolute_tolerance: float = 0.0,
+) -> dict[str, Any]:
+    """Require operator-pinned Ed25519 signatures before calendar certification."""
+    from akhand_arth.calendar_signature_verification import (
+        verify_calendar_ed25519_signature,
+    )
+
+    if not isinstance(sources, Mapping) or len(sources) < 2:
+        raise ValueError("at least two named sources are required")
+    prepared: dict[str, dict[str, Any]] = {}
+    signature_reports: dict[str, dict[str, Any]] = {}
+    signature_issues: dict[str, str] = {}
+    for source_id, source in sources.items():
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise ValueError("source identifiers must be non-empty strings")
+        if not isinstance(source, Mapping):
+            raise ValueError(f"source {source_id} must be a mapping")
+        try:
+            report = verify_calendar_ed25519_signature(
+                source.get("calendar"),
+                signature_b64=source.get("calendar_signature"),
+                key_id=source.get("calendar_key_id"),
+                trusted_keys=trusted_keys,
+                expected_publisher=source.get("expected_publisher"),
+            )
+        except (TypeError, ValueError) as exc:
+            signature_issues[source_id] = str(exc)
+            continue
+        signature_reports[source_id] = report
+        prepared[source_id] = {
+            **source,
+            "calendar": source["calendar"],
+        }
+
+    if signature_issues:
+        return {
+            "status": "blocked",
+            "reason": "calendar_signature_verification_failed",
+            "signature_issues": signature_issues,
+            "signature_reports": signature_reports,
+            "certification": None,
+            "authority_authenticated": False,
+            "research_only": True,
+            "live_trading_enabled": False,
+        }
+
+    certification = certify_historical_artifacts_with_calendars(
+        prepared, absolute_tolerance=absolute_tolerance
+    )
+    identity = {
+        "certification_id": certification.get("certification_id"),
+        "signature_reports": signature_reports,
+    }
+    signed_id = hashlib.sha256(
+        json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return {
+        "status": certification["status"],
+        "reason": certification["reason"],
+        "certification_id": signed_id,
+        "signature_reports": signature_reports,
+        "certification": certification,
+        "authority_authenticated": True,
+        "trust_basis": "operator_pinned_ed25519_key_registry",
+        "research_only": True,
+        "live_trading_enabled": False,
+    }
