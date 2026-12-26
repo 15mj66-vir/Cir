@@ -244,14 +244,19 @@ def test_store_rejects_non_finite_state_on_save(tmp_path):
     store.close()
 
 
+def _stored_broker(tmp_path, costs, clock, limits):
+    return PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=SqliteStore(tmp_path / "paper.db")
+    )
+
+
 def test_cancel_persistence_failure_restores_working_order(
     tmp_path, costs, clock, make, monkeypatch
 ):
     limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
-    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    broker = _stored_broker(tmp_path, costs, clock, limits)
     proposal, approval = make()
-    verdict = _guardian_verdict(proposal, clock)
-    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    order = broker.submit(proposal, approval, GOOD)
     original_save = broker._store.save
 
     def fail_save(_state):
@@ -264,7 +269,7 @@ def test_cancel_persistence_failure_restores_working_order(
 
     monkeypatch.setattr(broker._store, "save", original_save)
     broker.cancel(order.key, "owner")
-    restarted = _guarded_broker(tmp_path, costs, clock, limits)
+    restarted = _stored_broker(tmp_path, costs, clock, limits)
     assert restarted.orders[order.key].state is OrderState.CANCELLED
 
 
@@ -272,9 +277,9 @@ def test_kill_and_resume_persistence_failures_restore_switch_state(
     tmp_path, costs, clock, make, monkeypatch
 ):
     limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
-    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    broker = _stored_broker(tmp_path, costs, clock, limits)
     proposal, approval = make()
-    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    broker.submit(proposal, approval, GOOD)
     original_save = broker._store.save
 
     def fail_save(_state):
@@ -299,9 +304,9 @@ def test_trailing_stop_persistence_failure_restores_previous_stop(
     tmp_path, costs, clock, make, monkeypatch
 ):
     limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
-    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    broker = _stored_broker(tmp_path, costs, clock, limits)
     proposal, approval = make()
-    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    broker.submit(proposal, approval, GOOD)
     broker.on_quote(
         proposal.instrument,
         proposal.entry_price - 0.1,
