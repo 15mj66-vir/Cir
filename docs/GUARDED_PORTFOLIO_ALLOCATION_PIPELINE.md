@@ -20,8 +20,10 @@ existing audited allocation pipeline with the independent Risk Guardian.
    weights match the combined holdings and proposal.
 4. Every scaled proposal is re-evaluated against the primary portfolio risk
    limits using the existing positions plus the adjusted proposed positions.
-5. The final proposal carries the Guardian report and a
-   `risk_guardian_passed` flag.
+5. The gate rebuilds covariance stress from the final scaled allocation and
+   existing holdings, then checks final VaR and expected shortfall limits.
+6. The final proposal carries both the Guardian report and the final
+   `covariance_stress_report`, plus a `risk_guardian_passed` flag.
 
 A Guardian veto returns a blocked allocation with no asset allocations. A
 post-scaling primary risk failure also blocks the final proposal. The Guardian
@@ -45,3 +47,8 @@ Incomplete or malformed covariance matrices fail closed. The covariance model
 uses the analytics sample covariance and a zero-mean multivariate-normal
 sensitivity assumption; it is not a forecast and does not replace explicit gap
 or liquidity stress scenarios.
+
+The final covariance report is distinct from the pre-scaling Guardian input:
+its weights represent the adjusted allocation plus existing positions, with
+uninvested capital retained as cash. A final covariance breach blocks the
+allocation even if the earlier Guardian stage passed.
