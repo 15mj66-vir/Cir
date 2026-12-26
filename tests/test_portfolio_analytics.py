@@ -30,6 +30,24 @@ def test_portfolio_returns_covariance_and_correlation_are_consistent():
     assert result.converged
 
 
+def test_analytics_result_retains_dataset_batch_lineage():
+    prices = {
+        "NIFTY": [
+            PriceObservation(item.timestamp, item.close, "batch-nifty")
+            for item in observations([100, 101, 99, 102, 100, 103])
+        ],
+        "BANK": [
+            PriceObservation(item.timestamp, item.close, "batch-bank")
+            for item in observations([100, 100.4, 100.1, 100.6, 100.2, 100.7])
+        ],
+    }
+    result = analyze_portfolio(prices)
+    assert result.dataset_lineage == {
+        "BANK": ("batch-bank",),
+        "NIFTY": ("batch-nifty",),
+    }
+
+
 def test_minimum_variance_weights_are_long_only_and_sum_to_one():
     result = analyze_portfolio(sample_prices())
     weights = list(result.minimum_variance_weights.values())
