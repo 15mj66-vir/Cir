@@ -209,7 +209,9 @@ class PaperAccountingLedger:
                 used = min(remaining, lot["remaining_quantity"])
                 cost_basis += used * lot["unit_cost"]
                 db.execute(
-                    "UPDATE paper_lots SET remaining_quantity = remaining_quantity - ? WHERE lot_id = ?",
+                    """UPDATE paper_lots
+                    SET remaining_quantity = remaining_quantity - ?
+                    WHERE lot_id = ?""",
                     (used, lot["lot_id"]),
                 )
                 remaining -= used
