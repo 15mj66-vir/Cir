@@ -12,6 +12,13 @@ from typing import Any
 _FIELDS = ("open", "high", "low", "close", "volume")
 
 
+def _is_finite_number(value: int | float) -> bool:
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def reconcile_historical_sources(
     sources: Mapping[str, Sequence[Mapping[str, Any]]],
     *,
@@ -28,7 +35,7 @@ def reconcile_historical_sources(
     if (
         isinstance(absolute_tolerance, bool)
         or not isinstance(absolute_tolerance, (int, float))
-        or not math.isfinite(absolute_tolerance)
+        or not _is_finite_number(absolute_tolerance)
         or absolute_tolerance < 0
     ):
         raise ValueError("absolute_tolerance must be a finite non-negative number")
@@ -104,7 +111,7 @@ def reconcile_historical_sources(
                         "field": field,
                     })
                     continue
-                if not math.isfinite(value):
+                if not _is_finite_number(value):
                     issues.append({
                         "code": "NON_FINITE_VALUE",
                         "source_id": source_id,
