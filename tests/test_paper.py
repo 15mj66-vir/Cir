@@ -293,3 +293,32 @@ def test_kill_and_resume_persistence_failures_restore_switch_state(
     with pytest.raises(RuntimeError, match="switch persistence failure"):
         broker.resume("owner")
     assert broker.killed
+
+
+def test_trailing_stop_persistence_failure_restores_previous_stop(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 0.1,
+        proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+    position = broker.positions[proposal.proposal_id]
+    previous_stop = position.stop
+    original_save = broker._store.save
+
+    def fail_save(_state):
+        raise RuntimeError("simulated trailing-stop persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="trailing-stop persistence failure"):
+        broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2)
+    assert position.stop == previous_stop
+
+    monkeypatch.setattr(broker._store, "save", original_save)
+    assert broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2) > previous_stop
