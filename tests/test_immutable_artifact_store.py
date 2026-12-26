@@ -42,7 +42,7 @@ def test_artifact_tampering_is_detected(tmp_path) -> None:
     store = ImmutableArtifactStore(tmp_path)
     result = store.put(b"original", metadata={"source": "A"})
     path = result["artifact_path"]
-    with open(path, "wb") as stream:
+    import os\n\n    os.chmod(path, 0o644)\n    with open(path, "wb") as stream:
         stream.write(b"tampered")
     assert store.verify(result["sha256"]) == {
         "status": "mismatch",
@@ -53,7 +53,7 @@ def test_artifact_tampering_is_detected(tmp_path) -> None:
 def test_manifest_tampering_is_detected(tmp_path) -> None:
     store = ImmutableArtifactStore(tmp_path)
     result = store.put(b"original", metadata={"source": "A"})
-    with open(result["manifest_path"], "wb") as stream:
+    import os\n\n    os.chmod(result["manifest_path"], 0o644)\n    with open(result["manifest_path"], "wb") as stream:
         stream.write(json.dumps({"sha256": result["sha256"]}).encode())
     assert store.verify(result["sha256"]) == {
         "status": "mismatch",
