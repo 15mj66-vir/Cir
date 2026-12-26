@@ -48,3 +48,25 @@ certified.
 `load_authorized_portfolio_artifacts` is the only supported loader added for this stage. It first authorizes the exact registry record, derives source namespaces and SHA-256 values from that record, reads each artifact and manifest from one integrity-checked snapshot, verifies the source namespace binding, parses the canonical OHLCV schema, and compares the resulting lineage ID with the registered lineage. Any missing, modified, malformed, empty, or mismatched source blocks the complete load; it does not return a partial source set.
 
 The loader returns parsed canonical rows and provenance for the next Portfolio Engine adapter. It does not yet convert rows into `DailyBar` objects or invoke correlation/minimum-variance calculations. That final adapter and end-to-end engine acceptance test remain required before Portfolio Engine data is considered certification-enforced.
+
+
+## Daily Portfolio Engine adapter — guarded milestone
+The certification branch now carries the daily Portfolio Engine package and exposes
+`run_authorized_daily_portfolio_research`. It converts only registry-authorized
+canonical candles into daily OHLCV bars, requires explicit manifest currency,
+point-in-time FX, entitlement and corporate-action-adjustment fields, aggregates
+intraday candles by exchange-local calendar date, and then invokes the existing
+`DailyDataValidator`, correlation report and minimum-variance optimizer. The
+engine's dated exchange-session calendar remains mandatory.
+
+This adapter deliberately refuses duplicate source artifacts for one instrument
+rather than silently choosing a vendor as canonical. The current ingestion evidence
+record represents one canonical artifact per source and the parser binds each
+artifact to one session. Therefore a multi-session, multi-vendor historical range
+cannot yet be assembled into a complete 60+ return-observation portfolio dataset
+from one evidence record. The adapter will fail closed on missing symbols or
+insufficient history. A session-range artifact-set registry and deterministic
+reconciliation output are still required before the full historical Portfolio
+Engine can run on certified multi-session data.
+
+The Portfolio package's Dhan client is read-only. No broker order APIs are invoked.
