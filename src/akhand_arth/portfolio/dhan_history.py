@@ -94,7 +94,7 @@ class HistoricalCandle:
         fx_to_inr: float,
         source: str,
         entitlement_verified: bool,
-        corporate_action_adjusted: bool = False,
+        corporate_action_adjusted: bool | None = None,
     ) -> DailyBar:
         """Convert to the current close-return contract without claiming adjustment."""
         return DailyBar(
@@ -290,6 +290,8 @@ class DhanHistoricalDailyClient:
         if len(lengths) != 1:
             raise DhanHistoricalError("Dhan historical OHLCV arrays have mismatched lengths")
         oi_raw = data.get("open_interest")
+        if require_open_interest and oi_raw is None:
+            raise DhanHistoricalError("Dhan response omitted requested open-interest data")
         if oi_raw is not None:
             if not isinstance(oi_raw, list) or len(oi_raw) != len(arrays["timestamp"]):
                 raise DhanHistoricalError("Dhan open-interest array length does not match candles")
@@ -362,7 +364,7 @@ class DhanHistoricalDailyClient:
                 payload=payload,
                 timeout_seconds=self._timeout,
             )
-            chunk = self._parse_response(response, instrument)
+            chunk = self._parse_response(\n                response, instrument, require_open_interest=include_open_interest\n            )
             output.extend(
                 candle for candle in chunk
                 if cursor <= candle.session_date < chunk_exclusive_end
@@ -387,6 +389,11 @@ class DhanHistoricalDailyClient:
             if instrument.currency != "INR":
                 raise ValueError("point-in-time FX conversion to INR is required")
             fx_to_inr = 1.0
+        if corporate_action_adjusted is None:
+            corporate_action_adjusted = instrument.instrument in {
+                "INDEX", "FUTIDX", "FUTCOM", "FUTSTK", "FUTCUR",
+                "OPTIDX", "OPTSTK", "OPTFUT", "OPTCUR",
+            }
         return [
             candle.to_portfolio_bar(
                 currency=instrument.currency,
