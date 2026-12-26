@@ -60,7 +60,7 @@ def run_historical_ingestion_pipeline(
     if not isinstance(trusted_keys, Mapping) or not trusted_keys:
         raise ValueError("an operator-pinned trusted calendar key registry is required")
 
-    store = ImmutableArtifactStore(artifact_root)
+    artifact_root_path = Path(artifact_root)
     injected = transports or {}
     source_inputs: dict[str, dict[str, Any]] = {}
     storage_reports: dict[str, dict[str, Any]] = {}
@@ -107,6 +107,8 @@ def run_historical_ingestion_pipeline(
                 "sha256": hashlib.sha256(body).hexdigest(),
             }
             parsed = parse_and_bind_canonical_ohlcv_csv(body, manifest)
+            source_namespace = hashlib.sha256(source_id.encode("utf-8")).hexdigest()[:16]
+            store = ImmutableArtifactStore(artifact_root_path / source_namespace)
             stored = store.put(
                 body,
                 metadata={
