@@ -24,7 +24,7 @@ def test_summarizes_fold_consistency_and_preserves_each_fold():
     assert result["fold_count"] == 3
     assert result["positive_cumulative_return_fold_fraction"] == pytest.approx(2 / 3)
     assert result["median_fold_cumulative_return"] == pytest.approx(0.015)
-    assert result["worst_fold_cumulative_return"] == pytest.approx(0.005 * 0.99 - 1.0)
+    assert result["worst_fold_cumulative_return"] == pytest.approx(0.99 * 1.005 - 1.0)
     assert result["best_fold_cumulative_return"] == pytest.approx(1.01 * 1.02 - 1.0)
     assert [item["fold_id"] for item in result["folds"]] == ["f1", "f2", "f3"]
     assert result["promotion_decision"] == "not_provided"
