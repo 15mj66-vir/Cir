@@ -154,3 +154,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Commit `0577b2381f89c6ce55f17f8ef7d92b41a9c294c8` corrects the regression to assert the partial order remains filled for 100 units but its remainder is CANCELLED, and verifies all three durable events in order. Exact-head CI for this correction is pending/not yet returned; no pass claim.
 - Commit `5f465cc944b0458b972463bbdfbbd2a4cd4cab93` adds a restart/reopen regression: pending submitted/kill/cancelled audit intents survive closing and reopening SQLite, the PaperBroker restores the killed/cancelled state, and the outbox drains the ordered events into a fresh hash-chained AuditLog. Exact-head CI is pending; no pass claim.
 - Commit `dba9661576cb85410d8282365671408a71f1b16d` adds a resume-enqueue failure regression proving the kill switch remains enabled in memory and SQLite until the resume audit intent commits successfully. Exact-head CI is pending; no pass claim.
+
+
+## 2026-12-26 — kill-switch fail-closed correction
+
+- PR #118 source review found PaperBroker.kill() restored _killed to its prior false value after an audit/outbox transaction failure.
+- Commit 9108d584df2a175d74eb2892ef38c087b6a4aab9 keeps the in-process kill latch enabled after failed persistence while restoring working-order memory to match the rolled-back SQLite snapshot.
+- Commit 4480c75b3081826ee58671c129b8db1e650a595f prevents on_quote from filling any working order while the in-process kill latch is active; existing protective stop processing remains ahead of this guard.
+- Commit 84fbda391a2705e672f400c47db3e1924292a8e9 updates the regression test to require the kill latch to remain on, prove a working order cannot fill, and prove a new submission is rejected.
+- Commit f73adaf6e36665303e7322404fd355a4549ce4df documents the storage boundary: after SQLite rollback, a process restart can reload the previous un-killed snapshot. This patch therefore proves in-process fail-closed behavior only; a separate durable emergency latch is still required before production.
+- Exact-head CI for the final code and documentation commits is pending; do not claim a pass until the current PR head has completed its workflows.
+- PR #118 remains draft/open. No merge, live order, or production deployment.
