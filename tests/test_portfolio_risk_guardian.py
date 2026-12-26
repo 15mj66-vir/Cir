@@ -73,8 +73,8 @@ def test_guardian_vetoes_excessive_parametric_tail_risk():
     )
     assert not report.allowed
     assert not report.adjusted_allocations
-    assert "parametric VaR exceeds Risk Guardian limit" in report.vetoes
-    assert "parametric expected shortfall exceeds Risk Guardian limit" in report.vetoes
+    assert "VaR exceeds Risk Guardian limit" in report.vetoes
+    assert "expected shortfall exceeds Risk Guardian limit" in report.vetoes
 
 
 def test_guardian_scales_sector_concentration():
