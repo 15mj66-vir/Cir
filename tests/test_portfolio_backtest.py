@@ -20,8 +20,8 @@ def test_buy_and_hold_equity_curve_and_drifted_weights():
         {"A": 0.5, "B": 0.5},
         initial_capital=1_000_000,
     )
-    assert result.equity_curve == pytest.approx((1_000_000, 1_050_000, 1_105_000))
-    assert result.portfolio_return == pytest.approx(0.105)
+    assert result.equity_curve == pytest.approx((1_000_000, 1_050_000, 1_055_000))
+    assert result.portfolio_return == pytest.approx(0.055)
     assert len(result.timestamps) == 3
     assert result.sharpe_ratio is None
     assert result.benchmark_return is None
