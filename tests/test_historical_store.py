@@ -447,7 +447,7 @@ def test_reconciled_covariance_blocks_report_with_wrong_timestamp_scope(tmp_path
     store = HistoricalBarStore(tmp_path / "history.sqlite")
     store.ingest(primary)
     store.ingest(secondary)
-    with pytest.raises(ValueError, match="stored bar count does not match"):
+    with pytest.raises(ValueError, match="stored timestamps do not match reconciliation report"):
         analyze_reconciled_store_sources(
             store,
             {"NIFTY": "NIFTY-TEST"},
