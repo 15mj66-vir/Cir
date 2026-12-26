@@ -135,12 +135,17 @@ class DailyMarketStore:
 
     def __init__(self, path: str | Path = ":memory:") -> None:
         self.path = str(path)
+        self._connection = sqlite3.connect(self.path)
+        self._connection.execute("PRAGMA foreign_keys=ON")
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path)
-        connection.execute("PRAGMA foreign_keys=ON")
-        return connection
+        """Return the store's persistent connection (required for SQLite :memory:)."""
+        return self._connection
+
+    def close(self) -> None:
+        """Close the persistent research database connection."""
+        self._connection.close()
 
     def _initialize(self) -> None:
         with self._connect() as db:
