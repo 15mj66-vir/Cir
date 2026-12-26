@@ -170,3 +170,18 @@ def test_schema_v1_evidence_migrates_to_multi_candidate_key(tmp_path):
     assert migrated.evidence(second)[0]["outcome"] == "failed"
     assert migrated._db.execute("PRAGMA user_version").fetchone()[0] == 2
     migrated.close()
+
+
+def test_candidate_requires_provenance():
+    with pytest.raises(ValueError, match="at least 1 item"):
+        candidate(provenance=())
+
+
+def test_blocked_candidate_requires_explanation():
+    with pytest.raises(ValueError, match="blocked_reason"):
+        candidate(test_status=EvidenceStatus.BLOCKED)
+    blocked = candidate(
+        test_status=EvidenceStatus.BLOCKED,
+        blocked_reason="Required instrument data is not licensed.",
+    )
+    assert blocked.blocked_reason == "Required instrument data is not licensed."
