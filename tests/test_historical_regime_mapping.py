@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from copy import deepcopy
-
 import pytest
 
 from akhand_arth.historical_regime_mapping import build_historical_regime_map
@@ -55,7 +53,7 @@ def test_builds_point_in_time_snapshots_and_transitions() -> None:
 
 def test_mapping_id_is_deterministic_for_same_inputs() -> None:
     bars = make_bars()
-    assert build(bars)["mapping_id"] == build(deepcopy(bars))["mapping_id"]
+    assert build(bars)["mapping_id"] == build([dict(bar) for bar in bars])["mapping_id"]
 
 
 def test_mapping_id_changes_when_source_hash_changes() -> None:
@@ -113,7 +111,7 @@ def test_rejects_insufficient_history() -> None:
 def test_future_bars_do_not_change_earlier_snapshot() -> None:
     bars = make_bars()
     original = build(bars)
-    changed = deepcopy(bars)
+    changed = [dict(bar) for bar in bars]
     changed[-1]["close"] = 500.0
     changed[-1]["high"] = 501.0
     changed[-1]["low"] = 499.0
