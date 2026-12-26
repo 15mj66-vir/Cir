@@ -1,7 +1,8 @@
 """Orchestrate the daily paper-portfolio research pipeline."""
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import date
 from dataclasses import dataclass
 
 from .config import PortfolioEngineConfig
@@ -30,7 +31,7 @@ def run_daily_portfolio_research(
     store: DailyMarketStore | None = None,
     max_weight: float = 0.50,
     allow_test_data: bool = False,
-    expected_sessions: dict[str, list] | None = None,
+    expected_sessions: Mapping[str, Sequence[date]] | None = None,
 ) -> PortfolioResearchSnapshot:
     """Persist eligible bars, estimate relationships and optimize long-only weights.
 
