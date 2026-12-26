@@ -22,3 +22,8 @@ Submission, fill/partial-fill, cancel, stop movement and close mutations persist
 `kill()` trips and synchronously persists the independent latch before attempting paper-state cancellation and audit-outbox writes. If the latter transaction rolls back, the independent latch remains tripped across process restart and `on_quote` will not fill rolled-back working orders. `resume()` first persists the paper resume/audit event and only then clears the independent latch. A failed resume keeps the in-process switch on; a restart will still see the latch as tripped unless the explicit reset succeeded.
 
 The latch is an opt-in constructor dependency (`emergency_kill_latch=EmergencyKillLatch(path)`) and must be provisioned on a durable local volume with appropriate filesystem permissions, backup and single-writer operational controls. It is not a broker-side or hardware kill control, and it cannot guarantee protection if the host/storage itself is unavailable or compromised. Production must fail closed when the latch is not configured and must pair it with broker-side order cancellation/reconciliation before any live execution is considered.
+
+
+## API deployment wiring
+
+The FastAPI paper entrypoint provisions `emergency-kill.sqlite3` in `AKHAND_DATA_DIR` and injects it into `PaperBroker` on startup. The API therefore reloads a tripped latch before accepting paper actions after restart. Keep this file on durable storage with the same access controls and backup policy as the paper database; do not place it on ephemeral container storage. The API closes both SQLite connections on shutdown. This remains paper-only and does not imply broker-side order cancellation.
