@@ -189,7 +189,7 @@ def test_reconciled_sources_orchestrator_blocks_discrepant_sources(tmp_path):
         tmp_path,
         "2026-12-01T09:15:00+05:30,100,102,99,100,10\n"
         "2026-12-01T09:16:00+05:30,101,103,100,102,12\n"
-        "2026-12-01T09:17:00+05:30,102,104,101,105,14\n",
+        "2026-12-01T09:17:00+05:30,102,106,101,105,14\n",
         source_name="vendor-B",
     )
     reconciliation = reconcile_historical_sources(primary, secondary)
