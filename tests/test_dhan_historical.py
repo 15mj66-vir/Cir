@@ -266,3 +266,18 @@ def test_historical_feed_repr_does_not_leak_credentials():
 
     assert "secret-test-token" not in text
     assert "client-test" not in text
+
+
+def test_rejects_candles_outside_requested_intraday_range():
+    response = payload()
+    response["data"]["timestamp"][0] = epoch(
+        datetime(2026, 12, 26, 9, 14, tzinfo=IST)
+    )
+
+    with pytest.raises(DhanFeedError, match="outside the requested range"):
+        feed(transport=FakeTransport(response)).intraday(
+            "NIFTY-FUT",
+            datetime(2026, 12, 26, 9, 15, tzinfo=IST),
+            datetime(2026, 12, 26, 9, 30, tzinfo=IST),
+            interval_minutes=1,
+        )
