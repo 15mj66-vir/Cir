@@ -159,3 +159,12 @@ Safety unchanged: ₹20,00,000 simulated paper capital; 0.5% planned per-trade r
 ### Safety invariants
 Paper-only; ₹20,00,000 simulated capital; 0.5% planned per-trade risk ceiling inclusive of estimated costs; mandatory human YES/NO; independent Risk Guardian veto and kill switch. No live orders, credentials, deployment, risk-policy change or merge.
 
+## Follow-up verification — 2026-12-27 02:50 IST
+
+- PR #156 hardening head `1941f32f699a011b3f1ee57ac7db3edb236de9e6` Push run `52010527225` failed Ruff I001 on Python 3.11 and 3.13; pytest was skipped. Logs identified import-block spacing only; CrewAI was still running at inspection.
+- Fix commit `c53a4f383fec62b545e9ebcf9af813c036f586c0` corrects the import spacing. New exact-head Push run `52010606598` is queued; no pass claimed and no PR-event run returned.
+- PR #113 current head `a6616de998a49c3d6faa2320effe64da492aa1d6`: Push runs `52006471187`, `52006671275`, `52006740933` and PR run `52006675748` all successful; all three jobs on latest push `52006740933` passed.
+- PR #118 current head `d239f5e4a0c656561d22745955f4c68fab94870f`: Push `51999371073` all three jobs successful. Main comparison remains diverged 113 ahead / 17 behind, merge base `ba649b9df7b6ab7612a4c4b7c6557fc9f5ce05da`; no wholesale transplant.
+- PR #153 Push `52009802283`, #154 Push `52009922803` and `52009916543`, #155 Push `52010267058` successful. These are synthetic/contract tests, not exchange data certification; PR-event runs not returned for #155.
+- PR #143 documentation branch's previous head `98ae53d3636748b9301c9f61a769d5b02e280611` Push run `52010563845` was in progress at inspection.
+
