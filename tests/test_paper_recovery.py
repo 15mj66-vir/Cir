@@ -1,4 +1,6 @@
 import sqlite3
+from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from akhand_arth.paper_accounting import PaperAccountingLedger
 from akhand_arth.paper_audit import PaperAuditTrail
@@ -119,3 +121,41 @@ def test_missing_audit_trail_fails_closed(tmp_path):
     )
     assert report.status == "BLOCKED"
     assert not report.audit_configured
+
+
+
+def test_exit_accounting_without_audit_outcome_blocks_restart(tmp_path):
+    accounting, kill_switch, audit = setup_recovery(tmp_path)
+    accounting.record_buy(
+        SimpleNamespace(
+            execution_mode="paper_only",
+            live_order_submitted=False,
+            fill_id="seed-buy",
+            approval_request_id="seed-approval",
+            asset="NIFTY",
+            quantity=5,
+            fill_price=100.0,
+            notional=500.0,
+            total_costs=0.0,
+            slippage_cost=0.0,
+            brokerage=0.0,
+            other_costs=0.0,
+            filled_at_utc="2026-12-26T09:00:00+00:00",
+        )
+    )
+    accounting.record_sell(
+        event_id="exit-event-without-audit",
+        approval_id="exit-approval-without-audit",
+        asset="NIFTY",
+        quantity=5,
+        price=101.0,
+        brokerage=0.0,
+        other_costs=0.0,
+        occurred_at=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+    )
+    report = inspect_paper_recovery(
+        accounting=accounting, kill_switch=kill_switch, audit_trail=audit
+    )
+    assert report.status == "BLOCKED"
+    assert report.consumed_exit_approval_count == 1
+    assert any("no matching audit outcome" in item for item in report.errors)
