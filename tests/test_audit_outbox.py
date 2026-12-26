@@ -134,9 +134,13 @@ def test_expired_lease_fences_stale_acknowledgement_and_release(tmp_path):
     current = queue.claim(now=now + timedelta(seconds=6))[0]
     assert current["lease_token"] != stale["lease_token"]
     with pytest.raises(AuditOutboxError, match="stale"):
-        queue.acknowledge("evt", lease_token=stale["lease_token"])
+        queue.acknowledge(
+            "evt", lease_token=stale["lease_token"], now=now + timedelta(seconds=7)
+        )
     with pytest.raises(AuditOutboxError, match="stale"):
-        queue.release("evt", stale["lease_token"], "late worker")
+        queue.release(
+            "evt", stale["lease_token"], "late worker", now=now + timedelta(seconds=7)
+        )
     assert queue.pending_count() == 1
     queue.acknowledge("evt", lease_token=current["lease_token"])
     assert queue.pending_count() == 0
