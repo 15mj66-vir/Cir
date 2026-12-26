@@ -90,3 +90,64 @@ def test_pipeline_adapter_rejects_live_enabled_result(tmp_path) -> None:
         assert "live_trading_enabled=false" in str(exc)
     else:
         raise AssertionError("unsafe pipeline result must not be persisted")
+
+
+def test_certified_pipeline_result_persists_artifact_set_digest_and_expiry(tmp_path) -> None:
+    import hashlib
+    import json
+
+    registry = CertificationEvidenceRegistry(tmp_path / "evidence.db")
+    source_digests = {"feed_a": "a" * 64, "feed_b": "b" * 64}
+    result = {
+        "status": "certified_for_research",
+        "reason": "all gates passed",
+        "research_only": True,
+        "live_trading_enabled": False,
+        "authority_authenticated": True,
+        "expires_at": "2027-01-01T00:00:00+00:00",
+        "storage_reports": {
+            source: {
+                "status": "verified",
+                "sha256": source_digests[source],
+                "byte_size": 100,
+                "record_count": 1,
+                "lineage_id": f"lineage-{source}",
+            }
+            for source in source_digests
+        },
+        "signature_reports": {
+            source: {"status": "verified", "signature_verified": True}
+            for source in source_digests
+        },
+        "certification": {
+            "status": "certified_for_research",
+            "certification": {
+                "source_reports": {
+                    source: {
+                        "status": "passed",
+                        "quality": {"status": "passed", "issue_count": 0, "issues": []},
+                        "session_integrity": {
+                            "status": "passed", "issue_count": 0, "issues": []
+                        },
+                        "provenance": {"status": "verified"},
+                    }
+                    for source in source_digests
+                },
+                "reconciliation": {
+                    "status": "matched",
+                    "missing_records": [],
+                    "conflicts": [],
+                },
+            },
+        },
+    }
+    recorded = record_ingestion_result(registry, result)
+    evidence = registry.get_evidence(recorded["evidence_id"])
+    expected_digest = hashlib.sha256(
+        json.dumps(source_digests, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    assert evidence is not None
+    assert evidence["dataset_sha256"] == expected_digest
+    assert evidence["expires_at"] == result["expires_at"]
+    assert evidence["authority_authenticated"] is True
+    assert evidence["source_diagnostics"]["feed_a"]["calendar_signature_status"] == "verified"
