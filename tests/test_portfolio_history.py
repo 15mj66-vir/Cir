@@ -12,7 +12,7 @@ from akhand_arth.portfolio.dhan_history import (
     HistoricalCandle,
 )
 from akhand_arth.portfolio.data import DailyBar
-from akhand_arth.portfolio.validation import DailyDataValidator
+from akhand_arth.portfolio.validation import DailyDataValidator, load_exchange_sessions_csv
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -147,6 +147,14 @@ def test_historical_candle_validates_ohlcv():
         HistoricalCandle(date(2025, 1, 2), "NIFTY", 100, 99, 90, 95, 10, 1)
 
 
+def expected_sessions_for(bars):
+    symbols = {bar.symbol for bar in bars}
+    return {
+        symbol: sorted({bar.session_date for bar in bars if bar.symbol == symbol})
+        for symbol in symbols
+    }
+
+
 def make_bars(symbol, offset=0, source="dhanhq-historical-daily"):
     return [
         DailyBar(
@@ -160,7 +168,10 @@ def make_bars(symbol, offset=0, source="dhanhq-historical-daily"):
 def test_validator_accepts_entitled_adjusted_aligned_daily_bars():
     bars = make_bars("NIFTY") + make_bars("BANKNIFTY", 10)
     report = DailyDataValidator().validate(
-        bars, symbols=("NIFTY", "BANKNIFTY"), minimum_return_observations=60
+        bars,
+        symbols=("NIFTY", "BANKNIFTY"),
+        minimum_return_observations=60,
+        expected_sessions=expected_sessions_for(bars),
     )
     assert report.eligible
     assert report.common_return_observations == 64
@@ -175,7 +186,10 @@ def test_validator_rejects_synthetic_or_unadjusted_or_unentitled_data():
         "dhan", False, False
     )
     report = DailyDataValidator().validate(
-        bars, symbols=("NIFTY", "BANKNIFTY"), minimum_return_observations=60
+        bars,
+        symbols=("NIFTY", "BANKNIFTY"),
+        minimum_return_observations=60,
+        expected_sessions=expected_sessions_for(bars),
     )
     assert not report.eligible
     assert any("synthetic/test source" in reason for reason in report.errors)
@@ -332,3 +346,46 @@ def test_validator_rejects_different_daily_valuation_dates():
     )
     assert not report.eligible
     assert any("session calendars are not aligned" in reason for reason in report.errors)
+
+def test_validator_fails_closed_when_no_dated_calendar_is_supplied():
+    bars = make_bars("NIFTY") + make_bars("BANKNIFTY", 10)
+    report = DailyDataValidator().validate(
+        bars, symbols=("NIFTY", "BANKNIFTY"), minimum_return_observations=60
+    )
+    assert not report.eligible
+    assert any("dated exchange session calendar is required" in reason for reason in report.errors)
+
+
+def test_exchange_calendar_csv_loader_checks_source_and_maps_venues(tmp_path):
+    path = tmp_path / "calendar.csv"
+    path.write_text(
+        "venue,session_date,source,source_as_of,entitlement_verified\\n"
+        "NSE,2026-12-24,NSE_HOLIDAY_FILE,2026-12-26,true\\n"
+        "NSE,2026-12-26,NSE_HOLIDAY_FILE,2026-12-26,true\\n"
+        "MCX,2026-12-24,MCX_HOLIDAY_FILE,2026-12-26,true\\n"
+        "MCX,2026-12-26,MCX_HOLIDAY_FILE,2026-12-26,true\\n",
+        encoding="utf-8",
+    )
+    sessions = load_exchange_sessions_csv(
+        path,
+        symbols_to_venues={"NIFTY": "NSE", "GOLD": "MCX"},
+        as_of=date(2026, 12, 26),
+    )
+    assert sessions["NIFTY"] == (date(2026, 12, 24), date(2026, 12, 26))
+    assert sessions["GOLD"] == sessions["NIFTY"]
+
+
+def test_exchange_calendar_loader_rejects_unverified_source(tmp_path):
+    path = tmp_path / "calendar.csv"
+    path.write_text(
+        "venue,session_date,source,source_as_of,entitlement_verified\\n"
+        "NSE,2026-12-24,NSE_FILE,2026-12-26,false\\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="not verified"):
+        load_exchange_sessions_csv(
+            path,
+            symbols_to_venues={"NIFTY": "NSE"},
+            as_of=date(2026, 12, 26),
+        )
+
