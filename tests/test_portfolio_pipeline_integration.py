@@ -4,7 +4,10 @@ from datetime import timedelta
 from pathlib import Path
 
 from akhand_arth.capital_allocation import CapitalAllocationConstraints
-from akhand_arth.historical_data import HistoricalDataProvenance, load_historical_csv
+from akhand_arth.historical_data import (
+    HistoricalDataProvenance,
+    load_historical_csv,
+)
 from akhand_arth.historical_reconciliation import reconcile_historical_sources
 from akhand_arth.historical_store import HistoricalBarStore
 from akhand_arth.portfolio_allocation_gate import build_reconciled_capital_allocation
