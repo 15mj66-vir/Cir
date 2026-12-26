@@ -7,6 +7,7 @@ from akhand_arth.capital_allocation import (
     CapitalAllocationReport,
 )
 from akhand_arth.portfolio_risk import PortfolioPosition
+from akhand_arth.portfolio_stress import build_covariance_stress_report
 from akhand_arth.portfolio_risk_guardian import (
     RiskGuardianLimits,
     evaluate_risk_guardian,
@@ -270,3 +271,47 @@ def test_guardian_vetoes_monte_carlo_expected_shortfall_breach():
     )
     assert not report.allowed
     assert "expected shortfall exceeds Risk Guardian limit" in report.vetoes
+
+
+def test_guardian_rejects_covariance_stress_from_different_portfolio_weights():
+    allocation, analytics, _ = fixtures()
+    analytics.covariance = {
+        "A": {"A": 0.0004, "B": 0.0001},
+        "B": {"A": 0.0001, "B": 0.0009},
+    }
+    stress = build_covariance_stress_report(
+        analytics,
+        weights={"A": 0.2, "B": 0.4},
+        capital=1_000_000,
+        simulation_count=1_000,
+        seed=5,
+    )
+    with pytest.raises(ValueError, match="weights do not match held and proposed portfolio"):
+        evaluate_risk_guardian(
+            allocation,
+            analytics,
+            stress,
+            asset_to_sector={"A": "Index", "B": "Index"},
+        )
+
+
+def test_guardian_accepts_covariance_stress_for_exact_proposed_portfolio():
+    allocation, analytics, _ = fixtures()
+    analytics.covariance = {
+        "A": {"A": 0.0004, "B": 0.0001},
+        "B": {"A": 0.0001, "B": 0.0009},
+    }
+    stress = build_covariance_stress_report(
+        analytics,
+        weights={"A": 0.3, "B": 0.3},
+        capital=1_000_000,
+        simulation_count=1_000,
+        seed=5,
+    )
+    report = evaluate_risk_guardian(
+        allocation,
+        analytics,
+        stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+    )
+    assert report.allowed
