@@ -15,6 +15,7 @@ from pathlib import Path
 from .paper_accounting import PaperAccountingLedger
 from .paper_execution import PaperSimulatedFill
 from .paper_performance import PaperPerformanceReport
+from .paper_risk_dashboard import PaperPortfolioRiskDashboard
 from .paper_trade_approval import PaperTradeApprovalRequest, PaperTradeApprovalReceipt
 from .portfolio_allocation_gate import GatedCapitalAllocation
 
@@ -323,4 +324,21 @@ class PaperAuditTrail:
             f"performance:{report_id}",
             "PORTFOLIO_PERFORMANCE",
             asdict(report),
+        )
+
+
+    def record_risk_dashboard(
+        self, *, dashboard_id: str, dashboard: PaperPortfolioRiskDashboard
+    ) -> str:
+        """Persist a validated paper risk dashboard as hash-chained evidence."""
+        if not dashboard_id.strip():
+            raise ValueError("risk dashboard ID cannot be blank")
+        if not dashboard.accounting_reconciled:
+            raise ValueError("unreconciled risk dashboard cannot be audited")
+        if dashboard.execution_mode != "paper_only":
+            raise ValueError("risk dashboard must be paper-only")
+        return self.append(
+            f"risk-dashboard:{dashboard_id}",
+            "PAPER_PORTFOLIO_RISK_DASHBOARD",
+            asdict(dashboard),
         )
