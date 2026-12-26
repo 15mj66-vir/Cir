@@ -9,6 +9,7 @@ import sqlite3
 from statistics import median
 
 from .paper_trade_attribution import build_paper_trade_attribution
+from .strategy_registry import StrategyRegistry
 
 
 @dataclass(frozen=True)
@@ -159,6 +160,8 @@ def analyze_strategy_performance(
 
 def build_strategy_performance_from_accounting(
     database_path: str | Path,
+    *,
+    strategy_registry: StrategyRegistry | None = None,
 ) -> StrategyPerformanceReport:
     """Join FIFO closed segments to durable BUY-fill strategy lineage.
 
@@ -192,6 +195,25 @@ def build_strategy_performance_from_accounting(
                 + segment.buy_fill_id
             )
             continue
+        if strategy_registry is not None:
+            try:
+                registered = strategy_registry.get_version(
+                    str(lineage["strategy_id"]),
+                    int(lineage["strategy_version"]),
+                )
+            except ValueError as exc:
+                errors.append(
+                    "strategy registry verification failed for BUY fill: "
+                    + segment.buy_fill_id
+                    + f" ({exc})"
+                )
+                continue
+            if registered.family != lineage["strategy_family"]:
+                errors.append(
+                    "strategy registry family mismatch for BUY fill: "
+                    + segment.buy_fill_id
+                )
+                continue
         original_quantity = buy_quantities.get(segment.buy_fill_id)
         if not original_quantity or original_quantity <= 0:
             errors.append(
