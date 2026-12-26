@@ -225,6 +225,15 @@ class PaperAuditTrail:
             asdict(report),
         )
 
+    def has_event(self, event_id: str, event_type: str) -> bool:
+        """Check whether one exact event identity and type exist in the journal."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT 1 FROM paper_audit_events WHERE event_id = ? AND event_type = ?",
+                (event_id, event_type),
+            ).fetchone()
+        return row is not None
+
     def verify(self) -> PaperAuditVerification:
         """Verify sequence continuity, canonical payloads and the full hash chain."""
         with self._connect() as db:
