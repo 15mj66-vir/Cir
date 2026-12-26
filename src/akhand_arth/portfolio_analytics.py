@@ -233,7 +233,10 @@ def analyze_reconciled_store_sources(
     signal-eligible stored source series. Analytics use the primary series;
     no averaging or silent source substitution occurs.
     """
-    if interval.total_seconds() <= 0 or interval.total_seconds() != int(interval.total_seconds()):
+    if (
+        interval.total_seconds() <= 0
+        or interval.total_seconds() != int(interval.total_seconds())
+    ):
         raise ValueError("interval must be a whole positive number of seconds")
     if start is not None and (start.tzinfo is None or start.utcoffset() is None):
         raise ValueError("start must be timezone-aware")
@@ -267,6 +270,7 @@ def analyze_reconciled_store_sources(
             or report.secondary_source != secondary_source
         ):
             raise ValueError(f"{asset}: reconciliation source identities do not match")
+
         def read_source(source_name: str) -> tuple[dict[str, object], ...]:
             rows = store.load_signal_eligible(
                 instrument_id, interval, source_name=source_name, start=start, end=end
