@@ -6,7 +6,7 @@ paper-trade approval in a separate execution workflow.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .capital_allocation import (
     AllocationCandidate,
@@ -17,7 +17,17 @@ from .capital_allocation import (
 from .historical_reconciliation import ReconciliationReport
 from .portfolio_analytics import PortfolioAnalytics
 from .portfolio_readiness import BacktestReadinessReport
-from .portfolio_risk import PortfolioPosition
+from .portfolio_risk import (
+    PortfolioPosition,
+    PortfolioRiskLimits,
+    evaluate_portfolio_risk,
+)
+from .portfolio_risk_guardian import (
+    RiskGuardianLimits,
+    RiskGuardianReport,
+    evaluate_risk_guardian,
+)
+from .portfolio_stress import CovarianceStressReport, ScenarioStressResult
 
 
 @dataclass(frozen=True)
@@ -31,6 +41,8 @@ class GatedCapitalAllocation:
     dataset_batch_ids: Mapping[str, tuple[str, ...]]
     execution_mode: str = "paper_only"
     approval_required: bool = True
+    risk_guardian_passed: bool = False
+    risk_guardian_report: RiskGuardianReport | None = None
 
 
 def build_reconciled_capital_allocation(
@@ -118,4 +130,122 @@ def build_reconciled_capital_allocation(
         analytics_converged=True,
         reconciliation_report_ids=report_ids,
         dataset_batch_ids=batches,
+    )
+
+
+def build_guarded_reconciled_capital_allocation(
+    readiness: BacktestReadinessReport,
+    analytics: PortfolioAnalytics,
+    reconciliations: Mapping[str, ReconciliationReport],
+    constraints: CapitalAllocationConstraints,
+    *,
+    planned_risk_fractions: Mapping[str, float],
+    liquidity_capacities: Mapping[str, float],
+    stress: CovarianceStressReport,
+    asset_to_sector: Mapping[str, str],
+    scenario_results: tuple[ScenarioStressResult, ...] = (),
+    guardian_limits: RiskGuardianLimits = RiskGuardianLimits(),
+    existing_positions: tuple[PortfolioPosition, ...] = (),
+    current_equity: float,
+    peak_equity: float,
+) -> GatedCapitalAllocation:
+    """Run primary gate, independent Guardian, then revalidate final proposal."""
+    initial = build_reconciled_capital_allocation(
+        readiness,
+        analytics,
+        reconciliations,
+        constraints,
+        planned_risk_fractions=planned_risk_fractions,
+        liquidity_capacities=liquidity_capacities,
+        existing_positions=existing_positions,
+        current_equity=current_equity,
+        peak_equity=peak_equity,
+    )
+    if not initial.allocation.allowed:
+        return initial
+    guardian = evaluate_risk_guardian(
+        initial.allocation,
+        analytics,
+        stress,
+        asset_to_sector=asset_to_sector,
+        limits=guardian_limits,
+        scenario_results=scenario_results,
+    )
+    if not guardian.allowed:
+        blocked = replace(
+            initial.allocation,
+            allowed=False,
+            allocations={},
+            proposed_exposure=0.0,
+            total_planned_risk=sum(item.risk_amount for item in existing_positions),
+            violations=guardian.vetoes,
+        )
+        return replace(
+            initial,
+            allocation=blocked,
+            risk_guardian_passed=False,
+            risk_guardian_report=guardian,
+        )
+
+    adjusted_allocations: dict[str, AssetAllocation] = {}
+    proposed_positions = list(existing_positions)
+    for asset, amount in guardian.adjusted_allocations.items():
+        original_item = initial.allocation.allocations[asset]
+        factor = guardian.scaling_factors[asset]
+        risk_amount = original_item.planned_risk_amount * factor
+        adjusted_allocations[asset] = AssetAllocation(
+            asset=asset,
+            target_weight=amount / constraints.capital,
+            allocation_amount=amount,
+            planned_risk_amount=risk_amount,
+            liquidity_capacity=original_item.liquidity_capacity,
+        )
+        proposed_positions.append(
+            PortfolioPosition(asset, amount, risk_amount)
+        )
+
+    risk_limits = PortfolioRiskLimits(
+        capital=constraints.capital,
+        max_asset_weight=constraints.max_asset_weight,
+        max_gross_exposure_fraction=constraints.max_gross_exposure_fraction,
+        max_single_position_risk_fraction=constraints.max_single_position_risk_fraction,
+        max_total_open_risk_fraction=constraints.max_total_open_risk_fraction,
+        emergency_drawdown_fraction=constraints.emergency_drawdown_fraction,
+    )
+    final_risk = evaluate_portfolio_risk(
+        tuple(proposed_positions),
+        risk_limits,
+        current_equity=current_equity,
+        peak_equity=peak_equity,
+    )
+    proposed_total = sum(item.allocation_amount for item in adjusted_allocations.values())
+    total_risk = sum(item.risk_amount for item in proposed_positions)
+    violations = list(final_risk.violations)
+    if proposed_total + final_risk.gross_exposure - proposed_total > (
+        constraints.capital * constraints.max_gross_exposure_fraction + 1e-7
+    ):
+        violations.append("final guarded exposure exceeds gross exposure limit")
+    if proposed_total + final_risk.gross_exposure - proposed_total > (
+        constraints.capital - initial.allocation.reserved_cash + 1e-7
+    ):
+        violations.append("final guarded exposure breaches reserved cash")
+    final_allocation = CapitalAllocationReport(
+        allowed=not violations,
+        capital=constraints.capital,
+        reserved_cash=initial.allocation.reserved_cash,
+        existing_exposure=initial.allocation.existing_exposure,
+        proposed_exposure=proposed_total,
+        remaining_cash=max(
+            0.0,
+            constraints.capital - initial.allocation.existing_exposure - proposed_total,
+        ),
+        total_planned_risk=total_risk,
+        allocations=adjusted_allocations if not violations else {},
+        violations=tuple(violations),
+    )
+    return replace(
+        initial,
+        allocation=final_allocation,
+        risk_guardian_passed=not violations,
+        risk_guardian_report=guardian,
     )
