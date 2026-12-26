@@ -16,7 +16,7 @@ Activating a new version automatically retires the previous active version and r
 
 Paper BUY-fill strategy metadata now includes strategy ID and strategy version, family, planned risk, setup tag, and approval request ID. The lifecycle entry method carries the strategy version into the atomic accounting write. Strategy performance reports group closed FIFO segments by both strategy ID and version.
 
-The registry and paper accounting currently share a logical strategy identity but do not yet enforce a foreign-key constraint across separate database files. The paper lifecycle currently accepts a supplied strategy ID/version without checking registry existence. Registry-backed entry validation is a remaining integration task; this version does not claim that gate is enforced.
+When a StrategyRegistry is supplied to PaperTradeLifecycle, entry is blocked unless the exact strategy ID/version exists, is ACTIVE, and its family matches the requested family. The check occurs before the approval claim is created and before fill simulation. This is an explicit opt-in dependency: deployments that construct the lifecycle without a registry retain the legacy unregistered paper-entry behavior. The registry and accounting databases are separate, so there is no cross-database foreign-key constraint; registry-backed lifecycle validation is the enforcement boundary.
 
 ## Validation
 
