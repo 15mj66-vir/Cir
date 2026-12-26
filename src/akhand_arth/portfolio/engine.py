@@ -58,7 +58,22 @@ def run_daily_portfolio_research(
     eligible = list(validation.accepted_bars)
     if store is not None:
         store.upsert(eligible)
-        eligible = store.read(entitled_only=True, adjusted_only=True)
+        persisted = store.read(entitled_only=True, adjusted_only=True)
+        validation = validator.validate(
+            persisted,
+            symbols=selected,
+            minimum_return_observations=active_config.minimum_observations,
+            require_entitlement=True,
+            require_adjusted=True,
+            reject_synthetic_sources=not allow_test_data,
+            expected_sessions=expected_sessions,
+        )
+        if not validation.eligible:
+            raise ValueError(
+                "persisted daily market data failed validation: "
+                + "; ".join(validation.errors)
+            )
+        eligible = list(validation.accepted_bars)
     selected_bars = [bar for bar in eligible if bar.symbol in selected]
     panel = returns_panel(selected_bars)
     panel = {symbol: panel[symbol] for symbol in selected}
