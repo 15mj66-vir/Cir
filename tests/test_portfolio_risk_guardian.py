@@ -241,3 +241,32 @@ def test_guardian_vetoes_existing_correlated_cluster_above_limit():
     assert not report.allowed
     assert not report.adjusted_allocations
     assert any("existing high-correlation cluster" in item for item in report.vetoes)
+
+
+
+def test_guardian_vetoes_monte_carlo_var_even_when_parametric_var_passes():
+    allocation, analytics, stress = fixtures(var=10_000, es=12_000)
+    stress.monte_carlo_var = 20_000
+    stress.monte_carlo_expected_shortfall = 22_000
+    report = evaluate_risk_guardian(
+        allocation,
+        analytics,
+        stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+    )
+    assert not report.allowed
+    assert "VaR exceeds Risk Guardian limit" in report.vetoes
+    assert "expected shortfall exceeds Risk Guardian limit" in report.vetoes
+
+
+def test_guardian_vetoes_monte_carlo_expected_shortfall_breach():
+    allocation, analytics, stress = fixtures(var=10_000, es=12_000)
+    stress.monte_carlo_expected_shortfall = 20_000
+    report = evaluate_risk_guardian(
+        allocation,
+        analytics,
+        stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+    )
+    assert not report.allowed
+    assert "expected shortfall exceeds Risk Guardian limit" in report.vetoes
