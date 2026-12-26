@@ -21,6 +21,7 @@ class PortfolioPosition:
 class PortfolioRiskLimits:
     capital: float
     max_asset_weight: float = 0.35
+    max_gross_exposure_fraction: float = 1.0
     max_single_position_risk_fraction: float = 0.005
     max_total_open_risk_fraction: float = 0.01
     emergency_drawdown_fraction: float = 0.015
@@ -54,6 +55,7 @@ def evaluate_portfolio_risk(
     numeric = (
         limits.capital,
         limits.max_asset_weight,
+        limits.max_gross_exposure_fraction,
         limits.max_single_position_risk_fraction,
         limits.max_total_open_risk_fraction,
         limits.emergency_drawdown_fraction,
@@ -101,6 +103,8 @@ def evaluate_portfolio_risk(
         if weight > limits.max_asset_weight:
             violations.append(f"{asset}: asset concentration limit exceeded")
     gross_fraction = gross / limits.capital
+    if gross_fraction > limits.max_gross_exposure_fraction:
+        violations.append("gross exposure limit exceeded")
     if total_risk > limits.capital * limits.max_total_open_risk_fraction:
         violations.append("total open planned risk limit exceeded")
     drawdown = max(0.0, (peak_equity - current_equity) / peak_equity)
