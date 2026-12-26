@@ -129,7 +129,7 @@ def test_correlation_report_and_rolling_windows():
 
 def test_correlation_requires_minimum_common_observations():
     panel = returns_panel(make_bars(10))
-    with pytest.raises(ValueError, match="common daily observations"):
+    with pytest.raises(ValueError, match="common calendar alignment"):
         build_correlation_report(panel, min_observations=60)
 
 
