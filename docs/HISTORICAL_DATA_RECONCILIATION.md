@@ -12,7 +12,7 @@ prices, overwrite data or silently repair discrepancies.
 - Source identifiers must be non-empty canonical strings with no leading or trailing whitespace.
 - Timestamp values must be timezone-aware ISO-8601 strings and are normalized
   to UTC for alignment.
-- OHLCV values must be finite numeric values.
+- OHLCV values must be finite numeric values representable by the engine's numeric type; oversized integers are reported as invalid rather than crashing reconciliation.
 - All timestamps observed in any source are included in the comparison.
 - Missing records are reported per timestamp and source.
 - Per-field conflicts are reported when the cross-source spread exceeds the
