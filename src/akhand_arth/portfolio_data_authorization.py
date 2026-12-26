@@ -367,7 +367,9 @@ def run_authorized_daily_portfolio_research(
     seen: set[tuple[date, str]] = set()
     for source_id, source in loaded["sources"].items():
         manifest = source["manifest"]
-        required = ("portfolio_symbol", "session_timezone", "currency", "fx_to_inr")
+        required = (
+            "portfolio_symbol", "session_timezone", "currency", "fx_to_inr", "fx_as_of"
+        )
         missing = [key for key in required if key not in manifest]
         if missing:
             return _denied_research(
@@ -395,6 +397,12 @@ def run_authorized_daily_portfolio_research(
             or fx_to_inr <= 0
         ):
             return _denied_research(f"source {source_id} has invalid currency or FX metadata")
+        try:
+            fx_as_of = date.fromisoformat(str(manifest["fx_as_of"]))
+        except (TypeError, ValueError):
+            return _denied_research(f"source {source_id} has invalid FX as-of date")
+        if fx_as_of > now.date() or (now.date() - fx_as_of).days > 5:
+            return _denied_research(f"source {source_id} FX metadata is future-dated or stale")
         entitlement = manifest.get("entitlement_verified") is True
         adjusted = manifest.get("adjusted") is True
         if not entitlement or not adjusted:
