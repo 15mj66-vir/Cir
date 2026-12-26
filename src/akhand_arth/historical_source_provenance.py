@@ -8,7 +8,6 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-
 _REQUIRED_TEXT = (
     "provider",
     "instrument_id",
