@@ -93,6 +93,26 @@ class Index50:
     def P(self, st="OPEN"): return self.s.pos(self.BOOK, st)
     def eq(self): return START + sum(p["pnl"] for p in self.P("CLOSED")) + sum(self.gain(p) for p in self.P())
     def gain(self, p): return (p["px"] - p["e"]) * p["q"] - FEE - TAX * (p["e"] + p["px"]) / 2 * p["q"]
+    def tell(self, a, b):
+        """Every buy and every sale goes to his phone at once; a failed notice never touches the trade."""
+        try: self.E.note(a, b)
+        except Exception: pass
+    def close(self, pid=None):
+        """His word: one trade, or all of them, is closed at the next price."""
+        with self.lock:
+            L = [p for p in self.P() if pid is None or p["id"] == int(pid)]
+            for p in L: p["flag"] = True; self.s.put(p)
+        if L: self.s.log("owner", f"{self.TITLE}: " + ", ".join(p["label"] for p in L) + " बंद करने का आदेश")
+        return (", ".join(p["label"] for p in L) + " बंद कर रहा हूँ।" + ("" if D.nse_open() else " बाज़ार बंद है, खुलते ही बिकेगा।")) if L else "इस इंजन का कोई सौदा खुला नहीं है।"
+    def hear(self, t):
+        """What he says about this engine: how it is, stop, start, sell."""
+        g = lambda *w: any(x in t for x in w); no = g("मत", "नहीं", "नही")
+        if g("क्या", "क्यों", "कब", "?"): pass          # a question changes nothing
+        elif g("बेच", "निकल") or g("सौदा बंद", "सौदे बंद", "सौदों को बंद") and not g("नए", "नये"): return dict(say="ठीक है, कुछ नहीं बेचा।" if no else self.close(), go="n50", log=1)
+        elif g("चालू", "शुरू") and not no: self.s.set("idx50_off", False); return dict(say="NIFTY और SENSEX वाले इंजन के नए सौदे चालू हैं। सिर्फ़ Paper में।", go="n50", log=1)
+        elif g("रोक", "बंद", "रुक") and not no: self.s.set("idx50_off", True); return dict(say="NIFTY और SENSEX वाले इंजन के नए सौदे रोक दिए। खुले सौदे का stop चलता रहेगा।", go="n50", log=1)
+        O = self.P(); T = [p for p in self.P("CLOSED") if p["day"] == D.now().date().isoformat()]; L = [f"{IDX[s]['n']} में {v['put']:,} के नीचे PUT, {v['call']:,} के ऊपर CALL" for s in IDX for v in [self.levels(s)] if v]
+        return dict(say=("नए सौदे रुके हैं। " if self.off() else "") + (" ".join(f"{p['label']} खुला है, {'फ़ायदा' if self.gain(p) > 0 else 'नुकसान'} {abs(self.gain(p)):,.0f} रुपये।" for p in O) or "अभी कोई सौदा खुला नहीं।") + (f" आज {len(T)} सौदे बंद हुए, कुल {'फ़ायदा' if sum(p['pnl'] for p in T) > 0 else 'नुकसान'} {abs(sum(p['pnl'] for p in T)):,.0f} रुपये।" if T else "") + (" " + "। ".join(L) + "।" if L else ""), go="n50")
     # ---------- prices ----------
     @staticmethod
     def rows(T, V, now, step):
@@ -178,7 +198,7 @@ class Index50:
         a, b = (self.A.get(s) for s in IDX)
         if a and b: v = a["side"] if a["side"] == b["side"] else 0; w = "दोनों एक ही तरफ़" if v else "दोनों अभी एक साथ नहीं"; [x["R"].__setitem__("twin", (v, w)) for x in (a, b)]
     # ---------- trades ----------
-    def sell(self, p, x, why): p.update(px=x, status="CLOSED", xw=why, closed=time.time()); p["pnl"] = self.gain(p); p["R"] = round(p["pnl"] / p["r0"], 2); self.s.put(p); self.s.log("trade", f"{self.TITLE}: {p['label']} बेचा, {'फ़ायदा' if p['pnl'] > 0 else 'नुकसान'} ₹{abs(p['pnl']):,.0f}। {why}")
+    def sell(self, p, x, why): p.update(px=x, status="CLOSED", xw=why, closed=time.time()); p["pnl"] = self.gain(p); p["R"] = round(p["pnl"] / p["r0"], 2); self.s.put(p); self.s.log("trade", f"{self.TITLE}: {p['label']} बेचा, {'फ़ायदा' if p['pnl'] > 0 else 'नुकसान'} ₹{abs(p['pnl']):,.0f}। {why}"); self.tell(f"{p['label']} बेचा: {'फ़ायदा' if p['pnl'] > 0 else 'नुकसान'} ₹{abs(p['pnl']):,.0f}", f"{why}। ₹{p['e']:,.2f} पर लिया, ₹{x:,.2f} पर बेचा। Paper सौदा।")
     def manage(self, p, S, n):
         s, d = p["sym"], p["side"]; over = p["day"] != n.date().isoformat() or n.hour * 60 + n.minute - 555 >= OUT; hit = False
         if S is not None and not over:
@@ -199,7 +219,7 @@ class Index50:
             if over and (p["day"] != n.date().isoformat() or n.hour * 60 + n.minute - 555 >= OUT + 5): self.sell(p, max(0., (u - p["K"]) * d), "दिन ख़त्म, option का भाव नहीं आया; index से निकली कम से कम क़ीमत पर हिसाब")          # never carried overnight, and never at a hoped-for price
             return
         if S is not None: p["last"] = float(S[-1])
-        w = self.E.emergency() or ("stop लगा" if p.get("hit") else "तय नुकसान पूरा" if self.gain(p) <= -p["r0"] else "3:15, दिन ख़त्म" if over else None)
+        w = self.E.emergency() or ("आपने बंद किया" if p.get("flag") else "stop लगा" if p.get("hit") else "तय नुकसान पूरा" if self.gain(p) <= -p["r0"] else "3:15, दिन ख़त्म" if over else None)
         self.sell(p, b, w) if w else self.s.put(p)
     def tick(self, n):
         if not D.nse_open(n): return
@@ -243,7 +263,7 @@ class Index50:
         x0 = float(S[-1]); q = N * lot; talk = [[TOOLS[i][0], v[1], v[0]] for i, v in A["R"].items()]
         p = dict(sym=s, mkt="OPT", side=d, K=float(A["K"]), exp=e.isoformat(), label=f"{IDX[s]['n']} {A['K']:,.0f} {'CALL' if d > 0 else 'PUT'}", e=x, px=z["bid"], q=q, lots=N, S=x0, stop=x0 - d * dist, stop0=x0 - d * dist, top=x0, a=a, m=len(S), r0=per * q + FEE, day=n.date().isoformat(), setup=w, gk=A.get("gk"), aim=x0 + 2 * d * dist, talk=talk, at=time.time()); r = self.E.room.meet(s, d, "day", self.TITLE) if getattr(self.E, "room", None) else None
         p["room"] = dict(rg=((r or {}).get("rg") or {}).get("g"), ok=bool(r and r["ok"]), f=r["f"] if r else 0, g=r["g"] if r else 0, why=r["why"] if r else "", kn=r["kn"] if r else "", at=time.time(), talk=[[t[0], t[1]] for t in talk]); self.s.addpos(p, self.BOOK, "OPEN")          # the big meeting is heard and written down; it reads the day's trend, which did not help this trade in the test, so it has no veto here
-        self.s.log("trade", f"{self.TITLE}: {p['label']} ख़रीदा, ₹{x:,.2f}, {N} lot, index stop {p['stop']:,.0f}, योजना का नुकसान ₹{p['r0']:,.0f}। {SETUP[w]}"); return p["label"] + " ख़रीदा"
+        self.s.log("trade", f"{self.TITLE}: {p['label']} ख़रीदा, ₹{x:,.2f}, {N} lot, index stop {p['stop']:,.0f}, योजना का नुकसान ₹{p['r0']:,.0f}। {SETUP[w]}"); self.tell(f"{p['label']} ख़रीदा, ₹{x:,.2f}, {N} lot", f"{SETUP[w]}। Index stop {p['stop']:,.0f}, योजना का नुकसान ₹{p['r0']:,.0f}। Paper सौदा।"); return p["label"] + " ख़रीदा"
     def run(self):
         while True:
             n = D.now()

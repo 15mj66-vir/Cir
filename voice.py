@@ -117,6 +117,7 @@ class Voice:
             pn = E.pending()
             return self.act(f"#ans:{pn[0]['id']}:0") if not self.ask and len(pn) == 1 else self.act("#no")
         self.ask = None
+        if has(t, "इंजन", "engine") and not has(t, "मुख्य"): return E.i50.hear(t)
         if (has(t, "असली पैस", "असली ट्रेड", "लाइव ट्रेड") or word(t, "रियल", "real", "मोड")) : return dict(say="यह ऐप अभी सिर्फ़ नकली पैसे से चलता है और किसी ब्रोकर से जुड़ा नहीं है। असली ट्रेडिंग जुड़ने पर हर सौदे से पहले आपकी हाँ ज़रूरी होगी।")
         if (buy or sell or has(t, "खरीद", "बेच")) and word(t, "अगर", "यदि", "जब", "तब", "कल", "परसों", "बाद में", "तक", "if", "when", "tomorrow"): return dict(say="शर्त वाला या बाद का आदेश मैं अभी नहीं ले सकता, इसलिए कुछ नहीं किया। जब लेना हो तब शेयर का नाम और ख़रीदो बोलें।")
         if not q and has(t, "एजेंट", "ट्रेनिंग", "शिकारी", "ऑप्शन सेलिंग", "ऑप्शन बाइंग"):

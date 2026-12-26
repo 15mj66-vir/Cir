@@ -74,6 +74,13 @@ def test_a_price_that_stops_coming_does_not_forget_the_stop(monkeypatch):
     good = I.chain; S[-1][m - 1:] = S[-1][m - 2] + 400; I.chain = lambda *a, **k: (_ for _ in ()).throw(ValueError("x"))
     for m in range(m, m + 3): now.n = Clock(m).n; I.tick(now.n)
     assert I.P() and all(p.get("hit") for p in I.P()); I.chain = good; now.n = Clock(m + 1).n; I.tick(now.n); assert I.s.p[0]["status"] == "CLOSED"
+def test_he_is_told_and_his_word_closes_it(monkeypatch):
+    I, now = engine(monkeypatch, falling()); N = []; I.E.note = lambda a, b: N.append(a); m = 5
+    while not I.P(): now.n = Clock(m).n; I.tick(now.n); m += 1
+    assert "ख़रीदा" in N[0]; r = I.hear("निफ्टी इंजन का हाल क्या है"); assert "खुला है" in r["say"] and I.P() and not I.off()
+    assert I.hear("इंजन के नए सौदे बंद करो")["say"].startswith("NIFTY") and I.off() and not I.P()[0].get("flag"); I.hear("इंजन चालू करो"); assert not I.off()
+    n = len(I.P()); I.hear("इंजन का सौदा बेच दो"); I.s.set("idx50_off", True); now.n = Clock(m).n; I.tick(now.n); assert not I.P() and all(p["xw"] == "आपने बंद किया" for p in I.s.p) and sum("बेचा" in x for x in N) == n
+    I.E.note = lambda a, b: 1 / 0; I.tell("a", "b")
 def test_nothing_is_carried_overnight_without_a_price(monkeypatch):
     I, now = engine(monkeypatch, falling(), wide=8)
     for m in range(5, 375): now.n = Clock(m).n; I.tick(now.n)
@@ -83,3 +90,8 @@ def test_files_are_in_git():
     import subprocess; h = os.path.dirname(X.__file__); r = subprocess.run(["git", "ls-files"], cwd=h, capture_output=True, text=True)
     if r.returncode: pytest.skip("not a git folder")
     assert {"index50.py", "index50.json", "omom_ev.json", "web/idx50.js"} <= set(r.stdout.split())
+from test_iat import E          # noqa: the whole engine, to hear the words as the microphone gives them
+def test_the_microphone_reaches_the_engine(E):
+    from voice import norm
+    V = E.voice; assert "रोक दिए" in V.hear(norm("निफ्टी वाले इंजन के नए सौदे रोक दो"))["say"] and E.i50.off() and "चालू" in V.hear(norm("इंजन चालू करो"))["say"] and not E.i50.off()
+    assert "खुला नहीं" in V.hear(norm("इंजन का हाल बताओ"))["say"]

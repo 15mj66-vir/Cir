@@ -168,6 +168,7 @@ async def agents_do(r: Request):
     elif a == "momo_off": S.set("momo_off", not j.get("v")); S.log("owner", "Compression और 5-10 दिन Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "wave_off": S.set("wave_off", not j.get("v")); S.log("owner", "Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "idx50_off": S.set("idx50_off", not j.get("v")); S.log("owner", "NIFTY-SENSEX इंजन: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "idx50_close": return dict(ok=True, say=await run_in_threadpool(E.i50.close, j.get("id")))
     elif a == "play_off": S.set("play_off", not j.get("v")); S.log("owner", "रणनीति टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "omom_off": S.set("omom_off", not j.get("v")); S.log("owner", "ऑप्शन Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "trio_off": S.set("trio_off", not j.get("v")); S.log("owner", "तीन जोड़ियों वाली टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
