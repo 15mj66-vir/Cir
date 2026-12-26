@@ -89,6 +89,46 @@ class SQLitePaperLedger:
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
+    def create_order(
+        self,
+        *,
+        order_id: str,
+        approval_request_id: str,
+        asset: str,
+        quantity: int,
+    ) -> PaperLedgerOrder:
+        """Persist a new approved paper order in OPEN state."""
+        if not order_id.strip() or not approval_request_id.strip() or not asset.strip():
+            raise ValueError("paper order identity cannot be blank")
+        if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
+            raise ValueError("paper order quantity must be a positive integer")
+        now = datetime.now(UTC).isoformat()
+        try:
+            with self._connect() as connection:
+                connection.execute(
+                    """
+                    INSERT INTO paper_orders (
+                        order_id, approval_request_id, asset, status, quantity,
+                        filled_quantity, fill_payload, created_at_utc, updated_at_utc
+                    ) VALUES (?, ?, ?, ?, ?, 0, '{}', ?, ?)
+                    """,
+                    (
+                        order_id,
+                        approval_request_id,
+                        asset,
+                        PaperOrderStatus.OPEN.value,
+                        quantity,
+                        now,
+                        now,
+                    ),
+                )
+                row = connection.execute(
+                    "SELECT * FROM paper_orders WHERE order_id = ?", (order_id,)
+                ).fetchone()
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("duplicate paper order or approval request") from exc
+        return self._to_order(row)
+
     def record_fill(self, fill: PaperSimulatedFill) -> PaperLedgerOrder:
         """Persist one completed simulated fill; approval request is unique."""
         if fill.execution_mode != "paper_only" or fill.live_order_submitted:
