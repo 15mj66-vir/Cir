@@ -113,3 +113,20 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - PR #117 reconnect-checkpoint head `9e1cdf2c20345a40a28aac4ee4bc6fe1c970a85d` failed Ruff E501 on Python 3.11 and 3.13 at the long initial-checkpoint validation error; pytest was skipped, CrewAI passed. Wrapped the message in commit `37083510f34988be1b4d5d499fd2146933120c8b`. Push run `51862574217` is queued; no PR-event run returned.
 - The Dhan checkpoint is host-supplied local state only. It does not establish provider upstream continuity and is restart-safe only when the host persists and restores it.
 - Next: re-check both exact-head workflows, inspect any remaining failed jobs, and continue PaperBroker fill/cancel/close/kill/reconciliation outbox integration with same-transaction state/event tests.
+
+
+## 2026-12-26 07:48 IST — audit lease and Dhan CI reconciliation
+
+- PR #113 exact head `88ada885c0de5530e3e106508e211ccb07268103`: PR workflow `51781756742` completed successfully; Python 3.11, Python 3.13 and CrewAI jobs passed.
+- PR #112 strategy registry correction `6ba99e290a73f916a86ebf8a70ee22844c25a5b2`: Push run `51876723978` and PR run `51876729564` completed successfully; all three jobs passed on both workflows.
+- PR #118 outbox head `c33022f8ee7fdee6104f2bfde09a0d95d034b023`: Push run `51876761543` failed one lease-fencing regression on Python 3.11 and 3.13. The test reclaimed a lease using a frozen timestamp but acknowledged the current lease using the real clock, making the test itself expire the reclaimed lease. Fixed by passing the same deterministic `now + 7s` to the final acknowledgement in commit `f137c7928eb6ff1e3493aa9a302c61332339aece`. Updated test blob verified as `5892c0b06b68252f3d6d1c9e130a324f6f55c251`. New exact-head CI was not yet returned at this checkpoint.
+- PR #117 Dhan checkpoint head `9e1cdf2c20345a40a28aac4ee4bc6fe1c970a85d`: Push run `51856665552` failed Ruff E501 in `dhan_stream.py:58`; pytest was skipped. Wrapped the validation message in commit `75b4c980c19373d6010f6aa14a966f2abaec0443`; updated source blob `eceaaf72b13dcf5a4767323a8d3307df96c85e99`. No exact-head workflow had appeared yet.
+- PR #118 corrected head has a new Push run `51883018157` in progress. No PR-event run was returned. Do not claim CI passed.
+- Dhan local checkpoint remains host-supplied state, not a provider-issued sequence guarantee; durable host persistence and live entitlement remain unverified.
+- Outbox submission path is transactional with Guardian nonce and PaperBroker state; full fill/cancel/close/kill/reconciliation event integration and JSONL partial-write recovery remain outstanding.
+
+### Next tasks
+1. Verify exact-head CI for commits `f137c792` and `75b4c980`; inspect and repair any remaining failure.
+2. Add a restart/reopen test proving an expired outbox lease can be reclaimed and only the new token can acknowledge it.
+3. Extend PaperBroker lifecycle mutations with same-transaction audit intent and failure-injection tests.
+4. Continue strategy evidence-universe provenance and leakage-aware validation; no catalogue count ceiling.
