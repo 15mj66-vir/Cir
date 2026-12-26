@@ -9,6 +9,7 @@ import akhand_arth.portfolio_data_authorization as authorization
 
 NOW = datetime(2026, 12, 27, 12, 0, tzinfo=UTC)
 DAY = date(2026, 1, 5)
+_DEFAULT_SESSIONS = object()
 
 
 def manifest(symbol="NIFTY", **changes):
@@ -55,7 +56,9 @@ def loaded(*sources):
     return {"authorized": True, "sources": {f"source-{i}": item for i, item in enumerate(sources)}}
 
 
-def run(monkeypatch, payload, *, symbols=("NIFTY", "GOLD"), sessions=None):
+def run(
+    monkeypatch, payload, *, symbols=("NIFTY", "GOLD"), sessions=_DEFAULT_SESSIONS
+):
     monkeypatch.setattr(
         authorization,
         "load_authorized_portfolio_artifacts",
@@ -68,7 +71,11 @@ def run(monkeypatch, payload, *, symbols=("NIFTY", "GOLD"), sessions=None):
         dataset_sha256="a" * 64,
         now=NOW,
         symbols=symbols,
-        expected_sessions=sessions or {"NIFTY": [DAY], "GOLD": [DAY]},
+        expected_sessions=(
+            {"NIFTY": [DAY], "GOLD": [DAY]}
+            if sessions is _DEFAULT_SESSIONS
+            else sessions
+        ),
     )
 
 
