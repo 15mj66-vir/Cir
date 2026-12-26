@@ -13,6 +13,7 @@ paper-only fills. It does not access market data or brokers.
 - Open lots are valued using explicit caller-supplied marks. When a mark is
   omitted, the lot's cost basis is used; this is a neutral fallback, not a
   current market price.
+- Snapshots expose remaining quantity and weighted average cost per asset.
 - Unrealized P&L is marked value less remaining FIFO cost basis.
 - Duplicate fill/event IDs, oversells, insufficient cash, non-paper fills and
   mismatched initial cash are rejected.
