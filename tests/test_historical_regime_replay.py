@@ -3,8 +3,8 @@ from __future__ import annotations
 import sqlite3
 
 from akhand_arth.historical_regime_mapping import build_historical_regime_map
-from akhand_arth.historical_regime_store import HistoricalRegimeStore
 from akhand_arth.historical_regime_replay import verify_historical_regime_replay
+from akhand_arth.historical_regime_store import HistoricalRegimeStore
 
 
 def make_bars(count: int = 26) -> list[dict[str, object]]:
