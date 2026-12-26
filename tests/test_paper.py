@@ -638,9 +638,10 @@ def test_reconciliation_mismatch_durably_records_protective_kill(
     assert broker.reconcile({"X": 200}) == ["X"]
     assert broker.killed
     assert store.load()["killed"] is True
-    assert outbox.pending_count() == 2
-    assert broker.drain_audit_outbox() == 2
-    assert [entry["action"] for entry in broker.audit.entries[-2:]] == [
-        "kill", "reconciled"
+    # Kill also durably cancels the unfilled remainder of this partial order.
+    assert order.state is OrderState.CANCELLED and order.filled == 100
+    assert outbox.pending_count() == 3
+    assert broker.drain_audit_outbox() == 3
+    assert [entry["action"] for entry in broker.audit.entries[-3:]] == [
+        "kill", "cancelled", "reconciled"
     ]
-    assert order.state is OrderState.FILLED
