@@ -26,6 +26,17 @@ class PaperAccountSnapshot:
     average_cost_by_asset: dict[str, float]
 
 
+@dataclass(frozen=True)
+class PaperAccountingReconciliation:
+    reconciled: bool
+    expected_cash: float
+    recorded_cash: float
+    expected_positions: dict[str, int]
+    recorded_positions: dict[str, int]
+    event_count: int
+    errors: tuple[str, ...]
+
+
 class PaperAccountingLedger:
     """SQLite-backed paper cash and FIFO position accounting."""
 
@@ -230,6 +241,65 @@ class PaperAccountingLedger:
                 ),
             )
         return realized
+
+    def reconcile(self, *, tolerance: float = 1e-7) -> PaperAccountingReconciliation:
+        """Recompute cash and open quantities from the immutable event journal."""
+        if not math.isfinite(tolerance) or tolerance < 0:
+            raise ValueError("reconciliation tolerance must be finite and non-negative")
+        with self._connect() as db:
+            account = db.execute(
+                "SELECT initial_cash, cash_balance FROM paper_account WHERE singleton = 1"
+            ).fetchone()
+            events = db.execute(
+                """SELECT event_type, asset, quantity, gross_amount, costs
+                FROM paper_account_events ORDER BY occurred_at_utc, event_id"""
+            ).fetchall()
+            lots = db.execute(
+                """SELECT asset, remaining_quantity
+                FROM paper_lots WHERE remaining_quantity > 0"""
+            ).fetchall()
+        expected_cash = account["initial_cash"]
+        expected_positions: dict[str, int] = {}
+        errors: list[str] = []
+        for event in events:
+            if event["event_type"] == "BUY":
+                expected_cash -= event["gross_amount"] + event["costs"]
+                expected_positions[event["asset"]] = (
+                    expected_positions.get(event["asset"], 0) + event["quantity"]
+                )
+            elif event["event_type"] == "SELL":
+                expected_cash += event["gross_amount"] - event["costs"]
+                expected_positions[event["asset"]] = (
+                    expected_positions.get(event["asset"], 0) - event["quantity"]
+                )
+            else:
+                errors.append(f"unknown accounting event type: {event['event_type']}")
+        expected_positions = {
+            asset: quantity
+            for asset, quantity in expected_positions.items()
+            if quantity
+        }
+        recorded_positions: dict[str, int] = {}
+        for lot in lots:
+            recorded_positions[lot["asset"]] = (
+                recorded_positions.get(lot["asset"], 0) + lot["remaining_quantity"]
+            )
+        recorded_cash = account["cash_balance"]
+        if not math.isclose(expected_cash, recorded_cash, rel_tol=0, abs_tol=tolerance):
+            errors.append("cash balance does not reconcile to event journal")
+        if expected_positions != recorded_positions:
+            errors.append("open position quantities do not reconcile to event journal")
+        if any(quantity < 0 for quantity in expected_positions.values()):
+            errors.append("event journal produces a negative position")
+        return PaperAccountingReconciliation(
+            reconciled=not errors,
+            expected_cash=expected_cash,
+            recorded_cash=recorded_cash,
+            expected_positions=expected_positions,
+            recorded_positions=recorded_positions,
+            event_count=len(events),
+            errors=tuple(errors),
+        )
 
     def snapshot(self, *, marks: dict[str, float] | None = None) -> PaperAccountSnapshot:
         """Value open lots using explicit caller-supplied marks."""
