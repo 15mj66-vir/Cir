@@ -5,6 +5,7 @@ from .data import (
     ASSET_UNIVERSE,
     DailyBar,
     DailyMarketStore,
+    complete_case_panel,
     load_daily_csv,
     returns_panel,
 )
@@ -39,6 +40,7 @@ __all__ = [
     "PortfolioEngineConfig",
     "PortfolioResearchSnapshot",
     "build_correlation_report",
+    "complete_case_panel",
     "load_daily_csv",
     "load_exchange_sessions_csv",
     "minimum_variance_weights",
