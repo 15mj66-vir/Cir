@@ -37,7 +37,7 @@ The validator checks:
 - synthetic/test source rejection;
 - duplicate daily sessions;
 - minimum history length (N return observations require N+1 bars);
-- common return-session alignment across selected instruments;
+- identical valuation-date sets across selected instruments (prevents one-day versus multi-day return mismatches);
 - optional expected exchange-session calendars supplied by a dated calendar source.
 
 It never fills missing values, infers holidays, or silently removes duplicate rows. Missing sessions are a hard error when a calendar is supplied. Without a calendar, the report explicitly warns that calendar completeness is not proven.
