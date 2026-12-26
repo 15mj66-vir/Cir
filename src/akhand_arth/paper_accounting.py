@@ -24,6 +24,9 @@ class PaperAccountSnapshot:
     total_equity: float
     positions: dict[str, int]
     average_cost_by_asset: dict[str, float]
+    market_value_by_asset: dict[str, float]
+    realized_pnl_by_asset: dict[str, float]
+    unrealized_pnl_by_asset: dict[str, float]
 
 
 @dataclass(frozen=True)
@@ -319,12 +322,14 @@ class PaperAccountingLedger:
                 ORDER BY asset, opened_at_utc, lot_id"""
             ).fetchall()
             events = db.execute(
-                "SELECT realized_pnl FROM paper_account_events"
+                "SELECT asset, realized_pnl FROM paper_account_events"
             ).fetchall()
         quantities: dict[str, int] = {}
         cost_totals: dict[str, float] = {}
         market_value = 0.0
         cost_value = 0.0
+        market_values: dict[str, float] = {}
+        unrealized_values: dict[str, float] = {}
         for lot in lots:
             quantities[lot["asset"]] = (
                 quantities.get(lot["asset"], 0) + lot["remaining_quantity"]
@@ -334,9 +339,21 @@ class PaperAccountingLedger:
                 cost_totals.get(lot["asset"], 0.0) + lot_cost
             )
             mark = marks.get(lot["asset"], lot["unit_cost"])
-            market_value += lot["remaining_quantity"] * mark
+            lot_market_value = lot["remaining_quantity"] * mark
+            market_value += lot_market_value
             cost_value += lot_cost
-        realized = sum(row["realized_pnl"] for row in events)
+            market_values[lot["asset"]] = (
+                market_values.get(lot["asset"], 0.0) + lot_market_value
+            )
+            unrealized_values[lot["asset"]] = (
+                unrealized_values.get(lot["asset"], 0.0) + lot_market_value - lot_cost
+            )
+        realized_by_asset: dict[str, float] = {}
+        for event in events:
+            realized_by_asset[event["asset"]] = (
+                realized_by_asset.get(event["asset"], 0.0) + event["realized_pnl"]
+            )
+        realized = sum(realized_by_asset.values())
         cash = account["cash_balance"]
         return PaperAccountSnapshot(
             initial_cash=account["initial_cash"],
@@ -350,4 +367,7 @@ class PaperAccountingLedger:
                 asset: cost_totals[asset] / quantity
                 for asset, quantity in quantities.items()
             },
+            market_value_by_asset=market_values,
+            realized_pnl_by_asset=realized_by_asset,
+            unrealized_pnl_by_asset=unrealized_values,
         )
