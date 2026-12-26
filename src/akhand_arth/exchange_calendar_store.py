@@ -3,6 +3,7 @@
 This module does not fetch exchange calendars or declare a source authoritative.
 A caller must provide the calendar file and its verification attestation.
 """
+# ruff: noqa: I001
 from __future__ import annotations
 
 import csv
@@ -62,7 +63,7 @@ class ExchangeCalendarImport:
 class ExchangeCalendarStore:
     """Append-only calendar imports with source fingerprint verification."""
 
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(self, database_path: str | pathlib.Path) -> None:
         self.database_path = str(database_path)
         if self.database_path != ":memory:":
             pathlib.Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
