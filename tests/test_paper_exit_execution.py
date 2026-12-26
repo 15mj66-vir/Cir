@@ -137,15 +137,18 @@ def test_exit_approval_is_single_use_even_if_exit_inputs_change_after_restart(tm
         "other_costs": 1.0,
         "occurred_at": datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
     }
+    partial_proposal = PaperExitProposal(
+        "position-1", "NIFTY", 5, 98, 99, "CALLER_MARK_AT_OR_BELOW_STOP", 99
+    )
     simulate_approved_paper_exit(
-        proposal(), approval, accounting=ledger, **kwargs
+        partial_proposal, approval, accounting=ledger, **kwargs
     )
     reopened = PaperAccountingLedger(
         tmp_path / "account.sqlite", initial_cash=10_000
     )
     with pytest.raises(ValueError, match="exit approval has already been consumed"):
         simulate_approved_paper_exit(
-            proposal(),
+            partial_proposal,
             approval,
             exit_price=97.0,
             brokerage=0.0,
@@ -153,7 +156,7 @@ def test_exit_approval_is_single_use_even_if_exit_inputs_change_after_restart(tm
             occurred_at=datetime(2026, 12, 26, 10, 1, tzinfo=UTC),
             accounting=reopened,
         )
-    assert reopened.snapshot().positions == {}
+    assert reopened.snapshot().positions == {"NIFTY": 5}
     assert reopened.reconcile().reconciled
 
 
