@@ -70,6 +70,37 @@ def test_unentitled_history_can_be_stored_for_research_but_not_signal(tmp_path):
     store.close()
 
 
+def test_signal_read_exposes_multiple_eligible_batch_versions(tmp_path):
+    rows = "2026-12-01T09:15:00+05:30,100,102,99,101,10\n"
+    first_result = make_result(tmp_path, rows, entitled=True)
+    first_store = HistoricalBarStore(tmp_path / "history.sqlite")
+    first_batch = first_store.ingest(first_result)
+    first_store.close()
+
+    second_path = tmp_path / "second.csv"
+    second_path.write_text(
+        "time,open,high,low,close,volume\n"
+        "2026-12-01T09:15:00+05:30,100,102,99,101,10\n",
+        encoding="utf-8",
+    )
+    second_provenance = HistoricalDataProvenance(
+        source_name="vendor-A", source_kind="licensed_vendor", entitled=True,
+        timezone_name="UTC", instrument_id="NIFTY-TEST",
+        interval=timedelta(minutes=1), expected_interval=timedelta(minutes=1),
+    )
+    second_result = load_historical_csv(second_path, provenance=second_provenance)
+    store = HistoricalBarStore(tmp_path / "history.sqlite")
+    second_batch = store.ingest(second_result)
+    rows_loaded = store.load_signal_eligible(
+        "NIFTY-TEST", timedelta(minutes=1), source_name="vendor-A"
+    )
+    assert first_batch["batch_id"] != second_batch["batch_id"]
+    assert rows_loaded[0]["batch_ids"] == tuple(sorted((
+        first_batch["batch_id"], second_batch["batch_id"]
+    )))
+    store.close()
+
+
 def test_ineligible_reimport_version_blocks_signal_read(tmp_path):
     rows = "2026-12-01T09:15:00+05:30,100,102,99,101,10\n"
     entitled = make_result(tmp_path, rows, entitled=True)
