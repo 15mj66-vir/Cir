@@ -110,6 +110,15 @@ def test_guardian_is_integrated_and_adjusted_allocation_revalidated():
         item.allocation_amount for item in result.allocation.allocations.values()
     ) == pytest.approx(1_000_000)
     assert result.allocation.total_planned_risk == pytest.approx(1_000)
+    assert result.covariance_stress_report is not None
+    expected_weights = {
+        asset: item.allocation_amount / result.allocation.capital
+        for asset, item in result.allocation.allocations.items()
+    }
+    assert result.covariance_stress_report.portfolio_weights == pytest.approx(
+        expected_weights
+    )
+    assert result.covariance_stress_report.capital == result.allocation.capital
 
 
 def test_guardian_veto_blocks_final_allocation():
