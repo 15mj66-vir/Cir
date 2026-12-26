@@ -8,7 +8,6 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, UTC
 from typing import Any
 
-
 _FIELDS = ("open", "high", "low", "close", "volume")
 
 
