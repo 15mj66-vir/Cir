@@ -170,7 +170,15 @@ def walk_forward(
             s = run_backtest(bars[begin - train : begin], factory(**params), config).summary()
             if s["trades"] >= min_trades:
                 scored.append((s["expectancy_r"], params))
-        fold: dict[str, Any] = {"test_start": bars[begin].time, "params": None, "trades": 0}
+        fold: dict[str, Any] = {
+            "train_start": bars[begin - train].time,
+            "train_end": bars[begin - 1].time,
+            "test_start": bars[begin].time,
+            "test_end": bars[end - 1].time,
+            "params": None,
+            "train_trades": 0,
+            "trades": 0,
+        }
         if scored:
             best, params = max(scored, key=lambda x: x[0])
             strategy = factory(**params)
@@ -178,8 +186,22 @@ def walk_forward(
             out = run_backtest(bars[first:end], strategy, config, start=begin - first)
             combined.trades += out.trades
             combined.skipped_by_risk += out.skipped_by_risk
-            fold |= {"params": params, "train_r": best, "trades": len(out.trades)}
-            fold["test_r"] = out.summary()["expectancy_r"]
+            train_summary = s if params == scored[0][1] else run_backtest(
+                bars[begin - train : begin], strategy, config
+            ).summary()
+            test_summary = out.summary()
+            fold |= {
+                "params": params,
+                "train_r": best,
+                "train_trades": train_summary["trades"],
+                "trades": len(out.trades),
+                "test_r": test_summary["expectancy_r"],
+                "test_win_rate": test_summary["win_rate"],
+                "test_profit_factor": test_summary["profit_factor"],
+                "test_max_closed_drawdown_fraction": test_summary[
+                    "max_closed_drawdown_fraction"
+                ],
+            }
         folds.append(fold)
         begin = end
     return combined, folds
