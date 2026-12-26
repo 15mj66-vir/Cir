@@ -131,3 +131,9 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Issue #107 remains open. PR #108 nonce store primitive is not end-to-end until nonce consumption is wired into executor order-state transaction; PR #118 has a separate stacked lifecycle/outbox implementation and still needs ancestry-aware integration review.
 - Next exact task: check PR #168 exact-head CI for `3c43b92...`; inspect/fix any failure. Then inspect PR #108 and #118 dependency ancestry and selectively port nonce+PaperBroker transaction integration onto a fresh main-based branch. Preserve all paper/human approval/risk controls.
 - Safety: no credentials, live broker orders, production deployment, risk-policy change or merge. ₹20,00,000 paper capital, 0.5% planned per-trade risk inclusive of estimated costs, human YES/NO, independent Guardian veto and kill switch remain mandatory.
+
+## CI follow-up — 2026-12-27 04:47 IST
+
+- PR #168 exact head `3c43b92ab476934d2917e8fd1cc7ca5ea177829e`: Push run `52023615065` completed successfully. Retrieved job results confirm Python 3.11, Python 3.13 and CrewAI all successful.
+- PR #169 current head `4a0873a6e7e9ce268e1fb7b49390e2157c837508`: Push run `52023647049` and PR run `52023651639` are still in progress; all three jobs were running in each at the latest check. No pass claim.
+- PR #108 exact head `48fe60e11f16334851090bee35804cd11392f5cc`: Push `51933415969` and PR `51933420256` successful, but the primitive remains stacked and not executor-integrated.
