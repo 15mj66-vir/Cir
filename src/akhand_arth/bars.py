@@ -69,7 +69,7 @@ def load_bars_csv(path: str | Path) -> list[Bar]:
             source_lines: list[int] = []
             for row in reader:
                 line_number = reader.line_num
-                if row is None:
+                if row is None or None in row:
                     raise BarCSVError(f"line {line_number}: malformed CSV row")
                 normalized = {
                     key.strip().lower(): value
