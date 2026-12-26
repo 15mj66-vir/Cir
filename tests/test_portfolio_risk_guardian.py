@@ -1,0 +1,122 @@
+from types import SimpleNamespace
+
+import pytest
+
+from akhand_arth.capital_allocation import (
+    AssetAllocation,
+    CapitalAllocationReport,
+)
+from akhand_arth.portfolio_risk_guardian import (
+    RiskGuardianLimits,
+    evaluate_risk_guardian,
+)
+
+
+def fixtures(*, var=10_000, es=12_000, correlation=0.9):
+    allocation = CapitalAllocationReport(
+        allowed=True,
+        capital=1_000_000,
+        reserved_cash=100_000,
+        existing_exposure=0,
+        proposed_exposure=600_000,
+        remaining_cash=400_000,
+        total_planned_risk=3_000,
+        allocations={
+            "A": AssetAllocation("A", 0.3, 300_000, 1_500, 500_000),
+            "B": AssetAllocation("B", 0.3, 300_000, 1_500, 500_000),
+        },
+        violations=(),
+    )
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        correlation={
+            "A": {"A": 1.0, "B": correlation},
+            "B": {"A": correlation, "B": 1.0},
+        },
+    )
+    stress = SimpleNamespace(
+        parametric_var=var,
+        parametric_expected_shortfall=es,
+        simulation_count=2_000,
+        confidence=0.95,
+        scenario_results=(),
+    )
+    return allocation, analytics, stress
+
+
+def test_guardian_scales_high_correlation_cluster():
+    allocation, analytics, stress = fixtures()
+    report = evaluate_risk_guardian(
+        allocation,
+        analytics,
+        stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+    )
+    assert report.allowed
+    assert report.correlated_clusters == (("A", "B"),)
+    assert sum(report.adjusted_allocations.values()) == pytest.approx(500_000)
+    assert report.scaling_factors["A"] == pytest.approx(5 / 6)
+    assert report.warnings
+
+
+def test_guardian_vetoes_excessive_parametric_tail_risk():
+    allocation, analytics, stress = fixtures(var=20_000, es=30_000)
+    report = evaluate_risk_guardian(
+        allocation,
+        analytics,
+        stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+    )
+    assert not report.allowed
+    assert not report.adjusted_allocations
+    assert "parametric VaR exceeds Risk Guardian limit" in report.vetoes
+    assert "parametric expected shortfall exceeds Risk Guardian limit" in report.vetoes
+
+
+def test_guardian_scales_sector_concentration():
+    allocation, analytics, stress = fixtures(correlation=0.2)
+    report = evaluate_risk_guardian(
+        allocation,
+        analytics,
+        stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+        limits=RiskGuardianLimits(max_sector_weight=0.5),
+    )
+    assert report.allowed
+    assert sum(report.adjusted_allocations.values()) == pytest.approx(500_000)
+    assert report.scaling_factors["A"] == pytest.approx(5 / 6)
+
+
+def test_guardian_requires_complete_sector_map_and_converged_analytics():
+    allocation, analytics, stress = fixtures()
+    with pytest.raises(ValueError, match="sector mapping"):
+        evaluate_risk_guardian(
+            allocation,
+            analytics,
+            stress,
+            asset_to_sector={"A": "Index"},
+        )
+    analytics.converged = False
+    with pytest.raises(ValueError, match="converged analytics"):
+        evaluate_risk_guardian(
+            allocation,
+            analytics,
+            stress,
+            asset_to_sector={"A": "Index", "B": "Index"},
+        )
+
+
+def test_guardian_fails_closed_if_primary_allocation_is_blocked():
+    allocation, analytics, stress = fixtures()
+    blocked = CapitalAllocationReport(
+        False, 1_000_000, 100_000, 0, 0, 1_000_000, 0, {}, ("risk breach",)
+    )
+    report = evaluate_risk_guardian(
+        blocked,
+        analytics,
+        stress,
+        asset_to_sector={},
+    )
+    assert not report.allowed
+    assert report.vetoes == ("primary allocation gate is blocked",)
