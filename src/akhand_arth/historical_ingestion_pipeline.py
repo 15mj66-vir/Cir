@@ -69,6 +69,8 @@ def run_historical_ingestion_pipeline(
     for source_id, config in sources.items():
         if not isinstance(source_id, str) or not source_id.strip():
             raise ValueError("source identifiers must be non-empty strings")
+        if source_id != source_id.strip():
+            raise ValueError("source identifiers must not contain leading or trailing whitespace")
         if not isinstance(config, Mapping):
             ingestion_issues[source_id] = "source configuration must be a mapping"
             continue
