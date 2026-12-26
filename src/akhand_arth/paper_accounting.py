@@ -97,6 +97,7 @@ class PaperAccountingLedger:
                     buy_fill_id TEXT PRIMARY KEY,
                     approval_request_id TEXT NOT NULL,
                     strategy_id TEXT NOT NULL,
+                    strategy_version INTEGER NOT NULL DEFAULT 1 CHECK(strategy_version > 0),
                     strategy_family TEXT NOT NULL,
                     planned_risk_amount REAL NOT NULL CHECK(planned_risk_amount > 0),
                     setup_tag TEXT NOT NULL,
@@ -122,6 +123,16 @@ class PaperAccountingLedger:
                     claimed_at_utc TEXT NOT NULL
                 )"""
             )
+            metadata_columns = {
+                row["name"] for row in db.execute(
+                    "PRAGMA table_info(paper_trade_strategy_metadata)"
+                ).fetchall()
+            }
+            if "strategy_version" not in metadata_columns:
+                db.execute(
+                    "ALTER TABLE paper_trade_strategy_metadata "
+                    "ADD COLUMN strategy_version INTEGER NOT NULL DEFAULT 1"
+                )
             existing = db.execute(
                 "SELECT initial_cash FROM paper_account WHERE singleton = 1"
             ).fetchone()
@@ -148,6 +159,7 @@ class PaperAccountingLedger:
         *,
         strategy_id: str | None = None,
         strategy_family: str | None = None,
+        strategy_version: int = 1,
         planned_risk_amount: float | None = None,
         setup_tag: str = "",
     ) -> None:
@@ -157,6 +169,9 @@ class PaperAccountingLedger:
             if (
                 not isinstance(strategy_id, str) or not strategy_id.strip()
                 or not isinstance(strategy_family, str) or not strategy_family.strip()
+                or isinstance(strategy_version, bool)
+                or not isinstance(strategy_version, int)
+                or strategy_version <= 0
                 or planned_risk_amount is None
                 or not math.isfinite(planned_risk_amount)
                 or planned_risk_amount <= 0
@@ -236,11 +251,15 @@ class PaperAccountingLedger:
                 if strategy_id is not None:
                     db.execute(
                         """INSERT INTO paper_trade_strategy_metadata
-                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        (buy_fill_id, approval_request_id, strategy_id,
+                        strategy_version, strategy_family, planned_risk_amount,
+                        setup_tag, recorded_at_utc)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                         (
                             fill.fill_id,
                             fill.approval_request_id,
                             strategy_id,
+                            strategy_version,
                             strategy_family,
                             planned_risk_amount,
                             setup_tag,
@@ -463,7 +482,8 @@ class PaperAccountingLedger:
         with self._connect() as db:
             rows = db.execute(
                 """SELECT buy_fill_id, approval_request_id, strategy_id,
-                strategy_family, planned_risk_amount, setup_tag, recorded_at_utc
+                strategy_version, strategy_family, planned_risk_amount, setup_tag,
+                recorded_at_utc
                 FROM paper_trade_strategy_metadata ORDER BY recorded_at_utc, buy_fill_id"""
             ).fetchall()
         return tuple(dict(row) for row in rows)
