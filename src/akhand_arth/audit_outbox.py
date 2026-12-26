@@ -142,7 +142,11 @@ class SqliteAuditOutbox:
         checked_at = now if now is not None else datetime.now(UTC)
         if not isinstance(stamp, datetime) or stamp.tzinfo is None or stamp.utcoffset() is None:
             raise AuditOutboxError("delivered_at must be a timezone-aware datetime")
-        if not isinstance(checked_at, datetime) or checked_at.tzinfo is None or checked_at.utcoffset() is None:
+        if (
+            not isinstance(checked_at, datetime)
+            or checked_at.tzinfo is None
+            or checked_at.utcoffset() is None
+        ):
             raise AuditOutboxError("acknowledgement time must be a timezone-aware datetime")
         cursor = self._db.execute(
             "UPDATE audit_outbox SET delivered_at=?, lease_until=NULL, lease_token=NULL, "
@@ -168,7 +172,11 @@ class SqliteAuditOutbox:
         if not isinstance(error, str):
             raise AuditOutboxError("release error must be text")
         checked_at = now if now is not None else datetime.now(UTC)
-        if not isinstance(checked_at, datetime) or checked_at.tzinfo is None or checked_at.utcoffset() is None:
+        if (
+            not isinstance(checked_at, datetime)
+            or checked_at.tzinfo is None
+            or checked_at.utcoffset() is None
+        ):
             raise AuditOutboxError("release time must be a timezone-aware datetime")
         cursor = self._db.execute(
             "UPDATE audit_outbox SET lease_until=NULL,lease_token=NULL,last_error=? "
