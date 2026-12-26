@@ -31,12 +31,12 @@ def test_costs_always_lower_the_result():
 def test_fetch_joins_moving_strikes(tmp_path):
     class Dn:
         n = 0
-        def past(s, y, k, cp, a, b, more):
+        def past(s, y, k, cp, a, b, more=True):
             Dn.n += 1; T = [dt.datetime(2026, 1, 6, 9, 15, tzinfo=D.IST).timestamp() + 60 * i for i in range(375)]; K = [24000 + 50 * k + (50 if i > 100 else 0) for i in range(375)]; return [T, *[[100. + k + cp] * 375] * 4, [5.] * 375, K, [24010. + (50 if i > 100 else 0) for i in range(375)], [1000.] * 375, [13.] * 375]
     a = O.fetch(Dn(), dt.date(2026, 1, 5), dt.date(2026, 1, 7), str(tmp_path)); n = Dn.n; b = O.fetch(Dn(), dt.date(2026, 1, 5), dt.date(2026, 1, 7), str(tmp_path)); assert Dn.n == n and len(a) == 1 == len(b); d, K, cp, C, S, V, o, I = b[0]; assert d == "2026-01-06" and len(K) == 28 and V[0] == 130 and np.isfinite(S).all() and I[5] == 13 and np.nanmax(o) == 1000
 def test_study_reports(tmp_path, monkeypatch):
     days = [str(dt.date(2023, 1, 2) + dt.timedelta(i)) for i in range(0, 1200, 4)]; B = [(p, *book(p)) for p in (path(stop=120), path(False, 120), path(stop=55))]; P = [(d, B[i % 3][1], B[i % 3][2], B[i % 3][3], B[i % 3][0], np.r_[V0[:30], V0[30:] * 3], np.full_like(B[i % 3][3], 1e5), np.full(375, 13.)) for i, d in enumerate(days)]
-    monkeypatch.setattr(O, "fetch", lambda dn, a, b, f: [p for p in P if str(a) <= p[0] <= str(b)]); g = O.study(None, dt.date(2026, 12, 24), str(tmp_path), lambda: False, lambda *a: None)
+    monkeypatch.setattr(O, "probe", lambda dn, l: (27, True, [])); monkeypatch.setattr(O, "fetch", lambda dn, a, b, f, more=True: [p for p in P if str(a) <= p[0] <= str(b)]); g = O.study(None, dt.date(2026, 12, 24), str(tmp_path), lambda: False, lambda *a: None)
     assert g["best"] and g["own"] and g["whole"]["r5_5"]["n"] and g["exits"]["r5_5"]["any"]["fade"]["n"] and set(g["ownwhy"]) == {"n", "turn", "decay", "cost"} and g["plays"]["tried"] and g["plays"]["fact"]["vwap"][0] and set(g["plays"]["pick"]) <= set("up down side high low".split()) and O.study(None, dt.date(2026, 12, 24), str(tmp_path), lambda: True, lambda *a: None) is None
 # ---------- the team ----------
 def live(E, S, i, monkeypatch, vol=1000.):
