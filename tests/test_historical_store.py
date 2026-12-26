@@ -115,15 +115,15 @@ def test_backfill_requires_aware_dates_and_bounds(tmp_path):
 def test_load_rejects_implicit_mix_of_multiple_sources(tmp_path):
     first = make_result(
         tmp_path,
-        "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n",
+        "2026-12-01T09:15:00+05:30,100,102,99,101,10\n",
     )
     store = HistoricalBarStore(tmp_path / "history.sqlite")
     store.ingest(first)
 
     second_path = tmp_path / "bars-second.csv"
     second_path.write_text(
-        "time,open,high,low,close,volume\\n"
-        "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n",
+        "time,open,high,low,close,volume\n"
+        "2026-12-01T09:15:00+05:30,100,102,99,101,10\n",
         encoding="utf-8",
     )
     second_provenance = HistoricalDataProvenance(
