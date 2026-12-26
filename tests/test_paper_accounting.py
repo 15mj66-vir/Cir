@@ -167,3 +167,47 @@ def test_daily_reconciliation_fails_closed_on_accounting_drift(tmp_path):
         db.execute("UPDATE paper_account SET cash_balance = cash_balance - 5")
     with pytest.raises(ValueError, match="daily reconciliation blocked"):
         ledger.daily_reconciliation()
+
+
+
+def test_exit_approval_claim_and_accounting_roll_back_together(tmp_path):
+    path = tmp_path / "account.sqlite"
+    ledger = PaperAccountingLedger(path, initial_cash=50_000)
+    ledger.record_buy(fill("buy-atomic", 10, 100, 0, "2026-12-26T09:00:00+00:00"))
+    import sqlite3
+
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """
+            CREATE TRIGGER reject_sell_event
+            BEFORE INSERT ON paper_account_events
+            WHEN NEW.event_type = 'SELL'
+            BEGIN
+                SELECT RAISE(ABORT, 'injected sell journal failure');
+            END
+            """
+        )
+    kwargs = {
+        "event_id": "sell-atomic",
+        "approval_id": "approval-atomic",
+        "asset": "NIFTY",
+        "quantity": 5,
+        "price": 110,
+        "brokerage": 1,
+        "other_costs": 1,
+        "occurred_at": datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+    }
+    with pytest.raises(sqlite3.IntegrityError, match="injected sell journal failure"):
+        ledger.record_sell(**kwargs)
+    assert ledger.snapshot().positions == {"NIFTY": 10}
+    with sqlite3.connect(path) as db:
+        claim_count = db.execute(
+            "SELECT COUNT(*) FROM paper_exit_approval_claims "
+            "WHERE approval_id = 'approval-atomic'"
+        ).fetchone()[0]
+        db.execute("DROP TRIGGER reject_sell_event")
+    assert claim_count == 0
+
+    ledger.record_sell(**kwargs)
+    assert ledger.snapshot().positions == {"NIFTY": 5}
+    assert ledger.reconcile().reconciled
