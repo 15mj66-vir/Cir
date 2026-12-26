@@ -12,6 +12,12 @@ Each strategy has a stable strategy ID, family and display name. Its executable 
 
 Direct DRAFT-to-ACTIVE status changes are disabled. Promotion requires typed evidence with passing validation, at least 30 observations (and the declared minimum sample threshold), a unique approval ID, an approver identity, and a SHA-256 evidence fingerprint. Promotion persists the exact strategy-definition fingerprint, sample counts, evidence fingerprint, approver and UTC approval time. Activating a new version automatically retires the previous active version and records both lifecycle events. Version definitions and their fingerprints remain available for audit.
 
+## Strategy validation evidence
+
+`strategy_validation.py` builds a promotion evidence report from three separately completed run attestations: `BACKTEST`, `FORWARD_TEST`, and `PAPER_TEST`. Each run must identify the exact strategy version and match its registered definition fingerprint. Each phase must pass and contain at least 30 observations by default. Run IDs must be unique, timestamps timezone-aware, and both the result artifact and dataset must have valid SHA-256 fingerprints.
+
+The resulting evidence fingerprint is computed from a canonical payload containing all three phase attestations. The report can be converted to `StrategyPromotionEvidence` only when a distinct approval ID and approver identity are supplied. This does not execute or certify the underlying tests: it validates the provenance and consistency of supplied run attestations. Real backtest, forward-test and paper-test runners must produce those artifacts; no observations or results are fabricated by this module.
+
 ## Trade lineage
 
 Paper BUY-fill strategy metadata now includes strategy ID and strategy version, family, planned risk, setup tag, and approval request ID. The lifecycle entry method carries the strategy version into the atomic accounting write. Strategy performance reports group closed FIFO segments by both strategy ID and version.
