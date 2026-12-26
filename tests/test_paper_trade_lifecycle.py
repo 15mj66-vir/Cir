@@ -118,6 +118,7 @@ def test_armed_entry_posts_fill_and_reconciles(tmp_path, monkeypatch):
         filled_at=datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
         strategy_id="nifty-orb-v1",
         strategy_family="opening-range-breakout",
+        strategy_version=3,
         setup_tag="ORB_BREAKOUT",
     )
     assert result.accounting_reconciled
@@ -126,6 +127,7 @@ def test_armed_entry_posts_fill_and_reconciles(tmp_path, monkeypatch):
     metadata = ledger.strategy_metadata()
     assert metadata[0]["strategy_id"] == "nifty-orb-v1"
     assert metadata[0]["strategy_family"] == "opening-range-breakout"
+    assert metadata[0]["strategy_version"] == 3
     assert metadata[0]["planned_risk_amount"] == pytest.approx(5.0)
 
 
