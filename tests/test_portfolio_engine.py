@@ -344,7 +344,7 @@ def test_daily_bar_rejects_bad_open_interest_and_source_timestamp():
 
 def test_daily_csv_rejects_missing_required_columns(tmp_path):
     path = tmp_path / "bad.csv"
-    path.write_text("date,symbol,close\\n2026-01-02,NIFTY,100\\n", encoding="utf-8")
+    path.write_text("date,symbol,close\n2026-01-02,NIFTY,100\n", encoding="utf-8")
     with pytest.raises(ValueError, match="CSV requires columns"):
         load_daily_csv(path)
 
