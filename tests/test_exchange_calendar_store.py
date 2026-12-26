@@ -264,34 +264,34 @@ def test_invalid_calendar_provenance_is_rejected(provenance_values, message):
     "payload, message",
     [
         (b"", "non-empty bytes"),
-        (b"\\xff", "UTF-8"),
-        (b"wrong,header\\n", "columns must exactly match"),
+        (b"\xff", "UTF-8"),
+        (b"wrong,header\n", "columns must exactly match"),
         (
             (
                 HEADER
                 + "NFO,CASH,2026-12-28,OPEN,"
-                + "2026-12-28T09:15:00+05:30,2026-12-28T15:30:00+05:30\\n"
+                + "2026-12-28T09:15:00+05:30,2026-12-28T15:30:00+05:30\n"
             ).encode(),
             "unsupported exchange",
         ),
         (
             (
-                "exchange,segment,session_date,status,session_start,session_end\\n"
-                + "NSE,,2026-12-28,CLOSED,,\\n"
+                "exchange,segment,session_date,status,session_start,session_end\n"
+                + "NSE,,2026-12-28,CLOSED,,\n"
             ).encode(),
             "segment is required",
         ),
         (
             (
                 HEADER
-                + "NSE,CASH,not-a-date,CLOSED,,\\n"
+                + "NSE,CASH,not-a-date,CLOSED,,\n"
             ).encode(),
             "invalid session_date",
         ),
         (
             (
                 HEADER
-                + "NSE,CASH,2026-12-28,UNKNOWN,,\\n"
+                + "NSE,CASH,2026-12-28,UNKNOWN,,\n"
             ).encode(),
             "status must be OPEN or CLOSED",
         ),
@@ -299,7 +299,7 @@ def test_invalid_calendar_provenance_is_rejected(provenance_values, message):
             (
                 HEADER
                 + "NSE,CASH,2026-12-28,OPEN,"
-                + "not-a-timestamp,2026-12-28T15:30:00+05:30\\n"
+                + "not-a-timestamp,2026-12-28T15:30:00+05:30\n"
             ).encode(),
             "invalid session_start",
         ),
@@ -307,8 +307,8 @@ def test_invalid_calendar_provenance_is_rejected(provenance_values, message):
             (
                 HEADER
                 + "NSE,CASH,2026-12-28,OPEN,"
-                + "2026-12-28T09:15:00+05:30,2026-12-28T15:30:00+05:30\\n"
-                + "BSE,CASH,2026-12-29,CLOSED,,\\n"
+                + "2026-12-28T09:15:00+05:30,2026-12-28T15:30:00+05:30\n"
+                + "BSE,CASH,2026-12-29,CLOSED,,\n"
             ).encode(),
             "one calendar import must contain one exchange/segment",
         ),
@@ -334,7 +334,7 @@ def test_unverified_provenance_can_be_read_back(tmp_path):
 
 def test_closed_only_calendar_returns_no_open_sessions(tmp_path):
     store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
-    source = (HEADER + "NSE,CASH,2026-12-28,CLOSED,,\\n").encode()
+    source = (HEADER + "NSE,CASH,2026-12-28,CLOSED,,\n").encode()
     report = store.import_csv(source, provenance=verified_provenance())
     assert store.load_sessions(
         report.dataset_sha256,
