@@ -231,7 +231,10 @@ class PaperAccountingLedger:
     def snapshot(self, *, marks: dict[str, float] | None = None) -> PaperAccountSnapshot:
         """Value open lots using explicit caller-supplied marks."""
         marks = marks or {}
-        if any(not math.isfinite(value) or value <= 0 for value in marks.values()):
+        if any(
+            not math.isfinite(value) or value <= 0
+            for value in marks.values()
+        ):
             raise ValueError("market marks must be finite and positive")
         with self._connect() as db:
             account = db.execute(
