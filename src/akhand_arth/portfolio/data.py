@@ -167,7 +167,7 @@ def load_daily_csv(path: str | Path) -> list[DailyBar]:
                     ),
                 )
             )
-    return sorted(bars, key=lambda bar: (bar.session_date, bar.symbol))
+    return bars
 
 
 class DailyMarketStore:
