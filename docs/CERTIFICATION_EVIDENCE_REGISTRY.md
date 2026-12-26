@@ -69,3 +69,12 @@ A source is `verified` only when its storage, signed-calendar verification,
 and source certification stages pass. It is `blocked` on an ingestion issue,
 storage failure, or failed source certification; otherwise it remains
 `pending`. Reconciliation remains a separate dataset-level gate.
+
+
+## Read-only API endpoint
+The authenticated API exposes `GET /v1/research/historical-data/evidence?limit=20`.
+It returns the recent evidence snapshot, certification pass/block totals, and a
+fresh hash-chain verification result. The endpoint is read-only and does not
+start ingestion, modify evidence, choose a canonical source, or enable broker
+orders. It uses the API's existing bearer-token authentication. Keep the token
+on a trusted server; never embed it in browser-side code.
