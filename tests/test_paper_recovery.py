@@ -32,6 +32,7 @@ def test_clean_restart_state_is_ready_and_read_only(tmp_path):
     assert report.status == "READY"
     assert report.accounting_reconciled
     assert report.position_reconciled
+    assert report.trade_attribution_reconciled
     assert report.kill_switch_state == "ARMED"
     assert report.audit_valid
     assert report.in_progress_approval_ids == ()
@@ -194,3 +195,45 @@ def test_position_lot_drift_blocks_restart_even_when_cash_reconciles(tmp_path):
     assert report.accounting_reconciled
     assert not report.position_reconciled
     assert any("unit cost mismatch" in item for item in report.errors)
+
+
+
+def test_realized_trade_attribution_drift_blocks_restart(tmp_path):
+    accounting, kill_switch, audit = setup_recovery(tmp_path)
+    accounting.record_buy(
+        SimpleNamespace(
+            execution_mode="paper_only",
+            live_order_submitted=False,
+            fill_id="attribution-buy",
+            approval_request_id="attribution-approval",
+            asset="NIFTY",
+            quantity=5,
+            fill_price=100.0,
+            notional=500.0,
+            total_costs=0.0,
+            slippage_cost=0.0,
+            brokerage=0.0,
+            other_costs=0.0,
+            filled_at_utc="2026-12-26T09:00:00+00:00",
+        )
+    )
+    accounting.record_sell(
+        event_id="attribution-sell",
+        asset="NIFTY",
+        quantity=5,
+        price=110.0,
+        brokerage=0.0,
+        other_costs=0.0,
+        occurred_at=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+    )
+    with sqlite3.connect(accounting.database_path) as db:
+        db.execute(
+            "UPDATE paper_account_events SET realized_pnl = realized_pnl + 1 "
+            "WHERE event_id = 'attribution-sell'"
+        )
+    report = inspect_paper_recovery(
+        accounting=accounting, kill_switch=kill_switch, audit_trail=audit
+    )
+    assert report.status == "BLOCKED"
+    assert not report.trade_attribution_reconciled
+    assert any("trade attribution reconciliation failed" in item for item in report.errors)
