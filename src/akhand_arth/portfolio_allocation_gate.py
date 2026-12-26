@@ -222,13 +222,13 @@ def build_guarded_reconciled_capital_allocation(
         if amount > original_item.liquidity_capacity + 1e-7:
             raise ValueError(f"{asset}: guarded allocation exceeds liquidity capacity")
         risk_amount = original_item.planned_risk_amount * factor
-        if not math.isclose(
-            risk_amount,
-            amount * original_item.planned_risk_amount
-            / original_item.allocation_amount,
-            rel_tol=1e-7,
-            abs_tol=1e-7,
-        ) if original_item.allocation_amount > 0 else amount > 1e-7:
+        expected_risk = (
+            original_item.planned_risk_amount * amount
+            / original_item.allocation_amount
+            if original_item.allocation_amount > 0
+            else 0.0
+        )
+        if not math.isclose(risk_amount, expected_risk, rel_tol=1e-7, abs_tol=1e-7):
             raise ValueError("guarded allocation and planned risk scaling diverged")
         adjusted_allocations[asset] = AssetAllocation(
             asset=asset,
