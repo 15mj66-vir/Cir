@@ -17,8 +17,19 @@ class AuditLog:
         self._lock = threading.Lock()
         self.entries: list[dict[str, Any]] = []
         if self._path and self._path.exists():
-            lines = self._path.read_text(encoding="utf-8").splitlines()
-            self.entries = [json.loads(line) for line in lines]
+            raw = self._path.read_bytes()
+            if raw and not raw.endswith(b"\n"):
+                raise ValueError(
+                    "audit log has an incomplete final record; manual recovery required"
+                )
+            try:
+                lines = raw.decode("utf-8").splitlines()
+                entries = [json.loads(line) for line in lines]
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError("audit log contains an invalid complete record") from exc
+            if any(not isinstance(entry, dict) for entry in entries):
+                raise ValueError("audit log records must be JSON objects")
+            self.entries = entries
             if not self.verify():
                 raise ValueError("audit log is corrupted or was modified")
 
@@ -48,8 +59,46 @@ class AuditLog:
 
     def verify(self) -> bool:
         prev = "0" * 64
-        for i, e in enumerate(self.entries):
-            if e["seq"] != i or e["prev"] != prev or e["hash"] != self._hash(e):
+        for i, entry in enumerate(self.entries):
+            if not isinstance(entry, dict):
                 return False
-            prev = e["hash"]
+            if not all(key in entry for key in ("seq", "prev", "hash")):
+                return False
+            if (
+                entry["seq"] != i
+                or entry["prev"] != prev
+                or not isinstance(entry["hash"], str)
+                or entry["hash"] != self._hash(entry)
+            ):
+                return False
+            prev = entry["hash"]
         return True
+
+    def record_once(
+        self, event_id: str, action: str, entity: str, actor: str = "system",
+        **detail: Any,
+    ) -> bool:
+        """Append an outbox event once, even if a worker crashes before acknowledgement."""
+        if not event_id.strip():
+            raise ValueError("audit event_id is required")
+        with self._lock:
+            if any(entry.get("event_id") == event_id for entry in self.entries):
+                return False
+            entry: dict[str, Any] = {
+                "seq": len(self.entries),
+                "time": utc_now().isoformat(),
+                "actor": actor,
+                "action": action,
+                "entity": entity,
+                "detail": json.loads(json.dumps(detail, default=str)),
+                "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
+                "event_id": event_id,
+            }
+            entry["hash"] = self._hash(entry)
+            if self._path:
+                with self._path.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps(entry) + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            self.entries.append(entry)
+            return True

@@ -9,6 +9,7 @@ from enum import StrEnum
 from pydantic import Field
 
 from .audit import AuditLog
+from .audit_outbox import AuditOutboxError, SqliteAuditOutbox
 from .contracts import (
     MAX_RISK_FRACTION,
     ApprovalDecision,
@@ -21,6 +22,7 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import QualityReport
+from .emergency_kill_latch import EmergencyKillLatch
 from .guardian_nonce_ledger import GuardianNonceLedger, GuardianNonceLedgerError
 from .guardian_verifier import GuardianVerdictVerifier, GuardianVerificationError
 from .instruments import InstrumentMaster
@@ -83,6 +85,8 @@ class PaperBroker:
         instruments: InstrumentMaster | None = None,
         guardian_verifier: GuardianVerdictVerifier | None = None,
         guardian_nonce_ledger: GuardianNonceLedger | None = None,
+        audit_outbox: SqliteAuditOutbox | None = None,
+        emergency_kill_latch: EmergencyKillLatch | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -98,11 +102,25 @@ class PaperBroker:
             raise ValueError("Guardian-protected paper execution requires durable SqliteStore")
         if guardian_nonce_ledger is not None and guardian_nonce_ledger._db is not store.connection:
             raise ValueError("Guardian nonce ledger must share the paper store connection")
+        if audit_outbox is not None and (
+            store is None or audit_outbox.connection is not store.connection
+        ):
+            raise ValueError("audit outbox must share the paper store connection")
         self._guardian_verifier = guardian_verifier
         self._guardian_nonce_ledger = guardian_nonce_ledger
+        self._audit_outbox = audit_outbox
+        self._emergency_kill_latch = emergency_kill_latch
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
+        if emergency_kill_latch is not None:
+            try:
+                self._killed = self._killed or emergency_kill_latch.tripped
+            except Exception as exc:
+                self._killed = True
+                raise GateError(
+                    f"emergency kill latch unavailable; trading disabled: {exc}"
+                ) from exc
 
     # --- storage ----------------------------------------------------------
     def _state_payload(self, extra_order: Order | None = None) -> dict:
@@ -125,6 +143,39 @@ class PaperBroker:
         if self._store:
             self._store.save(self._state_payload())
 
+    def _persist_lifecycle_events(self, events: list[dict[str, object]]) -> None:
+        """Persist one state snapshot and ordered audit intents in one SQLite commit."""
+        if not events:
+            return
+        if self._store is not None and self._audit_outbox is not None:
+            try:
+                with self._store.transaction():
+                    self._store.save_in_transaction(self._state_payload())
+                    for event in events:
+                        self._audit_outbox.enqueue_in_transaction(
+                            event, created_at=self._clock()
+                        )
+            except Exception as exc:
+                action = str(events[0]["action"])
+                raise GateError(
+                    f"durable {action} audit transaction failed: {exc}"
+                ) from exc
+            return
+        self._save()
+        for event in events:
+            self.audit.record(
+                str(event["action"]), str(event["entity"]),
+                str(event.get("actor", "system")), **event.get("detail", {})
+            )
+
+    def _persist_lifecycle_event(
+        self, action: str, entity: str, actor: str = "system", **detail: object
+    ) -> None:
+        """Persist one paper-state mutation with its durable audit intent."""
+        self._persist_lifecycle_events(
+            [{"action": action, "entity": entity, "actor": actor, "detail": detail}]
+        )
+
     def _restore(self, saved: dict) -> None:
         for key, (proposal, units, state, filled, average) in saved["orders"].items():
             parsed = TradeProposal.model_validate(proposal)
@@ -141,19 +192,53 @@ class PaperBroker:
         return self._killed
 
     def kill(self, actor: str, reason: str) -> list[str]:
-        """Block new orders and cancel working ones. Positions stay open, stops stay active."""
+        """Fail closed: keep the in-process switch latched if durable kill fails."""
         self._killed = True
-        self._save()
-        cancelled = [k for k, o in self.orders.items() if o.state in WORKING]
+        if self._emergency_kill_latch is not None:
+            try:
+                self._emergency_kill_latch.trip(actor, reason)
+            except Exception as exc:
+                raise GateError(
+                    f"emergency kill latch could not be persisted; trading remains disabled: {exc}"
+                ) from exc
+        cancelled = [key for key, order in self.orders.items() if order.state in WORKING]
+        previous_states = {key: self.orders[key].state for key in cancelled}
         for key in cancelled:
-            self.cancel(key, actor)
-        self.audit.record("kill", "global", actor, reason=reason, cancelled=cancelled)
+            self.orders[key].state = OrderState.CANCELLED
+        events = [
+            {
+                "action": "kill", "entity": "global", "actor": actor,
+                "detail": {"reason": reason, "cancelled": cancelled},
+            },
+            *[
+                {
+                    "action": "cancelled", "entity": key, "actor": actor,
+                    "detail": {"filled": self.orders[key].filled},
+                }
+                for key in cancelled
+            ],
+        ]
+        try:
+            self._persist_lifecycle_events(events)
+        except Exception:
+            # The independent latch remains tripped. Restore working-order memory
+            # to match the rolled-back paper snapshot, but never reopen execution.
+            self._killed = True
+            for key, state in previous_states.items():
+                self.orders[key].state = state
+            raise
         return cancelled
 
     def resume(self, actor: str) -> None:
+        previous_killed = self._killed
         self._killed = False
-        self._save()
-        self.audit.record("resume", "global", actor)
+        try:
+            self._persist_lifecycle_event("resume", "global", actor)
+            if self._emergency_kill_latch is not None:
+                self._emergency_kill_latch.reset(actor)
+        except Exception:
+            self._killed = True if self._emergency_kill_latch is not None else previous_killed
+            raise
 
     def _today(self) -> date:
         """The trading day in India; a UTC day would roll over at 5:30 am."""
@@ -245,29 +330,70 @@ class PaperBroker:
             raise GateError("Guardian verdict supplied but Guardian verification is not configured")
 
         order = Order(proposal.proposal_id, proposal, proposal.lots * proposal.lot_size)
-        if verified is not None:
-            # Nonce consumption and durable order state commit or roll back together.
+        audit_event = {
+            "action": "submitted",
+            "entity": order.key,
+            "actor": approval.approver,
+            "detail": {
+                "proposal": proposal.model_dump(mode="json"),
+                "proposal_hash": proposal.digest,
+                "guardian_id": verified.guardian_id if verified else None,
+            },
+        }
+        if verified is not None or self._audit_outbox is not None:
+            # Guardian nonce, paper state and audit intent share one SQLite commit.
             try:
                 with self._store.transaction():
-                    self._guardian_nonce_ledger.consume_in_transaction(
-                        verified.guardian_id, verified.nonce, verified.proposal_hash,
-                        consumed_at=self._clock(),
-                    )
+                    if verified is not None:
+                        self._guardian_nonce_ledger.consume_in_transaction(
+                            verified.guardian_id, verified.nonce, verified.proposal_hash,
+                            consumed_at=self._clock(),
+                        )
                     self._store.save_in_transaction(self._state_payload(order))
+                    if self._audit_outbox is not None:
+                        self._audit_outbox.enqueue_in_transaction(
+                            audit_event, event_id=f"paper:submitted:{order.key}",
+                            created_at=self._clock(),
+                        )
             except GuardianNonceLedgerError as exc:
                 raise GateError(f"Risk Guardian nonce rejected: {exc}") from exc
+            except AuditOutboxError as exc:
+                raise GateError(f"durable audit enqueue failed: {exc}") from exc
         elif self._store:
             self._store.save(self._state_payload(order))
 
+        # Publish the committed order to memory before any external/file audit work.
         self.orders[order.key] = order
-        # Publish the committed order to memory before the non-transactional audit sink.
-        # If the audit sink fails after SQLite COMMIT, retries must still be idempotent.
-        self.orders[order.key] = order
-        self.audit.record(
-            "submitted", order.key, approval.approver, proposal=proposal.model_dump(mode="json"),
-            proposal_hash=proposal.digest, guardian_id=verified.guardian_id if verified else None,
-        )
+        if self._audit_outbox is None:
+            self.audit.record(
+                "submitted", order.key, approval.approver,
+                proposal=proposal.model_dump(mode="json"), proposal_hash=proposal.digest,
+                guardian_id=verified.guardian_id if verified else None,
+            )
         return order
+
+    def drain_audit_outbox(self, *, limit: int = 100) -> int:
+        """Deliver leased durable audit events; retries are deduplicated by event ID."""
+        if self._audit_outbox is None:
+            return 0
+        delivered = 0
+        for item in self._audit_outbox.claim(limit=limit):
+            event = item["event"]
+            try:
+                self.audit.record_once(
+                    item["event_id"], event["action"], event["entity"],
+                    event.get("actor", "system"), **event.get("detail", {}),
+                )
+                self._audit_outbox.acknowledge(
+                    item["event_id"], lease_token=item["lease_token"]
+                )
+                delivered += 1
+            except Exception as exc:
+                self._audit_outbox.release(
+                    item["event_id"], item["lease_token"], type(exc).__name__
+                )
+                raise
+        return delivered
 
     def on_quote(self, instrument: str, bid: float, ask: float, available: float) -> None:
         """Check stops first, then fill limit orders at no worse than the entry price."""
@@ -280,6 +406,10 @@ class PaperBroker:
             long = pos.proposal.side is Side.BUY
             if (bid <= pos.stop) if long else (ask >= pos.stop):
                 self._close(key, bid if long else ask, "stop")
+        # A failed kill transaction can leave the durable order snapshot working.
+        # The in-process kill latch must still prevent any such order from filling.
+        if self._killed:
+            return
         for order in self.orders.values():
             p = order.proposal
             if p.instrument != instrument or order.state not in WORKING:
@@ -299,22 +429,41 @@ class PaperBroker:
             size -= size % p.lot_size
             if size <= 0:
                 continue
+            previous_filled, previous_average, previous_state = (
+                order.filled, order.average, order.state
+            )
+            previous_position = self.positions.get(order.key)
             available -= size
             order.average = (order.average * order.filled + price * size) / (order.filled + size)
             order.filled += size
             order.state = OrderState.FILLED if order.filled >= order.units else OrderState.PARTIAL
-            old = self.positions.get(order.key)
-            stop = old.stop if old else p.stop_price
+            stop = previous_position.stop if previous_position else p.stop_price
             self.positions[order.key] = Position(p, order.filled, order.average, stop)
-            self._save()
-            self.audit.record("fill", order.key, price=price, units=size, state=order.state)
+            try:
+                self._persist_lifecycle_event(
+                    "fill", order.key, price=price, units=size, state=order.state.value
+                )
+            except Exception:
+                order.filled, order.average, order.state = (
+                    previous_filled, previous_average, previous_state
+                )
+                if previous_position is None:
+                    self.positions.pop(order.key, None)
+                else:
+                    self.positions[order.key] = previous_position
+                available += size
+                raise
 
     def cancel(self, key: str, actor: str) -> None:
         order = self.orders[key]
         if order.state in WORKING:
+            previous_state = order.state
             order.state = OrderState.CANCELLED
-            self._save()
-            self.audit.record("cancelled", key, actor, filled=order.filled)
+            try:
+                self._persist_lifecycle_event("cancelled", key, actor, filled=order.filled)
+            except Exception:
+                order.state = previous_state
+                raise
 
     # --- exit -------------------------------------------------------------
     def trail_stop(self, key: str, close: float, atr_value: float, multiple: float) -> float:
@@ -327,9 +476,13 @@ class PaperBroker:
         else:
             new = min(pos.stop, close + multiple * atr_value)
         if new != pos.stop:
-            self.audit.record("stop_moved", key, old=pos.stop, new=new)
+            previous_stop = pos.stop
             pos.stop = new
-            self._save()
+            try:
+                self._persist_lifecycle_event("stop_moved", key, old=previous_stop, new=new)
+            except Exception:
+                pos.stop = previous_stop
+                raise
         return new
 
     def close(self, key: str, price: float, actor: str) -> float:
@@ -345,9 +498,16 @@ class PaperBroker:
         buy, sell = (pos.average, price) if long else (price, pos.average)
         fees = self.costs.fees_per_unit(buy, sell) * pos.units + self.costs.fixed_round_trip
         net = (sell - buy) * pos.units - fees
+        previous_realised = self.realised_today
         self.realised_today += net
-        self._save()
-        self.audit.record("closed", key, actor, reason=reason, price=price, net_pnl=net)
+        try:
+            self._persist_lifecycle_event(
+                "closed", key, actor, reason=reason, price=price, net_pnl=net
+            )
+        except Exception:
+            self.positions[key] = pos
+            self.realised_today = previous_realised
+            raise
         return net
 
     def reconcile(self, external_units: dict[str, float]) -> list[str]:
@@ -359,7 +519,8 @@ class PaperBroker:
             ours[name] = ours.get(name, 0.0) + sign * pos.units
         names = sorted(ours.keys() | external_units.keys())
         wrong = [n for n in names if ours.get(n, 0.0) != external_units.get(n, 0.0)]
-        self.audit.record("reconciled", "positions", mismatches=wrong)
         if wrong:
+            # Persist the protective kill before recording the mismatch detail.
             self.kill("system", f"position mismatch: {', '.join(wrong)}")
+        self._persist_lifecycle_event("reconciled", "positions", mismatches=wrong)
         return wrong

@@ -378,3 +378,389 @@ def test_guardian_order_remains_idempotent_if_audit_sink_fails_after_commit(
         other, other_approval = make("p2", instrument="Y")
         replay = _guardian_verdict(other, clock, nonce=verdict["nonce"])
         restarted.submit(other, other_approval, GOOD, guardian_verdict=replay)
+
+
+
+def test_paper_submit_enqueues_audit_atomically_and_drains_idempotently(
+    tmp_path, costs, clock, make
+):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "paper-outbox.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store, audit_outbox=outbox
+    )
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    assert order.key == proposal.proposal_id
+    assert outbox.pending_count() == 1
+    assert broker.audit.entries == []
+    assert broker.drain_audit_outbox() == 1
+    assert outbox.pending_count() == 0
+    assert broker.audit.entries[0]["event_id"] == f"paper:submitted:{order.key}"
+    assert broker.drain_audit_outbox() == 0
+
+
+def test_audit_record_once_deduplicates_after_sink_append_before_ack(tmp_path, costs, clock, make):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "paper-outbox-retry.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    audit = AuditLog(tmp_path / "paper-audit.jsonl")
+    broker = PaperBroker(
+        2_000_000, costs, limits, audit=audit, clock=clock, store=store, audit_outbox=outbox
+    )
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD)
+    claimed = outbox.claim()
+    assert len(claimed) == 1
+    item = claimed[0]
+    event = item["event"]
+    assert audit.record_once(
+        item["event_id"], event["action"], event["entity"],
+        event.get("actor", "system"), **event.get("detail", {}),
+    )
+    outbox.release(
+        item["event_id"], item["lease_token"], "simulated crash before ack"
+    )
+    assert broker.drain_audit_outbox() == 1
+    assert len(audit.entries) == 1
+    assert AuditLog(tmp_path / "paper-audit.jsonl").verify()
+
+
+
+def test_guardian_nonce_order_and_audit_intent_share_one_transaction(
+    tmp_path, costs, clock, make
+):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-outbox.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    ledger = GuardianNonceLedger(connection=store.connection)
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock, nonce="guardian-outbox-nonce-0001")
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    assert order.key == proposal.proposal_id
+    assert ledger.contains("risk-guardian-primary", verdict["nonce"], proposal.digest)
+    assert outbox.pending_count() == 1
+    assert broker.drain_audit_outbox() == 1
+    assert broker.audit.entries[0]["detail"]["guardian_id"] == "risk-guardian-primary"
+
+
+
+def test_outbox_failure_rolls_back_guardian_nonce_and_paper_order(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError, SqliteAuditOutbox
+
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-outbox-rollback.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    ledger = GuardianNonceLedger(connection=store.connection)
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock, nonce="guardian-outbox-rollback-0001")
+
+    def fail_enqueue(*_args, **_kwargs):
+        raise AuditOutboxError("simulated outbox write failure")
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_enqueue)
+    with pytest.raises(GateError, match="durable audit enqueue failed"):
+        broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    assert not broker.orders
+    assert not ledger.contains("risk-guardian-primary", verdict["nonce"], proposal.digest)
+    saved = store.load()
+    assert saved is None or saved["orders"] == {}
+    assert outbox.pending_count() == 0
+
+    monkeypatch.undo()
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    assert order.key == proposal.proposal_id
+    assert ledger.contains("risk-guardian-primary", verdict["nonce"], proposal.digest)
+    assert outbox.pending_count() == 1
+
+
+def _outbox_broker(tmp_path, costs, clock, *, audit=None):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "paper-lifecycle.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    broker = PaperBroker(
+        2_000_000, costs, limits, audit=audit, clock=clock, store=store,
+        audit_outbox=outbox,
+    )
+    return broker, store, outbox
+
+
+def test_fill_partial_fill_cancel_and_close_enqueue_durable_lifecycle_events(
+    tmp_path, costs, clock, make
+):
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    assert broker.drain_audit_outbox() == 1
+
+    broker.on_quote("X", 99.9, 100, 120)
+    assert order.state is OrderState.PARTIAL and order.filled == 100
+    assert outbox.pending_count() == 1
+    assert broker.drain_audit_outbox() == 1
+    assert broker.audit.entries[-1]["action"] == "fill"
+    assert broker.audit.entries[-1]["detail"]["units"] == 100
+
+    broker.cancel(order.key, "owner")
+    assert order.state is OrderState.CANCELLED
+    assert outbox.pending_count() == 1
+    assert broker.drain_audit_outbox() == 1
+    assert broker.audit.entries[-1]["action"] == "cancelled"
+
+    # A fresh order exercises close after a durable fill.
+    second, second_approval = make("p2", instrument="Y")
+    second_order = broker.submit(second, second_approval, GOOD)
+    broker.drain_audit_outbox()
+    broker.on_quote("Y", 99.9, 100, 100)
+    assert second_order.filled == 100
+    broker.drain_audit_outbox()
+    broker.close(second_order.key, 101, "owner")
+    assert second_order.key not in broker.positions
+    assert outbox.pending_count() == 2  # cancellation of remainder + close
+    assert broker.drain_audit_outbox() == 2
+    assert [entry["action"] for entry in broker.audit.entries[-2:]] == [
+        "cancelled", "closed"
+    ]
+    # The first partially filled order was cancelled but its filled position remains open.
+    saved_positions = store.load()["positions"]
+    assert set(saved_positions) == {"p1"}
+    assert second_order.key not in saved_positions
+
+
+def test_fill_outbox_failure_rolls_back_order_and_position_in_memory_and_sqlite(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError
+
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.drain_audit_outbox()
+
+    def fail_enqueue(*_args, **_kwargs):
+        raise AuditOutboxError("simulated fill audit failure")
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_enqueue)
+    with pytest.raises(GateError, match="durable fill audit transaction failed"):
+        broker.on_quote("X", 99.9, 100, 120)
+    assert order.filled == 0 and order.state is OrderState.OPEN
+    assert "p1" not in broker.positions
+    saved = store.load()
+    assert saved["orders"]["p1"][3] == 0
+    assert saved["positions"] == {}
+
+def test_kill_and_resume_enqueue_ordered_durable_lifecycle_events(
+    tmp_path, costs, clock, make
+):
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.drain_audit_outbox()
+
+    assert broker.kill("owner", "operator request") == [order.key]
+    assert broker.killed and order.state is OrderState.CANCELLED
+    saved = store.load()
+    assert saved["killed"] is True
+    assert saved["orders"][order.key][2] == OrderState.CANCELLED.value
+    assert outbox.pending_count() == 2
+    assert broker.drain_audit_outbox() == 2
+    assert [entry["action"] for entry in broker.audit.entries[-2:]] == [
+        "kill", "cancelled"
+    ]
+
+    broker.resume("owner")
+    assert not broker.killed and store.load()["killed"] is False
+    assert outbox.pending_count() == 1
+    assert broker.drain_audit_outbox() == 1
+    assert broker.audit.entries[-1]["action"] == "resume"
+
+
+def test_kill_outbox_failure_keeps_switch_latched_and_working_order(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError
+
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.drain_audit_outbox()
+
+    def fail_kill(event, **_kwargs):
+        if event["action"] == "kill":
+            raise AuditOutboxError("simulated kill audit failure")
+        return original_enqueue(event, **_kwargs)
+
+    original_enqueue = outbox.enqueue_in_transaction
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_kill)
+    with pytest.raises(GateError, match="durable kill audit transaction failed"):
+        broker.kill("owner", "operator request")
+
+    # The failed SQLite transaction leaves the persisted order working, but the
+    # process must remain fail-closed and reject every subsequent submission.
+    assert broker.killed
+    assert order.state is OrderState.OPEN
+    broker.on_quote("X", 99.9, 100, 100)
+    assert order.state is OrderState.OPEN and order.filled == 0
+    saved = store.load()
+    assert saved["killed"] is False
+    assert saved["orders"][order.key][2] == OrderState.OPEN.value
+    assert outbox.pending_count() == 0
+
+    blocked, blocked_approval = make("p2", instrument="Y")
+    with pytest.raises(GateError, match="kill switch is on"):
+        broker.submit(blocked, blocked_approval, GOOD)
+
+
+def test_reconciliation_mismatch_durably_records_protective_kill(
+    tmp_path, costs, clock, make
+):
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.drain_audit_outbox()
+    broker.on_quote("X", 99.9, 100, 100)
+    broker.drain_audit_outbox()
+
+    assert broker.reconcile({"X": 200}) == ["X"]
+    assert broker.killed
+    assert store.load()["killed"] is True
+    # Kill also durably cancels the unfilled remainder of this partial order.
+    assert order.state is OrderState.CANCELLED and order.filled == 100
+    assert outbox.pending_count() == 3
+    assert broker.drain_audit_outbox() == 3
+    assert [entry["action"] for entry in broker.audit.entries[-3:]] == [
+        "kill", "cancelled", "reconciled"
+    ]
+
+def test_pending_kill_lifecycle_events_survive_sqlite_reopen(
+    tmp_path, costs, clock, make
+):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+
+    path = tmp_path / "paper-lifecycle.db"
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    assert broker.kill("owner", "restart recovery test") == [order.key]
+    assert outbox.pending_count() == 3
+    store.close()
+
+    reopened = SqliteStore(path)
+    reopened_outbox = SqliteAuditOutbox(reopened.connection)
+    audit = AuditLog(tmp_path / "recovered-audit.jsonl")
+    recovered = PaperBroker(
+        2_000_000, costs, broker.limits, audit=audit, clock=clock,
+        store=reopened, audit_outbox=reopened_outbox,
+    )
+    assert recovered.killed
+    assert recovered.orders[order.key].state is OrderState.CANCELLED
+    assert reopened_outbox.pending_count() == 3
+    assert recovered.drain_audit_outbox() == 3
+    assert [entry["action"] for entry in audit.entries] == [
+        "submitted", "kill", "cancelled"
+    ]
+    assert audit.verify()
+    assert reopened_outbox.pending_count() == 0
+
+def test_resume_outbox_failure_keeps_kill_switch_durable(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError
+
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD)
+    broker.kill("owner", "safety test")
+    broker.drain_audit_outbox()
+    assert broker.killed and store.load()["killed"] is True
+
+    original_enqueue = outbox.enqueue_in_transaction
+
+    def fail_resume(event, **kwargs):
+        if event["action"] == "resume":
+            raise AuditOutboxError("simulated resume audit failure")
+        return original_enqueue(event, **kwargs)
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_resume)
+    with pytest.raises(GateError, match="durable resume audit transaction failed"):
+        broker.resume("owner")
+    assert broker.killed
+    assert store.load()["killed"] is True
+    assert outbox.pending_count() == 0
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
+    broker.resume("owner")
+    assert not broker.killed
+    assert store.load()["killed"] is False
+    assert outbox.pending_count() == 1
+
+def test_emergency_kill_latch_survives_audit_failure_and_process_restart(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError, SqliteAuditOutbox
+    from akhand_arth.emergency_kill_latch import EmergencyKillLatch
+
+    store = SqliteStore(tmp_path / "paper-with-emergency-latch.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    latch_path = tmp_path / "independent-emergency-latch.db"
+    latch = EmergencyKillLatch(latch_path)
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        audit_outbox=outbox, emergency_kill_latch=latch,
+    )
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.drain_audit_outbox()
+
+    original_enqueue = outbox.enqueue_in_transaction
+    def fail_kill(event, **kwargs):
+        if event["action"] == "kill":
+            raise AuditOutboxError("simulated paper audit outage")
+        return original_enqueue(event, **kwargs)
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_kill)
+    with pytest.raises(GateError, match="durable kill audit transaction failed"):
+        broker.kill("owner", "operator emergency")
+
+    assert broker.killed and latch.tripped
+    assert order.state is OrderState.OPEN
+    latch.close()
+
+    reopened_latch = EmergencyKillLatch(latch_path)
+    restarted = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        audit_outbox=outbox, emergency_kill_latch=reopened_latch,
+    )
+    assert restarted.killed
+    restarted.on_quote("X", 99.9, 100, 100)
+    assert restarted.orders[order.key].filled == 0
+    assert restarted.orders[order.key].state is OrderState.OPEN
+
+    # Only an explicit, successfully persisted resume may clear the latch.
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
+    restarted.resume("owner")
+    assert not restarted.killed and not reopened_latch.tripped
+    reopened_latch.close()

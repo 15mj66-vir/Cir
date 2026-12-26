@@ -75,3 +75,126 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## Engineering checkpoint — 2026-12-26 01:48 IST
+
+- PR #113 exact head `88ada885c0de5530e3e106508e211ccb07268103`: Push run `51781751385` and PR run `51781756742` passed.
+- PR #121 exact head `865874d24fba24b9f5b5bf45513372a322c20f8c`: Push run `51835699523` and PR run `51835705076` passed all three jobs.
+- PR #119 multiple-testing Ruff correction ported to its original research branch at `235c040dda2043438f1c7a7b9b6a69e063660ab1`; Push run `51842787229` passed Python 3.11, Python 3.13 and CrewAI. No PR-event run returned for that head.
+- PR #120 was closed without merging after its exact Ruff correction was ported into PR #119, avoiding duplicate review.
+- PR #118 integrates PaperBroker submission state, optional Guardian nonce consumption and a stable audit-outbox intent in one shared SQLite transaction. The hash-chained AuditLog uses event-ID deduplication for append-before-ack retries.
+- PR #118 integrated head `cfd5dfe2fa1a69c262cf724cb9fb1e95c74ea79e`: Push run `51842873877` passed Python 3.11, Python 3.13 and CrewAI. No PR-event run returned for this head.
+- PR #118 scope remains submission-only. Fill, cancel, stop movement, close, kill and reconciliation events still use direct AuditLog; JSONL partial-write recovery and full audit reconstruction remain outstanding.
+- PR #91 exact head `6e191da3f5eab1a8b2061bf3b7812d675f61cf6b`: Push run `50844524572` passed. It remains stacked on PR #90, not main; the queue module is absent from main, so no speculative mainline port was created.
+- No PR was merged. No live broker order, credential change, paid subscription or production deployment occurred.
+
+### Next tasks
+
+1. Extend the transactional outbox to fill/cancel/close/kill/reconciliation mutations, preserving same-transaction event intent.
+2. Add a durable worker lifecycle and explicit recovery handling for partial JSONL writes; retain fail-closed audit verification.
+3. Integrate strategy evidence provenance and candidate-universe snapshots with multiple-testing correction and purged/embargoed walk-forward validation.
+4. Continue Dhan read-only entitlement/freshness/local sequence checks without claiming upstream sequence continuity.
+
+
+## 2026-12-26 audit acknowledgement and Dhan dispatch retry checkpoint
+
+- PR #118 commits `74ddbc61c54b5862c102e1195363ed11885e99d9` and `a19f281cc627499a1ed349ec0eae4aa58caaf650` require an event to have been claimed before acknowledgement and test that an unclaimed event remains pending.
+- Exact-head Push run `51849917842` for `a19f281cc627499a1ed349ec0eae4aa58caaf650` is in progress. No PR-event run was returned at inspection.
+- Limitation: outbox acknowledgements are not yet fenced with unique lease tokens; stale-worker acknowledgement after expiry/reclaim remains a follow-up.
+- PR #117 commits `e892621213c2c5bdffcaecc5ec88d2b0874cd944` and `b55cb8a269e801e671d7211b7cb80b6c945f9bf7` prevent local sequence checkpoint advancement after a partial subscriber dispatch failure and add a same-sequence retry regression.
+- Exact-head Push run `51849959890` for `b55cb8a269e801e671d7211b7cb80b6c945f9bf7` is in progress. No PR-event run was returned at inspection.
+- Dhan upstream continuity remains unproven: the adapter's local checkpoint is not a provider-issued sequence guarantee. Dhan's support article says WebSocket delivery is event-based snapshots on a second-by-second basis, while available v2 documentation text describes the feed as tick-by-tick; verify the current provider contract and entitlement before making any granularity claim.
+- Next: introduce lease-token fencing for outbox claims; then extend durable event capture to fill/cancel/stop/close/kill/reconcile only with state-and-event atomicity tests. For Dhan, verify documented sequence semantics and ensure subscriber retry does not falsely imply upstream continuity.
+
+## 2026-12-26 lease-fencing CI repair checkpoint
+
+- PR #118 lease-fencing head `5167c4a7ecea32c719246215ca8e1a69863a2c44` failed exact-head Push run `51856693333`: Python 3.11 and 3.13 each had three audit-outbox test failures because assertions/calls still reflected the pre-token API. CrewAI passed. Corrected expected claim payloads and supplied the required lease token in duplicate/unclaimed acknowledgement tests in commit `351474306b28cf9aa7b8fdef4e83a7a55bc27fef`. Its Push run `51862559788` is in progress; no PR-event run returned. Do not claim success yet.
+- PR #117 reconnect-checkpoint head `9e1cdf2c20345a40a28aac4ee4bc6fe1c970a85d` failed Ruff E501 on Python 3.11 and 3.13 at the long initial-checkpoint validation error; pytest was skipped, CrewAI passed. Wrapped the message in commit `37083510f34988be1b4d5d499fd2146933120c8b`. Push run `51862574217` is queued; no PR-event run returned.
+- The Dhan checkpoint is host-supplied local state only. It does not establish provider upstream continuity and is restart-safe only when the host persists and restores it.
+- Next: re-check both exact-head workflows, inspect any remaining failed jobs, and continue PaperBroker fill/cancel/close/kill/reconciliation outbox integration with same-transaction state/event tests.
+
+
+## 2026-12-26 07:48 IST — audit lease and Dhan CI reconciliation
+
+- PR #113 exact head `88ada885c0de5530e3e106508e211ccb07268103`: PR workflow `51781756742` completed successfully; Python 3.11, Python 3.13 and CrewAI jobs passed.
+- PR #112 strategy registry correction `6ba99e290a73f916a86ebf8a70ee22844c25a5b2`: Push run `51876723978` and PR run `51876729564` completed successfully; all three jobs passed on both workflows.
+- PR #118 outbox head `c33022f8ee7fdee6104f2bfde09a0d95d034b023`: Push run `51876761543` failed one lease-fencing regression on Python 3.11 and 3.13. The test reclaimed a lease using a frozen timestamp but acknowledged the current lease using the real clock, making the test itself expire the reclaimed lease. Fixed by passing the same deterministic `now + 7s` to the final acknowledgement in commit `f137c7928eb6ff1e3493aa9a302c61332339aece`. Updated test blob verified as `5892c0b06b68252f3d6d1c9e130a324f6f55c251`. New exact-head CI was not yet returned at this checkpoint.
+- PR #117 Dhan checkpoint head `9e1cdf2c20345a40a28aac4ee4bc6fe1c970a85d`: Push run `51856665552` failed Ruff E501 in `dhan_stream.py:58`; pytest was skipped. Wrapped the validation message in commit `75b4c980c19373d6010f6aa14a966f2abaec0443`; updated source blob `eceaaf72b13dcf5a4767323a8d3307df96c85e99`. No exact-head workflow had appeared yet.
+- PR #118 corrected head has a new Push run `51883018157` in progress. No PR-event run was returned. Do not claim CI passed.
+- Dhan local checkpoint remains host-supplied state, not a provider-issued sequence guarantee; durable host persistence and live entitlement remain unverified.
+- Outbox submission path is transactional with Guardian nonce and PaperBroker state; full fill/cancel/close/kill/reconciliation event integration and JSONL partial-write recovery remain outstanding.
+
+### Next tasks
+1. Verify exact-head CI for commits `f137c792` and `75b4c980`; inspect and repair any remaining failure.
+2. Add a restart/reopen test proving an expired outbox lease can be reclaimed and only the new token can acknowledge it.
+3. Extend PaperBroker lifecycle mutations with same-transaction audit intent and failure-injection tests.
+4. Continue strategy evidence-universe provenance and leakage-aware validation; no catalogue count ceiling.
+
+## 2026-12-26 — PaperBroker lifecycle outbox expansion
+
+- PR #118 exact head before this increment: `ef32dddebadfa958a7e2aea59f731a01040e7b86`.
+- Exact-head Push run `51937551868` failed on Python 3.11 and 3.13. Ruff passed; pytest failed in `test_fill_partial_fill_cancel_and_close_enqueue_durable_lifecycle_events`.
+- Root causes: the test incorrectly expected no positions after closing a second order even though the first order had a still-open partial-fill position; additionally, outbox events created at the same frozen timestamp were ordered by random event ID rather than enqueue order.
+- Commit `0b8c8f59b46b8c9d104f753e0404640dbd4c9013` changes the claim tie-breaker to SQLite `rowid`, preserving enqueue order for equal timestamps.
+- Commit `da8e3197c46f665d5193aee62412bb82d024ed59` corrects the lifecycle test to retain the first partial position and assert that only the second closed position is absent.
+- Commit `b677f6e540911ec9c6de9ea3a186a1debd9e3527` adds a multi-event persistence helper and integrates kill/resume/reconciliation audit intents. Kill state, working-order cancellation and their intents are persisted in one SQLite transaction; failed persistence restores the in-memory switch and order states. Reconciliation mismatches persist the protective kill before the mismatch event.
+- Commit `b12f017a15f60cc932d7fca658bc59de081a2961` adds regression tests for ordered kill/cancel/resume events, kill-outbox failure rollback and durable reconciliation mismatch kill.
+- Commit `c5fa559a1a599a3a7694b8b66a098b7540b92ce0` updates `docs/PAPER_AUDIT_OUTBOX.md` with the expanded lifecycle scope.
+- Exact-head CI for the new branch head must be checked before any test pass claim. The prior failing run `51937551868` is not a pass.
+- Paper-only; no live broker order path, credential, production deployment or PR merge. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 simulated capital and 0.5% planned per-trade risk including estimated costs. Planned risk is not a realized-loss guarantee.
+
+### Next tasks
+1. Verify exact-head Push and PR CI; inspect all failed jobs and repair them.
+2. Add restart/reopen recovery tests for pending kill/resume/reconciliation outbox events.
+3. Test that partial fill + cancel retains the filled position and cannot refill the cancelled remainder after restart.
+4. Continue JSONL partial-write recovery and strategy provenance / leakage-aware walk-forward validation.
+
+- Follow-up exact-head Push run `51938118535` failed in Python 3.11 and 3.13 only at `test_reconciliation_mismatch_durably_records_protective_kill`. The test expected two events, but the partial order was correctly cancelled by kill, so the transaction emitted three ordered events: kill, cancelled, reconciled. Ruff and CrewAI passed; pytest had 330 passed, 1 failed, 1 skipped and aggregate coverage 89.75% because the failing test was excluded from successful coverage.
+- Commit `0577b2381f89c6ce55f17f8ef7d92b41a9c294c8` corrects the regression to assert the partial order remains filled for 100 units but its remainder is CANCELLED, and verifies all three durable events in order. Exact-head CI for this correction is pending/not yet returned; no pass claim.
+- Commit `5f465cc944b0458b972463bbdfbbd2a4cd4cab93` adds a restart/reopen regression: pending submitted/kill/cancelled audit intents survive closing and reopening SQLite, the PaperBroker restores the killed/cancelled state, and the outbox drains the ordered events into a fresh hash-chained AuditLog. Exact-head CI is pending; no pass claim.
+- Commit `dba9661576cb85410d8282365671408a71f1b16d` adds a resume-enqueue failure regression proving the kill switch remains enabled in memory and SQLite until the resume audit intent commits successfully. Exact-head CI is pending; no pass claim.
+
+
+## 2026-12-26 — kill-switch fail-closed correction
+
+- PR #118 source review found PaperBroker.kill() restored _killed to its prior false value after an audit/outbox transaction failure.
+- Commit 9108d584df2a175d74eb2892ef38c087b6a4aab9 keeps the in-process kill latch enabled after failed persistence while restoring working-order memory to match the rolled-back SQLite snapshot.
+- Commit 4480c75b3081826ee58671c129b8db1e650a595f prevents on_quote from filling any working order while the in-process kill latch is active; existing protective stop processing remains ahead of this guard.
+- Commit 84fbda391a2705e672f400c47db3e1924292a8e9 updates the regression test to require the kill latch to remain on, prove a working order cannot fill, and prove a new submission is rejected.
+- Commit f73adaf6e36665303e7322404fd355a4549ce4df documents the storage boundary: after SQLite rollback, a process restart can reload the previous un-killed snapshot. This patch therefore proves in-process fail-closed behavior only; a separate durable emergency latch is still required before production.
+- Exact-head CI for the final code and documentation commits is pending; do not claim a pass until the current PR head has completed its workflows.
+- PR #118 remains draft/open. No merge, live order, or production deployment.
+
+
+## 2026-12-26 — independent emergency kill latch implementation
+
+- Added `EmergencyKillLatch` in `src/akhand_arth/emergency_kill_latch.py`, backed by a dedicated SQLite file/connection with full synchronous writes and integrity-checked reads.
+- `PaperBroker` accepts an explicit latch dependency, checks it during startup, trips it before attempting kill-state/audit persistence, and clears it only after an explicit resume event is durably persisted.
+- A tripped latch survives paper/audit transaction rollback and process restart; working orders restored from the rolled-back paper snapshot remain unable to fill while the latch is active.
+- Added unit coverage for latch persistence/reopen and missing-record fail-closed behavior, plus a PaperBroker regression covering audit failure, restart, blocked fills and explicit resume.
+- The latch is opt-in and local-storage-backed; deployment wiring, durable-volume operations, broker-side cancellation/reconciliation and live-execution safeguards remain outstanding. No live orders or production deployment.
+- Exact-head CI for this change is pending.
+
+- Follow-up hardening: latch initialization now creates the default untripped row only for a genuinely new database. If an existing latch database loses its singleton row, reopening does not recreate an untripped record; the broker startup read fails closed. Regression test now verifies this across reopen.
+
+- Exact-head CI run 51940495761 for `ce85a7a97cda17cffd351f709c3844434ac95a13` passed Python 3.11, Python 3.13 and CrewAI. An earlier run caught one Ruff E501 line-length issue; the correction was included and the final exact-head run passed.
+
+
+## 2026-12-26 — API emergency latch wiring
+
+- FastAPI `create_app()` now provisions `emergency-kill.sqlite3` in its data directory and injects the independent latch into PaperBroker; app shutdown closes both SQLite connections.
+- Added an API restart regression: kill, recreate the app, verify kill remains active and denies proposal approval, explicitly resume, then recreate and verify the latch remains cleared.
+- This makes the current paper API use the latch by default. Durable volume provisioning and operational backup/access controls remain deployment responsibilities; no live broker adapter is connected.
+- Exact-head CI for API wiring is pending.
+
+- Exact-head CI run 51940653755 for `32376f4b473fea8e391d116ac2416735c86a33fa` passed Python 3.11, Python 3.13 and CrewAI after API latch wiring and restart regression tests.
+
+
+## 2026-12-26 — JSONL audit startup integrity
+
+- Commit `37073c2205078a802ec4d0b1366ab6fce312422d` hardens `AuditLog` startup: a non-empty file without a final newline is rejected as an incomplete final record; invalid UTF-8/JSON, non-object records and hash-chain/schema failures are rejected with explicit errors.
+- Startup does not truncate, rewrite, quarantine or silently repair audit history. The original bytes remain untouched on failure; operator-led recovery remains a separate controlled procedure.
+- Commit `97b9ab0ad2870a50a8c7b9fc3e3ae87988947f5d` adds five regressions for round-trip, truncated-tail fail-closed behavior, complete malformed JSON, non-object records and hash tampering.
+- Current head at this log entry: `97b9ab0ad2870a50a8c7b9fc3e3ae87988947f5d`. Exact-head CI has not yet appeared; no pass is claimed.
+- This detects an incomplete final record but does not establish whether the final bytes were lost before reaching the filesystem, nor does it create a distributed transaction between SQLite and JSONL. Keep at-least-once delivery semantics and event-ID deduplication.

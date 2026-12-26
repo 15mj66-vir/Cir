@@ -1,0 +1,189 @@
+import sqlite3
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from akhand_arth.audit_outbox import AuditOutboxError, SqliteAuditOutbox
+
+
+def test_enqueue_requires_caller_transaction_and_survives_restart(tmp_path):
+    path = tmp_path / "audit.db"
+    db = sqlite3.connect(path, isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    with pytest.raises(AuditOutboxError, match="caller-owned"):
+        outbox.enqueue_in_transaction({"action": "submitted"})
+    db.execute("BEGIN IMMEDIATE")
+    event_id = outbox.enqueue_in_transaction(
+        {"action": "submitted", "proposal_id": "p1"}, event_id="evt-1"
+    )
+    db.execute("COMMIT")
+    db.close()
+
+    restarted = sqlite3.connect(path, isolation_level=None)
+    queue = SqliteAuditOutbox(restarted)
+    claimed = queue.claim()
+    assert len(claimed) == 1
+    assert claimed[0]["event_id"] == event_id
+    assert claimed[0]["event"] == {"action": "submitted", "proposal_id": "p1"}
+    assert claimed[0]["attempts"] == 1
+    assert claimed[0]["lease_token"]
+    restarted.close()
+
+
+def test_enqueue_rolls_back_with_paper_transaction(tmp_path):
+    db = sqlite3.connect(tmp_path / "rollback.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "submitted"}, event_id="evt-rollback")
+    db.execute("ROLLBACK")
+    assert queue.pending_count() == 0
+    db.close()
+
+
+def test_duplicate_event_id_is_rejected(tmp_path):
+    db = sqlite3.connect(tmp_path / "duplicate.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "one"}, event_id="same")
+    with pytest.raises(AuditOutboxError, match="duplicate"):
+        queue.enqueue_in_transaction({"action": "two"}, event_id="same")
+    db.execute("ROLLBACK")
+    db.close()
+
+
+def test_claim_lease_prevents_duplicate_claim_until_expiry(tmp_path):
+    db = sqlite3.connect(tmp_path / "lease.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    now = datetime(2026, 12, 25, tzinfo=UTC)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "x"}, event_id="evt", created_at=now)
+    db.execute("COMMIT")
+    assert queue.claim(now=now)
+    assert queue.claim(now=now) == []
+    reclaimed = queue.claim(now=now + timedelta(seconds=31))[0]
+    assert reclaimed["attempts"] == 2
+    assert reclaimed["lease_token"]
+    db.close()
+
+
+def test_failed_delivery_can_be_released_and_retried(tmp_path):
+    db = sqlite3.connect(tmp_path / "retry.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "fill"}, event_id="evt")
+    db.execute("COMMIT")
+    claimed = queue.claim()[0]
+    queue.release("evt", claimed["lease_token"], "temporary sink failure")
+    retried = queue.claim()[0]
+    assert retried["event_id"] == "evt"
+    assert retried["lease_token"] != claimed["lease_token"]
+    db.close()
+
+
+def test_acknowledgement_is_idempotency_guarded(tmp_path):
+    db = sqlite3.connect(tmp_path / "ack.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "closed"}, event_id="evt")
+    db.execute("COMMIT")
+    with pytest.raises(AuditOutboxError, match="unknown, stale, or already"):
+        queue.acknowledge("evt", lease_token="not-claimed")
+    assert queue.pending_count() == 1
+    claimed = queue.claim()[0]
+    assert claimed["event_id"] == "evt"
+    queue.acknowledge("evt", lease_token=claimed["lease_token"])
+    assert queue.pending_count() == 0
+    with pytest.raises(AuditOutboxError, match="unknown, stale, or already"):
+        queue.acknowledge("evt", lease_token=claimed["lease_token"])
+    db.close()
+
+
+def test_unclaimed_event_cannot_be_acknowledged(tmp_path):
+    db = sqlite3.connect(tmp_path / "unclaimed.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "submitted"}, event_id="evt-unclaimed")
+    db.execute("COMMIT")
+    with pytest.raises(AuditOutboxError, match="unknown, stale, or already"):
+        queue.acknowledge("evt-unclaimed", lease_token="never-claimed")
+    assert queue.pending_count() == 1
+    db.close()
+
+
+def test_non_finite_and_naive_timestamps_fail_closed(tmp_path):
+    db = sqlite3.connect(tmp_path / "invalid.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    with pytest.raises(AuditOutboxError, match="finite JSON"):
+        queue.enqueue_in_transaction({"value": float("nan")})
+    with pytest.raises(AuditOutboxError, match="timezone-aware"):
+        queue.enqueue_in_transaction({"action": "x"}, created_at=datetime(2026, 12, 25))
+    db.execute("ROLLBACK")
+    db.close()
+
+
+
+def test_expired_lease_fences_stale_acknowledgement_and_release(tmp_path):
+    db = sqlite3.connect(tmp_path / "fence.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    now = datetime(2026, 12, 25, tzinfo=UTC)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "fill"}, event_id="evt", created_at=now)
+    db.execute("COMMIT")
+    stale = queue.claim(now=now, lease=timedelta(seconds=5))[0]
+    current = queue.claim(now=now + timedelta(seconds=6))[0]
+    assert current["lease_token"] != stale["lease_token"]
+    with pytest.raises(AuditOutboxError, match="stale"):
+        queue.acknowledge(
+            "evt", lease_token=stale["lease_token"], now=now + timedelta(seconds=7)
+        )
+    with pytest.raises(AuditOutboxError, match="stale"):
+        queue.release(
+            "evt", stale["lease_token"], "late worker", now=now + timedelta(seconds=7)
+        )
+    assert queue.pending_count() == 1
+    queue.acknowledge(
+        "evt", lease_token=current["lease_token"], now=now + timedelta(seconds=7)
+    )
+    assert queue.pending_count() == 0
+    db.close()
+
+
+def test_existing_outbox_schema_migrates_lease_token_column(tmp_path):
+    db = sqlite3.connect(tmp_path / "legacy.db", isolation_level=None)
+    db.execute(
+        "CREATE TABLE audit_outbox (event_id TEXT PRIMARY KEY, payload TEXT NOT NULL, "
+        "created_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, lease_until TEXT, "
+        "delivered_at TEXT, last_error TEXT)"
+    )
+    SqliteAuditOutbox(db)
+    columns = {row[1] for row in db.execute("PRAGMA table_info(audit_outbox)")}
+    assert "lease_token" in columns
+    db.close()
+
+def test_expired_lease_cannot_acknowledge_or_release_before_reclaim(tmp_path):
+    db = sqlite3.connect(tmp_path / "expiry-fence.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    now = datetime(2026, 12, 26, 5, tzinfo=UTC)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "fill"}, event_id="evt-expiry", created_at=now)
+    db.execute("COMMIT")
+    claimed = queue.claim(now=now, lease=timedelta(seconds=5))[0]
+    expired_at = now + timedelta(seconds=6)
+    with pytest.raises(AuditOutboxError, match="expired"):
+        queue.acknowledge(
+            "evt-expiry", lease_token=claimed["lease_token"], now=expired_at
+        )
+    with pytest.raises(AuditOutboxError, match="expired"):
+        queue.release(
+            "evt-expiry", claimed["lease_token"], "late delivery", now=expired_at
+        )
+    assert queue.pending_count() == 1
+    reclaimed = queue.claim(now=expired_at)[0]
+    assert reclaimed["lease_token"] != claimed["lease_token"]
+    queue.acknowledge(
+        "evt-expiry", lease_token=reclaimed["lease_token"],
+        now=expired_at + timedelta(seconds=1),
+    )
+    assert queue.pending_count() == 0
+    db.close()
