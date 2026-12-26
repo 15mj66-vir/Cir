@@ -235,3 +235,23 @@ def test_unknown_usage_is_charged_at_the_full_reservation(tmp_path):
         )
         charge = ledger.settle("x", input_tokens=None, output_tokens=None)
         assert charge.charged_usd == held.reserved_usd
+
+
+def test_sqlite_budget_initialization_closes_schema_connection(tmp_path):
+    import gc
+    import warnings
+
+    ledger_path = str(tmp_path / "init-close.sqlite3")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ResourceWarning)
+        SQLiteUsageBudget(
+            ledger_path,
+            prices={(ProviderName.OPENAI, "test-model"): PRICE},
+            daily_total_cap_usd=dec("1.00"),
+        )
+        gc.collect()
+
+    resource_warnings = [
+        warning for warning in caught if issubclass(warning.category, ResourceWarning)
+    ]
+    assert resource_warnings == []
