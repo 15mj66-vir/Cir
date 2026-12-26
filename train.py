@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); Z = {k: v for k, v in np.load
 # brk is the owner's order of 25 Dec 2026: a trade ends when the structure behind it breaks. Judged near the close, one ATR past the level: closer stops lost more in the same retest (research/exit_2026-12-25).
 OPTS = ("both", "fno", "opt"); KIND = dict(cb="CALL ख़रीद", pb="PUT ख़रीद", cs="CALL बिक्री", ps="PUT बिक्री", fb="फ्यूचर ख़रीद", fs="फ्यूचर बिक्री"); KINDS = {k + h: f"{n}, {'हेज के साथ' if h == 'h' else 'नेकेड'}" for k, n in KIND.items() for h in "hn"} | dict(ic="Iron Condor, दोनों तरफ़ हेज", ifl="Iron Butterfly, दोनों तरफ़ हेज", sdl="Straddle ख़रीद (CALL और PUT दोनों)", sgl="Strangle ख़रीद (CALL और PUT दोनों)"); BOTHWAY = ("ic", "ifl", "sdl", "sgl")
 RISKY = ("csn", "psn", "fbn", "fsn")          # the loss has no fixed end: off until he turns them on, and never kept overnight without a hedge
-BASE = dict(off=False, side=0, trial=False, max=2, t0=930, t1=1510, cut=100, brk=True, win=55, risk=.5, cap=2000, mkt=False) | {k: k not in RISKY for k in KINDS}
+BASE = dict(off=False, side=0, trial=False, max=2, t0=930, t1=1510, cut=100, brk=True, win=55, risk=.5, cap=5000, mkt=False) | {k: k not in RISKY for k in KINDS}
 # 25 Dec 2026: compression, breakout, breakdown, reversal and retest, both directions, were run on NSE's real option premiums (July 2024 to 24 Dec 2026, about 280 F&O names) as hedged bought pairs of 1:2 and 1:1 and as hedged sales. Kept: a gain in each of three periods, 100 trades or more, and a gain in 2024, 2025 and 2026 with position limits.
 BD, RT, FAKE = "ब्रेकडाउन, volume के साथ", "रीटेस्ट, नीचे", "रिवर्सल: नकली ब्रेकआउट"; FORM = ("buy", "itm", "sell", "condor"); WORD = dict(condor="Iron Condor, दोनों तरफ़ हेज", buy="PUT ख़रीद, 1:2", itm="PUT ख़रीद, 1:1", sell="CALL बिक्री, हेज के साथ")
 REGN = {1: "ऊपर", 0: "साइडवेज़", -1: "नीचे"}; UPN = "NIFTY ऊपर के ट्रेंड में"
@@ -101,7 +101,7 @@ def clean(f, v):
         v = float(v)
         if f == "side": return int(v) if v in (-1, 0, 1) else None
         if f == "risk": return round(v, 2) if .05 <= v <= .5 else None
-        lo, hi = dict(cap=(1000, 2000), max=(0, 10), t0=(930, 1510), t1=(930, 1510), cut=(10, 100), win=(51, 90))[f]; return int(v) if lo <= v <= hi and (f not in ("t0", "t1") or v % 100 < 60) else None
+        lo, hi = dict(cap=(1000, 5000), max=(0, 10), t0=(930, 1510), t1=(930, 1510), cut=(10, 100), win=(51, 90))[f]; return int(v) if lo <= v <= hi and (f not in ("t0", "t1") or v % 100 < 60) else None
     except (KeyError, TypeError, ValueError): return None
 def both(ch):
     """buy and sell as one word: all bought pairs, or all option sales (switching on never switches on the unhedged ones)."""
@@ -114,6 +114,8 @@ class Train:
         self.E, self.s = E, E.s; R = self.s.get("train_rules") or {}
         if any({"buy", "sell"} & set(v) for v in R.values()): self.s.set("train_rules", {k: both(v) for k, v in R.items()})          # his earlier orders, in the words of the new switches
         self.lock = threading.RLock(); self.cache = {}; self.S = {}
+        if not self.s.get("cap5000"):          # the owner's word of 26 Dec 2026: the largest loss in one trade goes from Rs 2,000 to Rs 5,000; the practice starts again under it
+            R = self.s.get("train_rules") or {}; self.s.set("train_rules", {k: w for k, w in ((k, {f: x for f, x in v.items() if (f, x) != ("cap", 2000)}) for k, v in R.items()) if w}); self.s.set("train_run", None); self.s.set("cap5000", 1)
     # ---------- rules ----------
     def rules(self): return self.s.get("train_rules") or {}
     def rule(self, k): R = self.rules(); return {**BASE, **R.get("*", {}), **R.get(k, {})}
@@ -175,7 +177,7 @@ class Train:
             K = self.kinds(c, rx, no)
             if K: X.update({k: not no for k in K}); continue
             if N and rx("नुकसान|घाटा|लॉस|loss|रिस्क|जोखिम", c) and max(N) >= 500:
-                v = clean("cap", max(N)); X.update(cap=v) if v is not None else bad.append("एक सौदे में नुकसान ₹2,000 से ज़्यादा नहीं रख सकता, यह आपकी पक्की सीमा है"); continue
+                v = clean("cap", max(N)); X.update(cap=v) if v is not None else bad.append("एक सौदे में नुकसान ₹5,000 से ज़्यादा नहीं रख सकता, यह आपकी पक्की सीमा है"); continue
             if rx("परीक्षण|प्रयोग|एक्सपेरिमेंट|टेस्ट वाले", c): X["trial"] = not no; continue
             if rx("(मार्केट|बाजार|निफ्टी|nifty) (की|के|वाली)? ?(दिशा|साथ|तरफ|पीछे|खिलाफ|उल्टा|उल्टी|ट्रेंड|डायरेक्शन)", c): X["mkt"] = bool(rx("खिलाफ|उल्ट", c)) if no else not rx("शर्त हटा|बिना", c); continue
             if rx("जोखिम|रिस्क|risk", c) and (N or half):

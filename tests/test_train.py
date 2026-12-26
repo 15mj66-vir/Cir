@@ -103,7 +103,10 @@ def test_a_trade_likely_to_lose_is_never_entered(E):
     A = E.shield.assess; good = dict(pop=70, ev=50, uL=False); assert A(good, dict(ok=True)) == [] and A({**good, "pop": 50}) and A({**good, "ev": -1}) and A({**good, "uL": True}) and A(good, dict(ok=False))
     d = desk(E); E.clock.t = E.clock.t.replace(hour=11, minute=0); ok, w = d.take("SBIN", "cbh"); assert not ok and "जोखिम" in w and not E.s.pos("ARENA", "OPEN")
     ok, w = d.take("SBIN", "cbh", sure=True); assert ok, w
-def test_the_limit_never_goes_above_two_thousand(E): assert T.clean("cap", 2001) is None and T.clean("cap", 2000) == 2000 and T.BASE["cap"] == 2000 and "2,000" in h(E, "एक सौदे में नुकसान 5000 रखो")
+def test_the_limit_never_goes_above_five_thousand(E): assert T.clean("cap", 5001) is None and T.clean("cap", 5000) == 5000 and T.BASE["cap"] == 5000 and "5,000" in h(E, "एक सौदे में नुकसान 8000 रखो") and E.train.rule("both")["cap"] == 5000
+def test_the_old_limit_is_lifted_once(E):
+    E.s.set("cap5000", None); E.s.set("train_rules", {"*": dict(cap=2000, max=1), "both": dict(cap=1500), "fno": dict(cap=2000)}); T.Train(E); assert E.s.get("train_rules") == {"*": dict(max=1), "both": dict(cap=1500)}; h(E, "एक सौदे में नुकसान 2000 रखो"); T.Train(E); assert E.train.rule("fno")["cap"] == 2000
+def test_practice_finds_trades_at_five_thousand(): r = T.run(T.BASE); assert r["n"] >= 15 and r["win"] > 60
 def test_two_sided_trade_is_not_closed_for_a_trend_it_never_had(E):
     d = desk(E); E.shield.assess = lambda r, rec=None: []; E.clock.t = E.clock.t.replace(hour=11, minute=0); A = E.arena; A.chain = lambda s, e=None, lo=5: dict(C=book(), S=100., e=e, got=0)
     for k in ("ic", "ifl"):
