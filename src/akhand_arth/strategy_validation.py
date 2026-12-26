@@ -12,7 +12,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
-from .strategy_registry import StrategyPromotionEvidence, StrategyRegistry
+from .strategy_registry import (
+    StrategyPromotionEvidence,
+    StrategyRegistry,
+)
 
 
 ValidationPhase = Literal["BACKTEST", "FORWARD_TEST", "PAPER_TEST"]
