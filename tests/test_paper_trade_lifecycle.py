@@ -1,0 +1,161 @@
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+import pytest
+
+from akhand_arth.paper_accounting import PaperAccountingLedger
+from akhand_arth.paper_execution import PaperFillResult, PaperSimulatedFill
+from akhand_arth.paper_exit_execution import PaperExitApproval
+from akhand_arth.paper_kill_switch import (
+    PaperExitProposal,
+    PaperKillSwitchController,
+)
+from akhand_arth.paper_trade_lifecycle import PaperTradeLifecycle
+from akhand_arth.paper_trade_approval import ApprovalDecision, PaperTradeApprovalReceipt
+
+
+def receipt():
+    return PaperTradeApprovalReceipt(
+        request_id="request-1",
+        proposal_fingerprint="fingerprint-1",
+        asset="NIFTY",
+        decision=ApprovalDecision.YES,
+        authorized=True,
+        decided_at_utc="2026-12-26T09:00:00+00:00",
+        reason="explicit YES",
+        allocation_amount=1_000.0,
+        planned_risk_amount=5.0,
+    )
+
+
+def make_fill():
+    return PaperSimulatedFill(
+        fill_id="fill-1",
+        approval_request_id="request-1",
+        proposal_fingerprint="fingerprint-1",
+        asset="NIFTY",
+        quantity=10,
+        reference_price=90.0,
+        fill_price=90.0,
+        notional=900.0,
+        slippage_cost=0.0,
+        brokerage=0.0,
+        other_costs=0.0,
+        total_costs=0.0,
+        planned_risk_including_costs=5.0,
+        filled_at_utc="2026-12-26T09:00:00+00:00",
+    )
+
+
+def test_blocked_kill_switch_prevents_entry_before_simulation(tmp_path, monkeypatch):
+    import akhand_arth.paper_trade_lifecycle as lifecycle_module
+
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    controller.evaluate(
+        SimpleNamespace(
+            execution_mode="paper_only",
+            monitor_id="blocked",
+            status="BLOCKED",
+        ),
+        event_id="breach",
+    )
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    service = PaperTradeLifecycle(kill_switch=controller, accounting=ledger)
+
+    def should_not_run(*args, **kwargs):
+        raise AssertionError("fill simulator must not run while kill switch is blocked")
+
+    monkeypatch.setattr(lifecycle_module, "simulate_approved_paper_fill", should_not_run)
+    with pytest.raises(ValueError, match="kill switch is BLOCKED"):
+        service.enter(
+            receipt(),
+            reference_price=90,
+            lot_size=1,
+            slippage_bps=0,
+            brokerage=0,
+            other_costs=0,
+            existing_positions=(),
+            risk_limits=None,
+            current_equity=10_000,
+            peak_equity=10_000,
+            filled_at=datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
+        )
+    assert ledger.snapshot().positions == {}
+
+
+def test_armed_entry_posts_fill_and_reconciles(tmp_path, monkeypatch):
+    import akhand_arth.paper_trade_lifecycle as lifecycle_module
+
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    service = PaperTradeLifecycle(kill_switch=controller, accounting=ledger)
+    risk = SimpleNamespace(allowed=True, violations=())
+    monkeypatch.setattr(
+        lifecycle_module,
+        "simulate_approved_paper_fill",
+        lambda *args, **kwargs: PaperFillResult(make_fill(), risk),
+    )
+    result = service.enter(
+        receipt(),
+        reference_price=90,
+        lot_size=1,
+        slippage_bps=0,
+        brokerage=0,
+        other_costs=0,
+        existing_positions=(),
+        risk_limits=None,
+        current_equity=10_000,
+        peak_equity=10_000,
+        filled_at=datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
+    )
+    assert result.accounting_reconciled
+    assert result.open_positions == {"NIFTY": 10}
+    assert result.cash_balance == 9_100
+
+
+def test_exit_requires_yes_and_updates_fifo_accounting(tmp_path):
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    from types import SimpleNamespace
+
+    ledger.record_buy(
+        SimpleNamespace(
+            execution_mode="paper_only",
+            live_order_submitted=False,
+            fill_id="fill-seed",
+            approval_request_id="request-seed",
+            asset="NIFTY",
+            quantity=10,
+            fill_price=90.0,
+            notional=900.0,
+            total_costs=0.0,
+            slippage_cost=0.0,
+            brokerage=0.0,
+            other_costs=0.0,
+            filled_at_utc="2026-12-26T09:00:00+00:00",
+        )
+    )
+    service = PaperTradeLifecycle(kill_switch=controller, accounting=ledger)
+    proposal = PaperExitProposal(
+        "position-1", "NIFTY", 10, 98, 99, "CALLER_MARK_AT_OR_BELOW_STOP", 99
+    )
+    with pytest.raises(ValueError, match="authorized YES"):
+        service.exit(
+            proposal,
+            PaperExitApproval("position-1", "NO", False),
+            exit_price=98,
+            brokerage=0,
+            other_costs=0,
+            occurred_at=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+        )
+    result = service.exit(
+        proposal,
+        PaperExitApproval("position-1", "YES", True),
+        exit_price=98,
+        brokerage=2,
+        other_costs=1,
+        occurred_at=datetime(2026, 12, 26, 10, 1, tzinfo=UTC),
+    )
+    assert result.accounting_reconciled
+    assert result.open_positions == {}
+    assert result.exit_result.realized_pnl == pytest.approx(77.0)
