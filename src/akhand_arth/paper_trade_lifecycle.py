@@ -1,0 +1,161 @@
+"""Orchestrate the complete approval-gated paper trade lifecycle.
+
+Entry and exit are simulated only from caller-supplied inputs. The persistent
+kill switch blocks new entries, and the FIFO accounting ledger is the sole
+source of paper cash and open-position state.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from datetime import datetime
+
+from .paper_accounting import PaperAccountingLedger
+from .paper_execution import (
+    PaperFillResult,
+    simulate_approved_paper_fill,
+)
+from .paper_exit_execution import (
+    PaperExitApproval,
+    PaperExitSimulation,
+    simulate_approved_paper_exit,
+)
+from .paper_kill_switch import (
+    PaperExitProposal,
+    PaperKillSwitchController,
+)
+from .paper_trade_approval import PaperTradeApprovalReceipt
+from .portfolio_risk import PortfolioPosition, PortfolioRiskLimits
+
+
+@dataclass(frozen=True)
+class PaperEntryLifecycleResult:
+    fill_result: PaperFillResult
+    accounting_reconciled: bool
+    cash_balance: float
+    open_positions: dict[str, int]
+    execution_mode: str = "paper_only"
+
+
+@dataclass(frozen=True)
+class PaperExitLifecycleResult:
+    exit_result: PaperExitSimulation
+    accounting_reconciled: bool
+    cash_balance: float
+    open_positions: dict[str, int]
+    execution_mode: str = "paper_only"
+
+
+class PaperTradeLifecycle:
+    """Gate entries through kill-switch; account only explicit paper fills."""
+
+    def __init__(
+        self,
+        *,
+        kill_switch: PaperKillSwitchController,
+        accounting: PaperAccountingLedger,
+        audit_trail=None,
+    ) -> None:
+        self.kill_switch = kill_switch
+        self.accounting = accounting
+        self.audit_trail = audit_trail
+
+    def enter(
+        self,
+        receipt: PaperTradeApprovalReceipt,
+        *,
+        reference_price: float,
+        lot_size: int,
+        slippage_bps: float,
+        brokerage: float,
+        other_costs: float,
+        existing_positions: tuple[PortfolioPosition, ...],
+        risk_limits: PortfolioRiskLimits,
+        current_equity: float,
+        peak_equity: float,
+        filled_at: datetime,
+    ) -> PaperEntryLifecycleResult:
+        """Simulate and account an entry only when the kill switch is ARMED."""
+        if self.kill_switch.state != "ARMED":
+            raise ValueError("paper kill switch is BLOCKED; new entries are disabled")
+        result = simulate_approved_paper_fill(
+            receipt,
+            reference_price=reference_price,
+            lot_size=lot_size,
+            slippage_bps=slippage_bps,
+            brokerage=brokerage,
+            other_costs=other_costs,
+            existing_positions=existing_positions,
+            risk_limits=risk_limits,
+            current_equity=current_equity,
+            peak_equity=peak_equity,
+            filled_at=filled_at,
+        )
+        self.accounting.record_buy(result.fill)
+        reconciliation = self.accounting.reconcile()
+        if self.audit_trail is not None:
+            self.audit_trail.append(
+                f"lifecycle-entry:{result.fill.fill_id}",
+                "PAPER_LIFECYCLE_ENTRY",
+                {
+                    "approval_receipt": asdict(receipt),
+                    "fill": asdict(result.fill),
+                    "risk_report": asdict(result.risk_report),
+                    "accounting_reconciliation": asdict(reconciliation),
+                },
+            )
+        if not reconciliation.reconciled:
+            raise ValueError(
+                "paper entry posted but accounting reconciliation failed: "
+                + "; ".join(reconciliation.errors)
+            )
+        snapshot = self.accounting.snapshot()
+        return PaperEntryLifecycleResult(
+            fill_result=result,
+            accounting_reconciled=reconciliation.reconciled,
+            cash_balance=snapshot.cash_balance,
+            open_positions=snapshot.positions,
+        )
+
+    def exit(
+        self,
+        proposal: PaperExitProposal,
+        approval: PaperExitApproval,
+        *,
+        exit_price: float,
+        brokerage: float,
+        other_costs: float,
+        occurred_at: datetime,
+    ) -> PaperExitLifecycleResult:
+        """Post an explicitly approved paper exit and reconcile the account."""
+        result = simulate_approved_paper_exit(
+            proposal,
+            approval,
+            exit_price=exit_price,
+            brokerage=brokerage,
+            other_costs=other_costs,
+            occurred_at=occurred_at,
+            accounting=self.accounting,
+            audit_trail=self.audit_trail,
+        )
+        reconciliation = self.accounting.reconcile()
+        if self.audit_trail is not None:
+            self.audit_trail.append(
+                f"lifecycle-exit-reconciliation:{result.exit_event_id}",
+                "PAPER_LIFECYCLE_EXIT_RECONCILIATION",
+                {
+                    "exit_result": asdict(result),
+                    "accounting_reconciliation": asdict(reconciliation),
+                },
+            )
+        if not reconciliation.reconciled:
+            raise ValueError(
+                "paper exit posted but accounting reconciliation failed: "
+                + "; ".join(reconciliation.errors)
+            )
+        snapshot = self.accounting.snapshot()
+        return PaperExitLifecycleResult(
+            exit_result=result,
+            accounting_reconciled=reconciliation.reconciled,
+            cash_balance=snapshot.cash_balance,
+            open_positions=snapshot.positions,
+        )
