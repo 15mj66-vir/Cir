@@ -233,8 +233,15 @@ def test_strategy_performance_surfaces_registry_family_mismatch(tmp_path):
         other_costs=1,
         occurred_at=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
     )
+    import sqlite3
+
+    with sqlite3.connect(ledger.database_path) as db:
+        db.execute(
+            "UPDATE paper_trade_strategy_metadata "
+            "SET strategy_family = 'breakout' WHERE buy_fill_id = 'buy-mr'"
+        )
     report = build_strategy_performance_from_accounting(
         ledger.database_path, strategy_registry=registry
     )
-    assert report.errors == ()
-    assert report.trade_count == 1
+    assert report.trade_count == 0
+    assert any("family mismatch" in error for error in report.errors)
