@@ -175,8 +175,8 @@ class AuditLog:
             }
         raw = audit_path.read_bytes()
         byte_length = len(raw)
-        complete_end = raw.rfind(b"\\n") + 1
-        has_incomplete_tail = bool(raw) and not raw.endswith(b"\\n")
+        complete_end = raw.rfind(b"\n") + 1
+        has_incomplete_tail = bool(raw) and not raw.endswith(b"\n")
         complete_bytes = raw[:complete_end]
         valid_records = 0
         entries: list[dict[str, Any]] = []
