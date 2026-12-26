@@ -75,8 +75,52 @@ def evaluate_risk_guardian(
         raise ValueError("sector mapping must exactly cover allocated assets")
     if not analytics.converged:
         raise ValueError("converged analytics are required for Risk Guardian")
-    if stress.simulation_count < 100 or not 0.5 < stress.confidence < 1:
+    if (
+        isinstance(stress.simulation_count, bool)
+        or not isinstance(stress.simulation_count, int)
+        or stress.simulation_count < 100
+        or not math.isfinite(stress.confidence)
+        or not 0.5 < stress.confidence < 1
+    ):
         raise ValueError("valid covariance stress evidence is required")
+    for metric_name in (
+        "parametric_var",
+        "parametric_expected_shortfall",
+        "monte_carlo_var",
+        "monte_carlo_expected_shortfall",
+    ):
+        metric = getattr(stress, metric_name, None)
+        if metric is None or not math.isfinite(metric) or metric < 0:
+            raise ValueError(f"{metric_name} must be finite and non-negative")
+    if stress.parametric_expected_shortfall + 1e-9 < stress.parametric_var:
+        raise ValueError("expected shortfall cannot be below parametric VaR")
+    if stress.monte_carlo_expected_shortfall + 1e-9 < stress.monte_carlo_var:
+        raise ValueError("Monte Carlo expected shortfall cannot be below Monte Carlo VaR")
+
+    for left in assets:
+        if left not in analytics.correlation:
+            raise ValueError("correlation matrix is incomplete")
+        for right in assets:
+            try:
+                correlation = analytics.correlation[left][right]
+                reverse = analytics.correlation[right][left]
+            except (KeyError, TypeError) as exc:
+                raise ValueError("correlation matrix is incomplete") from exc
+            if (
+                not math.isfinite(correlation)
+                or not math.isfinite(reverse)
+                or not -1 <= correlation <= 1
+                or not -1 <= reverse <= 1
+                or not math.isclose(correlation, reverse, rel_tol=1e-7, abs_tol=1e-9)
+            ):
+                raise ValueError("correlation matrix must be finite, symmetric and bounded")
+        if not math.isclose(analytics.correlation[left][left], 1.0, abs_tol=1e-7):
+            raise ValueError("correlation matrix diagonal must equal one")
+
+    for result in scenario_results:
+        loss_fraction = result.loss_fraction_of_capital
+        if not math.isfinite(loss_fraction) or loss_fraction < 0:
+            raise ValueError("scenario loss fractions must be finite and non-negative")
 
     original = {
         asset: allocation.allocations[asset].allocation_amount for asset in assets
