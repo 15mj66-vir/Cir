@@ -91,7 +91,7 @@ def authorize_portfolio_dataset(
                 reasons.append(f"source {source_id} is not verified")
             if report.get("storage_status") != "verified":
                 reasons.append(f"source {source_id} storage is not verified")
-            if report.get("calendar_signature_status") != "verified":
+            if report.get("calendar_signature_status", report.get("signature_status")) != "verified":
                 reasons.append(f"source {source_id} calendar signature is not verified")
             for key in ("missing_record_count", "reconciliation_conflict_count"):
                 value = report.get(key)
@@ -158,6 +158,20 @@ def authorize_registered_portfolio_dataset(
     record = registry.get_evidence(evidence_id)
     if record is None:
         return _denied(["certification evidence ID was not found"])
+    expires_at = record.get("expires_at")
+    if not isinstance(expires_at, str):
+        return _denied(["registered certification expiry is missing"])
+    try:
+        expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+    except ValueError:
+        return _denied(["registered certification expiry is invalid"])
+    if expiry.tzinfo is None or expiry.utcoffset() is None:
+        return _denied(["registered certification expiry must include a timezone"])
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        return _denied(["authorization clock must be timezone-aware"])
+    if expiry.astimezone(UTC) <= now.astimezone(UTC):
+        return _denied(["registered certification has expired"])
+
     source_diagnostics = record.get("source_diagnostics")
     if not isinstance(source_diagnostics, Mapping) or not source_diagnostics:
         return _denied(["registered source diagnostics are missing"])
