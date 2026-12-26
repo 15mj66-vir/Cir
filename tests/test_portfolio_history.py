@@ -213,23 +213,25 @@ def test_unadjusted_dhan_candles_do_not_claim_adjustment():
     assert bars[0].adjusted is False
     assert bars[0].entitlement_verified is True
 
-def test_instrument_registry_requires_validated_source_digest_and_unique_symbols(tmp_path):
+def test_instrument_registry_hashes_dated_file_and_rejects_duplicate_symbols(tmp_path):
     path = tmp_path / "instruments.csv"
     path.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code\\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0\\n",
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\\n",
         encoding="utf-8",
     )
-    registry = DhanHistoricalInstrumentRegistry.from_csv(
-        path,
-        source_as_of=date(2026, 12, 26),
-        source_file_sha256="a" * 64,
-    )
+    registry = DhanHistoricalInstrumentRegistry.from_csv(path)
     assert registry.get("nifty").security_id == "13"
-    with pytest.raises(ValueError, match="SHA-256"):
-        DhanHistoricalInstrumentRegistry.from_csv(
-            path, source_as_of=date(2026, 12, 26), source_file_sha256="placeholder"
-        )
+    assert registry.source_as_of == date(2026, 12, 26)
+    assert len(registry.source_file_sha256) == 64
+    registry.require_current(date(2026, 12, 26), max_age_days=1)
+    path.write_text(
+        path.read_text(encoding="utf-8")
+        + "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="unique symbols"):
+        DhanHistoricalInstrumentRegistry.from_csv(path)
 
 
 def test_non_inr_history_requires_point_in_time_fx():
@@ -261,12 +263,11 @@ def test_requested_open_interest_must_be_returned():
 def test_instrument_registry_rejects_stale_snapshot(tmp_path):
     path = tmp_path / "instruments.csv"
     path.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code\\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0\\n",
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-20\\n",
         encoding="utf-8",
     )
-    registry = DhanHistoricalInstrumentRegistry.from_csv(
-        path, source_as_of=date(2026, 12, 20), source_file_sha256="b" * 64
-    )
+    registry = DhanHistoricalInstrumentRegistry.from_csv(path)
     with pytest.raises(DhanHistoricalError, match="stale"):
         registry.require_current(date(2026, 12, 26), max_age_days=1)
+
