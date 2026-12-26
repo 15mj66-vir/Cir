@@ -123,6 +123,10 @@ class PaperAuditTrail:
             "reconciliation_report_ids": dict(
                 sorted(proposal.reconciliation_report_ids.items())
             ),
+            "reconciliation_lineage": {
+                key: dict(value)
+                for key, value in sorted(proposal.reconciliation_lineage.items())
+            },
             "dataset_batch_ids": {
                 key: list(value)
                 for key, value in sorted(proposal.dataset_batch_ids.items())
