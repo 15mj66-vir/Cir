@@ -77,6 +77,16 @@ from .market_intelligence_domain import MarketIntelligenceRequest, assess_market
 from .microstructure import FlowFeatures
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .options_backtest import OptionsBacktestConfig, run_options_backtest
+from .options_toolkit import (
+    BasketIn,
+    ChainIn,
+    SuggestIn,
+    WhatIfIn,
+    basket_preview,
+    chain_analytics,
+    suggest_strategies,
+    what_if,
+)
 from .orchestration import AdvisoryOrchestrator, Review
 from .order_preview import OrderPreviewRequest, build_order_preview
 from .order_preview_store import PreviewLedgerError, SqliteOrderPreviewStore
@@ -665,6 +675,26 @@ def create_app(
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
         return result.model_dump(mode="json") | {"bar_source": source, "paper_only": True}
+
+    @app.post("/v1/options/suggest", dependencies=secure)
+    def options_suggest(body: SuggestIn) -> dict[str, Any]:
+        ideas = suggest_strategies(body)
+        return {"ideas": [i.model_dump(mode="json") for i in ideas], "basis": "model prices"}
+
+    @app.post("/v1/options/what-if", dependencies=secure)
+    def options_what_if(body: WhatIfIn) -> dict[str, Any]:
+        return what_if(body)
+
+    @app.post("/v1/options/chain", dependencies=secure)
+    def options_chain(body: ChainIn) -> dict[str, Any]:
+        return chain_analytics(body)
+
+    @app.post("/v1/options/basket", dependencies=secure)
+    def options_basket(body: BasketIn) -> dict[str, Any]:
+        try:
+            return basket_preview(body)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
 
     @app.post("/v1/options/payoff", dependencies=secure)
     def payoff(body: PayoffIn) -> Payoff:

@@ -121,6 +121,26 @@
     <!-- Options -->
     <section class="panel" data-panel="options" hidden>
       <div class="card">
+        <h2>आसान तरीका: बाज़ार का नज़रिया चुनें</h2>
+        <form id="suggest-form" class="form inline">
+          <label>नज़रिया <select name="view">
+            <option value="bullish">तेज़ी (Bullish)</option>
+            <option value="bearish">मंदी (Bearish)</option>
+            <option value="neutral">साइडवेज़ (Neutral)</option>
+            <option value="volatile">बड़ी चाल, दिशा पता नहीं</option>
+          </select></label>
+          <label>Spot <input name="spot" type="number" value="24000" step="0.05" required></label>
+          <label>Strike gap <input name="step" type="number" value="50" step="0.05" required></label>
+          <label>Expiry तक कारोबारी दिन <input name="days" type="number" value="5" min="0.1" step="0.1" required></label>
+          <label>IV % <input name="iv" type="number" value="13" step="0.1" required></label>
+          <label>Lot size <input name="lot" type="number" value="75" min="1" required></label>
+          <label>Lots <input name="lots" type="number" value="1" min="1" required></label>
+          <button class="btn btn-primary" type="submit">सुझाव दिखाएँ</button>
+        </form>
+        <p class="muted">Premium Black-Scholes model से अनुमानित हैं, असली भाव नहीं। "मुनाफ़े की संभावना" model का अनुमान है, जीत की गारंटी नहीं।</p>
+        <div id="suggest-out"></div>
+      </div>
+      <div class="card">
         <h2>Strategy builder</h2>
         <div class="form inline">
           <label>तैयार strategy <select id="opt-template">
@@ -157,8 +177,30 @@
           <label class="inline-label">लागत ₹ <input id="opt-costs" type="number" value="0" min="0"></label>
           <button id="payoff-btn" class="btn btn-primary">Payoff देखें</button>
         </div>
+        <div class="row">
+          <button id="basket-btn" class="btn">Basket जाँच (0.5% नियम)</button>
+          <label class="inline-label">आगे के दिन <input id="wi-days" type="number" value="1" min="0" step="0.5"></label>
+          <label class="inline-label">Expiry तक दिन <input id="wi-expiry" type="number" value="5" min="0.1" step="0.1"></label>
+          <label class="inline-label">IV % <input id="wi-iv" type="number" value="13" step="0.1"></label>
+          <label class="inline-label">IV बदलाव % <input id="wi-ivchg" type="number" value="0" step="0.5"></label>
+          <button id="whatif-btn" class="btn">What-if</button>
+        </div>
+        <div id="basket-out"></div>
+        <div id="whatif-out"></div>
         <div id="payoff-summary" class="grid three"></div>
         <svg id="payoff-chart" class="chart" viewBox="0 0 640 260" role="img" aria-label="Expiry payoff chart"></svg>
+      </div>
+      <div class="card">
+        <h2>Option chain विश्लेषण (PCR, Max Pain, OI Buildup)</h2>
+        <p class="muted">Broker या NSE की option chain से पंक्तियाँ चिपकाएँ: <code>strike, call_oi, put_oi, call_oi_change, put_oi_change, call_ltp_change, put_ltp_change</code> (आख़िरी चार ख़ाली छोड़ सकते हैं)।</p>
+        <form id="chain-form" class="form">
+          <label>Spot <input name="spot" type="number" value="24000" step="0.05" required></label>
+          <textarea name="rows" rows="6" required>23900,1200000,3400000,50000,300000,-4,-10
+24000,2600000,2900000,400000,100000,-12,6
+24100,3900000,900000,600000,-50000,-15,9</textarea>
+          <button class="btn btn-primary" type="submit">विश्लेषण करें</button>
+        </form>
+        <div id="chain-out"></div>
       </div>
       <div class="card">
         <h2>Greeks (Black-Scholes)</h2>

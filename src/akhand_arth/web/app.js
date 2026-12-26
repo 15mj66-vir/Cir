@@ -410,6 +410,130 @@ $("#greeks-form").addEventListener("submit", async (e) => {
   }
 });
 
+/* ---------- view-based ideas, basket check, what-if, chain ---------- */
+
+const pct = (v) => (v === null || v === undefined ? "—" : (v * 100).toFixed(1) + "%");
+const kvBox = (k, v, cls = "") =>
+  el("div", { class: "kv" }, el("div", { class: "k" }, k), el("div", { class: "v " + cls }, String(v)));
+
+function fillBuilder(legs, spot) {
+  $("#opt-spot").value = spot;
+  const body = $("#legs-body");
+  body.replaceChildren(...legs.map((leg) => legRow(leg)));
+  drawPayoff(readLegs(), Number($("#opt-costs").value));
+}
+
+$("#suggest-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const out = $("#suggest-out");
+  out.replaceChildren();
+  const spot = Number(f.get("spot"));
+  try {
+    const state = await api("/v1/paper/state");
+    const r = await api("/v1/options/suggest", {
+      method: "POST",
+      body: {
+        view: f.get("view"), spot, strike_step: Number(f.get("step")),
+        days_to_expiry: Number(f.get("days")), iv: Number(f.get("iv")) / 100,
+        lot_size: Number(f.get("lot")), lots: Number(f.get("lots")), capital: state.capital,
+      },
+    });
+    const rows = r.ideas.map((i) => el("tr", {},
+      el("td", {}, i.name),
+      el("td", {}, i.legs.map((l) => `${l.side === "buy" ? "B" : "S"} ${l.strike} ${l.kind === "call" ? "CE" : "PE"} @${l.price}`).join(", ")),
+      el("td", { class: "pos" }, money(i.max_profit)),
+      el("td", { class: "neg" }, money(i.max_loss)),
+      el("td", {}, i.breakevens.map((b) => inr.format(b)).join(" / ")),
+      el("td", {}, pct(i.probability_of_profit)),
+      el("td", {}, i.fits_risk_rule ? "✓" : "✕ ज़्यादा जोखिम"),
+      el("td", {}, el("button", { class: "btn btn-ghost", onclick: () => fillBuilder(i.legs, spot) }, "Builder में भरें")),
+    ));
+    out.append(el("table", {},
+      el("thead", {}, el("tr", {}, ...["Strategy", "Legs", "अधिकतम मुनाफ़ा", "अधिकतम नुक़सान", "Breakeven", "मुनाफ़े की संभावना", "0.5% नियम", ""].map((h) => el("th", {}, h)))),
+      el("tbody", {}, ...rows)));
+  } catch (err) {
+    out.append(el("p", { class: "error" }, err.message));
+  }
+});
+
+$("#basket-btn").addEventListener("click", async () => {
+  const out = $("#basket-out");
+  out.replaceChildren();
+  try {
+    const state = await api("/v1/paper/state");
+    const r = await api("/v1/options/basket", { method: "POST", body: { legs: readLegs(), capital: state.capital } });
+    out.append(el("div", { class: "grid three" },
+      kvBox("फ़ैसला", r.allowed ? "मंज़ूर ✓" : "मना ✕", r.allowed ? "pos" : "neg"),
+      kvBox("Net premium", money(r.net_premium)), kvBox("अनुमानित लागत", money(r.estimated_costs)),
+      kvBox("अधिकतम मुनाफ़ा", money(r.max_profit)), kvBox("अधिकतम नुक़सान", money(r.max_loss)),
+      kvBox("सीमा (0.5%)", money(r.risk_limit))));
+    out.append(el("p", { class: r.allowed ? "muted" : "warn" }, r.reason));
+    out.append(el("p", { class: "muted" }, "Margin broker बताएगा (SPAN + exposure); यहाँ अनुमान नहीं लगाया जाता।"));
+  } catch (err) {
+    out.append(el("p", { class: "error" }, err.message));
+  }
+});
+
+$("#whatif-btn").addEventListener("click", async () => {
+  const out = $("#whatif-out");
+  out.replaceChildren();
+  try {
+    const r = await api("/v1/options/what-if", {
+      method: "POST",
+      body: {
+        legs: readLegs(), spot: Number($("#opt-spot").value),
+        days_to_expiry: Number($("#wi-expiry").value), days_forward: Number($("#wi-days").value),
+        iv: Number($("#wi-iv").value) / 100, iv_change: Number($("#wi-ivchg").value) / 100, points: 9,
+      },
+    });
+    out.append(el("div", { class: "grid three" },
+      kvBox("उस दिन P&L (spot वही)", money(r.pnl_now), r.pnl_now >= 0 ? "pos" : "neg"),
+      ...Object.entries(r.greeks).map(([k, v]) => kvBox(k, Number(v).toFixed(2)))));
+    out.append(el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, "Spot"), el("th", {}, "उस दिन P&L"), el("th", {}, "Expiry पर P&L"))),
+      el("tbody", {}, ...r.curve.map((c) => el("tr", {},
+        el("td", {}, inr.format(c.spot)),
+        el("td", { class: c.pnl_on_date >= 0 ? "pos" : "neg" }, money(c.pnl_on_date)),
+        el("td", { class: c.pnl_at_expiry >= 0 ? "pos" : "neg" }, money(c.pnl_at_expiry)))))));
+  } catch (err) {
+    out.append(el("p", { class: "error" }, err.message));
+  }
+});
+
+const BUILDUP = {
+  long_buildup: "Long buildup", short_buildup: "Short buildup", short_covering: "Short covering",
+  long_unwinding: "Long unwinding", oi_added: "OI बढ़ा", oi_cut: "OI घटा", no_change: "—",
+};
+
+$("#chain-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const out = $("#chain-out");
+  out.replaceChildren();
+  const names = ["strike", "call_oi", "put_oi", "call_oi_change", "put_oi_change", "call_ltp_change", "put_ltp_change"];
+  const rows = String(f.get("rows")).split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+    const cells = line.split(/[,\t]/).map((c) => c.trim().replace(/[^0-9.\-]/g, ""));
+    const row = {};
+    names.forEach((n, i) => { if (cells[i]) row[n] = Number(cells[i]); });
+    return row;
+  });
+  try {
+    const r = await api("/v1/options/chain", { method: "POST", body: { spot: Number(f.get("spot")), rows } });
+    out.append(el("div", { class: "grid three" },
+      kvBox("PCR (OI)", r.pcr_oi ?? "—"), kvBox("PCR (volume)", r.pcr_volume ?? "—"),
+      kvBox("Max pain", r.max_pain), kvBox("Support (सबसे ज़्यादा Put OI)", r.support ?? "—"),
+      kvBox("Resistance (सबसे ज़्यादा Call OI)", r.resistance ?? "—"), kvBox("ATM strike", r.atm_strike)));
+    out.append(el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, "Strike"), el("th", {}, "Call"), el("th", {}, "Put"))),
+      el("tbody", {}, ...r.buildup.map((b) => el("tr", {},
+        el("td", {}, inr.format(b.strike)), el("td", {}, BUILDUP[b.call]), el("td", {}, BUILDUP[b.put]))))));
+    out.append(el("p", { class: "muted" }, "ये आँकड़े बाज़ार की positioning बताते हैं, भविष्यवाणी नहीं।"));
+  } catch (err) {
+    out.append(el("p", { class: "error" }, err.message));
+  }
+});
+
 /* ---------- risk ---------- */
 
 $("#risk-form").addEventListener("submit", async (e) => {
