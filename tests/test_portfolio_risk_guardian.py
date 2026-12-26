@@ -120,3 +120,17 @@ def test_guardian_fails_closed_if_primary_allocation_is_blocked():
     )
     assert not report.allowed
     assert report.vetoes == ("primary allocation gate is blocked",)
+
+
+def test_guardian_vetoes_explicit_scenario_loss():
+    allocation, analytics, stress = fixtures()
+    scenario = SimpleNamespace(loss_fraction_of_capital=0.02)
+    report = evaluate_risk_guardian(
+        allocation,
+        analytics,
+        stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+        scenario_results=(scenario,),
+    )
+    assert not report.allowed
+    assert "explicit stress scenario exceeds Risk Guardian loss limit" in report.vetoes
