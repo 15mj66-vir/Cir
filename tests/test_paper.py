@@ -597,7 +597,7 @@ def test_kill_and_resume_enqueue_ordered_durable_lifecycle_events(
     assert broker.audit.entries[-1]["action"] == "resume"
 
 
-def test_kill_outbox_failure_restores_switch_and_working_order(
+def test_kill_outbox_failure_keeps_switch_latched_and_working_order(
     tmp_path, costs, clock, make, monkeypatch
 ):
     from akhand_arth.audit_outbox import AuditOutboxError
@@ -617,12 +617,18 @@ def test_kill_outbox_failure_restores_switch_and_working_order(
     with pytest.raises(GateError, match="durable kill audit transaction failed"):
         broker.kill("owner", "operator request")
 
-    assert not broker.killed
+    # The failed SQLite transaction leaves the persisted order working, but the
+    # process must remain fail-closed and reject every subsequent submission.
+    assert broker.killed
     assert order.state is OrderState.OPEN
     saved = store.load()
     assert saved["killed"] is False
     assert saved["orders"][order.key][2] == OrderState.OPEN.value
     assert outbox.pending_count() == 0
+
+    blocked, blocked_approval = make("p2", instrument="Y")
+    with pytest.raises(GateError, match="kill switch is on"):
+        broker.submit(blocked, blocked_approval, GOOD)
 
 
 def test_reconciliation_mismatch_durably_records_protective_kill(
