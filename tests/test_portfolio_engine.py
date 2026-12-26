@@ -170,6 +170,7 @@ def test_integrated_daily_pipeline_produces_approved_paper_snapshot():
         bars,
         ("NIFTY", "GOLD"),
         max_weight=0.8,
+        allow_test_data=True,
     )
     assert snapshot.config.capital_inr == 2_000_000
     assert snapshot.config.execution_mode == "paper"
@@ -194,6 +195,7 @@ def test_integrated_pipeline_tracks_vix_but_excludes_it_from_allocation():
         bars,
         ("NIFTY", "GOLD", "VIX"),
         max_weight=0.8,
+        allow_test_data=True,
     )
     assert "VIX" in snapshot.correlation.symbols
     assert "VIX" not in snapshot.allocation.weights
@@ -204,4 +206,5 @@ def test_integrated_pipeline_fails_closed_for_insufficient_history():
         run_daily_portfolio_research(
             make_bars(10),
             ("NIFTY", "GOLD"),
+            allow_test_data=True,
         )
