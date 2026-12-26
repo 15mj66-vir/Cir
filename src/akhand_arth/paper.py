@@ -122,6 +122,48 @@ class PaperBroker:
                 raise GateError(
                     f"emergency kill latch unavailable; trading disabled: {exc}"
                 ) from exc
+        self._startup_audit_report: dict[str, object] | None = None
+        if self._audit_outbox is not None:
+            try:
+                self._startup_audit_report = self.reconcile_audit_outbox()
+            except Exception as exc:
+                self._killed = True
+                if self._emergency_kill_latch is not None:
+                    try:
+                        self._emergency_kill_latch.trip(
+                            "system", f"audit startup verification failed: {type(exc).__name__}"
+                        )
+                    except Exception as latch_error:
+                        raise GateError(
+                            "audit startup verification failed and emergency latch "
+                            f"could not be persisted: {latch_error}"
+                        ) from exc
+                try:
+                    self._save()
+                except Exception as save_error:
+                    raise GateError(
+                        f"audit startup verification failed; kill state could not be saved: "
+                        f"{save_error}"
+                    ) from exc
+            if self._startup_audit_report is not None and (
+                self._startup_audit_report.get("status") != "consistent"
+            ):
+                self._killed = True
+                if self._emergency_kill_latch is not None:
+                    try:
+                        self._emergency_kill_latch.trip(
+                            "system", "audit startup reconciliation mismatch"
+                        )
+                    except Exception as exc:
+                        raise GateError(
+                            f"audit mismatch detected and emergency latch failed: {exc}"
+                        ) from exc
+                try:
+                    self._save()
+                except Exception as exc:
+                    raise GateError(
+                        f"audit mismatch detected; fail-closed state could not be saved: {exc}"
+                    ) from exc
 
     # --- storage ----------------------------------------------------------
     def _state_payload(self, extra_order: Order | None = None) -> dict:
