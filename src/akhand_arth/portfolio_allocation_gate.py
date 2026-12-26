@@ -343,6 +343,7 @@ def build_guarded_reconciled_capital_allocation(
         volatility_multiplier=stress.volatility_multiplier,
         correlation_stress_fraction=stress.correlation_stress_fraction,
     )
+    effective_limits = guardian_limits or RiskGuardianLimits()
     final_historical_scenarios = build_historical_stress_scenarios(analytics)
     final_scenario_results = evaluate_stress_scenarios(
         {
@@ -362,7 +363,6 @@ def build_guarded_reconciled_capital_allocation(
         for result in final_scenario_results
     ):
         violations.append("final adjusted historical stress exceeds Risk Guardian loss limit")
-    effective_limits = guardian_limits or RiskGuardianLimits()
     if (
         final_stress.parametric_var / constraints.capital > effective_limits.max_var_fraction
         or final_stress.monte_carlo_var / constraints.capital > effective_limits.max_var_fraction
