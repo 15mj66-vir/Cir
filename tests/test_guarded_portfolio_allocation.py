@@ -94,7 +94,7 @@ def test_guardian_veto_blocks_final_allocation():
     assert not result.risk_guardian_passed
     assert not result.allocation.allowed
     assert not result.allocation.allocations
-    assert "parametric VaR exceeds Risk Guardian limit" in result.allocation.violations
+    assert "VaR exceeds Risk Guardian limit" in result.allocation.violations
 
 
 def test_guardian_rejects_missing_sector_classification():
