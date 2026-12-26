@@ -26,6 +26,10 @@ def make_registered_artifact(tmp_path):
     manifest = {
         "provider": "Test Exchange",
         "instrument_id": "NIFTY",
+        "currency": "INR",
+        "fx_to_inr": 1.0,
+        "entitlement_verified": True,
+        "adjusted": True,
         "timeframe": "1m",
         "session_id": "S1",
         "schema_version": "1",
@@ -127,3 +131,47 @@ def test_loader_blocks_expired_certification_before_reading_artifacts(tmp_path):
     )
     assert result["authorized"] is False
     assert result["sources"] == {}
+
+
+
+def test_daily_portfolio_adapter_blocks_partial_asset_universe(tmp_path):
+    from akhand_arth.portfolio_data_authorization import (
+        run_authorized_daily_portfolio_research,
+    )
+
+    registry, root, digest, _ = make_registered_artifact(tmp_path)
+    result = run_authorized_daily_portfolio_research(
+        registry,
+        artifact_root=root,
+        evidence_id="cert-authorized-loader",
+        dataset_sha256=digest,
+        now=NOW,
+        symbols=("NIFTY", "GOLD"),
+        expected_sessions={
+            "NIFTY": [datetime(2026, 1, 5).date()],
+            "GOLD": [datetime(2026, 1, 5).date()],
+        },
+    )
+    assert result["authorized"] is False
+    assert result["portfolio_snapshot"] is None
+    assert result["broker_orders_enabled"] is False
+    assert "do not cover every selected symbol" in result["reasons"][0]
+
+
+def test_daily_portfolio_adapter_rejects_non_tuple_symbol_input(tmp_path):
+    from akhand_arth.portfolio_data_authorization import (
+        run_authorized_daily_portfolio_research,
+    )
+
+    registry, root, digest, _ = make_registered_artifact(tmp_path)
+    result = run_authorized_daily_portfolio_research(
+        registry,
+        artifact_root=root,
+        evidence_id="cert-authorized-loader",
+        dataset_sha256=digest,
+        now=NOW,
+        symbols=["NIFTY", "GOLD"],
+        expected_sessions={"NIFTY": [], "GOLD": []},
+    )
+    assert result["authorized"] is False
+    assert "tuple" in result["reasons"][0]
