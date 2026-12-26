@@ -262,3 +262,21 @@ class PaperAuditTrail:
             last_hash=previous_hash,
             errors=tuple(errors),
         )
+
+
+    def record_daily_performance_reconciliation(
+        self, *, reconciliation_id: str, ledger: PaperAccountingLedger
+    ) -> str:
+        """Audit daily cash/P&L buckets and trade-level realized attribution."""
+        daily = ledger.daily_reconciliation()
+        attribution = ledger.trade_pnl_attribution()
+        if any(not item.reconciled for item in daily):
+            raise ValueError("daily paper reconciliation contains failed buckets")
+        return self.append(
+            f"daily-performance:{reconciliation_id}",
+            "DAILY_PERFORMANCE_RECONCILIATION",
+            {
+                "daily_buckets": [asdict(item) for item in daily],
+                "trade_pnl_attribution": [asdict(item) for item in attribution],
+            },
+        )
