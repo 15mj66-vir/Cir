@@ -218,6 +218,48 @@ class StrategyRegistry:
              datetime.now(UTC).isoformat()),
         )
 
+    def list_evidence(
+        self,
+        entity_id: str,
+        *,
+        after: tuple[str, str] | None = None,
+        stage: EvidenceStage | None = None,
+        outcome: TestStatus | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        """Return an ordered evidence page without imposing a history-size cap.
+
+        The exclusive cursor is (created_at, run_id), matching the stable SQL
+        ordering. Filters are applied before the cursor and page limit.
+        """
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        clauses = ["entity_id=?"]
+        parameters: list[Any] = [entity_id]
+        if stage is not None:
+            clauses.append("stage=?")
+            parameters.append(stage.value)
+        if outcome is not None:
+            clauses.append("outcome=?")
+            parameters.append(outcome.value)
+        if after is not None:
+            created_at, run_id = after
+            if not created_at or not run_id:
+                raise ValueError("evidence cursor requires created_at and run_id")
+            clauses.append("(created_at>? OR (created_at=? AND run_id>?))")
+            parameters.extend((created_at, created_at, run_id))
+        rows = self._db.execute(
+            "SELECT run_id, stage, outcome, metrics_json, note, created_at "
+            "FROM strategy_evidence WHERE " + " AND ".join(clauses) +
+            " ORDER BY created_at, run_id LIMIT ?",
+            (*parameters, limit),
+        ).fetchall()
+        return [
+            {"run_id": row[0], "stage": row[1], "outcome": row[2],
+             "metrics": json.loads(row[3]), "note": row[4], "created_at": row[5]}
+            for row in rows
+        ]
+
     def get(self, entity_id: str) -> dict[str, Any] | None:
         row = self._db.execute(
             "SELECT payload_json, current_version FROM strategy_entity WHERE entity_id=?",
