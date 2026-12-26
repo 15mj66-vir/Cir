@@ -97,7 +97,7 @@ def test_break_outside_session_is_rejected() -> None:
     [
         (lambda item: item.pop("provider"), "missing required"),
         (lambda item: item.update({"calendar_id": " "}), "non-empty string"),
-        (lambda item: item.update({"timezone": None}), "valid IANA timezone"),
+        (lambda item: item.update({"timezone": None}), "non-empty string"),
         (lambda item: item.update({"effective_from": "bad-date"}), "effective dates"),
         (lambda item: item.update({"sessions": "not-a-list"}), "sessions must be a sequence"),
         (lambda item: item.update({"holidays": "not-a-list"}), "holidays must be a sequence"),
