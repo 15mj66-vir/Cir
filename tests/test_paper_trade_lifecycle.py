@@ -11,6 +11,22 @@ from akhand_arth.paper_kill_switch import PaperExitProposal, PaperKillSwitchCont
 from akhand_arth.paper_trade_approval import ApprovalDecision, PaperTradeApprovalReceipt
 from akhand_arth.paper_trade_lifecycle import PaperTradeLifecycle
 from akhand_arth.portfolio_risk import PortfolioRiskReport
+from akhand_arth.strategy_registry import StrategyPromotionEvidence, StrategyRegistry
+
+
+def promote(registry, strategy_id, version, approval_id):
+    return registry.promote_to_active(
+        strategy_id=strategy_id,
+        version=version,
+        evidence=StrategyPromotionEvidence(
+            validation_passed=True,
+            sample_count=60,
+            minimum_sample_count=30,
+            approval_id=approval_id,
+            approved_by="test-reviewer",
+            evidence_sha256="a" * 64,
+        ),
+    )
 
 
 def receipt():
@@ -96,23 +112,7 @@ def test_armed_entry_posts_fill_and_reconciles(tmp_path, monkeypatch):
     import akhand_arth.paper_trade_lifecycle as lifecycle_module
 
     controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
-    from akhand_arth.strategy_registry import StrategyPromotionEvidence, StrategyRegistry
-
-
-def promote(registry, strategy_id, version, approval_id):
-    return registry.promote_to_active(
-        strategy_id=strategy_id,
-        version=version,
-        evidence=StrategyPromotionEvidence(
-            validation_passed=True,
-            sample_count=60,
-            minimum_sample_count=30,
-            approval_id=approval_id,
-            approved_by="test-reviewer",
-            evidence_sha256="a" * 64,
-        ),
-    )
-
+    
     registry = StrategyRegistry(tmp_path / "registry.sqlite")
     registry.create_strategy(
         strategy_id="nifty-orb-v1",
