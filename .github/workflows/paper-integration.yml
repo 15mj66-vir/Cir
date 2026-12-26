@@ -34,6 +34,7 @@ jobs:
             src/akhand_arth/strategy_performance.py \
             src/akhand_arth/strategy_registry.py \
             src/akhand_arth/strategy_validation.py \
+            src/akhand_arth/strategy_validation_runner.py \
             src/akhand_arth/paper_exit_execution.py \
             src/akhand_arth/position_reconciliation.py \
             tests/test_paper_system_validation.py \
@@ -44,13 +45,15 @@ jobs:
             tests/test_paper_strategy_performance.py \
             tests/test_strategy_registry.py \
             tests/test_strategy_validation.py \
+            tests/test_strategy_validation_runner.py \
             tests/test_paper_position_reconciliation.py \
             tests/test_paper_trade_lifecycle.py \
             tests/test_paper_ci_analyzer.py
       - name: Run paper subsystem integration suite
         run: |
           pytest tests/test_paper_*.py tests/test_strategy_registry.py \
-            tests/test_strategy_validation.py -ra \
+            tests/test_strategy_validation.py \
+            tests/test_strategy_validation_runner.py -ra \
             --junitxml=paper-integration-results.xml
       - name: Analyze integration failures
         if: always() && hashFiles('paper-integration-results.xml') != ''
