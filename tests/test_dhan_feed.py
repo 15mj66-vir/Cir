@@ -165,6 +165,22 @@ def test_depth_levels_reject_non_numeric_values(item):
         DhanRestQuoteFeed._levels([item])
 
 
+@pytest.mark.parametrize(
+    "item",
+    [
+        {"price": float("nan"), "quantity": 1},
+        {"price": float("inf"), "quantity": 1},
+        {"price": 1, "quantity": float("nan")},
+        {"price": 1, "quantity": float("inf")},
+        {"price": -1, "quantity": 1},
+        {"price": 1, "quantity": -1},
+    ],
+)
+def test_depth_levels_reject_non_finite_or_out_of_range_values(item):
+    with pytest.raises(DhanFeedError, match="non-finite or out-of-range"):
+        DhanRestQuoteFeed._levels([item])
+
+
 def test_depth_levels_preserve_valid_values_and_skip_zero_prices():
     levels = DhanRestQuoteFeed._levels(
         [{"price": 0, "quantity": 0}, {"price": "12.5", "quantity": "4"}]

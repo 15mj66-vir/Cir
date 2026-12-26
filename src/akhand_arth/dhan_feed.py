@@ -8,6 +8,7 @@ a separate WebSocket adapter for event streaming; no WebSocket adapter is implem
 from __future__ import annotations
 
 import json
+import math
 import time
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
@@ -215,7 +216,19 @@ class DhanRestQuoteFeed:
             if price in (None, 0, 0.0):
                 continue
             try:
-                levels.append(DepthLevel(price=float(price), quantity=float(quantity)))
+                numeric_price = float(price)
+                numeric_quantity = float(quantity)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise DhanFeedError("Dhan returned invalid depth values") from exc
+            if (
+                not math.isfinite(numeric_price)
+                or not math.isfinite(numeric_quantity)
+                or numeric_price <= 0
+                or numeric_quantity < 0
+            ):
+                raise DhanFeedError("Dhan returned non-finite or out-of-range depth values")
+            try:
+                levels.append(DepthLevel(price=numeric_price, quantity=numeric_quantity))
             except (TypeError, ValueError) as exc:
                 raise DhanFeedError("Dhan returned invalid depth values") from exc
         return levels
