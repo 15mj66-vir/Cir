@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from akhand_arth.exchange_session_integrity import validate_exchange_sessions
+from akhand_arth.historical_artifact_parser import parse_and_bind_canonical_ohlcv_csv
 from akhand_arth.historical_bar_quality import validate_historical_bars
 from akhand_arth.historical_data_reconciliation import reconcile_historical_sources
 from akhand_arth.historical_source_provenance import verify_historical_source_manifest
@@ -150,4 +151,82 @@ def certify_historical_dataset(
         **summary,
         "source_reports": reports,
         "reconciliation": reconciliation,
+    }
+
+
+
+def certify_historical_artifacts(
+    sources: Mapping[str, Mapping[str, Any]],
+    *,
+    absolute_tolerance: float = 0.0,
+) -> dict[str, Any]:
+    """Parse source artifacts internally, then certify only those derived bars.
+
+    Each source requires artifact, manifest, sessions and bar_interval_seconds.
+    Caller-supplied independent bars are deliberately ignored/not accepted.
+    """
+    if not isinstance(sources, Mapping) or len(sources) < 2:
+        raise ValueError("at least two named sources are required")
+
+    parsed_sources: dict[str, dict[str, Any]] = {}
+    lineage: dict[str, dict[str, Any]] = {}
+    parse_issues: dict[str, str] = {}
+    for source_id, source in sources.items():
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise ValueError("source identifiers must be non-empty strings")
+        if not isinstance(source, Mapping):
+            raise ValueError(f"source {source_id} must be a mapping")
+        required = ("artifact", "manifest", "sessions", "bar_interval_seconds")
+        missing = [field for field in required if field not in source]
+        if missing:
+            parse_issues[source_id] = "missing inputs: " + ", ".join(missing)
+            continue
+        try:
+            parsed = parse_and_bind_canonical_ohlcv_csv(
+                source["artifact"], source["manifest"]
+            )
+        except (TypeError, ValueError) as exc:
+            parse_issues[source_id] = str(exc)
+            continue
+        lineage[source_id] = {
+            "lineage_id": parsed["lineage_id"],
+            "artifact_sha256": parsed["artifact_sha256"],
+            "parser_version": parsed["parser_version"],
+            "record_count": parsed["record_count"],
+        }
+        parsed_sources[source_id] = {
+            "bars": parsed["bars"],
+            "sessions": source["sessions"],
+            "artifact": source["artifact"],
+            "manifest": source["manifest"],
+            "bar_interval_seconds": source["bar_interval_seconds"],
+            "expected_session_id": source["manifest"]["session_id"],
+            "expected_interval_seconds": source.get("expected_interval_seconds"),
+        }
+
+    if parse_issues:
+        return {
+            "status": "blocked",
+            "reason": "artifact_parse_or_lineage_failed",
+            "parse_issues": parse_issues,
+            "lineage": lineage,
+            "certification": None,
+            "research_only": True,
+            "live_trading_enabled": False,
+        }
+
+    certification = certify_historical_dataset(
+        parsed_sources, absolute_tolerance=absolute_tolerance
+    )
+    return {
+        "status": certification["status"],
+        "reason": (
+            "artifact_derived_records_certified"
+            if certification["status"] == "certified_for_research"
+            else "certification_gate_failed"
+        ),
+        "lineage": lineage,
+        "certification": certification,
+        "research_only": True,
+        "live_trading_enabled": False,
     }
