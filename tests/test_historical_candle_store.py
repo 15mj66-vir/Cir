@@ -156,6 +156,13 @@ def test_parser_rejects_additional_invalid_csv_inputs(tmp_path, payload, message
         store.import_csv(payload)
 
 
+
+def test_parser_rejects_header_only_dataset(tmp_path):
+    store = HistoricalCandleStore(tmp_path / "market.sqlite")
+    with pytest.raises(ValueError, match="no candle rows"):
+        store.import_csv(HEADER.encode())
+
+
 def test_read_methods_reject_unknown_dataset(tmp_path):
     store = HistoricalCandleStore(tmp_path / "market.sqlite")
     with pytest.raises(ValueError, match="unknown historical dataset"):
