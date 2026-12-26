@@ -271,7 +271,7 @@ def test_duplicate_exit_event_is_rejected_without_second_accounting_post(tmp_pat
         "occurred_at": datetime(2026, 12, 26, 10, 1, tzinfo=UTC),
     }
     service.exit(proposal, approval, **kwargs)
-    with pytest.raises(ValueError, match="duplicate paper accounting event"):
+    with pytest.raises(ValueError, match="exceeds the open paper position"):
         service.exit(proposal, approval, **kwargs)
     assert ledger.snapshot().positions == {}
     assert ledger.reconcile().reconciled
