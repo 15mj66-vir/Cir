@@ -100,3 +100,20 @@ Guardian stress-loss fraction blocks the allocation. The final scenario
 results are exposed on the gated result for audit. No historical tail is
 treated as a guaranteed maximum loss or as a substitute for gap, liquidity,
 and forward-looking stress tests.
+
+## Portfolio risk attribution
+
+The final guarded result now includes `risk_attribution` computed from the
+final covariance stress weights. The attribution uses Euler decomposition:
+asset variance contributions sum to portfolio variance, volatility
+contributions sum to portfolio volatility, and parametric VaR / expected
+shortfall contributions sum to their corresponding portfolio totals.
+
+The report also exposes marginal volatility per unit of capital weight,
+signed contribution fractions, standalone variance, and the covariance
+interaction effect versus a diagonal-only portfolio. Negative asset
+contributions are possible when an asset diversifies the portfolio. These are
+local model sensitivities, not promises that reducing a position by a given
+amount will realize the displayed risk reduction; costs, nonlinear options
+exposures, changing correlations, and execution effects require separate
+models.
