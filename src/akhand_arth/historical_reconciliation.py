@@ -5,9 +5,9 @@ repairs, or silently chooses between disagreeing sources.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import hashlib
 import json
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from .historical_data import HistoricalDataResult
