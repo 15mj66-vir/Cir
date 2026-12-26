@@ -216,3 +216,24 @@ def test_production_research_rejects_synthetic_fixture_data_by_default():
             make_bars(80),
             ("NIFTY", "GOLD"),
         )
+
+
+def test_research_revalidates_existing_rows_in_persistent_store():
+    store = DailyMarketStore()
+    store.upsert(make_bars(80))
+    start = date(2026, 1, 1)
+    production_bars = []
+    for index in range(80):
+        day = start + timedelta(days=index)
+        production_bars.extend(
+            [
+                DailyBar(day, "NIFTY", 1000 + index * 2, "INR", 1, "dhanhq-history", True, True),
+                DailyBar(day, "GOLD", 800 + index, "INR", 1, "licensed-vendor", True, True),
+            ]
+        )
+    with pytest.raises(ValueError, match="persisted daily market data failed validation"):
+        run_daily_portfolio_research(
+            production_bars,
+            ("NIFTY", "GOLD"),
+            store=store,
+        )
