@@ -96,7 +96,22 @@ def test_armed_entry_posts_fill_and_reconciles(tmp_path, monkeypatch):
     import akhand_arth.paper_trade_lifecycle as lifecycle_module
 
     controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
-    from akhand_arth.strategy_registry import StrategyRegistry
+    from akhand_arth.strategy_registry import StrategyPromotionEvidence, StrategyRegistry
+
+
+def promote(registry, strategy_id, version, approval_id):
+    return registry.promote_to_active(
+        strategy_id=strategy_id,
+        version=version,
+        evidence=StrategyPromotionEvidence(
+            validation_passed=True,
+            sample_count=60,
+            minimum_sample_count=30,
+            approval_id=approval_id,
+            approved_by="test-reviewer",
+            evidence_sha256="a" * 64,
+        ),
+    )
 
     registry = StrategyRegistry(tmp_path / "registry.sqlite")
     registry.create_strategy(
@@ -105,9 +120,7 @@ def test_armed_entry_posts_fill_and_reconciles(tmp_path, monkeypatch):
         name="NIFTY ORB",
         definition={"window": 15},
     )
-    registry.set_status(
-        strategy_id="nifty-orb-v1", version=1, status="ACTIVE"
-    )
+    promote(registry, "nifty-orb-v1", 1, "approval-nifty-orb-v1")
     ledger = PaperAccountingLedger(
         tmp_path / "account.sqlite",
         initial_cash=10_000,
@@ -418,7 +431,7 @@ def test_registry_gated_entry_accepts_only_matching_active_version(
         name="NIFTY ORB",
         definition={"window": 15},
     )
-    registry.set_status(strategy_id="nifty-orb", version=1, status="ACTIVE")
+    promote(registry, "nifty-orb", 1, "approval-nifty-orb")
     service = PaperTradeLifecycle(
         kill_switch=controller,
         accounting=ledger,
