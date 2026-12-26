@@ -94,6 +94,8 @@ class CovarianceStressReport:
     simulation_count: int
     confidence: float
     seed: int
+    capital: float
+    portfolio_weights: Mapping[str, float]
 
 
 def _cholesky(matrix: list[list[float]]) -> list[list[float]]:
@@ -128,9 +130,11 @@ def build_covariance_stress_report(
     """Calculate covariance risk contributions and normal Monte Carlo VaR/ES.
 
     Uses sample per-period covariance from PortfolioAnalytics and assumes zero
-    expected returns and multivariate-normal shocks. This is a sensitivity
-    model, not a forecast. Monte Carlo results are reproducible for a fixed
-    seed. It does not replace explicit historical/gap scenarios.
+    expected returns and multivariate-normal shocks. Weights are fractions of
+    total portfolio capital; any residual is treated as zero-return cash, so
+    invested weights may sum to less than one and are never silently normalized.
+    This is a sensitivity model, not a forecast. Monte Carlo results are
+    reproducible for a fixed seed. It does not replace explicit gap scenarios.
     """
     import random
     from statistics import NormalDist
@@ -160,8 +164,9 @@ def build_covariance_stress_report(
         raise ValueError("seed must be an integer")
     if any(not math.isfinite(value) or value < 0 for value in weights.values()):
         raise ValueError("weights must be finite and non-negative")
-    if not math.isclose(sum(weights.values()), 1.0, abs_tol=1e-8):
-        raise ValueError("portfolio weights must sum to one")
+    total_weight = sum(weights.values())
+    if total_weight > 1.0 + 1e-8:
+        raise ValueError("portfolio weights cannot exceed total capital")
 
     covariance = [
         [float(analytics.covariance[left][right]) for right in assets]
@@ -228,4 +233,6 @@ def build_covariance_stress_report(
         simulation_count=simulation_count,
         confidence=confidence,
         seed=seed,
+        capital=capital,
+        portfolio_weights=dict(weights),
     )
