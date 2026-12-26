@@ -57,8 +57,13 @@ def validate_exchange_sessions(
         session_id = raw.get("session_id")
         exchange = raw.get("exchange")
         segment = raw.get("segment")
-        if not all(isinstance(item, str) and item.strip() for item in (session_id, exchange, segment)):
-            raise ValueError(f"session {index} requires non-empty session_id, exchange, and segment")
+        if not all(
+            isinstance(item, str) and item.strip()
+            for item in (session_id, exchange, segment)
+        ):
+            raise ValueError(
+                f"session {index} requires non-empty session_id, exchange, and segment"
+            )
         if session_id in session_index:
             raise ValueError(f"duplicate session_id: {session_id}")
         opened = _parse_aware(raw.get("open"), label=f"session {session_id} open")
@@ -75,7 +80,10 @@ def validate_exchange_sessions(
             start = _parse_aware(item.get("start"), label=f"session {session_id} break start")
             end = _parse_aware(item.get("end"), label=f"session {session_id} break end")
             if start < opened or end > closed or end <= start:
-                raise ValueError(f"session {session_id} break must be inside session and have positive duration")
+                raise ValueError(
+                    f"session {session_id} break must be inside session "
+                    "and have positive duration"
+                )
             breaks.append((start, end))
         breaks.sort()
         if any(breaks[i][0] < breaks[i - 1][1] for i in range(1, len(breaks))):
@@ -95,24 +103,54 @@ def validate_exchange_sessions(
         session_id = bar.get("session_id")
         session = session_index.get(session_id) if isinstance(session_id, str) else None
         if session is None:
-            issue(index, "UNKNOWN_SESSION", "session_id", "bar session_id is not in supplied calendar")
+            issue(
+                index,
+                "UNKNOWN_SESSION",
+                "session_id",
+                "bar session_id is not in supplied calendar",
+            )
             continue
         if bar.get("exchange") is not None and bar["exchange"] != session["exchange"]:
-            issue(index, "EXCHANGE_MISMATCH", "exchange", "bar exchange differs from session calendar")
+            issue(
+                index,
+                "EXCHANGE_MISMATCH",
+                "exchange",
+                "bar exchange differs from session calendar",
+            )
         if bar.get("segment") is not None and bar["segment"] != session["segment"]:
-            issue(index, "SEGMENT_MISMATCH", "segment", "bar segment differs from session calendar")
+            issue(
+                index,
+                "SEGMENT_MISMATCH",
+                "segment",
+                "bar segment differs from session calendar",
+            )
         try:
             started = _parse_aware(bar.get("timestamp"), label=f"bar {index} timestamp")
         except ValueError:
-            issue(index, "INVALID_TIMESTAMP", "timestamp", "bar timestamp must be timezone-aware ISO-8601")
+            issue(
+                index,
+                "INVALID_TIMESTAMP",
+                "timestamp",
+                "bar timestamp must be timezone-aware ISO-8601",
+            )
             continue
         ended = started + timedelta(seconds=bar_interval_seconds)
         if started < session["open"] or ended > session["close"]:
-            issue(index, "OUTSIDE_SESSION", "timestamp", "bar interval falls outside the supplied session window")
+            issue(
+                index,
+                "OUTSIDE_SESSION",
+                "timestamp",
+                "bar interval falls outside the supplied session window",
+            )
             continue
         for break_start, break_end in session["breaks"]:
             if started < break_end and ended > break_start:
-                issue(index, "SESSION_BREAK_OVERLAP", "timestamp", "bar interval overlaps a scheduled session break")
+                issue(
+                    index,
+                    "SESSION_BREAK_OVERLAP",
+                    "timestamp",
+                    "bar interval overlaps a scheduled session break",
+                )
                 break
 
     blocking = len(issues)
