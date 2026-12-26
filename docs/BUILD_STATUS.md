@@ -106,3 +106,30 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Verified Guardian nonce + PaperBroker transaction integration — 2026-12-26 18:50 IST
+
+- Mainline snapshot inspected at commit `f907eeaae661f3ca4cc46364fddb44d0f3411ff8`.
+- `GuardianNonceLedger` accepts the caller's shared SQLite connection and exposes `consume_in_transaction()`, which requires an active caller-owned transaction and never commits independently.
+- `PaperBroker` rejects Guardian configuration without a durable `SqliteStore` and rejects a nonce ledger that does not share the store's exact connection.
+- Guarded submission verifies the signed, proposal-bound, non-veto verdict, then consumes its nonce and persists the proposed order snapshot inside the same `SqliteStore.transaction()`. The in-memory order is added only after commit.
+- Regression tests in `tests/test_paper.py` cover required verdict, restart replay rejection, invalid signature without nonce/order, and injected paper-state persistence failure rolling back nonce consumption so a valid retry can succeed. `tests/test_guardian_nonce_ledger.py` also covers shared-connection commit/rollback and transaction ownership.
+- This is source/test integration evidence on the inspected mainline snapshot; the current run did not establish a fresh exact-main CI run for this commit. Do not infer market validation or production readiness.
+- PR #108's standalone nonce primitive remains useful history but is not, by itself, the acceptance boundary; the integrated `PaperBroker.submit()` path is the relevant proof.
+
+## Strategy registry pagination — exact-head CI confirmed — 2026-12-26 18:50 IST
+
+- PR #113 head: `5ca9ad8d970b5f83ebaef98787be9708a6fee2e7`.
+- Deterministic keyset pagination and kind filtering are implemented; regression coverage retrieves 257 entities in pages of 37 without omissions or duplicates.
+- Exact-head Push run `51946382138` and Pull Request run `51946384919` completed successfully. Both runs report Python 3.11, Python 3.13 and CrewAI jobs successful.
+- Built-in strategy records remain research candidates, not proven profitable strategies. The registry has no total catalogue count ceiling; per-request page size is bounded for resource safety only.
+
+## Current blockers and next sequence
+
+1. PR #118 is still stacked on a non-main base and has an independent emergency latch implementation. Do not transplant it wholesale; reconcile its lifecycle outbox and kill semantics against the integrated mainline before selecting minimal commits.
+2. Dhan PR #114 is read-only and its latest head has green CI, but this does not verify the user's Dhan entitlement, a live authenticated session, exchange-issued sequence continuity, freshness or real-market reconnect behaviour. Those external facts remain unverified; do not request or store credentials in chat.
+3. PR #115 exact-head CI is green, but leakage-aware research still requires validated point-in-time datasets, realistic costs and untouched OOS evidence before any candidate can be promoted to paper-forward eligibility.
+4. PR #113, #114 and #115 were checked at exact heads in this run. Keep all draft/open and do not merge without explicit owner approval.
+
+Safety invariants remain unchanged: ₹20,00,000 simulated paper capital, 0.5% planned per-trade risk ceiling inclusive of estimated costs, explicit human YES/NO for each trade, independent Risk Guardian veto and kill switch. Planned risk is not a guaranteed maximum realized loss. No live orders or production deployment.
