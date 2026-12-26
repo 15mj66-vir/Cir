@@ -67,6 +67,10 @@ def test_walk_forward_trades_only_unseen_bars(costs):
     config = BacktestConfig(capital=2e6, costs=costs)
     result, folds = walk_forward(bars, library()["liquidity-sweep"], grid, config, 600, 300)
     assert [f["test_start"] for f in folds] == [bars[i].time for i in (600, 900, 1200)]
+    assert [f["train_start"] for f in folds] == [bars[i].time for i in (0, 300, 600)]
+    assert [f["test_end"] for f in folds] == [bars[i].time for i in (899, 1199, 1499)]
+    assert all(f["train_trades"] >= 10 for f in folds)
+    assert all("test_profit_factor" in f for f in folds if f["trades"])
     assert result.trades and all(t.entry_time > bars[600].time for t in result.trades)
     assert len(result.trades) == sum(f["trades"] for f in folds)
 
