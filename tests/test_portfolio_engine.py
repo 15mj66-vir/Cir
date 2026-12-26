@@ -1,7 +1,7 @@
-from datetime import date, timedelta
-from math import isclose
-from pathlib import Path
 import tempfile
+from datetime import date, timedelta
+from math import isclose, log
+from pathlib import Path
 
 import pytest
 
@@ -17,17 +17,19 @@ from akhand_arth.portfolio import (
 )
 
 
-def make_bars(n: int = 80) -> list[DailyBar]:
+def make_bars(count: int = 80) -> list[DailyBar]:
     start = date(2025, 1, 1)
     bars = []
-    for i in range(n):
-        day = start + timedelta(days=i)
-        a = 1000 + i * 2 + (i % 5) * 0.5
-        b = 800 + i * 1.1 + (i % 7) * 0.2
-        bars.extend([
-            DailyBar(day, "NIFTY", a, "INR", 1.0, "test-fixture", True),
-            DailyBar(day, "GOLD", b, "INR", 1.0, "test-fixture", True),
-        ])
+    for index in range(count):
+        day = start + timedelta(days=index)
+        first_close = 1000 + index * 2 + (index % 5) * 0.5
+        second_close = 800 + index * 1.1 + (index % 7) * 0.2
+        bars.extend(
+            [
+                DailyBar(day, "NIFTY", first_close, "INR", 1.0, "test-fixture", True),
+                DailyBar(day, "GOLD", second_close, "INR", 1.0, "test-fixture", True),
+            ]
+        )
     return bars
 
 
@@ -50,9 +52,12 @@ def test_configuration_rejects_live_mode_and_missing_approval():
 
 def test_universe_covers_india_commodities_currency_and_global_indices():
     symbols = {item.symbol for item in ASSET_UNIVERSE}
-    assert {"NIFTY", "BANKNIFTY", "FINNIFTY", "SENSEX", "GOLD", "SILVER",
-            "CRUDEOIL", "USDINR", "SPX", "NASDAQ100", "DJI", "DAX",
-            "FTSE100", "NIKKEI225", "HANGSENG", "VIX"} <= symbols
+    expected = {
+        "NIFTY", "BANKNIFTY", "FINNIFTY", "SENSEX", "GOLD", "SILVER",
+        "CRUDEOIL", "USDINR", "SPX", "NASDAQ100", "DJI", "DAX",
+        "FTSE100", "NIKKEI225", "HANGSENG", "VIX",
+    }
+    assert expected <= symbols
 
 
 def test_daily_store_upsert_and_entitlement_filter():
@@ -61,9 +66,14 @@ def test_daily_store_upsert_and_entitlement_filter():
     store.upsert(bars)
     store.upsert(bars[:1])
     assert len(store.read()) == len(bars)
-    store.upsert([DailyBar(date(2025, 1, 10), "NIFTY", 100, "INR", 1, "unlicensed", False)])
-    assert all(x.entitlement_verified for x in store.read())
-    assert any(not x.entitlement_verified for x in store.read(entitled_only=False))
+    store.upsert(
+        [DailyBar(date(2025, 1, 10), "NIFTY", 100, "INR", 1, "unlicensed", False)]
+    )
+    assert all(bar.entitlement_verified for bar in store.read())
+    assert any(
+        not bar.entitlement_verified
+        for bar in store.read(entitled_only=False)
+    )
 
 
 def test_csv_import_requires_schema_and_rejects_duplicate_dates():
@@ -93,7 +103,8 @@ def test_returns_use_inr_converted_close_and_skip_unentitled():
     ]
     panel = returns_panel(bars)
     assert len(panel["SPX"]) == 1
-    assert panel["SPX"][date(2025, 1, 2)] == pytest.approx(log((101 * 81) / (100 * 80)), rel=1e-10)
+    expected = log((101 * 81) / (100 * 80))
+    assert panel["SPX"][date(2025, 1, 2)] == pytest.approx(expected, rel=1e-10)
 
 
 def test_correlation_report_and_rolling_windows():
@@ -127,6 +138,12 @@ def test_minimum_variance_weights_are_long_only_and_sum_to_one():
 
 def test_minimum_variance_rejects_infeasible_weight_cap_and_bad_matrix():
     with pytest.raises(ValueError, match="infeasible"):
-        minimum_variance_weights(["A", "B", "C"], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], max_weight=0.2)
+        minimum_variance_weights(
+            ["A", "B", "C"],
+            [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            max_weight=0.2,
+        )
     with pytest.raises(ValueError, match="symmetric"):
         minimum_variance_weights(["A", "B"], [[1, 0.1], [0.2, 1]])
+    with pytest.raises(ValueError, match="positive semidefinite"):
+        minimum_variance_weights(["A", "B"], [[1, 2], [2, 1]])
