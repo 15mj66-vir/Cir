@@ -271,9 +271,15 @@ def analyze_reconciled_store_sources(
         ):
             raise ValueError(f"{asset}: reconciliation source identities do not match")
 
-        def read_source(source_name: str) -> tuple[dict[str, object], ...]:
+        def read_source(
+            source_name: str, selected_instrument_id: str = instrument_id
+        ) -> tuple[dict[str, object], ...]:
             rows = store.load_signal_eligible(
-                instrument_id, interval, source_name=source_name, start=start, end=end
+                selected_instrument_id,
+                interval,
+                source_name=source_name,
+                start=start,
+                end=end
             )
             return tuple(rows)
         primary_rows = read_source(primary_source)
