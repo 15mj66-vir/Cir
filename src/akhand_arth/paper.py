@@ -10,6 +10,7 @@ from pydantic import Field
 
 from .audit import AuditLog
 from .audit_outbox import AuditOutboxError, SqliteAuditOutbox
+from .audit_reconciliation import reconcile_audit_records
 from .contracts import (
     MAX_RISK_FRACTION,
     ApprovalDecision,
@@ -394,6 +395,20 @@ class PaperBroker:
                 )
                 raise
         return delivered
+
+
+    def reconcile_audit_outbox(self) -> dict[str, object]:
+        """Return a read-only consistency report; never repairs either audit store."""
+        if self._audit_outbox is None:
+            raise GateError("audit outbox is not configured")
+        try:
+            rows = self._audit_outbox.snapshot()
+            chain_valid = self.audit.verify()
+        except Exception as exc:
+            raise GateError(f"audit reconciliation could not safely inspect stores: {exc}") from exc
+        return reconcile_audit_records(
+            rows, self.audit.entries, audit_chain_valid=chain_valid
+        )
 
     def on_quote(self, instrument: str, bid: float, ask: float, available: float) -> None:
         """Check stops first, then fill limit orders at no worse than the entry price."""
