@@ -5,13 +5,20 @@ approval, simulated fill and accounting-reconciliation stages.
 
 ## Recorded evidence
 
+- **GUARDED_PROPOSAL**: the approved asset and amount, capital, exact
+  reconciliation report IDs, stored dataset batch IDs, instrument/interval
+  lineage, matched-timestamp SHA-256 fingerprints, Guardian sector weights,
+  correlated clusters, warnings and scaling factors. This event must exist
+  before a decision can be recorded.
+
 - **APPROVAL**: explicit YES/NO receipt, request ID, proposal fingerprint,
   asset, amount, risk amount and decision timestamp. The receipt must be
   paper-only and not executed.
 - **PAPER_FILL**: simulated fill ID, approval request ID, proposal fingerprint,
   asset, quantity, reference/fill prices, notional, costs, planned risk and
   timestamp. A fill is accepted only if a prior audited YES receipt matches
-  its request ID, fingerprint and asset.
+  its request ID, fingerprint and asset. The guarded-proposal event must also
+  match the fill's fingerprint and asset.
 - **ACCOUNTING_RECONCILIATION**: successful reconciliation totals and event
   count from the independent cash/FIFO accounting ledger. Failed
   reconciliation is rejected and cannot be recorded as a clean checkpoint.
