@@ -399,17 +399,20 @@ def run_authorized_daily_portfolio_research(
             return _denied_research(
                 f"source {source_id} lacks verified entitlement or corporate-action adjustment"
             )
+        try:
+            session_zone = ZoneInfo(str(manifest["session_timezone"]))
+        except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError) as exc:
+            return _denied_research(
+                f"source {source_id} has invalid session timezone: {exc}"
+            )
         grouped_rows: dict[date, list[tuple[DateTime, Mapping[str, Any]]]] = {}
         for row in source["bars"]:
             try:
                 stamp = DateTime.fromisoformat(row["timestamp"].replace("Z", "+00:00"))
                 if stamp.tzinfo is None or stamp.utcoffset() is None:
                     raise ValueError("timezone missing")
-                try:
-                    session_zone = ZoneInfo(str(manifest["session_timezone"]))
-                except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError) as exc:
-                    return _denied_research(f"source {source_id} has invalid session timezone: {exc}")
-                grouped_rows.setdefault(stamp.astimezone(session_zone).date(), []).append((stamp, row))
+                session_day = stamp.astimezone(session_zone).date()
+                grouped_rows.setdefault(session_day, []).append((stamp, row))
             except (KeyError, TypeError, ValueError) as exc:
                 return _denied_research(f"source {source_id} has an invalid candle timestamp: {exc}")
         for day, timed_rows in sorted(grouped_rows.items()):
@@ -452,7 +455,11 @@ def run_authorized_daily_portfolio_research(
             "certified artifacts do not cover every selected symbol: "
             + ", ".join(missing_symbols)
         )
-    if any(not isinstance(day, date) for sessions in expected_sessions.values() for day in sessions):
+    if any(
+        not isinstance(day, date)
+        for sessions in expected_sessions.values()
+        for day in sessions
+    ):
         return _denied_research("expected exchange sessions must contain date objects")
     try:
         snapshot = run_daily_portfolio_research(
