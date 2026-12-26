@@ -1,0 +1,231 @@
+"""Deterministic portfolio stress scenarios from explicit user-supplied shocks.
+
+No market data is fetched and no shock is presented as a forecast or loss cap.
+"""
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class StressScenario:
+    name: str
+    shocks: Mapping[str, float]
+
+
+@dataclass(frozen=True)
+class ScenarioStressResult:
+    scenario: str
+    pnl: float
+    loss_amount: float
+    loss_fraction_of_capital: float
+    emergency_threshold_breached: bool
+    asset_pnl: Mapping[str, float]
+
+
+def evaluate_stress_scenarios(
+    positions: Mapping[str, float],
+    scenarios: tuple[StressScenario, ...],
+    *,
+    capital: float,
+    emergency_drawdown_fraction: float = 0.015,
+) -> tuple[ScenarioStressResult, ...]:
+    """Apply explicit fractional price shocks to signed position market values.
+
+    Positive market value is long exposure; negative market value is short
+    exposure. Every scenario must provide exactly one finite shock per held
+    asset. Shock values are simple returns (e.g. -0.05 means -5%).
+    """
+    if not math.isfinite(capital) or capital <= 0:
+        raise ValueError("capital must be finite and positive")
+    if (
+        not math.isfinite(emergency_drawdown_fraction)
+        or not 0 < emergency_drawdown_fraction <= 1
+    ):
+        raise ValueError("emergency threshold must be within (0, 1]")
+    if not positions:
+        raise ValueError("at least one position is required")
+    for asset, value in positions.items():
+        if not asset.strip():
+            raise ValueError("asset identifiers cannot be blank")
+        if not math.isfinite(value):
+            raise ValueError("position market values must be finite")
+    names: set[str] = set()
+    results: list[ScenarioStressResult] = []
+    for scenario in scenarios:
+        if not scenario.name.strip() or scenario.name in names:
+            raise ValueError("scenario names must be non-blank and unique")
+        names.add(scenario.name)
+        if set(scenario.shocks) != set(positions):
+            raise ValueError(f"{scenario.name}: shocks must cover exactly all held assets")
+        asset_pnl: dict[str, float] = {}
+        for asset, shock in scenario.shocks.items():
+            if not math.isfinite(shock) or shock < -1:
+                raise ValueError("shocks must be finite and cannot be below -100%")
+            asset_pnl[asset] = positions[asset] * shock
+        pnl = sum(asset_pnl.values())
+        loss = max(0.0, -pnl)
+        loss_fraction = loss / capital
+        results.append(
+            ScenarioStressResult(
+                scenario=scenario.name,
+                pnl=pnl,
+                loss_amount=loss,
+                loss_fraction_of_capital=loss_fraction,
+                emergency_threshold_breached=(
+                    loss_fraction >= emergency_drawdown_fraction
+                ),
+                asset_pnl=asset_pnl,
+            )
+        )
+    return tuple(results)
+
+
+@dataclass(frozen=True)
+class CovarianceStressReport:
+    variance_contribution: Mapping[str, float]
+    volatility_contribution: Mapping[str, float]
+    parametric_var: float
+    parametric_expected_shortfall: float
+    monte_carlo_var: float
+    monte_carlo_expected_shortfall: float
+    simulation_count: int
+    confidence: float
+    seed: int
+
+
+def _cholesky(matrix: list[list[float]]) -> list[list[float]]:
+    size = len(matrix)
+    lower = [[0.0] * size for _ in range(size)]
+    for i in range(size):
+        for j in range(i + 1):
+            value = matrix[i][j] - sum(
+                lower[i][k] * lower[j][k] for k in range(j)
+            )
+            if i == j:
+                if value < -1e-12:
+                    raise ValueError("covariance matrix is not positive semidefinite")
+                lower[i][j] = math.sqrt(max(value, 0.0))
+            elif lower[j][j] > 1e-15:
+                lower[i][j] = value / lower[j][j]
+            elif abs(value) > 1e-10:
+                raise ValueError("covariance matrix is not positive semidefinite")
+    return lower
+
+
+def build_covariance_stress_report(
+    analytics: object,
+    *,
+    weights: Mapping[str, float],
+    capital: float,
+    confidence: float = 0.95,
+    simulation_count: int = 20_000,
+    seed: int = 17,
+    horizon_periods: int = 1,
+) -> CovarianceStressReport:
+    """Calculate covariance risk contributions and normal Monte Carlo VaR/ES.
+
+    Uses sample per-period covariance from PortfolioAnalytics and assumes zero
+    expected returns and multivariate-normal shocks. This is a sensitivity
+    model, not a forecast. Monte Carlo results are reproducible for a fixed
+    seed. It does not replace explicit historical/gap scenarios.
+    """
+    import random
+    from statistics import NormalDist
+
+    assets = tuple(analytics.assets)
+    if not getattr(analytics, "converged", False) or len(assets) < 2:
+        raise ValueError("converged multi-asset analytics are required")
+    if set(weights) != set(assets):
+        raise ValueError("portfolio weights must exactly match analytics assets")
+    if not math.isfinite(capital) or capital <= 0:
+        raise ValueError("capital must be finite and positive")
+    if not 0.5 < confidence < 1:
+        raise ValueError("confidence must be between 0.5 and 1")
+    if (
+        isinstance(simulation_count, bool)
+        or not isinstance(simulation_count, int)
+        or simulation_count < 100
+    ):
+        raise ValueError("simulation count must be an integer of at least 100")
+    if (
+        isinstance(horizon_periods, bool)
+        or not isinstance(horizon_periods, int)
+        or horizon_periods <= 0
+    ):
+        raise ValueError("horizon periods must be a positive integer")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
+    if any(not math.isfinite(value) or value < 0 for value in weights.values()):
+        raise ValueError("weights must be finite and non-negative")
+    if not math.isclose(sum(weights.values()), 1.0, abs_tol=1e-8):
+        raise ValueError("portfolio weights must sum to one")
+
+    covariance = [
+        [float(analytics.covariance[left][right]) for right in assets]
+        for left in assets
+    ]
+    for i in range(len(assets)):
+        for j in range(len(assets)):
+            value = covariance[i][j]
+            if not math.isfinite(value) or not math.isclose(
+                value, covariance[j][i], rel_tol=1e-7, abs_tol=1e-12
+            ):
+                raise ValueError("covariance matrix must be finite and symmetric")
+    vector = [weights[asset] for asset in assets]
+    product = [
+        sum(covariance[i][j] * vector[j] for j in range(len(assets)))
+        for i in range(len(assets))
+    ]
+    variance = sum(vector[i] * product[i] for i in range(len(assets)))
+    if variance < -1e-12:
+        raise ValueError("portfolio variance cannot be negative")
+    variance = max(variance, 0.0)
+    variance_contrib = {
+        asset: vector[i] * product[i] for i, asset in enumerate(assets)
+    }
+    volatility_contrib = {
+        asset: variance_contrib[asset] / math.sqrt(variance)
+        if variance > 0 else 0.0
+        for asset in assets
+    }
+
+    scale = math.sqrt(horizon_periods)
+    volatility = math.sqrt(variance) * scale
+    z_score = NormalDist().inv_cdf(confidence)
+    density = math.exp(-0.5 * z_score * z_score) / math.sqrt(2 * math.pi)
+    parametric_var = capital * volatility * z_score
+    parametric_es = capital * volatility * density / (1 - confidence)
+
+    lower = _cholesky(covariance)
+    rng = random.Random(seed)
+    losses: list[float] = []
+    for _ in range(simulation_count):
+        independent = [rng.gauss(0.0, 1.0) for _ in assets]
+        correlated = [
+            scale * sum(lower[i][j] * independent[j] for j in range(i + 1))
+            for i in range(len(assets))
+        ]
+        portfolio_return = sum(
+            vector[i] * correlated[i] for i in range(len(assets))
+        )
+        losses.append(-capital * portfolio_return)
+    ordered = sorted(losses)
+    tail_index = min(
+        len(ordered) - 1,
+        max(0, math.ceil(confidence * len(ordered)) - 1),
+    )
+    tail = ordered[tail_index:]
+    return CovarianceStressReport(
+        variance_contribution=variance_contrib,
+        volatility_contribution=volatility_contrib,
+        parametric_var=parametric_var,
+        parametric_expected_shortfall=parametric_es,
+        monte_carlo_var=ordered[tail_index],
+        monte_carlo_expected_shortfall=sum(tail) / len(tail),
+        simulation_count=simulation_count,
+        confidence=confidence,
+        seed=seed,
+    )

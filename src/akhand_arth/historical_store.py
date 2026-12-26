@@ -53,6 +53,20 @@ class HistoricalBarStore:
                 batch_id TEXT NOT NULL REFERENCES historical_batches(batch_id),
                 PRIMARY KEY (source_name, instrument_id, interval_seconds, bar_time)
             );
+            CREATE TABLE IF NOT EXISTS historical_batch_bars (
+                batch_id TEXT NOT NULL REFERENCES historical_batches(batch_id),
+                source_name TEXT NOT NULL,
+                instrument_id TEXT NOT NULL,
+                interval_seconds INTEGER NOT NULL,
+                bar_time TEXT NOT NULL,
+                PRIMARY KEY (batch_id, source_name, instrument_id, interval_seconds, bar_time)
+            );
+            CREATE INDEX IF NOT EXISTS idx_historical_batch_bars_key
+            ON historical_batch_bars(source_name, instrument_id, interval_seconds, bar_time);
+            INSERT OR IGNORE INTO historical_batch_bars
+                (batch_id, source_name, instrument_id, interval_seconds, bar_time)
+            SELECT batch_id, source_name, instrument_id, interval_seconds, bar_time
+            FROM historical_bars;
             CREATE INDEX IF NOT EXISTS idx_historical_bars_range
             ON historical_bars(instrument_id, interval_seconds, bar_time);
             """
@@ -70,7 +84,8 @@ class HistoricalBarStore:
         if interval <= 0 or provenance.interval.total_seconds() != interval:
             raise HistoricalStoreError("bar interval must be a whole positive number of seconds")
         batch_id = hashlib.sha256(
-            f"{provenance.source_name}|{provenance.instrument_id}|{interval}|{report.sha256}".encode()
+            f"{provenance.source_name}|{provenance.source_kind}|{provenance.entitled}|"
+            f"{provenance.timezone_name}|{provenance.instrument_id}|{interval}|{report.sha256}".encode()
         ).hexdigest()
         created_at = datetime.now().astimezone().isoformat()
         inserted = 0
@@ -111,17 +126,31 @@ class HistoricalBarStore:
                                 f"at {timestamp}"
                             )
                         unchanged += 1
-                        continue
+                    else:
+                        self._db.execute(
+                            """
+                            INSERT INTO historical_bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                provenance.source_name, provenance.instrument_id, interval,
+                                timestamp, *values, batch_id,
+                            ),
+                        )
+                        inserted += 1
                     self._db.execute(
                         """
-                        INSERT INTO historical_bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT OR IGNORE INTO historical_batch_bars
+                        (batch_id, source_name, instrument_id, interval_seconds, bar_time)
+                        VALUES (?, ?, ?, ?, ?)
                         """,
                         (
-                            provenance.source_name, provenance.instrument_id, interval,
-                            timestamp, *values, batch_id,
+                            batch_id,
+                            provenance.source_name,
+                            provenance.instrument_id,
+                            interval,
+                            timestamp,
                         ),
                     )
-                    inserted += 1
         except sqlite3.Error as exc:
             raise HistoricalStoreError(
                 "historical transaction failed; no partial batch committed"
@@ -169,6 +198,65 @@ class HistoricalBarStore:
             {
                 "time": row[0], "open": row[1], "high": row[2],
                 "low": row[3], "close": row[4], "volume": row[5],
+            }
+            for row in rows
+        ]
+
+    def load_signal_eligible(
+        self,
+        instrument_id: str,
+        interval: timedelta,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        source_name: str,
+    ) -> list[dict[str, object]]:
+        """Load one source only when every returned bar has signal-eligible provenance."""
+        if not source_name.strip():
+            raise ValueError("source_name is required for signal-eligible history")
+        seconds = int(interval.total_seconds())
+        if seconds <= 0 or interval.total_seconds() != seconds:
+            raise ValueError("interval must be a whole positive number of seconds")
+        clauses = [
+            "b.instrument_id=?", "b.interval_seconds=?", "b.source_name=?"
+        ]
+        args: list[object] = [instrument_id, seconds, source_name]
+        if start is not None:
+            if start.tzinfo is None or start.utcoffset() is None:
+                raise ValueError("start must be timezone-aware")
+            clauses.append("b.bar_time>=?")
+            args.append(start.astimezone(UTC).isoformat())
+        if end is not None:
+            if end.tzinfo is None or end.utcoffset() is None:
+                raise ValueError("end must be timezone-aware")
+            clauses.append("b.bar_time<=?")
+            args.append(end.astimezone(UTC).isoformat())
+        rows = self._db.execute(
+            "SELECT b.bar_time, b.open, b.high, b.low, b.close, b.volume, "
+            "EXISTS (SELECT 1 FROM historical_batch_bars bb "
+            "JOIN historical_batches h ON h.batch_id=bb.batch_id "
+            "WHERE bb.source_name=b.source_name AND bb.instrument_id=b.instrument_id "
+            "AND bb.interval_seconds=b.interval_seconds AND bb.bar_time=b.bar_time "
+            "AND (h.eligible_for_research=0 OR h.eligible_for_signal=0)), "
+            "(SELECT group_concat(bb.batch_id, ',') FROM historical_batch_bars bb "
+            "WHERE bb.source_name=b.source_name AND bb.instrument_id=b.instrument_id "
+            "AND bb.interval_seconds=b.interval_seconds AND bb.bar_time=b.bar_time) "
+            "FROM historical_bars b "
+            f"WHERE {' AND '.join(clauses)} ORDER BY b.bar_time",
+            args,
+        ).fetchall()
+        if not rows:
+            raise HistoricalStoreError("no stored bars match the requested source and range")
+        if any(row[6] for row in rows):
+            raise HistoricalStoreError(
+                "stored history is not fully eligible for signal: "
+                "ineligible dataset version for one or more bars"
+            )
+        return [
+            {
+                "time": row[0], "open": row[1], "high": row[2],
+                "low": row[3], "close": row[4], "volume": row[5],
+                "batch_ids": tuple(sorted((row[7] or "").split(","))) if row[7] else (),
             }
             for row in rows
         ]

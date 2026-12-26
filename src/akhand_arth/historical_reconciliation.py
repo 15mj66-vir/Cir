@@ -5,6 +5,8 @@ repairs, or silently chooses between disagreeing sources.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -26,10 +28,41 @@ class ReconciliationReport:
     primary_source: str
     secondary_source: str
     matched_bars: int
+    instrument_id: str = ""
+    interval_seconds: int = 0
+    matched_timestamps: list[str] = field(default_factory=list)
     primary_only_timestamps: list[str] = field(default_factory=list)
     secondary_only_timestamps: list[str] = field(default_factory=list)
     discrepancies: list[BarDiscrepancy] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
+
+    @property
+    def report_id(self) -> str:
+        """Stable content identity for this exact reconciliation evidence."""
+        payload = {
+            "eligible_for_signal": self.eligible_for_signal,
+            "primary_source": self.primary_source,
+            "secondary_source": self.secondary_source,
+            "instrument_id": self.instrument_id,
+            "interval_seconds": self.interval_seconds,
+            "matched_bars": self.matched_bars,
+            "matched_timestamps": self.matched_timestamps,
+            "primary_only_timestamps": self.primary_only_timestamps,
+            "secondary_only_timestamps": self.secondary_only_timestamps,
+            "discrepancies": [
+                {
+                    "timestamp": item.timestamp,
+                    "field": item.field,
+                    "primary_value": item.primary_value,
+                    "secondary_value": item.secondary_value,
+                    "difference_bps": item.difference_bps,
+                }
+                for item in self.discrepancies
+            ],
+            "reasons": self.reasons,
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _key(timestamp: datetime) -> str:
@@ -58,6 +91,8 @@ def reconcile_historical_sources(
         primary_source=p.source_name,
         secondary_source=s.source_name,
         matched_bars=0,
+        instrument_id=p.instrument_id,
+        interval_seconds=int(p.interval.total_seconds()),
     )
     if p.source_name == s.source_name:
         report.reasons.append("sources must have distinct source names")
@@ -83,6 +118,7 @@ def reconcile_historical_sources(
     fields = ("open", "high", "low", "close", "volume")
     for timestamp in sorted(p_keys & s_keys):
         report.matched_bars += 1
+        report.matched_timestamps.append(timestamp)
         left, right = primary_map[timestamp], secondary_map[timestamp]
         for name in fields:
             a, b = float(getattr(left, name)), float(getattr(right, name))

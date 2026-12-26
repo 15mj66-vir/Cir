@@ -1,0 +1,81 @@
+name: Paper System Integration
+
+on:
+  push:
+    branches: ["chatgpt/**", "claude/**", "phase-*/**"]
+  pull_request:
+    branches: ["main", "chatgpt/**", "claude/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  paper-integration:
+    name: Paper-only integration tests (Python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Lint paper modules and integration tests
+        run: |
+          ruff check src/akhand_arth/paper_system_validation.py \
+            src/akhand_arth/paper_recovery.py \
+            src/akhand_arth/paper_ci_analyzer.py \
+            src/akhand_arth/paper_accounting.py \
+            src/akhand_arth/paper_trade_attribution.py \
+            src/akhand_arth/strategy_performance.py \
+            src/akhand_arth/strategy_registry.py \
+            src/akhand_arth/strategy_validation.py \
+            src/akhand_arth/strategy_validation_runner.py \
+            src/akhand_arth/historical_candle_store.py \
+            src/akhand_arth/historical_session_validator.py \
+            src/akhand_arth/exchange_calendar_store.py \
+            src/akhand_arth/paper_exit_execution.py \
+            src/akhand_arth/position_reconciliation.py \
+            tests/test_paper_system_validation.py \
+            tests/test_paper_recovery.py \
+            tests/test_paper_exit_execution.py \
+            tests/test_paper_accounting.py \
+            tests/test_paper_trade_attribution.py \
+            tests/test_paper_strategy_performance.py \
+            tests/test_strategy_registry.py \
+            tests/test_strategy_validation.py \
+            tests/test_strategy_validation_runner.py \
+            tests/test_historical_candle_store.py \
+            tests/test_historical_session_validator.py \
+            tests/test_exchange_calendar_store.py \
+            tests/test_paper_position_reconciliation.py \
+            tests/test_paper_trade_lifecycle.py \
+            tests/test_paper_ci_analyzer.py
+      - name: Run paper subsystem integration suite
+        run: |
+          pytest tests/test_paper_*.py tests/test_strategy_registry.py \
+            tests/test_strategy_validation.py \
+            tests/test_strategy_validation_runner.py \
+            tests/test_historical_candle_store.py \
+            tests/test_historical_session_validator.py \
+            tests/test_exchange_calendar_store.py -ra \
+            --junitxml=paper-integration-results.xml
+      - name: Analyze integration failures
+        if: always() && hashFiles('paper-integration-results.xml') != ''
+        run: |
+          python -m akhand_arth.paper_ci_analyzer paper-integration-results.xml \
+            --output paper-integration-analysis.json
+      - name: Upload integration test and analysis reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-integration-results
+          path: |
+            paper-integration-results.xml
+            paper-integration-analysis.json
+          if-no-files-found: ignore
+          retention-days: 14
