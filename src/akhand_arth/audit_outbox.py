@@ -85,12 +85,16 @@ class SqliteAuditOutbox:
                ORDER BY created_at, event_id LIMIT ?""",
             (limit,),
         ).fetchall()
+        events: list[OutboxEvent] = []
         try:
-            return [
-                OutboxEvent(row[0], json.loads(row[1]), row[2], row[3]) for row in rows
-            ]
+            for event_id, raw_payload, created_at, attempts in rows:
+                payload = json.loads(raw_payload)
+                if not isinstance(payload, dict):
+                    raise AuditOutboxError("stored audit outbox payload is corrupt")
+                events.append(OutboxEvent(event_id, payload, created_at, attempts))
         except (json.JSONDecodeError, TypeError) as exc:
             raise AuditOutboxError("stored audit outbox payload is corrupt") from exc
+        return events
 
     def record_delivery_attempt(self, event_id: str, error: str | None = None) -> None:
         """Record an attempt; leave the event pending until mark_delivered succeeds."""
