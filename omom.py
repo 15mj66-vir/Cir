@@ -175,10 +175,11 @@ def study(dn, last, folder, stop, busy, say=lambda R: None, part=lambda g: None)
     os.makedirs(folder, exist_ok=True); R, H, days = {}, {k: [] for k in ("r3_5", "r5_5")}, []; a = last - dt.timedelta(365 * YEARS - 5); X = []; n, more, tried = probe(dn, last); say(tried)
     if n is None: raise ValueError("Dhan ने पुराने ऑप्शन भाव नहीं दिए")
     while a <= last: b = min(a + dt.timedelta(n), last); X += [(a, b)] if n or a.weekday() < 5 else []; a = b + dt.timedelta(1)
-    prem = []; import plays; PR, PF, PT, mem = {}, {}, {}, (None, None)
+    more_ = {}; prem = []; import plays; PR, PF, PT, mem = {}, {}, {}, (None, None)
     for i, (a, b) in enumerate(X):
         if stop(): return None
-        busy(i, len(X), a); Z = [prepare(*x) for x in fetch(dn, a, b, folder, more=more)]; L = [x for x, _ in Z]
+        busy(i, len(X), a); q = [more_.pop(str(a))] if a == b and str(a) in more_ else fetch(dn, a, b, folder, more=more); more_.update({x[0]: x for x in q if x[0] > str(b)})          # Dhan often sends the next day along: used once, and it saves that day's reading
+        more_ = {k: v for k, v in more_.items() if k > str(b)}; Z = [prepare(*x) for x in q if str(a) <= x[0] <= str(b)]; L = [x for x, _ in Z]
         for x, y in Z: mem = plays.collect((*x[:6], y), PR, PF, PT, mem)
         for k, v in trades(L).items(): R.setdefault(k, []).extend(v)
         if not L: continue

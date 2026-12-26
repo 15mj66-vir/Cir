@@ -74,3 +74,7 @@ def test_no_trade_without_the_room_or_when_off_or_killed(E, monkeypatch):
     monkeypatch.setattr(E.room, "why", lambda *a: "ना"); go(); assert not E.omom.P() and E.omom.look
     monkeypatch.setattr(E.room, "why", lambda *a: None); E.s.set("omom_last", None); E.s.set("omom_off", True); go(); assert not E.omom.P(); E.s.set("omom_off", False); E.setc(paused=True); go(); assert not E.omom.P(); E.setc(paused=False); go(); assert E.omom.P()
 def test_momentum_is_traded_everywhere_since_his_order_of_2_40(E): assert E.s.get("wave_off") is False and E.s.get("momo_off") is False and E.s.get("idx50_off") is False and E.s.get("omom_off") is True and E.s.get("play_off") is True          # the older option teams passed nothing on real prices; index50.py trades in their place
+def test_a_day_sent_twice_counts_once(tmp_path, monkeypatch):
+    p = path(stop=120); B = book(p); calls = []; day = lambda d: (str(d), *B, p, V0, np.full_like(B[2], 1e5), np.full(375, 13.))
+    def f(dn, a, b, folder, more=True): calls.append(a); return [day(a), day(a + dt.timedelta(1))]
+    monkeypatch.setattr(O, "probe", lambda dn, l: (0, True, [])); monkeypatch.setattr(O, "fetch", f); g = O.study(None, dt.date(2026, 12, 24), str(tmp_path), lambda: False, lambda *a: None); n = g["best"]["a"]["n"]; assert g["days"] > 1200 and len(calls) < .7 * g["days"] and g["whole"]["r5_5"]["n"] % g["days"] == 0
