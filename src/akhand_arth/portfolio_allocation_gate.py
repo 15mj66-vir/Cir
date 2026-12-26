@@ -163,6 +163,8 @@ def build_guarded_reconciled_capital_allocation(
     stress_simulation_count: int = 20_000,
     stress_seed: int = 17,
     stress_horizon_periods: int = 1,
+    stress_volatility_multiplier: float = 1.0,
+    stress_correlation_fraction: float = 0.0,
 ) -> GatedCapitalAllocation:
     """Run primary gate, build/verify portfolio stress, then revalidate.
 
@@ -204,6 +206,8 @@ def build_guarded_reconciled_capital_allocation(
             simulation_count=stress_simulation_count,
             seed=stress_seed,
             horizon_periods=stress_horizon_periods,
+            volatility_multiplier=stress_volatility_multiplier,
+            correlation_stress_fraction=stress_correlation_fraction,
         )
     guardian = evaluate_risk_guardian(
         initial.allocation,
@@ -325,6 +329,8 @@ def build_guarded_reconciled_capital_allocation(
         simulation_count=stress.simulation_count,
         seed=stress.seed,
         horizon_periods=stress_horizon_periods,
+        volatility_multiplier=stress_volatility_multiplier,
+        correlation_stress_fraction=stress_correlation_fraction,
     )
     effective_limits = guardian_limits or RiskGuardianLimits()
     if (
