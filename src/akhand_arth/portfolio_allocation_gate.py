@@ -29,7 +29,11 @@ from .portfolio_risk_guardian import (
     RiskGuardianReport,
     evaluate_risk_guardian,
 )
-from .portfolio_stress import CovarianceStressReport, ScenarioStressResult
+from .portfolio_stress import (
+    CovarianceStressReport,
+    ScenarioStressResult,
+    build_covariance_stress_report,
+)
 
 
 @dataclass(frozen=True)
@@ -147,15 +151,24 @@ def build_guarded_reconciled_capital_allocation(
     *,
     planned_risk_fractions: Mapping[str, float],
     liquidity_capacities: Mapping[str, float],
-    stress: CovarianceStressReport,
+    stress: CovarianceStressReport | None = None,
     asset_to_sector: Mapping[str, str],
     scenario_results: tuple[ScenarioStressResult, ...] = (),
     guardian_limits: RiskGuardianLimits | None = None,
     existing_positions: tuple[PortfolioPosition, ...] = (),
     current_equity: float,
     peak_equity: float,
+    stress_confidence: float = 0.95,
+    stress_simulation_count: int = 20_000,
+    stress_seed: int = 17,
+    stress_horizon_periods: int = 1,
 ) -> GatedCapitalAllocation:
-    """Run primary gate, independent Guardian, then revalidate final proposal."""
+    """Run primary gate, build/verify portfolio stress, then revalidate.
+
+    When stress is omitted, the gate constructs it from the exact combined
+    existing-plus-proposed portfolio. Caller-supplied reports remain supported
+    only as independently identity-checked evidence in the Risk Guardian.
+    """
     initial = build_reconciled_capital_allocation(
         readiness,
         analytics,
@@ -169,6 +182,28 @@ def build_guarded_reconciled_capital_allocation(
     )
     if not initial.allocation.allowed:
         return initial
+    if stress is None:
+        combined_exposure = {asset: 0.0 for asset in analytics.assets}
+        for position in existing_positions:
+            if position.asset not in combined_exposure:
+                raise ValueError("existing position assets must be present in analytics")
+            combined_exposure[position.asset] += position.market_value
+        for asset, item in initial.allocation.allocations.items():
+            combined_exposure[asset] += item.allocation_amount
+        if sum(combined_exposure.values()) > constraints.capital + 1e-7:
+            raise ValueError("combined portfolio exposure exceeds allocation capital")
+        stress = build_covariance_stress_report(
+            analytics,
+            weights={
+                asset: exposure / constraints.capital
+                for asset, exposure in combined_exposure.items()
+            },
+            capital=constraints.capital,
+            confidence=stress_confidence,
+            simulation_count=stress_simulation_count,
+            seed=stress_seed,
+            horizon_periods=stress_horizon_periods,
+        )
     guardian = evaluate_risk_guardian(
         initial.allocation,
         analytics,
