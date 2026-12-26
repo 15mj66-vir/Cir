@@ -95,7 +95,7 @@ def test_audit_trail_records_approval_fill_and_accounting_reconciliation(tmp_pat
 
     result = PaperAuditTrail(tmp_path / "audit.sqlite").verify()
     assert result.valid
-    assert result.event_count == 3
+    assert result.event_count == 4
     assert len(result.last_hash) == 64
 
 
@@ -123,7 +123,7 @@ def test_audit_trail_rejects_live_fill(tmp_path):
 def test_audit_trail_detects_payload_tampering(tmp_path):
     path = tmp_path / "audit.sqlite"
     audit = PaperAuditTrail(path)
-    audit.record_approval(receipt())
+    record_guarded_approval(audit, receipt())
     import sqlite3
 
     with sqlite3.connect(path) as db:
@@ -138,7 +138,7 @@ def test_audit_trail_detects_payload_tampering(tmp_path):
 
 def test_audit_trail_rejects_duplicate_event(tmp_path):
     audit = PaperAuditTrail(tmp_path / "audit.sqlite")
-    audit.record_approval(receipt())
+    record_guarded_approval(audit, receipt())
     with pytest.raises(ValueError, match="duplicate audit"):
         audit.record_approval(receipt())
 
@@ -148,7 +148,7 @@ def test_fill_requires_matching_prior_yes_receipt(tmp_path):
     with pytest.raises(ValueError, match="no prior audited approval"):
         audit.record_fill(fill())
 
-    audit.record_approval(receipt())
+    record_guarded_approval(audit, receipt())
     mismatched = fill()
     object.__setattr__(mismatched, "proposal_fingerprint", "stale-fingerprint")
     with pytest.raises(ValueError, match="does not match"):
