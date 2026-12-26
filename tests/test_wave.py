@@ -14,7 +14,7 @@ def test_signal_is_the_tested_one_and_comes_once():
     X = burst(); c = X[3]; g = [k for k in range(300, 331) if W.look(*X[:, :k])]; assert len(g) == 1
     x = R.line(np.arange(len(c)) * 86400. + 1e9, *X[:4], day=1); r, u = R.change(x, 21); q = r / u; assert [k for k in range(300, 331) if q[k - 1] > 3 and q[k - 2] <= 3] == g
     Y = X[:, :g[0]].copy(); Y[5] = 1e6; assert W.look(*Y) is None
-def ready(E, up=True): X = first(); load(E, X); nifty(E, up); E.wave.evening(); return E.s.get("wave_plan")
+def ready(E, up=True): E.s.set("wave_off", False); X = first(); load(E, X); nifty(E, up); E.wave.evening(); return E.s.get("wave_plan")
 def test_buys_and_holds_until_half_is_given_back(E):
     p = ready(E); assert p["up"] and p["rows"][0]["s"] == "AAA"; put(E, p["rows"][0]["c"]); E.wave.tick(D.now()); O = E.wave.P(); assert len(O) == 1 and O[0]["r0"] <= 5000 and O[0]["e"] * O[0]["q"] <= .101 * 1e6 and not E.trio.P()
     q = O[0]; s = q["stop"]; e = q["e"]; f = lambda x: E.wave.after(q, None, None, [x], 0); f(e * 1.5); assert not q["out"] and q["exit"] == pytest.approx(e * 1.25, rel=.01); f(e * 1.3); assert not q["out"]; f(e * 1.24); assert q["out"] and q["stop"] == s

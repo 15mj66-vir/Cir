@@ -199,7 +199,7 @@ class School:
         C = np.array(C, float); C = C if X is None else np.c_[X[:, X[0] < C[0, 0]], C]; C = C[:, C[0] >= C[0, -1] - 366 * YEARS * 86400]; p = np.round(C[1:5] * 100).astype(np.int64); t = f + ".tmp.npz"; np.savez_compressed(t, t=C[0].astype(np.int64), p=np.diff(p, axis=1, prepend=0).astype(np.int32), v=C[5].astype(np.uint32)); os.replace(t, f); return C
     def lab(self, last):
         """The studies that need the owner's candles, one after another; each is done once and kept."""
-        for f in (self.known, self.momentum, self.blast):
+        for f in (self.known, self.momentum, self.runs, self.blast):
             if D.nse_open() or self.stop or self.off(): return
             try: f(last); self.E.err.pop("रिसर्च " + f.__name__, None)
             except Exception as e: self.E.err["रिसर्च " + f.__name__] = f"{type(e).__name__}: {e}"[:120]
@@ -222,6 +222,13 @@ class School:
                     a = b + dt.timedelta(1)
                 X = np.concatenate(P, 1); X = X[:, np.unique(X[0], return_index=True)[1]]; h = np.array([(dt.datetime.fromtimestamp(t, D.IST).hour * 60 + dt.datetime.fromtimestamp(t, D.IST).minute) for t in X[0]]); X = X[:, (h >= 555) & (h < 930) & (X[4] > 0)]; np.savez_compressed(f, t=X[0].astype(np.int64), **{k: X[i + 1].astype(np.float32) for i, k in enumerate("ohlc")})
             x = R.line(*R.real(X)); g["idx"][n] = R.report(n, x); g["jumps"][n] = R.jumps(x, (100, 200) if n == "NIFTY" else (250, 500)); self.s.set("ride", plain(g))
+    def runs(self, last):
+        """Momentum bought as CALL and PUT, held only while it runs (omom.py)."""
+        import omom as O
+        if (self.s.get("omom") or {}).get("ver") == O.VER or not self.dhan_ok: return
+        def busy(i, of, a): self.busy = dict(i=i, of=of, at=time.time(), s=f"NIFTY CALL/PUT {a}", lab="omom")
+        g = O.study(self.E.dn, last, os.path.join(self.d, "near"), lambda: D.nse_open() or self.stop or self.off(), busy)
+        if g: self.s.set("omom", plain(g)); self.s.log("system", "ऑप्शन Momentum की पढ़ाई पूरी")
     def blast(self, last):
         """Expiry-day option buying on minute prices (gamma.py)."""
         import gamma as G

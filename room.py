@@ -120,7 +120,7 @@ class Room:
         """The last door, in the store itself: a new trade without a chart report is not written down, whoever asks."""
         if p.get("room"): return p
         s = p["sym"]; d = p.get("side") or p.get("dir") or (0 if p.get("legs") else 1); m = self.m.get(s)
-        if not m or m["d"] != d or time.time() - m["at"] > 900: m = self.meet(s, d, "day" if book in ("DAY", "REAL", "OPT") and d else None)
+        if not m or m["d"] != d or time.time() - m["at"] > 900: m = self.meet(s, d, "day" if book in ("DAY", "REAL", "OPT", "OMOM", "PLAY") and d else None)
         if not m: raise ValueError(f"{s} का चार्ट पढ़ा नहीं जा सका, इसलिए सौदा नहीं बना")
         p = dict(p, room=dict(ok=m["ok"], f=m["f"], g=m["g"], why=m["why"], kn=m["kn"], at=m["at"], talk=m["talk"][1:])); self.tell(p, book, m); return p
     def tell(self, p, book, m):

@@ -1,8 +1,8 @@
 """One table for all teams (the owner, 26 Dec 2026: "are all the agents working together?"). Every team keeps its own paper account, but before a new trade it looks at what the others hold: nobody bets against a colleague in the same name.
 Leaving a trade is never stopped here, and the owner's own orders are not touched. It opens nothing."""
 import threading
-TEAM = dict(MAIN="मुख्य खाता", OPT="NIFTY ऑप्शन डेस्क", ARENA="एजेंट मुकाबला", TEN="10 साल वाली टीम", TRIO="तीन जोड़ियों वाली टीम", WAVE="Momentum टीम", DAY="दिन वाली टीम")
-LOOPS = dict(engine="मुख्य इंजन", arena="एजेंट मुकाबला, A2A और मुख्य एजेंट", sides="दोनों तरफ़ (CALL और PUT)", ten="10 साल वाली टीम", trio="तीन जोड़ियों वाली टीम", wave="Momentum टीम", school="दिन वाली टीम", schooln="दिन की ट्रेनिंग", premarket="प्री-मार्केट विभाग", hedge="हेजिंग विभाग", desk="विशेषज्ञ विभाग", books="सूक्ष्म लैब")
+TEAM = dict(MAIN="मुख्य खाता", OPT="NIFTY ऑप्शन डेस्क", ARENA="एजेंट मुकाबला", TEN="10 साल वाली टीम", TRIO="तीन जोड़ियों वाली टीम", WAVE="Momentum टीम (शेयर)", OMOM="ऑप्शन Momentum टीम", PLAY="रणनीति टीम", DAY="दिन वाली टीम")
+LOOPS = dict(engine="मुख्य इंजन", arena="एजेंट मुकाबला, A2A और मुख्य एजेंट", sides="दोनों तरफ़ (CALL और PUT)", ten="10 साल वाली टीम", trio="तीन जोड़ियों वाली टीम", wave="Momentum टीम (शेयर)", omom="ऑप्शन Momentum टीम", school="दिन वाली टीम", schooln="दिन की ट्रेनिंग", premarket="प्री-मार्केट विभाग", hedge="हेजिंग विभाग", desk="विशेषज्ञ विभाग", books="सूक्ष्म लैब")
 def side(b, p): return 1 if b in ("TEN", "TRIO", "WAVE") else p.get("side") or p.get("dir") or (0 if p.get("mkt") == "OPT" else 1)
 def held(E):
     """[(team, name, direction)] of every open trade of every team."""

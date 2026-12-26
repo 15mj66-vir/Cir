@@ -122,10 +122,10 @@ class Dhan:
         j = self.call("charts/intraday", dict(securityId=str(k[1]), exchangeSegment=k[0], instrument="INDEX" if k[0] == "IDX_I" else "EQUITY", interval=str(minutes), oi=False, fromDate=a.isoformat(), toDate=(b + dt.timedelta(1)).isoformat()))
         if not j: return None
         return [[float(x or 0) for x in j[n]] for n in ("timestamp", "open", "high", "low", "close", "volume")]
-    def past(self, s, k, cp, d):
+    def past(self, s, k, cp, d, to=None, more=False):
         """One minute candles of an option that has expired, by its place against the index price (k = 0 is at the money): [time, open, high, low, close, volume, strike, index price] as columns, or None."""
-        j = self.call("charts/rollingoption", dict(exchangeSegment="BSE_FNO" if s in ("SENSEX", "BANKEX") else "NSE_FNO", interval="1", securityId=str(UND[s]), instrument="OPTIDX", expiryFlag="WEEK", expiryCode=1, strike="ATM" + (f"{k:+d}" if k else ""), drvOptionType="CALL" if cp > 0 else "PUT", requiredData=["open", "high", "low", "close", "volume", "strike", "spot"], fromDate=d.isoformat(), toDate=(d + dt.timedelta(1)).isoformat())); x = (j.get("data") or {}).get("ce" if cp > 0 else "pe") if j else None
-        return [[float(v or 0) for v in x[n]] for n in ("timestamp", "open", "high", "low", "close", "volume", "strike", "spot")] if x and x.get("timestamp") else None
+        j = self.call("charts/rollingoption", dict(exchangeSegment="BSE_FNO" if s in ("SENSEX", "BANKEX") else "NSE_FNO", interval="1", securityId=str(UND[s]), instrument="OPTIDX", expiryFlag="WEEK", expiryCode=1, strike="ATM" + (f"{k:+d}" if k else ""), drvOptionType="CALL" if cp > 0 else "PUT", requiredData=["open", "high", "low", "close", "volume", "strike", "spot"] + (["oi", "iv"] if more else []), fromDate=d.isoformat(), toDate=((to or d) + dt.timedelta(1)).isoformat())); x = (j.get("data") or {}).get("ce" if cp > 0 else "pe") if j else None
+        return [[float(v or 0) for v in x[n]] for n in ("timestamp", "open", "high", "low", "close", "volume", "strike", "spot") + (("oi", "iv") if more else ())] if x and x.get("timestamp") else None
     def under(self, s): return (UND[s], "IDX_I") if s in UND else (self.ids[s], "NSE_EQ") if s in self.ids else None
     def expiries(self, s):
         self.master(); u = self.under(s)

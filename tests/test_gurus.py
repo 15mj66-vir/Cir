@@ -27,5 +27,5 @@ def test_the_lab_reads_once_and_shows_its_table(L, monkeypatch):
     class Dn:
         def on(s): return True
         def candles(s, y, a, b): seen.append(y); X = B[y]; t = [dt.datetime.fromtimestamp(z, D.IST).date() for z in X[0]]; k = [a <= z <= b for z in t]; return [list(x[k]) for x in X] if any(k) else None
-    monkeypatch.setattr(L, "dn", Dn()); monkeypatch.setattr(S, "blast", lambda d: None); monkeypatch.setattr(S, "momentum", lambda d: None); S.night(); g = L.s.get("gurus"); assert g["names"] == 2 and g["n"] > 200 and g["day"] == "2026-12-24" and S.health()["lab"]["tried"] == g["tried"] and not [k for k in L.err if "रिसर्च" in k]; json.dumps(S.view(), default=float)
+    monkeypatch.setattr(L, "dn", Dn()); monkeypatch.setattr(S, "blast", lambda d: None); monkeypatch.setattr(S, "momentum", lambda d: None); monkeypatch.setattr(S, "runs", lambda d: None); S.night(); g = L.s.get("gurus"); assert g["names"] == 2 and g["n"] > 200 and g["day"] == "2026-12-24" and S.health()["lab"]["tried"] == g["tried"] and not [k for k in L.err if "रिसर्च" in k]; json.dumps(S.view(), default=float)
     n = len(seen); X = S.old("AAA.NS", dt.date(2026, 12, 24)); assert len(seen) == n and np.allclose(X[4], B["AAA.NS"][4], atol=.006) and np.allclose(X[0], B["AAA.NS"][0]); S.night(); assert len(seen) == n + 1          # only the question whether Dhan answers
