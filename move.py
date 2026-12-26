@@ -1,7 +1,7 @@
 """Takes the whole app, with its records, to another server of the owner. He starts it from his own screen; the link works a few times and for two hours."""
 import hashlib, hmac, io, json, os, re, secrets, shutil, sqlite3, tarfile, tempfile, time
 TTL, USES = 7200, 5
-SKIP = {"iat.db", "bars16.db", "moved.json"}
+SKIP = {"iat.db", "bars16.db", "moved.json", "dhan_names.db"}
 def _h(t): return hashlib.sha256(t.encode()).hexdigest()
 def place(folder):
     """Where the app has gone, or None while it still lives here."""

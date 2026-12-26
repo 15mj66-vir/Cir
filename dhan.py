@@ -35,7 +35,7 @@ class Dhan:
             except requests.RequestException: self.k = old; raise ValueError("Dhan का सर्वर अभी जवाब नहीं दे रहा। थोड़ी देर में दोबारा करें")
             if str(self.info.get("dhanClientId") or cid) != cid: self.k = old; raise ValueError("Client ID और token अलग-अलग खाते के हैं")
             self.err = None; self.keep()
-        self.log("owner", "Dhan का data जुड़ा (सिर्फ़ भाव पढ़ने के लिए)"); return "Dhan का data जुड़ गया। यह सिर्फ़ भाव पढ़ता है, order नहीं लगा सकता।" + ("" if self.plan() else " पर आपके खाते में Data API plan चालू नहीं दिखा।")
+        self.log("owner", "Dhan का data जुड़ा "); return "Dhan का data जुड़ गया। live भाव इसी से आएँगे।" + ("" if self.plan() else " पर आपके खाते में Data API plan चालू नहीं दिखा।")
     def drop(self):
         with self.lock:
             self.k = {}; self.info = {}; self.err = None

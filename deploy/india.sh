@@ -68,4 +68,4 @@ printf '[Service]\nType=oneshot\nExecStart=%s/update.sh\n' $D > /etc/systemd/sys
 printf '[Timer]\nOnBootSec=10min\nOnUnitActiveSec=15min\n[Install]\nWantedBy=timers.target\n' > /etc/systemd/system/iat-update.timer
 systemctl daemon-reload; systemctl enable --now iat-update.timer >/dev/null 2>&1
 fi
-echo; echo "✔ ऐप अब भारत में है: https://$HOST"; echo "✔ Angel One में डालने का Static IP: $IP"
+echo; echo "✔ ऐप अब भारत में है: https://$HOST"; echo "✔ आपका Static IP: $IP"; echo "  Dhan के लिए: ऐप में असली order > Dhan में दर्ज करें। Angel One के लिए यही IP वहाँ डालें।"

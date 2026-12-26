@@ -70,9 +70,10 @@ def test_weak_strategy_pauses_itself(E):
     assert E.modelbad("momentum") and not E.modelbad("break55")
 def test_charges_are_taken(): assert 250 < broker.charges("EQ", 1, 2e5) + broker.charges("EQ", -1, 2e5) < 520
 def test_no_real_broker_code():
-    """Dhan is a source of prices only: one file talks to it, and only to the addresses that read. No code anywhere can send an order."""
+    """dhan.py reads prices only. real.py alone can send an order, and nothing but the owner's screen calls it."""
     import re, dhan, angel
-    d = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); F = {f: open(os.path.join(d, f)).read().lower() for f in os.listdir(d) if f.endswith(".py")}; s = "".join(F.values()); assert not any(w in s for w in ("kite.trade", "upstox.com")) and [f for f in F if "angelone.in" in F[f] or "smartapi" in F[f]] == ["angel.py"] and [f for f in F if "api.dhan" in f or "api.dhan" in F[f]] == ["dhan.py"]
+    d = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); F = {f: open(os.path.join(d, f)).read().lower() for f in os.listdir(d) if f.endswith(".py")}; s = "".join(F.values()); assert not any(w in s for w in ("kite.trade", "upstox.com")) and [f for f in F if "angelone.in" in F[f] or "smartapi" in F[f]] == ["angel.py"] and sorted(f for f in F if "api.dhan" in F[f]) == ["dhan.py", "real.py"]
+    assert not [f for f in F if re.search(r"\.real\.(go|ticket|unlock|_send)|real\.real\(", F[f]) and f not in ("app.py", "engine.py", "real.py")] and "real.go" not in F["engine.py"] and "real.ticket" not in F["engine.py"]
     assert not re.search(r"order/v1|gtt|placeorder|holding|position|margin/v1|getrms|fund|edis", F["angel.py"]) and set(angel.READ) == {angel.WHO, angel.QUOTE} and set(re.findall(r"(?:auth|secure)/angelbroking/[\w/]+", F["angel.py"])) == {x.lower() for x in (angel.LOGIN, angel.FRESH, angel.WHO, angel.QUOTE)}
     assert not re.search(r"""["'/](orders?|super|forever|positions|holdings|killswitch|edis|traders-control)["'/]""", F["dhan.py"]) and set(dhan.READ) == {"profile", "marketfeed/quote", "optionchain", "optionchain/expirylist"} and broker.MODE == "paper"
 def test_commodity_trades_in_whole_lots(E):
