@@ -128,8 +128,11 @@ def test_dhan_response_rejects_bad_ohlc():
 
 
 def test_dhan_failure_status_is_sanitized():
+    transport = FakeHistoricalTransport(
+        {"status": "failure", "remarks": "token secret"}
+    )
     with pytest.raises(DhanHistoricalError, match="successful"):
-        client(FakeHistoricalTransport({"status": "failure", "remarks": "token secret"})).fetch_daily(
+        client(transport).fetch_daily(
             instrument(), date(2025, 1, 2), date(2025, 1, 2)
         )
 
