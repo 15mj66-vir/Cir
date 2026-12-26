@@ -106,3 +106,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Automation verification checkpoint — 2026-12-27 00:49 IST
+
+- PR #118 lifecycle-outbox head `7793620819227f27a50b36d7efcae431d9aa72e2`: exact-head Push workflow `51938459634` completed successfully. Python 3.11 and 3.13 Ruff + coverage-gated pytest and CrewAI adapter job all succeeded. No pull_request-event workflow was returned for this SHA; do not claim PR-event CI.
+- PR #118 implementation includes shared-SQLite transaction-bound audit intent for Guardian-protected submit and PaperBroker fill/partial-fill, cancel, stop movement, close, kill/resume and reconciliation, with failure/reopen tests. JSONL delivery remains at-least-once with event-ID deduplication; SQLite and JSONL are not a distributed transaction. Emergency latch is opt-in and requires durable provisioning and operational review.
+- PR #142 isolated outbox primitive head `c970a4d738308302c99af5b529d1f6c1f978bc98`: Push `51988296260` and PR `51988303142` both completed successfully. Python 3.11, Python 3.13 and CrewAI jobs all succeeded. This validates the primitive/tests only, not PaperBroker integration.
+- PR #113 Strategy Registry head `fa0937c5b92356c4e5bd8eb8237657d4fb03e715`: Push `51959747349` and PR `51959749380` successful.
+- Current PR #118 description had stale wording saying the latest head had no workflow result; the exact-head Push success and absence of PR-event result were recorded in a PR comment. PR #142 also received its exact-head CI correction comment.
+- Next: inspect PR #118 actual head/base and dependency ancestry against current main; do not transplant the diverged stack wholesale. Reconcile lifecycle changes selectively or keep the verified PR as a reviewable dependency. Continue with Dhan provider sequence/entitlement validation and open-ended strategy evidence/OOS work.
+
+Safety unchanged: ₹20,00,000 simulated paper capital; 0.5% planned per-trade risk ceiling inclusive of estimated costs; mandatory human YES/NO; independent Risk Guardian veto; kill switch. No live orders, credentials, production deployment, risk-policy change or PR merge.
