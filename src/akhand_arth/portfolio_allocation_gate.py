@@ -35,6 +35,8 @@ from .portfolio_stress import (
     build_covariance_stress_report,
     build_historical_stress_scenarios,
     evaluate_stress_scenarios,
+    PortfolioRiskAttribution,
+    build_portfolio_risk_attribution,
 )
 
 
@@ -54,6 +56,7 @@ class GatedCapitalAllocation:
     risk_guardian_report: RiskGuardianReport | None = None
     covariance_stress_report: CovarianceStressReport | None = None
     historical_stress_results: tuple[ScenarioStressResult, ...] = ()
+    risk_attribution: PortfolioRiskAttribution | None = None
 
 
 def build_reconciled_capital_allocation(
@@ -344,6 +347,7 @@ def build_guarded_reconciled_capital_allocation(
         correlation_stress_fraction=stress.correlation_stress_fraction,
     )
     effective_limits = guardian_limits or RiskGuardianLimits()
+    final_attribution = build_portfolio_risk_attribution(analytics, final_stress)
     final_historical_scenarios = build_historical_stress_scenarios(analytics)
     final_scenario_results = evaluate_stress_scenarios(
         {
@@ -397,4 +401,5 @@ def build_guarded_reconciled_capital_allocation(
         risk_guardian_report=guardian,
         covariance_stress_report=final_stress,
         historical_stress_results=final_scenario_results,
+        risk_attribution=final_attribution,
     )
