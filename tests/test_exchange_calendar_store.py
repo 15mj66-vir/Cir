@@ -1,3 +1,5 @@
+# ruff: noqa: I001
+
 import datetime
 import sqlite3
 
@@ -179,7 +181,7 @@ def test_loaded_exchange_calendar_sessions_feed_coverage_validator(tmp_path):
     source = (
         HEADER
         + "NSE,CASH,2026-12-28,OPEN,"
-        + "2026-12-28T09:15:00+05:30,2026-12-28T09:18:00+05:30\\n"
+        + "2026-12-28T09:15:00+05:30,2026-12-28T09:18:00+05:30\n"
     ).encode()
     report = store.import_csv(source, provenance=verified_provenance())
     sessions = store.load_sessions(
