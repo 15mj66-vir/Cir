@@ -99,7 +99,7 @@ def test_different_declared_timezones_block_reconciliation(tmp_path):
     primary = dataset(tmp_path, "vendor-A", rows())
     secondary_path = tmp_path / "vendor-B.csv"
     secondary_path.write_text(
-        "time,open,high,low,close,volume\\n" + rows(), encoding="utf-8"
+        "time,open,high,low,close,volume\n" + rows(), encoding="utf-8"
     )
     secondary_provenance = HistoricalDataProvenance(
         source_name="vendor-B", source_kind="licensed_vendor", entitled=True,
