@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 from datetime import date, timedelta
 from math import isclose, log
@@ -248,4 +249,51 @@ def test_research_revalidates_existing_rows_in_persistent_store():
             ("NIFTY", "GOLD"),
             store=store,
             expected_sessions=expected_sessions_for(production_bars),
+        )
+
+def test_daily_store_round_trips_full_ohlcv_oi_and_timestamp():
+    store = DailyMarketStore()
+    bar = DailyBar(
+        date(2026, 1, 2), "NIFTY", 103, "INR", 1, "dhanhq-history", True, True,
+        open=100, high=105, low=99, volume=1000, open_interest=0,
+        source_timestamp=1767292200,
+    )
+    store.upsert([bar])
+    stored = store.read()[0]
+    assert (stored.open, stored.high, stored.low, stored.close) == (100, 105, 99, 103)
+    assert stored.volume == 1000
+    assert stored.open_interest == 0
+    assert stored.source_timestamp == 1767292200
+
+
+def test_daily_store_migrates_existing_close_only_sqlite_schema(tmp_path):
+    database = tmp_path / "legacy.sqlite"
+    connection = sqlite3.connect(database)
+    connection.execute(
+        "CREATE TABLE daily_bars (session_date TEXT NOT NULL, symbol TEXT NOT NULL, "
+        "close REAL NOT NULL, currency TEXT NOT NULL, fx_to_inr REAL NOT NULL, "
+        "source TEXT NOT NULL, entitlement_verified INTEGER NOT NULL, "
+        "adjusted INTEGER NOT NULL, PRIMARY KEY(session_date, symbol))"
+    )
+    connection.commit()
+    connection.close()
+    store = DailyMarketStore(database)
+    bar = DailyBar(
+        date(2026, 1, 2), "NIFTY", 103, "INR", 1, "dhanhq-history", True, True,
+        open=100, high=105, low=99, volume=1000,
+    )
+    store.upsert([bar])
+    assert store.read()[0].high == 105
+
+
+def test_daily_bar_rejects_incomplete_or_invalid_ohlcv():
+    with pytest.raises(ValueError, match="supplied together"):
+        DailyBar(
+            date(2026, 1, 2), "NIFTY", 103, "INR", 1, "vendor", True,
+            open=100, high=105,
+        )
+    with pytest.raises(ValueError, match="high must be"):
+        DailyBar(
+            date(2026, 1, 2), "NIFTY", 103, "INR", 1, "vendor", True,
+            open=110, high=105, low=99, volume=10,
         )
