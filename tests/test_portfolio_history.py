@@ -11,7 +11,7 @@ from akhand_arth.portfolio.dhan_history import (
     DhanHistoricalInstrumentRegistry,
     HistoricalCandle,
 )
-from akhand_arth.portfolio.data import DailyBar
+from akhand_arth.portfolio.data import DailyBar, load_daily_csv
 from akhand_arth.portfolio.validation import DailyDataValidator, load_exchange_sessions_csv
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -401,3 +401,16 @@ def test_dhan_candle_conversion_preserves_full_ohlcv_and_source_timestamp():
     assert bar.volume == 1000
     assert bar.open_interest == 250000
     assert bar.source_timestamp == 1735756200
+
+def test_csv_loader_preserves_input_order_for_validator(tmp_path):
+    path = tmp_path / "out_of_order.csv"
+    path.write_text(
+        "date,symbol,close,currency,fx_to_inr,source,entitlement_verified,adjusted\\n"
+        "2025-01-03,NIFTY,103,INR,1,vendor,true,true\\n"
+        "2025-01-02,NIFTY,102,INR,1,vendor,true,true\\n",
+        encoding="utf-8",
+    )
+    bars = load_daily_csv(path)
+    assert [bar.session_date for bar in bars] == [
+        date(2025, 1, 3), date(2025, 1, 2)
+    ]
