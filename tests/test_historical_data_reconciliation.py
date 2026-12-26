@@ -95,3 +95,23 @@ def test_non_canonical_source_identifiers_are_rejected(source_id: str) -> None:
         reconcile_historical_sources(
             {source_id: bars([100]), "vendor_b": bars([100])}
         )
+
+def test_oversized_integer_tolerance_is_rejected() -> None:
+    with pytest.raises(ValueError, match="finite non-negative"):
+        reconcile_historical_sources(
+            {"vendor_a": bars([100]), "vendor_b": bars([100])},
+            absolute_tolerance=10**10000,
+        )
+
+
+def test_oversized_integer_market_value_is_reported_not_raised() -> None:
+    oversized = bars([100])
+    oversized[0]["close"] = 10**10000
+    result = reconcile_historical_sources(
+        {"vendor_a": oversized, "vendor_b": bars([100])}
+    )
+    assert result["status"] == "review_required"
+    assert any(
+        issue["code"] == "NON_FINITE_VALUE" and issue["field"] == "close"
+        for issue in result["issues"]
+    )
