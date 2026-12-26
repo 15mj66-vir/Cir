@@ -179,3 +179,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Follow-up hardening: latch initialization now creates the default untripped row only for a genuinely new database. If an existing latch database loses its singleton row, reopening does not recreate an untripped record; the broker startup read fails closed. Regression test now verifies this across reopen.
 
 - Exact-head CI run 51940495761 for `ce85a7a97cda17cffd351f709c3844434ac95a13` passed Python 3.11, Python 3.13 and CrewAI. An earlier run caught one Ruff E501 line-length issue; the correction was included and the final exact-head run passed.
+
+
+## 2026-12-26 — API emergency latch wiring
+
+- FastAPI `create_app()` now provisions `emergency-kill.sqlite3` in its data directory and injects the independent latch into PaperBroker; app shutdown closes both SQLite connections.
+- Added an API restart regression: kill, recreate the app, verify kill remains active and denies proposal approval, explicitly resume, then recreate and verify the latch remains cleared.
+- This makes the current paper API use the latch by default. Durable volume provisioning and operational backup/access controls remain deployment responsibilities; no live broker adapter is connected.
+- Exact-head CI for API wiring is pending.
