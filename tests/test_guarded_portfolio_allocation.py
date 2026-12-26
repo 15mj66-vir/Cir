@@ -123,6 +123,13 @@ def test_guardian_is_integrated_and_adjusted_allocation_revalidated():
         expected_weights
     )
     assert result.covariance_stress_report.capital == result.allocation.capital
+    assert result.risk_attribution is not None
+    assert sum(result.risk_attribution.var_contribution.values()) == pytest.approx(
+        result.risk_attribution.total_var
+    )
+    assert sum(
+        result.risk_attribution.expected_shortfall_contribution.values()
+    ) == pytest.approx(result.risk_attribution.total_expected_shortfall)
     assert len(result.historical_stress_results) == 2
     assert {
         item.scenario for item in result.historical_stress_results
