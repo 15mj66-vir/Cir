@@ -146,3 +146,69 @@ class AuditLog:
                         os.fsync(handle.fileno())
                 self.entries.append(entry)
                 return True
+
+
+    def verify(self) -> bool:
+        """Verify sequence numbers, previous hashes, and each record digest."""
+        previous = "0" * 64
+        for sequence, entry in enumerate(self.entries):
+            if not isinstance(entry, dict):
+                return False
+            if entry.get("seq") != sequence or entry.get("prev") != previous:
+                return False
+            digest = entry.get("hash")
+            if not isinstance(digest, str) or digest != self._hash(entry):
+                return False
+            previous = digest
+        return True
+
+    @classmethod
+    def inspect_path(cls, path: str | Path) -> dict[str, int | str]:
+        """Inspect an audit file without repairing or modifying its bytes."""
+        audit_path = Path(path)
+        if not audit_path.exists():
+            return {
+                "status": "missing",
+                "valid_records": 0,
+                "byte_length": 0,
+                "last_complete_offset": 0,
+            }
+        raw = audit_path.read_bytes()
+        byte_length = len(raw)
+        complete_end = raw.rfind(b"\\n") + 1
+        has_incomplete_tail = bool(raw) and not raw.endswith(b"\\n")
+        complete_bytes = raw[:complete_end]
+        valid_records = 0
+        entries: list[dict[str, Any]] = []
+        try:
+            decoded = complete_bytes.decode("utf-8")
+            for line in decoded.splitlines():
+                if not line:
+                    continue
+                item = json.loads(line)
+                if not isinstance(item, dict):
+                    raise ValueError("audit log records must be JSON objects")
+                entries.append(item)
+                valid_records += 1
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+            return {
+                "status": "corrupt",
+                "valid_records": 0,
+                "byte_length": byte_length,
+                "last_complete_offset": 0,
+            }
+        verifier = cls()
+        verifier.entries = entries
+        if not verifier.verify():
+            return {
+                "status": "corrupt",
+                "valid_records": 0,
+                "byte_length": byte_length,
+                "last_complete_offset": 0,
+            }
+        return {
+            "status": "incomplete_tail" if has_incomplete_tail else "valid",
+            "valid_records": valid_records,
+            "byte_length": byte_length,
+            "last_complete_offset": complete_end,
+        }
