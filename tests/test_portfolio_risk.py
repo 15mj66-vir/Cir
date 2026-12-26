@@ -87,7 +87,7 @@ def test_drawdown_is_zero_when_equity_exceeds_peak():
 
 def test_gross_exposure_limit_blocks_leveraged_portfolio():
     positions = (
-        PortfolioPosition("NIFTY", 1_100_000, 2_000),
+        PortfolioPosition("NIFTY", 2_100_000, 2_000),
     )
     gross_only_limits = PortfolioRiskLimits(
         capital=2_000_000, max_asset_weight=1.0
