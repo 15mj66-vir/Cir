@@ -90,16 +90,6 @@ def build_correlation_report(
         raise ValueError(f"need {min_observations} common daily observations; got {len(common)}")
     values = {s: [panel[s][d] for d in common] for s in symbols}
 
-    def matrix(fn):
-        result: dict[str, dict[str, float]] = {}
-        for left in symbols:
-            result[left] = {}
-            for right in symbols:
-                result[left][right] = 1.0 if left == right and fn is correlation else fn(
-                    values[left], values[right]
-                )
-        return result
-
     pearson = {s: {} for s in symbols}
     spearman = {s: {} for s in symbols}
     cov = {s: {} for s in symbols}
