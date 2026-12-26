@@ -93,7 +93,7 @@ def test_returns_use_inr_converted_close_and_skip_unentitled():
     ]
     panel = returns_panel(bars)
     assert len(panel["SPX"]) == 1
-    assert panel["SPX"][date(2025, 1, 2)] == pytest.approx(__import__("math").log((101 * 81) / (100 * 80)), rel=1e-10)
+    assert panel["SPX"][date(2025, 1, 2)] == pytest.approx(log((101 * 81) / (100 * 80)), rel=1e-10)
 
 
 def test_correlation_report_and_rolling_windows():
