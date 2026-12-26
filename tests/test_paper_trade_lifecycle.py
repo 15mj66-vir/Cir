@@ -3,15 +3,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from akhand_arth.paper_accounting import PaperAccountingLedger\nfrom akhand_arth.paper_continuous_monitor import PaperMonitorReport
+from akhand_arth.paper_trade_approval import ApprovalDecision, PaperTradeApprovalReceipt
+from akhand_arth.paper_accounting import PaperAccountingLedger
+from akhand_arth.paper_continuous_monitor import PaperMonitorReport
 from akhand_arth.paper_execution import PaperFillResult, PaperSimulatedFill
 from akhand_arth.paper_exit_execution import PaperExitApproval
-from akhand_arth.paper_kill_switch import (
-    PaperExitProposal,
-    PaperKillSwitchController,
-)
-from akhand_arth.paper_trade_lifecycle import PaperTradeLifecycle\nfrom akhand_arth.portfolio_risk import PortfolioRiskReport
-from akhand_arth.paper_trade_approval import ApprovalDecision, PaperTradeApprovalReceipt
+from akhand_arth.paper_kill_switch import PaperExitProposal, PaperKillSwitchController
+from akhand_arth.paper_trade_lifecycle import PaperTradeLifecycle
+from akhand_arth.portfolio_risk import PortfolioRiskReport
 
 
 def receipt():
