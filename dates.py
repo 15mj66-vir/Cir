@@ -1,7 +1,7 @@
 """One rule for every comparison of two price series (26 Dec 2026, from the owner's screenshot of ChatGPT's calendar validator, SS-30670).
 A move of one day must never be set against a move of two days. So returns are taken only between days on which every series has its own real price: nobody's old price is carried forward, and no two series are matched by position.
 ChatGPT's validator refuses the whole table when two exchanges have different holidays; here the days they share are used, and both moves cover the same stretch of time.
-Pure functions, the same file in the Intelligent AI Trading and Money Making branches."""
+Pure functions, the same file in the Intelligent Trading and Money Making branches."""
 import datetime as dt
 import numpy as np
 NEED, OLD = 60, 6
