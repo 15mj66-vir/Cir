@@ -135,5 +135,8 @@ def test_final_gate_aggregates_split_existing_positions_by_asset():
     )
     assert not result.allocation.allowed
     assert not result.allocation.allocations
-    assert any("single-position planned risk limit exceeded" in item for item in result.allocation.violations)
+    assert any(
+        "single-position planned risk limit exceeded" in item
+        for item in result.allocation.violations
+    )
 
