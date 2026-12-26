@@ -81,3 +81,13 @@ def test_reconciliation_fails_when_hash_chain_is_invalid():
 
     assert report["status"] == "mismatch"
     assert report["audit_chain_valid"] is False
+
+
+def test_reconciliation_flags_orphan_audit_event_without_other_mismatches():
+    event = {"action": "manual_note", "entity": "paper", "detail": {"note": "legacy"}}
+    report = reconcile_audit_records(
+        [], [_entry("orphan-only", event)], audit_chain_valid=True
+    )
+
+    assert report["status"] == "mismatch"
+    assert report["audit_events_without_outbox"] == ["orphan-only"]
