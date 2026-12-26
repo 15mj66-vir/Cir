@@ -18,7 +18,7 @@ change positions, or submit orders.
 6. Kill-switch alignment: a BLOCKED monitor must have a BLOCKED kill switch.
    A previously latched BLOCKED switch is permitted to remain blocked after
    monitor recovery until the separate explicit recovery process is completed.
-7. Audit hash-chain verification.
+7. Audit hash-chain verification and exact proposal-to-approval event linkage.
 8. Optional performance metric structural and finite-value checks.
 
 ## Result semantics
@@ -44,3 +44,16 @@ Paper-only. No broker APIs, credentials, live order endpoints, automatic trade
 approval or automatic position closure are used. A PASS is a software evidence
 result, not a profit guarantee, live-trading authorization or certification of
 market-data accuracy.
+
+## Automated integration runner
+
+The dedicated GitHub Actions workflow
+`.github/workflows/paper-integration.yml` runs on pushes to development
+branches and pull requests targeting the configured integration branches.
+It installs the project with development dependencies, lints the validator,
+audit linkage and integration test, then executes the paper subsystem test
+suite with a JUnit XML report uploaded as a workflow artifact.
+
+A workflow run must complete successfully before the integration suite can
+be described as passing. The workflow is configured here; its actual result
+is reported separately from source-level changes.
