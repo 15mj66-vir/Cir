@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from .config import PortfolioEngineConfig
 from .correlation import CorrelationReport, build_correlation_report
-from .data import DailyBar, DailyMarketStore, returns_panel
+from .data import ASSET_UNIVERSE, DailyBar, DailyMarketStore, returns_panel
 from .optimization import MinimumVarianceResult, minimum_variance_weights
 
 
@@ -59,12 +59,24 @@ def run_daily_portfolio_research(
         windows=active_config.rolling_windows,
         min_observations=active_config.minimum_observations,
     )
+    risk_indicators = {
+        spec.symbol for spec in ASSET_UNIVERSE
+        if spec.instrument_kind == "risk_indicator"
+    }
+    allocation_symbols = tuple(
+        symbol for symbol in report.symbols if symbol not in risk_indicators
+    )
+    if len(allocation_symbols) < 2:
+        raise ValueError("at least two non-risk-indicator assets are required for allocation")
     covariance_matrix = [
-        [report.covariance_daily[left][right] for right in report.symbols]
-        for left in report.symbols
+        [
+            report.covariance_daily[left][right]
+            for right in allocation_symbols
+        ]
+        for left in allocation_symbols
     ]
     allocation = minimum_variance_weights(
-        report.symbols,
+        allocation_symbols,
         covariance_matrix,
         max_weight=max_weight,
         annualization_days=active_config.annualization_days,
