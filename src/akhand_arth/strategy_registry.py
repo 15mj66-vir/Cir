@@ -70,7 +70,7 @@ class StrategyEntity(Contract):
     parent_id: str | None = None
 
     @model_validator(mode="after")
-    def validate_evidence_state(self) -> "StrategyEntity":
+    def validate_evidence_state(self) -> StrategyEntity:
         if self.test_status == TestStatus.BLOCKED and not (
             self.blocked_reason and self.blocked_reason.strip()
         ):
