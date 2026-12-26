@@ -9,7 +9,7 @@ This milestone adds a read-only DhanHQ daily-history adapter and a provider-neut
 - Required request fields: `securityId`, `exchangeSegment`, `instrument`, `expiryCode`, `oi`, `fromDate`, `toDate`.
 - `toDate` is non-inclusive. The client accepts an inclusive end date and adds one day.
 - Response arrays: `open`, `high`, `low`, `close`, `volume`, `timestamp`; `open_interest` is validated when returned.
-- Dhan timestamp values are Unix epoch seconds; conversion is explicit to Asia/Kolkata before extracting the session date.
+- Dhan timestamp values are Unix epoch seconds; conversion is explicit to Asia/Kolkata before extracting the session date. The SDK uses `datetime.fromtimestamp(epoch, IST)`.
 - Requests are chunked into bounded, non-overlapping windows and throttled.
 - Errors are sanitized; tokens and response bodies are not copied into logs.
 
@@ -24,8 +24,8 @@ A dated security-master mapping is mandatory. Never guess a security ID from a s
 Dhan's documented daily history segments cover Indian exchange/index and commodity segments. This adapter does not assert that the same endpoint provides every global index, global FX pair, or all other market classes in the user's "all" coverage. Those require separately licensed/provider-specific adapters and documented valuation cut-offs.
 
 ## Adjustment and FX policy
-- Dhan historical OHLC is not automatically treated as corporate-action adjusted. The adapter defaults `corporate_action_adjusted=False`.
-- The validator excludes unadjusted bars by default.
+- Cash-equity bars are not treated as corporate-action adjusted by default. Index and dated derivative contracts are eligible for the adjustment flag because they are not corporate-action-adjusted equity share series; dated futures must remain contract-specific and must not be silently stitched. Override the flag explicitly when the series policy requires it.
+- The validator excludes unadjusted bars by default, requires a current dated instrument registry, and requires point-in-time FX for non-INR series.
 - Currency conversion requires a point-in-time FX multiplier per bar; the adapter does not invent FX rates.
 - Cross-market daily returns require a common valuation cut-off. Market close times differ; align with an explicit methodology before correlation/optimization.
 
