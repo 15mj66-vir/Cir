@@ -1,6 +1,5 @@
-from datetime import UTC, date, datetime
-
 import sqlite3
+from datetime import UTC, date, datetime
 
 import pytest
 
