@@ -6,6 +6,7 @@ import pytest
 from akhand_arth.historical_data import HistoricalDataProvenance, load_historical_csv
 from akhand_arth.historical_reconciliation import reconcile_historical_sources
 from akhand_arth.historical_store import HistoricalBarStore, HistoricalStoreError
+from akhand_arth.portfolio_readiness import build_backtest_readiness_report
 from akhand_arth.portfolio_backtest import (
     backtest_reconciled_store_sources,
     load_price_observations_from_store,
@@ -233,4 +234,72 @@ def test_reconciled_sources_orchestrator_rejects_report_for_other_instrument(
             beginning_weights={"NIFTY": 1.0},
             initial_capital=100_000,
         )
+    store.close()
+
+
+def test_readiness_report_passes_only_when_both_sources_and_report_align(tmp_path):
+    rows = (
+        "2026-12-01T09:15:00+05:30,100,102,99,100,10\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,104,14\n"
+    )
+    primary = make_result(tmp_path, rows, source_name="vendor-A")
+    secondary = make_result(tmp_path, rows, source_name="vendor-B")
+    reconciliation = reconcile_historical_sources(primary, secondary)
+    store = HistoricalBarStore(tmp_path / "history.sqlite")
+    store.ingest(primary)
+    store.ingest(secondary)
+    report = build_backtest_readiness_report(
+        store,
+        {"NIFTY": "NIFTY-TEST"},
+        timedelta(minutes=1),
+        primary_source="vendor-A",
+        secondary_source="vendor-B",
+        reconciliations={"NIFTY": reconciliation},
+        expected_timestamps=[
+            datetime.fromisoformat("2026-12-01T09:15:00+05:30"),
+            datetime.fromisoformat("2026-12-01T09:16:00+05:30"),
+            datetime.fromisoformat("2026-12-01T09:17:00+05:30"),
+        ] and {"NIFTY": [
+            datetime.fromisoformat("2026-12-01T09:15:00+05:30"),
+            datetime.fromisoformat("2026-12-01T09:16:00+05:30"),
+            datetime.fromisoformat("2026-12-01T09:17:00+05:30"),
+        ]},
+    )
+    assert report.ready
+    assert report.assets[0].source_agreement
+    assert report.assets[0].expected_bars == 3
+    assert report.to_dict()["ready"] is True
+    store.close()
+
+
+def test_readiness_report_blocks_missing_expected_timestamp(tmp_path):
+    rows = (
+        "2026-12-01T09:15:00+05:30,100,102,99,100,10\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,104,14\n"
+    )
+    primary = make_result(tmp_path, rows, source_name="vendor-A")
+    secondary = make_result(tmp_path, rows, source_name="vendor-B")
+    reconciliation = reconcile_historical_sources(primary, secondary)
+    store = HistoricalBarStore(tmp_path / "history.sqlite")
+    store.ingest(primary)
+    store.ingest(secondary)
+    report = build_backtest_readiness_report(
+        store,
+        {"NIFTY": "NIFTY-TEST"},
+        timedelta(minutes=1),
+        primary_source="vendor-A",
+        secondary_source="vendor-B",
+        reconciliations={"NIFTY": reconciliation},
+        expected_timestamps={"NIFTY": [
+            datetime.fromisoformat("2026-12-01T09:15:00+05:30"),
+            datetime.fromisoformat("2026-12-01T09:16:00+05:30"),
+            datetime.fromisoformat("2026-12-01T09:17:00+05:30"),
+            datetime.fromisoformat("2026-12-01T09:18:00+05:30"),
+        ]},
+    )
+    assert not report.ready
+    assert len(report.assets[0].missing_primary_timestamps) == 1
+    assert "expected timestamp coverage is incomplete" in report.assets[0].reasons
     store.close()
