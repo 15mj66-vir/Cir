@@ -42,3 +42,9 @@ bind itself into the Portfolio Engine's data loader, or prove end-to-end dataset
 lineage. Those are separate integration and acceptance-test tasks. No portfolio
 workflow should treat this module's existence as proof that production data is
 certified.
+
+
+## Immutable artifact loading boundary
+`load_authorized_portfolio_artifacts` is the only supported loader added for this stage. It first authorizes the exact registry record, derives source namespaces and SHA-256 values from that record, reads each artifact and manifest from one integrity-checked snapshot, verifies the source namespace binding, parses the canonical OHLCV schema, and compares the resulting lineage ID with the registered lineage. Any missing, modified, malformed, empty, or mismatched source blocks the complete load; it does not return a partial source set.
+
+The loader returns parsed canonical rows and provenance for the next Portfolio Engine adapter. It does not yet convert rows into `DailyBar` objects or invoke correlation/minimum-variance calculations. That final adapter and end-to-end engine acceptance test remain required before Portfolio Engine data is considered certification-enforced.
