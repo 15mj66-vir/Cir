@@ -26,6 +26,9 @@ class ReconciliationReport:
     primary_source: str
     secondary_source: str
     matched_bars: int
+    instrument_id: str = ""
+    interval_seconds: int = 0
+    matched_timestamps: list[str] = field(default_factory=list)
     primary_only_timestamps: list[str] = field(default_factory=list)
     secondary_only_timestamps: list[str] = field(default_factory=list)
     discrepancies: list[BarDiscrepancy] = field(default_factory=list)
@@ -58,6 +61,8 @@ def reconcile_historical_sources(
         primary_source=p.source_name,
         secondary_source=s.source_name,
         matched_bars=0,
+        instrument_id=p.instrument_id,
+        interval_seconds=int(p.interval.total_seconds()),
     )
     if p.source_name == s.source_name:
         report.reasons.append("sources must have distinct source names")
@@ -81,6 +86,7 @@ def reconcile_historical_sources(
     fields = ("open", "high", "low", "close", "volume")
     for timestamp in sorted(p_keys & s_keys):
         report.matched_bars += 1
+        report.matched_timestamps.append(timestamp)
         left, right = primary_map[timestamp], secondary_map[timestamp]
         for name in fields:
             a, b = float(getattr(left, name)), float(getattr(right, name))
