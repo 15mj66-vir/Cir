@@ -12,13 +12,13 @@ from datetime import datetime
 from .paper_accounting import PaperAccountingLedger
 from .paper_audit import PaperAuditTrail
 from .paper_continuous_monitor import PaperMonitorReport
+from .paper_kill_switch import PaperKillSwitchController
 from .paper_performance import PaperPerformanceReport
 from .paper_risk_dashboard import PaperPortfolioRiskDashboard
 from .paper_trade_approval import (
     PaperTradeApprovalReceipt,
     PaperTradeApprovalRequest,
 )
-from .paper_kill_switch import PaperKillSwitchController
 from .portfolio_allocation_gate import GatedCapitalAllocation
 
 
