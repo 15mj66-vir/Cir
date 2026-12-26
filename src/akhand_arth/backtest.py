@@ -146,20 +146,42 @@ def walk_forward(
     train: int,
     test: int,
     min_trades: int = 10,
+    purge_bars: int = 0,
+    embargo_bars: int = 0,
 ) -> tuple[Result, list[dict[str, Any]]]:
-    """Choose parameters on each training window, then score them on the unseen window."""
+    """Select on training data, optionally purging its tail and embargoing between test folds.
+
+    Purge excludes the final `purge_bars` observations from parameter selection.
+    Embargo skips `embargo_bars` observations after each test window before the next
+    fold begins. These bar counts are caller-supplied proxies; the engine cannot infer
+    label horizons or guarantee that a chosen purge is sufficient for a strategy.
+    """
     if not grid or train <= 0 or test <= 0:
         raise ValueError("grid, train and test are required")
+    if purge_bars < 0 or embargo_bars < 0:
+        raise ValueError("purge_bars and embargo_bars must be non-negative")
+    if purge_bars >= train:
+        raise ValueError("purge_bars must be smaller than train")
     combined, folds = Result([]), []
     begin = train
     while begin + 1 < len(bars):
         end = min(begin + test, len(bars))
+        train_end = begin - purge_bars
+        train_start = begin - train
+        if train_end <= train_start:
+            raise ValueError("purge leaves no training observations")
         scored = []
         for params in grid:
-            s = run_backtest(bars[begin - train : begin], factory(**params), config).summary()
+            s = run_backtest(
+                bars[train_start:train_end], factory(**params), config
+            ).summary()
             if s["trades"] >= min_trades:
                 scored.append((s["expectancy_r"], params))
-        fold: dict[str, Any] = {"test_start": bars[begin].time, "params": None, "trades": 0}
+        fold: dict[str, Any] = {
+            "test_start": bars[begin].time, "params": None, "trades": 0,
+            "train_start_index": train_start, "train_end_index": train_end,
+            "test_end_index": end,
+        }
         if scored:
             best, params = max(scored, key=lambda x: x[0])
             strategy = factory(**params)
@@ -170,5 +192,5 @@ def walk_forward(
             fold |= {"params": params, "train_r": best, "trades": len(out.trades)}
             fold["test_r"] = out.summary()["expectancy_r"]
         folds.append(fold)
-        begin = end
+        begin = end + embargo_bars
     return combined, folds

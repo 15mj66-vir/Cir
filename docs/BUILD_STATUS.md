@@ -75,3 +75,43 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## Engineering reconciliation — 2026-12-25 19:51 IST
+
+This section supersedes the older dated status above where the same PRs are concerned. All PRs remain draft/open and unmerged.
+
+### Verified current checkpoints
+
+- PR #113 strategy-registry CI repair: exact-head PR workflow `51781756742` completed successfully; Python 3.11, Python 3.13 and CrewAI jobs passed.
+- PR #110 Guardian atomic nonce + PaperBroker integration: guarded API hardening head `40d535d92d1bc99021f3934f1384d4aa48edc0f9` passed Push run `51791224725` and PR run `51791124336`, all three jobs each.
+- PR #110 latest additional end-to-end rollback regression commit: `ba649b9df7b6ab7612a4c4b7c6557fc9f5ce05da`; exact-head PR run `51799109673` and Push run `51799103938` were queued/in progress at this reconciliation. No pass claim for this latest head.
+- PR #112 strategy evidence schema v2: exact-head Push run `51791124336` and PR run `51791124336` were previously reported for the schema commit; verify event/head association before treating this as final evidence. Strategy evidence uses composite identity to permit multiple candidates per run; registry remains open-ended.
+- PR #114 Dhan read-only adapter: exact-head Push run `51784494247` and PR run `51784498954` completed with Python 3.11, Python 3.13 and CrewAI jobs successful. Provider packet does not expose an upstream sequence number; local receive ordinal is not proof of upstream continuity. No entitlement or live connection verified.
+- PR #115 walk-forward leakage regression: earlier head `c09a9c64c6548f5b64e21a6b3ee939067586327b` PR run `51784619095` passed all three jobs. New purge/embargo implementation commits are `7da7965ceb5f2bad6f1dd60f36195b8eecb634bc`, `d7ddd9c80dc737edcddd14dd32d0e8a0209fa67d`, and `15ef97e757559762020752127aa4abc0c2e1a1a5`. Latest-head PR run `51799071782` and Push run `51799067110` were still running at last check; no pass claim for the latest head.
+
+### New implementation increments
+
+- Walk-forward accepts optional `purge_bars` and `embargo_bars`, defaulting to zero. It records training/test boundaries and rejects negative values or a purge that removes the training window. These are caller-selected bar-count controls, not automatic label-horizon detection or a complete combinatorial purged CV implementation.
+- PaperBroker integration now has an explicit failure-injection regression: if paper-state persistence fails after nonce insertion, the transaction rolls back both nonce and order; retrying the same signed verdict can then succeed. Commit: `ba649b9df7b6ab7612a4c4b7c6557fc9f5ce05da`.
+- PR #110 and #115 descriptions were updated with current commits, CI evidence and limitations.
+
+### Outstanding
+
+1. Recheck exact-head PR and Push CI for PR #110 commit `ba649b9` and PR #115 commit `15ef97e`; fix any failures and repeat.
+2. Validate PaperBroker restart and audit consistency under transaction commit/rollback failure, including post-commit process interruption.
+3. Clarify purge/embargo semantics against strategy-specific label/holding horizons; caller-provided bars are only a proxy.
+4. Add multiple-testing/selection-bias correction and robustness/Monte Carlo evidence before any strategy promotion.
+5. Verify Dhan entitlement only from account-owner-controlled evidence; no credentials requested or handled.
+6. NSE archive ingestion and paper-forward validation remain outstanding; no archive arrival or live feed is assumed.
+
+### Safety
+
+₹20,00,000 simulated paper capital only; planned per-trade risk 0.5% including estimated costs, not a guarantee of realized maximum loss. Every entry requires human YES/NO and independent Risk Guardian allow verdict. Kill switch, margin/liquidity and fail-closed data checks remain mandatory. No live orders, deployment, credentials, paid subscriptions or PR merge without explicit authorization.
+
+
+## 2026-12-26 — walk-forward fold boundary regression
+- Commit `ff0b459fe7862139ea30ee44e8bb33b41e60f524` adds an all-fold regression for combined purge and embargo settings.
+- The test checks each fold's training start/end indices, test end index, strict training-before-test separation, and the exact embargo gap between consecutive test windows.
+- This is synthetic boundary-contract evidence only; it does not establish that caller-selected purge/embargo sizes cover a strategy's label horizon or that any strategy is profitable.
+- Current exact head: `ff0b459fe7862139ea30ee44e8bb33b41e60f524`. Exact-head CI has not yet appeared; no pass claim.

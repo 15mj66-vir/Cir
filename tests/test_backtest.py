@@ -76,3 +76,80 @@ def test_regimes():
     assert classify_regime(synthetic.bars(60, 1, -0.02, 0.005)) is Regime.DOWN
     assert classify_regime(flat(60)) is Regime.RANGE
     assert classify_regime(flat(5)) is Regime.UNKNOWN
+
+
+def test_walk_forward_parameter_selection_ignores_future_test_data(costs):
+    """Mutating data after a fold's training window cannot change its selection."""
+    bars = synthetic.bars(1500, 17)
+    config = BacktestConfig(capital=2e6, costs=costs)
+    factory = library()["liquidity-sweep"]
+    grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
+
+    _, baseline = walk_forward(bars, factory, grid, config, 600, 300)
+    future_changed = bars[:900] + synthetic.bars(1500, 99, price=500)[900:]
+    _, altered = walk_forward(future_changed, factory, grid, config, 600, 300)
+
+    assert len(baseline) >= 2 and len(altered) >= 2
+    for fold in range(2):
+        assert altered[fold]["params"] == baseline[fold]["params"]
+        assert altered[fold]["train_r"] == baseline[fold]["train_r"]
+
+
+def test_walk_forward_purge_excludes_training_tail(costs):
+    bars = synthetic.bars(1500, 23)
+    config = BacktestConfig(capital=2e6, costs=costs)
+    grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
+    _, folds = walk_forward(
+        bars, library()["liquidity-sweep"], grid, config, 600, 300,
+        purge_bars=12,
+    )
+    assert folds[0]["train_start_index"] == 0
+    assert folds[0]["train_end_index"] == 588
+    assert folds[0]["test_end_index"] == 900
+
+
+def test_walk_forward_embargo_skips_between_test_folds(costs):
+    bars = synthetic.bars(1500, 29)
+    config = BacktestConfig(capital=2e6, costs=costs)
+    grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
+    _, folds = walk_forward(
+        bars, library()["liquidity-sweep"], grid, config, 600, 300,
+        embargo_bars=7,
+    )
+    assert [f["test_start"] for f in folds] == [bars[i].time for i in (600, 907, 1214)]
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"purge_bars": -1}, {"embargo_bars": -1}, {"purge_bars": 600},
+])
+def test_walk_forward_rejects_invalid_purge_and_embargo(costs, kwargs):
+    with pytest.raises(ValueError):
+        walk_forward(
+            synthetic.bars(1500, 31), library()["liquidity-sweep"],
+            [{"atr_mult": 1.5}], BacktestConfig(capital=2e6, costs=costs),
+            600, 300, **kwargs,
+        )
+
+
+def test_walk_forward_purge_and_embargo_boundaries_hold_for_every_fold(costs):
+    bars = synthetic.bars(1800, 37)
+    config = BacktestConfig(capital=2e6, costs=costs)
+    grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
+    train, test, purge, embargo = 600, 250, 17, 11
+
+    _, folds = walk_forward(
+        bars, library()["liquidity-sweep"], grid, config, train, test,
+        purge_bars=purge, embargo_bars=embargo,
+    )
+
+    assert len(folds) >= 3
+    for index, fold in enumerate(folds):
+        start = train + index * (test + embargo)
+        expected_end = min(start + test, len(bars))
+        assert fold["train_start_index"] == start - train
+        assert fold["train_end_index"] == start - purge
+        assert fold["test_end_index"] == expected_end
+        assert fold["train_end_index"] < start
+        if index:
+            assert fold["test_start"] == bars[start].time
+            assert start == folds[index - 1]["test_end_index"] + embargo
