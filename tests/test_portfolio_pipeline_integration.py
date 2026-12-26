@@ -32,7 +32,7 @@ def _csv_for_closes(closes: tuple[float, ...]) -> str:
 
 def _ingest_asset_source(
     tmp_path: Path,
-    store: HistoricalBarStore,
+    store: historical_store.HistoricalBarStore,
     *,
     asset: str,
     instrument_id: str,
@@ -76,16 +76,16 @@ def test_two_source_history_flows_through_readiness_analytics_and_allocation(tmp
             )
             primary_path = tmp_path / f"{asset}-vendor-A.csv"
             secondary_path = tmp_path / f"{asset}-vendor-B.csv"
-            primary = load_historical_csv(
+            primary = historical_data.load_historical_csv(
                 primary_path,
-                provenance=HistoricalDataProvenance(
+                provenance=historical_data.HistoricalDataProvenance(
                     source_name="vendor-A", source_kind="licensed_vendor",
                     entitled=True, timezone_name="Asia/Kolkata",
                     instrument_id=instrument_id, interval=INTERVAL,
                     expected_interval=INTERVAL,
                 ),
             )
-            secondary = load_historical_csv(
+            secondary = historical_data.load_historical_csv(
                 secondary_path,
                 provenance=HistoricalDataProvenance(
                     source_name="vendor-B", source_kind="licensed_vendor",
@@ -94,7 +94,9 @@ def test_two_source_history_flows_through_readiness_analytics_and_allocation(tmp
                     expected_interval=INTERVAL,
                 ),
             )
-            reconciliations[asset] = historical_reconciliation.reconcile_historical_sources(primary, secondary)
+            reconciliations[asset] = historical_reconciliation.reconcile_historical_sources(
+                primary, secondary
+            )
 
         readiness = portfolio_readiness.build_backtest_readiness_report(
             store,
