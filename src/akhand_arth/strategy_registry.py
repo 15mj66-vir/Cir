@@ -14,7 +14,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from .contracts import Contract
 
@@ -56,7 +56,7 @@ class StrategyEntity(Contract):
     name: str = Field(min_length=1, max_length=200)
     definition: str = Field(min_length=1, max_length=10000)
     aliases: tuple[str, ...] = ()
-    provenance: tuple[Provenance, ...] = ()
+    provenance: tuple[Provenance, ...] = Field(min_length=1)
     markets: tuple[str, ...] = ()
     instruments: tuple[str, ...] = ()
     timeframes: tuple[str, ...] = ()
@@ -68,6 +68,14 @@ class StrategyEntity(Contract):
     test_status: TestStatus = TestStatus.NOT_TESTED
     blocked_reason: str | None = Field(default=None, max_length=2000)
     parent_id: str | None = None
+
+    @model_validator(mode="after")
+    def validate_evidence_state(self) -> "StrategyEntity":
+        if self.test_status == TestStatus.BLOCKED and not (
+            self.blocked_reason and self.blocked_reason.strip()
+        ):
+            raise ValueError("blocked candidates require a non-empty blocked_reason")
+        return self
 
     @classmethod
     def stable_id(cls, kind: EntityKind, name: str) -> str:
