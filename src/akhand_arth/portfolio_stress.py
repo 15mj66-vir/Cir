@@ -162,6 +162,126 @@ class CovarianceStressReport:
     correlation_stress_fraction: float = 0.0
 
 
+@dataclass(frozen=True)
+class PortfolioRiskAttribution:
+    """Euler risk attribution for a validated covariance stress portfolio."""
+
+    variance_contribution: Mapping[str, float]
+    volatility_contribution: Mapping[str, float]
+    marginal_volatility: Mapping[str, float]
+    var_contribution: Mapping[str, float]
+    expected_shortfall_contribution: Mapping[str, float]
+    contribution_fraction: Mapping[str, float]
+    standalone_variance: float
+    correlation_effect_variance: float
+    total_volatility: float
+    total_var: float
+    total_expected_shortfall: float
+
+
+def build_portfolio_risk_attribution(
+    analytics: object,
+    stress: CovarianceStressReport,
+) -> PortfolioRiskAttribution:
+    """Attribute covariance VaR/ES to assets using Euler contributions.
+
+    Contributions are signed: a negatively correlated asset can reduce total
+    portfolio risk. Marginal volatility is the local derivative with respect
+    to an asset's capital weight, not a guaranteed outcome of a trade.
+    """
+    from statistics import NormalDist
+
+    assets = tuple(getattr(analytics, "assets", ()))
+    if not getattr(analytics, "converged", False) or len(assets) < 2:
+        raise ValueError("converged multi-asset analytics are required")
+    if set(stress.portfolio_weights) != set(assets):
+        raise ValueError("stress weights must exactly cover analytics assets")
+    if not math.isfinite(stress.capital) or stress.capital <= 0:
+        raise ValueError("stress capital must be finite and positive")
+    covariance: list[list[float]] = []
+    try:
+        base = [
+            [float(analytics.covariance[left][right]) for right in assets]
+            for left in assets
+        ]
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        raise ValueError("covariance matrix must cover every analytics asset pair") from exc
+    deviations = [math.sqrt(max(0.0, base[i][i])) for i in range(len(assets))]
+    for i in range(len(assets)):
+        row: list[float] = []
+        for j in range(len(assets)):
+            if not math.isfinite(base[i][j]) or not math.isclose(
+                base[i][j], base[j][i], rel_tol=1e-7, abs_tol=1e-12
+            ):
+                raise ValueError("covariance matrix must be finite and symmetric")
+            if i == j:
+                corr = 1.0
+            elif deviations[i] == 0 or deviations[j] == 0:
+                corr = 0.0
+            else:
+                corr = base[i][j] / (deviations[i] * deviations[j])
+                if not math.isfinite(corr) or not -1 <= corr <= 1:
+                    raise ValueError("covariance implies invalid correlation")
+                corr += stress.correlation_stress_fraction * (1.0 - corr)
+            row.append(
+                deviations[i] * deviations[j]
+                * stress.volatility_multiplier**2 * corr
+            )
+        covariance.append(row)
+    weights = [stress.portfolio_weights[asset] for asset in assets]
+    if any(not math.isfinite(w) or w < 0 for w in weights) or sum(weights) > 1 + 1e-8:
+        raise ValueError("stress weights must be finite, non-negative and at most one")
+    product = [
+        sum(covariance[i][j] * weights[j] for j in range(len(assets)))
+        for i in range(len(assets))
+    ]
+    variance = sum(weights[i] * product[i] for i in range(len(assets)))
+    if variance <= 0 or not math.isfinite(variance):
+        raise ValueError("positive finite portfolio variance is required")
+    volatility = math.sqrt(variance)
+    variance_contrib = {
+        asset: weights[i] * product[i] for i, asset in enumerate(assets)
+    }
+    volatility_contrib = {
+        asset: variance_contrib[asset] / volatility for asset in assets
+    }
+    marginal = {
+        asset: product[i] / volatility for i, asset in enumerate(assets)
+    }
+    z = NormalDist().inv_cdf(stress.confidence)
+    density = math.exp(-0.5 * z * z) / math.sqrt(2 * math.pi)
+    var_factor = stress.capital * z
+    es_factor = stress.capital * density / (1 - stress.confidence)
+    var_contrib = {
+        asset: var_factor * volatility_contrib[asset] for asset in assets
+    }
+    es_contrib = {
+        asset: es_factor * volatility_contrib[asset] for asset in assets
+    }
+    total_var = var_factor * volatility
+    total_es = es_factor * volatility
+    fractions = {
+        asset: var_contrib[asset] / total_var if total_var else 0.0
+        for asset in assets
+    }
+    standalone = sum(
+        weights[i] ** 2 * covariance[i][i] for i in range(len(assets))
+    )
+    return PortfolioRiskAttribution(
+        variance_contribution=variance_contrib,
+        volatility_contribution=volatility_contrib,
+        marginal_volatility=marginal,
+        var_contribution=var_contrib,
+        expected_shortfall_contribution=es_contrib,
+        contribution_fraction=fractions,
+        standalone_variance=standalone,
+        correlation_effect_variance=variance - standalone,
+        total_volatility=volatility,
+        total_var=total_var,
+        total_expected_shortfall=total_es,
+    )
+
+
 def _cholesky(matrix: list[list[float]]) -> list[list[float]]:
     size = len(matrix)
     lower = [[0.0] * size for _ in range(size)]
