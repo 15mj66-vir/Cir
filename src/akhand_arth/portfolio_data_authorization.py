@@ -350,9 +350,15 @@ def run_authorized_daily_portfolio_research(
             "broker_orders_enabled": False,
         }
 
+    if not isinstance(symbols, tuple) or any(
+        not isinstance(symbol, str) or not symbol.strip() for symbol in symbols
+    ):
+        return _denied_research("portfolio symbols must be a tuple of non-empty strings")
     selected = tuple(sorted(set(symbol.upper() for symbol in symbols)))
     if len(selected) < 2 or len(selected) != len(symbols):
         return _denied_research("at least two unique portfolio symbols are required")
+    if not isinstance(expected_sessions, Mapping) or not expected_sessions:
+        return _denied_research("a dated exchange session calendar is required")
     bars: list[Any] = []
     observed_symbols: set[str] = set()
     seen: set[tuple[date, str]] = set()
