@@ -33,6 +33,60 @@ class AuditLog:
             if not self.verify():
                 raise ValueError("audit log is corrupted or was modified")
 
+    @contextmanager
+    def _writer_lock(self):
+        """Serialize file writers across threads and processes on supported OSes."""
+        if self._path is None:
+            yield
+            return
+        lock_path = self._path.with_name(self._path.name + ".lock")
+        descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        locked = False
+        try:
+            if os.name == "nt":
+                import msvcrt
+                if os.fstat(descriptor).st_size == 0:
+                    os.write(descriptor, b"\\0")
+                os.lseek(descriptor, 0, os.SEEK_SET)
+                msvcrt.locking(descriptor, msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(descriptor, fcntl.LOCK_EX)
+            locked = True
+            yield
+        finally:
+            if locked:
+                if os.name == "nt":
+                    import msvcrt
+                    os.lseek(descriptor, 0, os.SEEK_SET)
+                    msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(descriptor, fcntl.LOCK_UN)
+            os.close(descriptor)
+
+    def _refresh_from_disk_locked(self) -> None:
+        """Reload and verify the latest chain while holding the cross-process lock."""
+        if self._path is None:
+            return
+        if not self._path.exists():
+            self.entries = []
+            return
+        raw = self._path.read_bytes()
+        if raw and not raw.endswith(b"\\n"):
+            raise ValueError(
+                "audit log has an incomplete final record; manual recovery required"
+            )
+        try:
+            entries = [json.loads(line) for line in raw.decode("utf-8").splitlines()]
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("audit log contains an invalid complete record") from exc
+        if any(not isinstance(entry, dict) for entry in entries):
+            raise ValueError("audit log records must be JSON objects")
+        self.entries = entries
+        if not self.verify():
+            raise ValueError("audit log is corrupted or was modified")
+
     @staticmethod
     def _hash(entry: dict[str, Any]) -> str:
         body = {k: v for k, v in entry.items() if k != "hash"}
