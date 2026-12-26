@@ -56,7 +56,8 @@ class DhanStreamPump:
             for instrument_id, sequence in initial_sequences.items()
         ):
             raise ValueError(
-                "initial sequence checkpoints must map instruments to non-negative integers"
+                "initial sequence checkpoints must map instruments to "
+                "non-negative integers"
             )
         self._client = client
         self._bus = bus
