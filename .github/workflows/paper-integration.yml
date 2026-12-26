@@ -32,11 +32,18 @@ jobs:
         run: |
           pytest tests/test_paper_*.py -ra \
             --junitxml=paper-integration-results.xml
-      - name: Upload integration test report
+      - name: Analyze integration failures
+        if: always() && hashFiles('paper-integration-results.xml') != ''
+        run: |
+          python -m akhand_arth.paper_ci_analyzer paper-integration-results.xml \
+            --output paper-integration-analysis.json
+      - name: Upload integration test and analysis reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: paper-integration-results
-          path: paper-integration-results.xml
+          path: |
+            paper-integration-results.xml
+            paper-integration-analysis.json
           if-no-files-found: ignore
           retention-days: 14
