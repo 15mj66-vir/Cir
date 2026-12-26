@@ -62,6 +62,21 @@ def test_unentitled_history_can_be_stored_for_research_but_not_signal(tmp_path):
     store.close()
 
 
+def test_ineligible_reimport_version_blocks_signal_read(tmp_path):
+    rows = "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n"
+    entitled = make_result(tmp_path, rows, entitled=True)
+    unentitled = make_result(tmp_path, rows, entitled=False)
+    store = HistoricalBarStore(tmp_path / "history.sqlite")
+    first = store.ingest(entitled)
+    second = store.ingest(unentitled)
+    assert first["batch_id"] != second["batch_id"]
+    with pytest.raises(HistoricalStoreError, match="ineligible dataset version"):
+        store.load_signal_eligible(
+            "NIFTY-TEST", timedelta(minutes=1), source_name="vendor-A"
+        )
+    store.close()
+
+
 def test_conflicting_reingestion_rolls_back(tmp_path):
     first = make_result(
         tmp_path, "2026-12-01T09:15:00+05:30,100,102,99,101,10\n"
