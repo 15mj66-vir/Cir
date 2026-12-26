@@ -117,3 +117,42 @@ def test_covariance_stress_rejects_invalid_weights_or_unconverged_analytics():
             weights={"A": 0.4, "B": 0.4},
             capital=1_000_000,
         )
+
+def test_covariance_stress_supports_singular_positive_semidefinite_matrix():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        covariance={
+            "A": {"A": 0.0004, "B": 0.0004},
+            "B": {"A": 0.0004, "B": 0.0004},
+        },
+    )
+    result = build_covariance_stress_report(
+        analytics,
+        weights={"A": 0.5, "B": 0.5},
+        capital=2_000_000,
+        simulation_count=1_000,
+        seed=9,
+    )
+    assert result.parametric_var > 0
+    assert result.monte_carlo_var >= 0
+    assert result.simulation_count == 1_000
+
+
+def test_covariance_stress_rejects_non_positive_semidefinite_matrix():
+    analytics = SimpleNamespace(
+        assets=("A", "B"),
+        converged=True,
+        covariance={
+            "A": {"A": 0.0001, "B": 0.0002},
+            "B": {"A": 0.0002, "B": 0.0001},
+        },
+    )
+    with pytest.raises(ValueError, match="positive semidefinite"):
+        build_covariance_stress_report(
+            analytics,
+            weights={"A": 0.5, "B": 0.5},
+            capital=1_000_000,
+            simulation_count=1_000,
+        )
+
