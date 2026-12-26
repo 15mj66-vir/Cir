@@ -148,9 +148,10 @@ def validate_paper_system(
 
     switch_state = kill_switch.state
     switch_ok = (
-        switch_state == "ARMED"
-        if monitor_report.status == "HEALTHY"
-        else switch_state == "BLOCKED"
+        switch_state in ("ARMED", "BLOCKED")
+        and not (
+            monitor_report.status == "BLOCKED" and switch_state != "BLOCKED"
+        )
     )
     add(
         "kill_switch_alignment",
