@@ -27,11 +27,14 @@ def look(o, h, l, c, v, t):
     if h[j - 1] - l[j - 1] <= (h[j - 7:j] - l[j - 7:j]).min() + 1e-9 and c[j] > h[j - 1] and pos > .7 and up: K.append("NR7")
     return dict(k=K, c=float(c[j]), a=float(a[j]), mom=float(mom), rank=float(mom / (a[j] / c[j])), comp=float(comp), vr=float(vr)) if K else None
 class Ten:
+    BOOK, KEY, TITLE, NAMES = "TEN", "ten", "10 साल वाली टीम", SETUP; START, RISK, NEW, MAXP, WT, STOP, TRAIL, HOLD, MINF = START, RISK, NEW, MAXP, WT, STOP, TRAIL, HOLD, .5
     def __init__(self, E): self.E, self.s = E, E.s; self.lock = threading.RLock(); self.at = 0
-    def off(self): return bool(self.s.get("ten_off"))
-    def P(self, st="OPEN"): return self.s.pos("TEN", st)
+    def off(self): return bool(self.s.get(self.KEY + "_off"))
+    def P(self, st="OPEN"): return self.s.pos(self.BOOK, st)
+    def plan(self): return self.s.get(self.KEY + "_plan") or {}
+    def closed(self, pl): return pl.get("g") == 1          # a market in which this team buys nothing
     def eq(self, O=None, C=None):
-        O = self.P() if O is None else O; C = self.P("CLOSED") if C is None else C; real = sum(p["pnl"] for p in C); used = sum(p["e"] * p["q"] + p["fee"] for p in O); return START + real - used + sum(p["px"] * p["q"] for p in O), START + real - used
+        O = self.P() if O is None else O; C = self.P("CLOSED") if C is None else C; real = sum(p["pnl"] for p in C); used = sum(p["e"] * p["q"] + p["fee"] for p in O); return self.START + real - used + sum(p["px"] * p["q"] for p in O), self.START + real - used
     def split(self, cuts):
         for p in self.P():
             f = cuts.get(p["sym"])
@@ -39,7 +42,7 @@ class Ten:
                 for a in ("e", "stop", "best", "atr", "px"): p[a] *= f
                 p["q"] /= f; self.s.put(p)
     def sell(self, p, px, why):
-        x = px * (1 - SLIP["EQ"]); p["fee"] += charges("EQ", -1, p["q"] * x); p.update(px=x, status="CLOSED", xw=why, closed=time.time()); p["pnl"] = (x - p["e"]) * p["q"] - p["fee"]; p["R"] = round(p["pnl"] / p["r0"], 2); self.s.put(p); self.s.log("trade", f"10 साल वाली टीम: {p['sym']} बेचा, {'फ़ायदा' if p['pnl'] > 0 else 'नुकसान'} ₹{abs(p['pnl']):,.0f}। {why}")
+        x = px * (1 - SLIP["EQ"]); p["fee"] += charges("EQ", -1, p["q"] * x); p.update(px=x, status="CLOSED", xw=why, closed=time.time()); p["pnl"] = (x - p["e"]) * p["q"] - p["fee"]; p["R"] = round(p["pnl"] / p["r0"], 2); self.s.put(p); self.s.log("trade", f"{self.TITLE}: {p['sym']} बेचा, {'फ़ायदा' if p['pnl'] > 0 else 'नुकसान'} ₹{abs(p['pnl']):,.0f}। {why}")
     def evening(self):
         """After the day's file is in: each open trade is taken through every bar it has not seen yet, then the names for the next session are chosen."""
         H = self.E.H; day = H.days[-1]
@@ -52,24 +55,27 @@ class Ten:
                     p["seen"] = d; p["n"] += 1
                     if d > p["day"] and l[k] <= p["stop"]: self.sell(p, min(float(o[k]), p["stop"]), "stop लगा"); break
                     p["px"] = float(c[k])
-                    if p["n"] >= HOLD: self.sell(p, float(c[k]), "90 दिन पूरे"); break
-                    p["best"] = max(p["best"], float(c[k])); p["stop"] = max(p["stop"], p["best"] - TRAIL * p["atr"])
+                    if p["n"] >= self.HOLD: self.sell(p, float(c[k]), f"{self.HOLD} दिन पूरे"); break
+                    p["best"] = max(p["best"], float(c[k])); p["atr"] = self.range(p, h, l, c, k); p["stop"] = max(p["stop"], p["best"] - self.TRAIL * p["atr"])
                 else:
                     if (day - dt.date.fromisoformat(p["seen"])).days > 25: self.sell(p, p["px"] * .95, "शेयर में सौदे बंद हैं")
                     else: self.s.put(p)
-            g = stage(self.E.nf) if self.E.nf is not None else None; R = []; n = 0
-            for i, s in enumerate(H.names):
-                ix, o, h, l, c, v = H.bars(s)
-                if not len(ix) or ix[-1] != len(H.days) - 1: continue
-                n += 1; t = np.nan_to_num(H.X[5][i].astype(float))[ix]; r = look(*(np.asarray(x, float) for x in (o, h, l, c, v)), t)
-                if r: R.append(dict(r, s=s))
-            R.sort(key=lambda r: -r["rank"]); self.s.set("ten_plan", dict(day=day.isoformat(), for_=D.next_day(day).isoformat(), g=g, n=n, found=len(R), rows=R[:12]))
+            self.choose(H, day)
+    def range(self, p, h, l, c, k): return p["atr"]
+    def choose(self, H, day):
+        g = stage(self.E.nf) if self.E.nf is not None else None; R = []; n = 0
+        for i, s in enumerate(H.names):
+            ix, o, h, l, c, v = H.bars(s)
+            if not len(ix) or ix[-1] != len(H.days) - 1: continue
+            n += 1; t = np.nan_to_num(H.X[5][i].astype(float))[ix]; r = look(*(np.asarray(x, float) for x in (o, h, l, c, v)), t)
+            if r: R.append(dict(r, s=s))
+        R.sort(key=lambda r: -r["rank"]); self.s.set("ten_plan", dict(day=day.isoformat(), for_=D.next_day(day).isoformat(), g=g, n=n, found=len(R), rows=R[:12]))
     def bars_ready(self): H = self.E.H; return bool(H.days) and len(H.days) >= 300 and self.E.nf is not None and self.E.busy is None
     def tick(self, n):
-        pl = self.s.get("ten_plan") or {}
-        if self.bars_ready() and pl.get("day") != self.E.H.days[-1].isoformat(): self.evening(); pl = self.s.get("ten_plan")
+        pl = self.plan()
+        if self.bars_ready() and pl.get("day") != self.E.H.days[-1].isoformat(): self.evening(); pl = self.plan()
         if not D.nse_open(n): return
-        today = n.date().isoformat(); O = self.P(); got = {p["sym"] for p in O}; fresh = sum(p["day"] == today for p in O + self.P("CLOSED")); go = not self.off() and not self.E.killed() and pl.get("for_") == today and pl.get("g") != 1 and fresh < NEW and dt.time(9, 16) <= n.time() < dt.time(15, 0); want = [r for r in pl.get("rows", []) if r["s"] not in got] if go else []
+        today = n.date().isoformat(); O = self.P(); got = {p["sym"] for p in O}; fresh = sum(p["day"] == today for p in O + self.P("CLOSED")); go = not self.off() and not self.E.killed() and pl.get("for_") == today and not self.closed(pl) and fresh < self.NEW and dt.time(9, 16) <= n.time() < dt.time(15, 0); want = [r for r in pl.get("rows", []) if r["s"] not in got] if go else []
         self.E.Q.pull([p["sym"] + ".NS" for p in O] + [r["s"] + ".NS" for r in want[:6]])
         with self.lock:
             for p in O:
@@ -82,17 +88,18 @@ class Ten:
             O = self.P(); done = {p["sym"] for p in self.P("CLOSED") if p["day"] == today}
             for r in want[:6]:
                 if self.E.tight(r["s"]) or self.E.halted() or CO.why(self.E, r["s"], 1): continue          # a share that can lock at 5%, or a day the exchange itself stops
-                if fresh >= NEW or len(O) >= MAXP: break
+                if fresh >= self.NEW or len(O) >= self.MAXP: break
                 q, bad = self.E.Q.get("EQ", r["s"])
                 if bad or r["s"] in done or abs(q["p"] - r["c"]) > r["a"]: continue          # too far from the evening's price: it is no longer the trade that was tested
-                e = q["p"] * (1 + SLIP["EQ"]); per = STOP * r["a"]; E_, cash = self.eq(O); tl = PN.vote(self.E); k = math.floor(min(RISK * PN.size(tl, 1) / per, WT * E_ / e, cash / (e * 1.002)))
-                if k < 1 or k * per < .5 * RISK * PN.size(tl, 1): continue
-                p = dict(sym=r["s"], k=r["k"], g=pl["g"], e=e, q=k, stop=e - per, best=e, atr=r["a"], px=q["p"], fee=charges("EQ", 1, k * e), day=today, seen=pl["day"], n=0, r0=per * k, tl=tl, at=time.time()); self.s.addpos(p, "TEN", "OPEN"); O = self.P(); fresh += 1; self.s.log("trade", f"10 साल वाली टीम: {r['s']} ख़रीदा, ₹{e:,.1f}, stop ₹{p['stop']:,.1f}। {SETUP[r['k'][0]]}")
+                e = q["p"] * (1 + SLIP["EQ"]); per = self.STOP * r["a"]; E_, cash = self.eq(O); tl = PN.vote(self.E); k = math.floor(min(self.RISK * PN.size(tl, 1) / per, self.WT * E_ / e, cash / (e * 1.002)))
+                if k < 1 or k * per < self.MINF * self.RISK * PN.size(tl, 1): continue
+                p = dict(sym=r["s"], k=r["k"], g=pl["g"], e=e, q=k, stop=e - per, best=e, atr=r["a"], px=q["p"], fee=charges("EQ", 1, k * e), day=today, seen=pl["day"], n=0, r0=per * k, tl=tl, at=time.time()); self.s.addpos(p, self.BOOK, "OPEN"); O = self.P(); fresh += 1; self.s.log("trade", f"{self.TITLE}: {r['s']} ख़रीदा, ₹{e:,.1f}, stop ₹{p['stop']:,.1f}। {self.NAMES[r['k'][0]]}")
     def run(self):
         while True:
-            try: self.tick(D.now()); self.E.err.pop("10 साल वाली टीम", None)
-            except Exception as e: self.E.err["10 साल वाली टीम"] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
+            try: self.tick(D.now()); self.E.err.pop(self.TITLE, None)
+            except Exception as e: self.E.err[self.TITLE] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
             time.sleep(60)
+    def ev(self): return EV
     def view(self):
-        O, C = self.P(), self.P("CLOSED"); pl = self.s.get("ten_plan") or {}; g = pl.get("g"); row = lambda p: dict(s=p["sym"], k=SETUP[p["k"][0]], e=round(p["e"], 2), px=round(p["px"], 2), stop=round(p["stop"], 2), q=p["q"], d=p["day"], n=p["n"], w=p.get("xw"), ml=round(p["r0"]), be=round(p["e"] + 2 * p["fee"] / p["q"], 1), low=round(p.get("low", 0)), pnl=round(p["pnl"] if "pnl" in p else (p["px"] - p["e"]) * p["q"] - p["fee"]))
-        return dict(off=self.off(), g=g, stages=STAGE, day=pl.get("day"), for_=pl.get("for_"), n=pl.get("n"), found=pl.get("found"), rows=[dict(s=r["s"], k=SETUP[r["k"][0]], c=round(r["c"], 2), stop=round(r["c"] - STOP * r["a"], 2), mom=round(100 * r["mom"])) for r in pl.get("rows", [])[:6]], eq=round(self.eq(O, C)[0]), open=[row(p) for p in O[::-1]], closed=[row(p) for p in C[::-1][:20]], nc=len(C), win=round(100 * sum(p["pnl"] > 0 for p in C) / len(C)) if C else None, ev=EV)
+        O, C = self.P(), self.P("CLOSED"); pl = self.plan(); g = pl.get("g"); row = lambda p: dict(s=p["sym"], k=self.NAMES[p["k"][0]], e=round(p["e"], 2), px=round(p["px"], 2), stop=round(p["stop"], 2), q=p["q"], d=p["day"], n=p["n"], w=p.get("xw"), ml=round(p["r0"]), be=round(p["e"] + 2 * p["fee"] / p["q"], 1), low=round(p.get("low", 0)), pnl=round(p["pnl"] if "pnl" in p else (p["px"] - p["e"]) * p["q"] - p["fee"]))
+        return dict(off=self.off(), g=g, stages=STAGE, day=pl.get("day"), for_=pl.get("for_"), n=pl.get("n"), found=pl.get("found"), rows=[dict(s=r["s"], k=self.NAMES[r["k"][0]], c=round(r["c"], 2), stop=round(r["c"] - self.STOP * r["a"], 2), mom=round(100 * r["mom"])) for r in pl.get("rows", [])[:6]], eq=round(self.eq(O, C)[0]), open=[row(p) for p in O[::-1]], closed=[row(p) for p in C[::-1][:20]], nc=len(C), win=round(100 * sum(p["pnl"] > 0 for p in C) / len(C)) if C else None, ev=self.ev())

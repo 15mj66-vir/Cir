@@ -1,11 +1,11 @@
 """Dhan's paid data plan as the first source of live prices: shares, indices, MCX futures in rupees, and option chains of NSE and BSE.
-Reading only. The only addresses this file knows are the five below; none of them can place, change or cancel an order.
+Reading only. The only addresses this file knows are the six below; none of them can place, change or cancel an order.
 The owner enters his client id and token once on the app's own screen. They are kept in their own file, never in the records, the backup, the log or an answer. A token lives 24 hours, so it is renewed before it ends."""
 import csv, datetime as dt, json, os, threading, time
 import requests
 import data as D
 BASE = "https://api.dhan.co/v2/"; MASTER = "https://images.dhan.co/api-data/api-scrip-master.csv"
-READ = ("profile", "marketfeed/quote", "optionchain", "optionchain/expirylist", "charts/intraday")          # RenewToken is called by renew() alone
+READ = ("profile", "marketfeed/quote", "optionchain", "optionchain/expirylist", "charts/intraday", "charts/rollingoption")          # RenewToken is called by renew() alone
 IDX = {"^NSEI": 13, "^INDIAVIX": 21, "^NSEBANK": 25, "NIFTY_FIN_SERVICE.NS": 27, "NIFTY_MID_SELECT.NS": 442, "^BSESN": 51, "BSE-BANK.BO": 69}
 UND = dict(NIFTY=13, BANKNIFTY=25, FINNIFTY=27, MIDCPNIFTY=442, SENSEX=51, BANKEX=69)
 MCX = {"GC=F": ("GOLD", "GOLDM"), "SI=F": ("SILVER", "SILVERM"), "CL=F": ("CRUDEOIL",), "NG=F": ("NATURALGAS",)}          # the contract whose price stands for the name; all are quoted in the app's own rupee units
@@ -53,13 +53,13 @@ class Dhan:
         if r.status_code in (401, 403) or str(j.get("errorCode", "")) in ("DH-901", "DH-902"):
             self.err = "token पुराना हो गया या गलत है" if r.status_code == 401 or j.get("errorCode") == "DH-901" else "Data API plan चालू नहीं है"; self.stop = time.time() + 300; raise Bad(self.err)
         if r.status_code == 429: self.stop = time.time() + 20; self.err = "Dhan की सीमा पार, 20 सेकंड रुका"; raise Bad(self.err)
-        if path.startswith("charts") and (r.status_code == 400 or r.status_code == 200 and not j.get("timestamp")): return {}          # no candles in this period
+        if path.startswith("charts") and (r.status_code == 400 or r.status_code == 200 and not (j.get("data") if "rolling" in path else j.get("timestamp"))): return {}          # no candles in this period
         if r.status_code != 200 or j.get("status") == "failure": self.err = f"Dhan से जवाब ठीक नहीं ({r.status_code})"; raise Bad(self.err)
         self.ok_at = time.time(); self.n += 1; self.err = None; return j
     def call(self, path, body=None):
         if path not in READ: raise Bad("यह ऐप Dhan पर सिर्फ़ data पढ़ सकता है")
         if not self.k.get("tok"): raise Bad("Dhan नहीं जुड़ा")
-        self._wait("c" if path.startswith("charts") else "oc" if path.startswith("option") else "q" if path.startswith("market") else "p", .5 if path.startswith("charts") else 3.1 if path.startswith("option") else 1.1); return self._send("GET" if body is None else "POST", path, body)
+        self._wait("c" if path.startswith("charts") else "oc" if path.startswith("option") else "q" if path.startswith("market") else "p", .25 if "rolling" in path else .5 if path.startswith("charts") else 3.1 if path.startswith("option") else 1.1); return self._send("GET" if body is None else "POST", path, body)
     def profile(self): return self.call("profile")
     def renew(self):
         """A token lives a day. From twelve hours before its end it is exchanged for a fresh one, at most once an hour."""
@@ -122,6 +122,10 @@ class Dhan:
         j = self.call("charts/intraday", dict(securityId=str(k[1]), exchangeSegment=k[0], instrument="INDEX" if k[0] == "IDX_I" else "EQUITY", interval=str(minutes), oi=False, fromDate=a.isoformat(), toDate=(b + dt.timedelta(1)).isoformat()))
         if not j: return None
         return [[float(x or 0) for x in j[n]] for n in ("timestamp", "open", "high", "low", "close", "volume")]
+    def past(self, s, k, cp, d):
+        """One minute candles of an option that has expired, by its place against the index price (k = 0 is at the money): [time, open, high, low, close, volume, strike, index price] as columns, or None."""
+        j = self.call("charts/rollingoption", dict(exchangeSegment="BSE_FNO" if s in ("SENSEX", "BANKEX") else "NSE_FNO", interval="1", securityId=str(UND[s]), instrument="OPTIDX", expiryFlag="WEEK", expiryCode=1, strike="ATM" + (f"{k:+d}" if k else ""), drvOptionType="CALL" if cp > 0 else "PUT", requiredData=["open", "high", "low", "close", "volume", "strike", "spot"], fromDate=d.isoformat(), toDate=(d + dt.timedelta(1)).isoformat())); x = (j.get("data") or {}).get("ce" if cp > 0 else "pe") if j else None
+        return [[float(v or 0) for v in x[n]] for n in ("timestamp", "open", "high", "low", "close", "volume", "strike", "spot")] if x and x.get("timestamp") else None
     def under(self, s): return (UND[s], "IDX_I") if s in UND else (self.ids[s], "NSE_EQ") if s in self.ids else None
     def expiries(self, s):
         self.master(); u = self.under(s)

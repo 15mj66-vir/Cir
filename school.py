@@ -133,6 +133,9 @@ def verdict(G, y=3, pop=0):
 # ---------- the school itself ----------
 START, SMALL, FULL, NAMES, YEARS, SPAN = 2e6, 2000., 5000., 120, 5, 88
 FORM = {3: "1:2 लक्ष्य", 4: "साथ चलता stop"}
+def plain(x):
+    """Numbers as JSON can hold them."""
+    return {str(k): plain(v) for k, v in x.items()} if isinstance(x, dict) else [plain(v) for v in x] if isinstance(x, (list, tuple)) else x.item() if isinstance(x, np.generic) else x
 class School:
     """Runs by itself: history at night, learning after every session, practice in every live session. Practice trades risk Rs 2,000 of its own paper money; only a brain that has passed risks up to Rs 5,000."""
     def __init__(self, E, folder):
@@ -195,6 +198,47 @@ class School:
         if src != "dhan": raise ValueError("Dhan का इतिहास नहीं आया")
         C = np.array(C, float); C = C if X is None else np.c_[X[:, X[0] < C[0, 0]], C]; C = C[:, C[0] >= C[0, -1] - 366 * YEARS * 86400]; p = np.round(C[1:5] * 100).astype(np.int64); t = f + ".tmp.npz"; np.savez_compressed(t, t=C[0].astype(np.int64), p=np.diff(p, axis=1, prepend=0).astype(np.int32), v=C[5].astype(np.uint32)); os.replace(t, f); return C
     def lab(self, last):
+        """The studies that need the owner's candles, one after another; each is done once and kept."""
+        for f in (self.known, self.momentum, self.blast):
+            if D.nse_open() or self.stop or self.off(): return
+            try: f(last); self.E.err.pop("रिसर्च " + f.__name__, None)
+            except Exception as e: self.E.err["रिसर्च " + f.__name__] = f"{type(e).__name__}: {e}"[:120]
+            self.busy = None
+    def momentum(self, last):
+        """Momentum of every length on one-minute prices of the indices (ride.py)."""
+        import ride as R
+        g = self.s.get("ride") or {}; g = g if g.get("ver") == R.VER else dict(ver=R.VER, idx={}, jumps={})
+        for y, n in (("^NSEI", "NIFTY"), ("^NSEBANK", "BANKNIFTY"), ("^BSESN", "SENSEX")):
+            if n in g["idx"] or not self.dhan_ok: continue
+            f = os.path.join(self.d, "bars", n + "_1m.npz"); X = None
+            try: z = np.load(f); X = [z[k] for k in "tohlc"]
+            except Exception: pass
+            if X is None:
+                P = []; a = last - dt.timedelta(365 * YEARS)
+                while a <= last:
+                    if D.nse_open() or self.stop: return
+                    self.busy = dict(i=(a - last).days + 365 * YEARS, of=365 * YEARS, at=time.time(), s=n, lab="ride"); b = min(a + dt.timedelta(60), last); c = self.E.dn.candles(y, a, b, 1)
+                    if c: P.append(np.array(c, float)[:5])
+                    a = b + dt.timedelta(1)
+                X = np.concatenate(P, 1); X = X[:, np.unique(X[0], return_index=True)[1]]; h = np.array([(dt.datetime.fromtimestamp(t, D.IST).hour * 60 + dt.datetime.fromtimestamp(t, D.IST).minute) for t in X[0]]); X = X[:, (h >= 555) & (h < 930) & (X[4] > 0)]; np.savez_compressed(f, t=X[0].astype(np.int64), **{k: X[i + 1].astype(np.float32) for i, k in enumerate("ohlc")})
+            x = R.line(*X); g["idx"][n] = R.report(n, x); g["jumps"][n] = R.jumps(x, (100, 200) if n == "NIFTY" else (250, 500)); self.s.set("ride", plain(g))
+    def blast(self, last):
+        """Expiry-day option buying on minute prices (gamma.py)."""
+        import gamma as G
+        g = self.s.get("gamma") or {}
+        if g.get("ver") == G.VER and len(g.get("idx", {})) == 2 or not self.dhan_ok: return
+        f = os.path.join(self.d, "opt"); os.makedirs(f, exist_ok=True); g = g if g.get("ver") == G.VER else dict(ver=G.VER, idx={}, miss={})
+        for n in ("NIFTY", "SENSEX"):
+            if n in g["idx"]: continue
+            L, X = [], [d for d in G.days(n) if d >= last - dt.timedelta(365 * YEARS - 5)]; miss = []
+            for i, d in enumerate(reversed(X)):
+                if D.nse_open() or self.stop: return
+                self.busy = dict(i=i, of=len(X), at=time.time(), s=f"{n} {d}", lab="gamma"); z = G.fetch(self.E.dn, n, d, f)
+                if z: L.append((d, *z))
+                else: miss.append(d.isoformat())
+            if len(L) < 50: raise ValueError(f"{n}: सिर्फ़ {len(L)} दिन आए")
+            g["idx"][n] = G.report(n, L[::-1]); g["miss"][n] = miss[:20]; self.s.set("gamma", plain(g))
+    def known(self, last):
         """Fourteen methods of known traders on five years of the owner's data: 2022-24 chooses, 2025-26 judges."""
         import gurus as G
         st = self.s.get("gurus") or {}

@@ -98,7 +98,7 @@ def t_match(F):
 def held(F):
     """Open share trades of every paper account, in rupees, joined by name: names, rupees, 250 daily returns of each."""
     N = F.H.names; V = {}
-    for q in F.E.s.pos("ARENA", "OPEN") + F.E.s.pos("MAIN", "OPEN") + F.E.s.pos("TEN", "OPEN"):
+    for q in F.E.s.pos("ARENA", "OPEN") + F.E.s.pos("MAIN", "OPEN") + F.E.s.pos("TEN", "OPEN") + F.E.s.pos("TRIO", "OPEN"):
         if q.get("mkt", "EQ") == "EQ" and q.get("sym") in N: V[q["sym"]] = V.get(q["sym"], 0) + float(q.get("q") or q.get("have") or 0) * float(q.get("px") or q.get("mark") or q.get("e") or q.get("entry") or 0) * q.get("side", 1)
     S = [s for s, v in V.items() if v]; r = DT.rows(F.C[[N.index(s) for s in S]], keep=250) if S else None; return (S, np.array([V[s] for s in S], float), r) if r is not None else ([], np.zeros(0), None)
 def t_calm(F):

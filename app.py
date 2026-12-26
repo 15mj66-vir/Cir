@@ -45,10 +45,12 @@ async def head(r, nxt):
     x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"})
     if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/hedge.js", "/control.js", "/real.js", "/pre.js", "/morn.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
     return x
+@app.get("/lab.json")
+def lab_results(): return JSONResponse(dict(ride=S.get("ride"), gamma=S.get("gamma")))          # results of the studies on public prices; nothing of the owner
 @app.get("/health")
 def health():
     if GONE: return dict(ok=True, moved=True)
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -150,6 +152,7 @@ async def agents_do(r: Request):
     elif a == "lib": S.set("lib_off", not j.get("v")); S.log("owner", "एजेंट लाइब्रेरी " + ("चालू" if j.get("v") else "बंद"))
     elif a == "ask_first": E.setc(ask_first=bool(j.get("v"))); S.log("owner", "सौदे से पहले पूछना " + ("चालू" if j.get("v") else "बंद"))
     elif a == "ten_off": S.set("ten_off", not j.get("v")); S.log("owner", "10 साल वाली टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "trio_off": S.set("trio_off", not j.get("v")); S.log("owner", "तीन जोड़ियों वाली टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "school_off": S.set("school_off", not j.get("v")); S.log("owner", "दिन के अंदर की ट्रेनिंग " + ("चालू" if j.get("v") else "बंद"))
     elif a == "train_off": S.set("train_off", not j.get("v")); S.log("owner", "पुराने भाव पर अभ्यास " + ("चालू" if j.get("v") else "बंद"))
     elif a == "rule":
