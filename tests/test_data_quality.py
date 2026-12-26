@@ -21,11 +21,13 @@ def metadata(
     source: str = "feed-a",
     entitled: bool = True,
     provenance: str = "vendor",
+    instrument: str = "NIFTY",
+    venue: Venue = Venue.NSE,
 ) -> EventMetadata:
     event_time = NOW - timedelta(seconds=seconds_ago)
     return EventMetadata(
-        instrument_id="NIFTY",
-        venue=Venue.NSE,
+        instrument_id=instrument,
+        venue=venue,
         source_id=source,
         sequence_id=sequence,
         event_time=event_time,
@@ -196,3 +198,19 @@ def test_invalid_quality_gate_configuration_is_rejected(
             max_age,
             clock_tolerance=tolerance,
         )
+
+
+
+def test_sequence_streams_are_isolated_by_venue_and_instrument():
+    report = check_events(
+        [
+            trade(10, instrument="NIFTY", venue=Venue.NSE),
+            trade(1, instrument="BANKNIFTY", venue=Venue.NSE),
+            trade(1, instrument="NIFTY", venue=Venue.BSE),
+        ],
+        NOW,
+        timedelta(seconds=5),
+    )
+
+    assert report.eligible
+    assert report.reasons == []
