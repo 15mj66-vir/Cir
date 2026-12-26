@@ -11,7 +11,7 @@ from akhand_arth.paper_trade_approval import (
     create_paper_trade_approval_request,
     record_paper_trade_decision,
 )
-from akhand_arth.portfolio_risk import PortfolioRiskLimits
+from akhand_arth.portfolio_risk import PortfolioPosition, PortfolioRiskLimits
 
 
 def approved_receipt():
@@ -88,11 +88,7 @@ def test_declined_receipt_cannot_simulate_fill():
 def test_pre_fill_risk_recheck_blocks_concentration_breach():
     with pytest.raises(ValueError, match="pre-fill portfolio risk recheck"):
         simulate(
-            existing_positions=(
-                __import__(
-                    "akhand_arth.portfolio_risk", fromlist=["PortfolioPosition"]
-                ).PortfolioPosition("NIFTY", 500_000, 1_000),
-            )
+            existing_positions=(PortfolioPosition("NIFTY", 500_000, 1_000),)
         )
 
 
