@@ -40,3 +40,21 @@ The integration still sets `authority_authenticated=false`: supplying a
 provider name, publication ID, and deterministic digest does not authenticate
 the publisher. Official source retrieval, signature/key verification, licensing
 checks, and exchange-specific calendar coverage remain separate work.
+
+
+## Ed25519 publisher signature verification
+The next layer adds `verify_calendar_ed25519_signature` and
+`certify_historical_artifacts_with_signed_calendars`. The detached signature
+covers deterministic UTF-8 JSON (sorted keys, compact separators) of the full
+calendar manifest, excluding only detached `signature`, `signature_b64`, and
+`key_id` fields. Verification is Ed25519-only and rejects unknown, revoked,
+unpinned, out-of-validity, wrong-publisher, malformed, or invalid signatures.
+
+The trusted key registry is supplied by the operator and must be provisioned
+out-of-band with exchange publisher public keys. A successful signature proves
+that the manifest bytes were signed by the private key corresponding to the
+configured public key. It does **not** prove that the key registry itself is
+authentic, that the exchange published the data, or that the calendar is
+complete/licensed. Until official exchange keys are independently obtained,
+pinned, and governed, fixtures and caller-provided keys are test infrastructure
+only. The pipeline remains research-only and never enables live trading.
