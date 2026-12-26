@@ -135,7 +135,7 @@ class SqliteAuditOutbox:
             (stamp.isoformat(), event_id, lease_token, checked_at.isoformat()),
         )
         if cursor.rowcount != 1:
-            raise AuditOutboxError("unknown, expired, stale, or already acknowledged audit lease")
+            raise AuditOutboxError("unknown, stale, or already acknowledged audit lease (expired or invalid)")
 
     def release(
         self, event_id: str, lease_token: str, error: str, *,
