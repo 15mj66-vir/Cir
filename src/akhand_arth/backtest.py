@@ -8,6 +8,8 @@ from math import sqrt
 from statistics import fmean, stdev
 from typing import Any
 
+from pydantic import Field
+
 from .bars import Bar
 from .contracts import Contract, RiskRequest, Side
 from .costs import CostSchedule
@@ -17,10 +19,10 @@ from .strategies import Strategy
 
 
 class BacktestConfig(Contract):
-    capital: float
+    capital: float = Field(gt=0)
     costs: CostSchedule
-    lot_size: float = 1.0
-    trail_atr: float = 2.0
+    lot_size: float = Field(default=1.0, gt=0)
+    trail_atr: float = Field(default=2.0, gt=0)
 
 
 class ClosedTrade(Contract):
@@ -43,11 +45,13 @@ class ClosedTrade(Contract):
 class Result:
     trades: list[ClosedTrade]
     skipped_by_risk: int = 0
+    initial_capital: float | None = None
 
     def summary(self) -> dict[str, float | int | None]:
         pnl = [t.net_pnl for t in self.trades]
         r = [t.r_multiple for t in self.trades]
-        equity = peak = drawdown = 0.0
+        equity = peak = self.initial_capital or 0.0
+        drawdown = 0.0
         for p in pnl:
             equity += p
             peak = max(peak, equity)
@@ -57,6 +61,11 @@ class Result:
             "trades": len(pnl),
             "skipped_by_risk": self.skipped_by_risk,
             "net_pnl": sum(pnl),
+            "ending_equity": equity if self.initial_capital is not None else None,
+            "max_equity": peak if self.initial_capital is not None else None,
+            "max_closed_drawdown_fraction": (
+                drawdown / peak if self.initial_capital is not None and peak > 0 else None
+            ),
             "win_rate": sum(p > 0 for p in pnl) / len(pnl) if pnl else None,
             "expectancy_r": fmean(r) if r else None,
             # |t| below about 2 means the result is indistinguishable from luck.
@@ -71,7 +80,9 @@ def run_backtest(
     bars: Sequence[Bar], strategy: Strategy, config: BacktestConfig, start: int = 0
 ) -> Result:
     """`start` is the first bar whose close may give a signal; earlier bars are warm-up."""
-    costs, result = config.costs, Result([])
+    if any(b.time <= a.time for a, b in zip(bars, bars[1:])):
+        raise ValueError("backtest bars must be strictly increasing in time")
+    costs, result = config.costs, Result([], initial_capital=config.capital)
     i = max(strategy.lookback - 1, start)
     while i < len(bars) - 1:
         signal = strategy.rule(bars[i + 1 - strategy.lookback : i + 1])
@@ -150,7 +161,7 @@ def walk_forward(
     """Choose parameters on each training window, then score them on the unseen window."""
     if not grid or train <= 0 or test <= 0:
         raise ValueError("grid, train and test are required")
-    combined, folds = Result([]), []
+    combined, folds = Result([], initial_capital=config.capital), []
     begin = train
     while begin + 1 < len(bars):
         end = min(begin + test, len(bars))
