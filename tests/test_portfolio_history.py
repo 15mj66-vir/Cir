@@ -319,3 +319,16 @@ def test_validator_rejects_out_of_order_input_rows():
     )
     assert not report.eligible
     assert any("out-of-order daily sessions" in reason for reason in report.errors)
+
+
+def test_validator_rejects_different_daily_valuation_dates():
+    bars = make_bars("NIFTY") + make_bars("BANKNIFTY", 10)
+    bars = [
+        bar for bar in bars
+        if not (bar.symbol == "BANKNIFTY" and bar.session_date == date(2025, 1, 10))
+    ]
+    report = DailyDataValidator().validate(
+        bars, symbols=("NIFTY", "BANKNIFTY"), minimum_return_observations=60
+    )
+    assert not report.eligible
+    assert any("session calendars are not aligned" in reason for reason in report.errors)
