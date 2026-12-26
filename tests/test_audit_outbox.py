@@ -1,0 +1,109 @@
+from datetime import UTC, datetime
+import sqlite3
+
+import pytest
+
+from akhand_arth.audit_outbox import AuditOutboxError, SqliteAuditOutbox
+
+NOW = datetime(2026, 12, 26, 17, 15, tzinfo=UTC)
+
+
+def test_enqueue_is_atomic_with_paper_state_and_survives_restart(tmp_path):
+    path = tmp_path / "paper.db"
+    db = sqlite3.connect(path, isolation_level=None)
+    db.execute("CREATE TABLE paper_state (id INTEGER PRIMARY KEY, body TEXT NOT NULL)")
+    outbox = SqliteAuditOutbox(db)
+
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO paper_state VALUES (1, 'open')")
+    outbox.enqueue_in_transaction("evt-1", {"action": "submitted"}, created_at=NOW)
+    db.execute("COMMIT")
+    db.close()
+
+    reopened = sqlite3.connect(path, isolation_level=None)
+    restored = SqliteAuditOutbox(reopened)
+    events = restored.pending()
+    assert [(event.event_id, event.payload) for event in events] == [
+        ("evt-1", {"action": "submitted"})
+    ]
+    assert reopened.execute("SELECT body FROM paper_state").fetchone()[0] == "open"
+    reopened.close()
+
+
+def test_outbox_event_rolls_back_with_paper_state(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    db.execute("CREATE TABLE paper_state (id INTEGER PRIMARY KEY)")
+    outbox = SqliteAuditOutbox(db)
+
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO paper_state VALUES (1)")
+    outbox.enqueue_in_transaction("evt-rollback", {"action": "fill"}, created_at=NOW)
+    db.execute("ROLLBACK")
+
+    assert outbox.pending() == []
+    assert db.execute("SELECT COUNT(*) FROM paper_state").fetchone()[0] == 0
+    db.close()
+
+
+def test_enqueue_is_idempotent_but_event_id_cannot_be_rebound(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    outbox.enqueue_in_transaction("evt-1", {"action": "cancel"}, created_at=NOW)
+    outbox.enqueue_in_transaction("evt-1", {"action": "cancel"}, created_at=NOW)
+    with pytest.raises(AuditOutboxError, match="different payload"):
+        outbox.enqueue_in_transaction("evt-1", {"action": "close"}, created_at=NOW)
+    db.execute("ROLLBACK")
+    db.close()
+
+
+def test_enqueue_requires_caller_transaction_and_aware_timestamp(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    with pytest.raises(AuditOutboxError, match="caller-owned"):
+        outbox.enqueue_in_transaction("evt-1", {"action": "fill"}, created_at=NOW)
+    db.execute("BEGIN IMMEDIATE")
+    with pytest.raises(AuditOutboxError, match="timezone-aware"):
+        outbox.enqueue_in_transaction(
+            "evt-1", {"action": "fill"}, created_at=datetime(2026, 12, 26)
+        )
+    db.execute("ROLLBACK")
+    db.close()
+
+
+def test_non_finite_payload_is_rejected_without_partial_insert(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    with pytest.raises(AuditOutboxError, match="finite JSON"):
+        outbox.enqueue_in_transaction("evt-1", {"price": float("nan")}, created_at=NOW)
+    db.execute("ROLLBACK")
+    assert outbox.pending() == []
+    db.close()
+
+
+def test_attempts_remain_pending_until_delivery_is_marked(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    outbox.enqueue_in_transaction("evt-1", {"action": "partial_fill"}, created_at=NOW)
+    db.execute("COMMIT")
+
+    outbox.record_delivery_attempt("evt-1", "temporary sink outage")
+    pending = outbox.pending()
+    assert len(pending) == 1
+    assert pending[0].attempts == 1
+    assert outbox.pending()[0].payload == {"action": "partial_fill"}
+
+    outbox.mark_delivered("evt-1", delivered_at=NOW)
+    assert outbox.pending() == []
+    db.close()
+
+
+def test_pending_limit_is_validated(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    for value in (0, -1, 1001, True, 1.5):
+        with pytest.raises(AuditOutboxError, match="limit"):
+            outbox.pending(value)
+    db.close()
