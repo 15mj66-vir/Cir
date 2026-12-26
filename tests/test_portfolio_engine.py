@@ -176,6 +176,7 @@ def test_integrated_daily_pipeline_produces_approved_paper_snapshot():
     assert snapshot.config.execution_mode == "paper"
     assert snapshot.config.approval_required is True
     assert snapshot.bar_count == len(bars)
+    assert snapshot.validation.eligible is True
     assert set(snapshot.allocation.weights) == {"NIFTY", "GOLD"}
     assert sum(snapshot.allocation.weights.values()) == pytest.approx(1.0)
     assert len(snapshot.correlation.observation_dates) == 79
@@ -207,4 +208,11 @@ def test_integrated_pipeline_fails_closed_for_insufficient_history():
             make_bars(10),
             ("NIFTY", "GOLD"),
             allow_test_data=True,
+        )
+
+def test_production_research_rejects_synthetic_fixture_data_by_default():
+    with pytest.raises(ValueError, match="synthetic/test source"):
+        run_daily_portfolio_research(
+            make_bars(80),
+            ("NIFTY", "GOLD"),
         )
