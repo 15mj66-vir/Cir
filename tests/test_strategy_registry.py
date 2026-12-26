@@ -116,3 +116,22 @@ def test_builtin_strategy_seeds_are_idempotent_and_unvalidated(tmp_path):
         assert saved["entity"]["test_status"] == "not_tested"
         assert saved["entity"]["provenance"][0]["source_type"] == "repository_seed"
     registry.close()
+
+
+def test_context_manager_closes_connection_on_normal_exit(tmp_path):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        assert registry.get(entity_id) is not None
+
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        registry.get(entity_id)
+
+
+def test_context_manager_closes_connection_when_body_raises(tmp_path):
+    with pytest.raises(RuntimeError, match="simulated failure"):
+        with StrategyRegistry(tmp_path / "registry.db") as registry:
+            registry.register(candidate())
+            raise RuntimeError("simulated failure")
+
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        registry.get(StrategyEntity.stable_id(EntityKind.STRATEGY, "Trend Pullback"))
