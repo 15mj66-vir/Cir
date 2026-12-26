@@ -53,15 +53,17 @@ class Ten:
                     d = H.days[t].isoformat()
                     if d <= p["seen"]: continue
                     p["seen"] = d; p["n"] += 1
+                    if p.get("out"): self.sell(p, float(o[k]), "momentum कमज़ोर पड़ा"); break
                     if d > p["day"] and l[k] <= p["stop"]: self.sell(p, min(float(o[k]), p["stop"]), "stop लगा"); break
                     p["px"] = float(c[k])
                     if p["n"] >= self.HOLD: self.sell(p, float(c[k]), f"{self.HOLD} दिन पूरे"); break
-                    p["best"] = max(p["best"], float(c[k])); p["atr"] = self.range(p, h, l, c, k); p["stop"] = max(p["stop"], p["best"] - self.TRAIL * p["atr"])
+                    self.after(p, h, l, c, k)
                 else:
                     if (day - dt.date.fromisoformat(p["seen"])).days > 25: self.sell(p, p["px"] * .95, "शेयर में सौदे बंद हैं")
                     else: self.s.put(p)
             self.choose(H, day)
     def range(self, p, h, l, c, k): return p["atr"]
+    def after(self, p, h, l, c, k): p["best"] = max(p["best"], float(c[k])); p["atr"] = self.range(p, h, l, c, k); p["stop"] = max(p["stop"], p["best"] - self.TRAIL * p["atr"])
     def choose(self, H, day):
         g = stage(self.E.nf) if self.E.nf is not None else None; R = []; n = 0
         for i, s in enumerate(H.names):
@@ -83,6 +85,7 @@ class Ten:
                 if bad: continue
                 p["px"] = q["p"]; p["low"] = min(p.get("low", 0), (q["p"] - p["e"]) * p["q"] - p["fee"])
                 if q["p"] <= p["stop"]: self.sell(p, q["p"], "stop लगा")
+                elif p.get("out"): self.sell(p, q["p"], "momentum कमज़ोर पड़ा")
                 elif self.E.emergency(): self.sell(p, q["p"], self.E.emergency())
                 else: self.s.put(p)
             O = self.P(); done = {p["sym"] for p in self.P("CLOSED") if p["day"] == today}
