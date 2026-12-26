@@ -11,6 +11,9 @@ from akhand_arth.portfolio_backtest import (
     load_price_observations_from_store,
 )
 from akhand_arth.portfolio_readiness import build_backtest_readiness_report
+from akhand_arth.portfolio_data_quality_dashboard import (
+    build_portfolio_data_quality_dashboard,
+)
 
 
 def make_result(
@@ -266,6 +269,11 @@ def test_readiness_report_passes_only_when_both_sources_and_report_align(tmp_pat
     assert report.assets[0].source_agreement
     assert report.assets[0].expected_bars == 3
     assert report.to_dict()["ready"] is True
+    dashboard = build_portfolio_data_quality_dashboard(report)
+    assert dashboard.total_assets == 1
+    assert dashboard.ready_assets == 1
+    assert dashboard.assets[0].primary_coverage_fraction == pytest.approx(1.0)
+    assert dashboard.to_dict()["ready"] is True
     store.close()
 
 
@@ -298,4 +306,9 @@ def test_readiness_report_blocks_missing_expected_timestamp(tmp_path):
     assert not report.ready
     assert len(report.assets[0].missing_primary_timestamps) == 1
     assert "expected timestamp coverage is incomplete" in report.assets[0].reasons
+    dashboard = build_portfolio_data_quality_dashboard(report)
+    assert dashboard.blocked_assets == 1
+    assert dashboard.missing_primary_bars == 1
+    assert dashboard.assets[0].primary_coverage_fraction == pytest.approx(0.75)
+    assert not dashboard.ready
     store.close()
