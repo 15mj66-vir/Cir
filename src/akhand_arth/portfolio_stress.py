@@ -6,13 +6,14 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
 class StressScenario:
     name: str
     shocks: Mapping[str, float]
+    liquidity_haircuts: Mapping[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class ScenarioStressResult:
     loss_fraction_of_capital: float
     emergency_threshold_breached: bool
     asset_pnl: Mapping[str, float]
+    liquidity_loss_amount: float = 0.0
 
 
 def evaluate_stress_scenarios(
@@ -60,13 +62,20 @@ def evaluate_stress_scenarios(
         names.add(scenario.name)
         if set(scenario.shocks) != set(positions):
             raise ValueError(f"{scenario.name}: shocks must cover exactly all held assets")
+        if scenario.liquidity_haircuts and set(scenario.liquidity_haircuts) != set(positions):
+            raise ValueError(f"{scenario.name}: liquidity haircuts must cover exactly all held assets")
         asset_pnl: dict[str, float] = {}
         for asset, shock in scenario.shocks.items():
             if not math.isfinite(shock) or shock < -1:
                 raise ValueError("shocks must be finite and cannot be below -100%")
             asset_pnl[asset] = positions[asset] * shock
         pnl = sum(asset_pnl.values())
-        loss = max(0.0, -pnl)
+        liquidity_loss = 0.0
+        for asset, haircut in scenario.liquidity_haircuts.items():
+            if not math.isfinite(haircut) or not 0 <= haircut <= 1:
+                raise ValueError("liquidity haircuts must be finite fractions in [0, 1]")
+            liquidity_loss += abs(positions[asset]) * haircut
+        loss = max(0.0, -pnl) + liquidity_loss
         loss_fraction = loss / capital
         results.append(
             ScenarioStressResult(
@@ -78,6 +87,7 @@ def evaluate_stress_scenarios(
                     loss_fraction >= emergency_drawdown_fraction
                 ),
                 asset_pnl=asset_pnl,
+                liquidity_loss_amount=liquidity_loss,
             )
         )
     return tuple(results)
@@ -96,6 +106,8 @@ class CovarianceStressReport:
     seed: int
     capital: float
     portfolio_weights: Mapping[str, float]
+    volatility_multiplier: float = 1.0
+    correlation_stress_fraction: float = 0.0
 
 
 def _cholesky(matrix: list[list[float]]) -> list[list[float]]:
@@ -126,6 +138,8 @@ def build_covariance_stress_report(
     simulation_count: int = 20_000,
     seed: int = 17,
     horizon_periods: int = 1,
+    volatility_multiplier: float = 1.0,
+    correlation_stress_fraction: float = 0.0,
 ) -> CovarianceStressReport:
     """Calculate covariance risk contributions and normal Monte Carlo VaR/ES.
 
@@ -162,6 +176,10 @@ def build_covariance_stress_report(
         raise ValueError("horizon periods must be a positive integer")
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("seed must be an integer")
+    if not math.isfinite(volatility_multiplier) or volatility_multiplier < 1:
+        raise ValueError("volatility multiplier must be finite and at least one")
+    if not math.isfinite(correlation_stress_fraction) or not 0 <= correlation_stress_fraction <= 1:
+        raise ValueError("correlation stress fraction must be within [0, 1]")
     if any(not math.isfinite(value) or value < 0 for value in weights.values()):
         raise ValueError("weights must be finite and non-negative")
     total_weight = sum(weights.values())
@@ -184,6 +202,28 @@ def build_covariance_stress_report(
                 value, covariance[j][i], rel_tol=1e-7, abs_tol=1e-12
             ):
                 raise ValueError("covariance matrix must be finite and symmetric")
+    standard_deviations = [
+        math.sqrt(max(0.0, covariance[i][i])) for i in range(len(assets))
+    ]
+    stressed_covariance = [[0.0] * len(assets) for _ in assets]
+    for i in range(len(assets)):
+        for j in range(len(assets)):
+            if i == j:
+                correlation = 1.0
+            elif standard_deviations[i] == 0 or standard_deviations[j] == 0:
+                correlation = 0.0
+            else:
+                correlation = covariance[i][j] / (
+                    standard_deviations[i] * standard_deviations[j]
+                )
+                if not math.isfinite(correlation) or not -1 <= correlation <= 1:
+                    raise ValueError("covariance implies invalid correlation")
+                correlation += correlation_stress_fraction * (1.0 - correlation)
+            stressed_covariance[i][j] = (
+                standard_deviations[i] * standard_deviations[j]
+                * volatility_multiplier**2 * correlation
+            )
+    covariance = stressed_covariance
     vector = [weights[asset] for asset in assets]
     product = [
         sum(covariance[i][j] * vector[j] for j in range(len(assets)))
@@ -240,4 +280,6 @@ def build_covariance_stress_report(
         seed=seed,
         capital=capital,
         portfolio_weights=dict(weights),
+        volatility_multiplier=volatility_multiplier,
+        correlation_stress_fraction=correlation_stress_fraction,
     )
