@@ -6,14 +6,14 @@ import pytest
 from akhand_arth.paper_accounting import PaperAccountingLedger
 from akhand_arth.paper_audit import PaperAuditTrail
 from akhand_arth.paper_execution import PaperSimulatedFill
-from akhand_arth.paper_trade_approval import (
-    ApprovalDecision,
-    PaperTradeApprovalRequest,
-    PaperTradeApprovalReceipt,
-)
 from akhand_arth.paper_performance import (
     EquityObservation,
     calculate_paper_performance,
+)
+from akhand_arth.paper_trade_approval import (
+    ApprovalDecision,
+    PaperTradeApprovalReceipt,
+    PaperTradeApprovalRequest,
 )
 
 
