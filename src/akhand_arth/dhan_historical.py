@@ -125,6 +125,8 @@ class DhanHistoricalDataFeed:
             response,
             interval_minutes=None,
             include_oi=include_oi,
+            requested_from=datetime.combine(from_date, datetime.min.time(), IST),
+            requested_to=datetime.combine(to_date, datetime.max.time(), IST),
         )
 
     def intraday(
@@ -156,6 +158,8 @@ class DhanHistoricalDataFeed:
             response,
             interval_minutes=interval_minutes,
             include_oi=include_oi,
+            requested_from=from_time.astimezone(IST),
+            requested_to=to_time.astimezone(IST),
         )
 
     def _instrument(self, instrument_id: str) -> DhanHistoricalInstrument:
@@ -214,6 +218,8 @@ class DhanHistoricalDataFeed:
         *,
         interval_minutes: int | None,
         include_oi: bool,
+        requested_from: datetime,
+        requested_to: datetime,
     ) -> DhanHistoricalBatch:
         timestamp_key = "timestamp" if "timestamp" in data else "start_Time"
         timestamps = data.get(timestamp_key)
@@ -270,6 +276,10 @@ class DhanHistoricalDataFeed:
                 raise DhanFeedError(
                     f"Dhan historical response contains an invalid candle at index {index}"
                 ) from exc
+            if not requested_from <= candle_time <= requested_to:
+                raise DhanFeedError(
+                    f"Dhan historical candle at index {index} is outside the requested range"
+                )
             candles.append(DhanHistoricalCandle(bar=bar, open_interest=oi_value))
 
         if any(
