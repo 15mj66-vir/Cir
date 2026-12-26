@@ -175,3 +175,5 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Added unit coverage for latch persistence/reopen and missing-record fail-closed behavior, plus a PaperBroker regression covering audit failure, restart, blocked fills and explicit resume.
 - The latch is opt-in and local-storage-backed; deployment wiring, durable-volume operations, broker-side cancellation/reconciliation and live-execution safeguards remain outstanding. No live orders or production deployment.
 - Exact-head CI for this change is pending.
+
+- Follow-up hardening: latch initialization now creates the default untripped row only for a genuinely new database. If an existing latch database loses its singleton row, reopening does not recreate an untripped record; the broker startup read fails closed. Regression test now verifies this across reopen.
