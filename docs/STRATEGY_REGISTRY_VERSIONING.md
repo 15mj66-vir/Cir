@@ -18,6 +18,12 @@ Direct DRAFT-to-ACTIVE status changes are disabled. Promotion requires typed evi
 
 The resulting evidence fingerprint is computed from a canonical payload containing all three phase attestations. The report can be converted to `StrategyPromotionEvidence` only when a distinct approval ID and approver identity are supplied. This does not execute or certify the underlying tests: it validates the provenance and consistency of supplied run attestations. Real backtest, forward-test and paper-test runners must produce those artifacts; no observations or results are fabricated by this module.
 
+## Validation suite orchestration
+
+`strategy_validation_runner.py` defines a strict adapter contract for independent `BACKTEST`, `FORWARD_TEST`, and `PAPER_TEST` runners. The orchestrator passes the exact registered strategy definition and caller-supplied dataset bytes to each adapter. Each adapter must return its actual non-empty result artifact, exact dataset bytes, pass/fail outcome, sample count, unique run ID and timezone-aware completion timestamp. Artifact and dataset SHA-256 values are computed from those bytes by the orchestrator; adapters cannot simply assert arbitrary fingerprints.
+
+The suite fails closed if any phase fails, reports insufficient samples, returns a different dataset, or omits an artifact. It then creates the evidence report consumed by the existing promotion approval handoff. The repository currently provides the orchestration contract and test doubles only; production historical-data backtest, out-of-sample forward-test, and paper execution adapters still need to be implemented and connected. This code does not claim those three real runners already exist.
+
 ## Trade lineage
 
 Paper BUY-fill strategy metadata now includes strategy ID and strategy version, family, planned risk, setup tag, and approval request ID. The lifecycle entry method carries the strategy version into the atomic accounting write. Strategy performance reports group closed FIFO segments by both strategy ID and version.
