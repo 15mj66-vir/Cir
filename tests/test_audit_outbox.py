@@ -107,3 +107,19 @@ def test_pending_limit_is_validated(tmp_path):
         with pytest.raises(AuditOutboxError, match="limit"):
             outbox.pending(value)
     db.close()
+
+
+def test_incompatible_existing_outbox_schema_fails_closed(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    db.execute("CREATE TABLE audit_outbox (event_id TEXT PRIMARY KEY, payload TEXT)")
+    with pytest.raises(AuditOutboxError, match="schema is corrupt"):
+        SqliteAuditOutbox(db)
+    db.close()
+
+
+def test_close_does_not_close_borrowed_connection(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    outbox.close()
+    db.execute("SELECT 1").fetchone()
+    db.close()
