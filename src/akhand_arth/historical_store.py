@@ -249,7 +249,7 @@ class HistoricalBarStore:
             raise HistoricalStoreError("no stored bars match the requested source and range")
         if any(row[6] for row in rows):
             raise HistoricalStoreError(
-                "stored history has an ineligible dataset version for one or more bars"
+                "stored history is not fully eligible for signal: ineligible dataset version for one or more bars"
             )
         return [
             {
