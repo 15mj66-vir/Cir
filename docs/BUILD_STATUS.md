@@ -106,3 +106,76 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Automation verification checkpoint — 2026-12-27 00:49 IST
+
+- PR #118 lifecycle-outbox head `7793620819227f27a50b36d7efcae431d9aa72e2`: exact-head Push workflow `51938459634` completed successfully. Python 3.11 and 3.13 Ruff + coverage-gated pytest and CrewAI adapter job all succeeded. No pull_request-event workflow was returned for this SHA; do not claim PR-event CI.
+- PR #118 implementation includes shared-SQLite transaction-bound audit intent for Guardian-protected submit and PaperBroker fill/partial-fill, cancel, stop movement, close, kill/resume and reconciliation, with failure/reopen tests. JSONL delivery remains at-least-once with event-ID deduplication; SQLite and JSONL are not a distributed transaction. Emergency latch is opt-in and requires durable provisioning and operational review.
+- PR #142 isolated outbox primitive head `c970a4d738308302c99af5b529d1f6c1f978bc98`: Push `51988296260` and PR `51988303142` both completed successfully. Python 3.11, Python 3.13 and CrewAI jobs all succeeded. This validates the primitive/tests only, not PaperBroker integration.
+- PR #113 Strategy Registry head `fa0937c5b92356c4e5bd8eb8237657d4fb03e715`: Push `51959747349` and PR `51959749380` successful.
+- Current PR #118 description had stale wording saying the latest head had no workflow result; the exact-head Push success and absence of PR-event result were recorded in a PR comment. PR #142 also received its exact-head CI correction comment.
+- Next: inspect PR #118 actual head/base and dependency ancestry against current main; do not transplant the diverged stack wholesale. Reconcile lifecycle changes selectively or keep the verified PR as a reviewable dependency. Continue with Dhan provider sequence/entitlement validation and open-ended strategy evidence/OOS work.
+
+Safety unchanged: ₹20,00,000 simulated paper capital; 0.5% planned per-trade risk ceiling inclusive of estimated costs; mandatory human YES/NO; independent Risk Guardian veto; kill switch. No live orders, credentials, production deployment, risk-policy change or PR merge.
+
+
+## Scheduled engineering run 9 — 2026-12-27 01:46 IST
+
+- PR #113 current head `eb87cf555f1aa54ec6c8b7dbb7c2e828a156163f` adds runtime validation that evidence metrics are JSON objects, notes are text and run IDs are nonblank strings. Regression tests cover list/string/number/bool metrics and non-text notes; rejected inputs must leave no evidence row.
+- PR #113 source blob `eba0da5913c91797ed85d75058062a93021462f8`; test blob `95b940f9bee73e04aaed4fb55a67ad7a7595e72b`, fetched from the exact head. Push run `52002861268` is in progress; PR run `52002865715` is queued. No pass claimed.
+- PR #118 actual metadata head is `d239f5e4a0c656561d22745955f4c68fab94870f` (base `chatgpt/paperbroker-audit-failure-state-recovery`, not main). Exact-head Push run `51999371073` passed Python 3.11, Python 3.13 and CrewAI. Exact-head PR-event lookup returned no run. The PR body was corrected to distinguish current metadata from historical SHA notes.
+- PR #143 prior checkpoint head `690fde3857a51d51b344aa4aab27211d9a4b0b81`: Push `51996202507` and PR `51996213735` both passed Python 3.11, Python 3.13 and CrewAI.
+- Public GitHub issue #104 remains open and explicitly requires an open-ended strategy catalogue, provenance, blocked/failed/inconclusive visibility, point-in-time data and leakage-aware OOS evidence. Issue #3 remains open for the full P0–P12 scope.
+- Next: inspect PR #113 exact-head CI `52002861268` / `52002865715`; fix any lint/test failures. Then review PR #118's full 16-file diff and compare its stacked base with main before any selective lifecycle-outbox port. Preserve Draft/open and no merge without owner approval.
+- Safety: paper only; ₹20,00,000 simulated capital; 0.5% planned per-trade risk ceiling including estimated costs; mandatory human YES/NO; independent Risk Guardian veto and kill switch. No live orders, credentials, production deployment or risk-policy changes.
+
+## Scheduled engineering run — 2026-12-27 02:50 IST
+
+### Strategy Registry PR #113
+- Current PR metadata head: `a6616de998a49c3d6faa2320effe64da492aa1d6`, base `main`; remains Draft/open.
+- An earlier run on `eb87cf555f1aa54ec6c8b7dbb7c2e828a156163f` failed Ruff in both Python jobs; that head is superseded.
+- Corrected head exact Push runs `52006471187`, `52006671275`, `52006740933` all completed successfully; exact PR-event run `52006675748` also completed successfully. All returned workflow conclusions are success.
+- This closes the latest known CI repair for PR #113; strategy seeds remain NOT_TESTED and no market edge is inferred.
+
+### Risk Guardian / PaperBroker PR #118
+- Current metadata head `d239f5e4a0c656561d22745955f4c68fab94870f`; Push run `51999371073` successful, PR-event run not returned.
+- Compare `main...d239f5e` reports diverged: 113 commits ahead, 17 behind; merge base `ba649b9df7b6ab7612a4c4b7c6557fc9f5ce05da`.
+- Changed-file review shows 16 files spanning PaperBroker, AuditLog, outbox, reconciliation, emergency latch and tests. Do not retarget or transplant wholesale. Selective mainline port requires a dependency-by-dependency review.
+
+### Historical data reconciliation PR #156
+- Existing stacked branch `chatgpt/historical-data-reconciliation`, base `chatgpt/historical-source-provenance`; latest head `1941f32f699a011b3f1ee57ac7db3edb236de9e6`.
+- Commits `966d389`, `149185c`, `bc76ab3` enforce canonical non-empty source IDs and tests.
+- Commits `a58d3ed`, `42e8323`, `1941f32` handle numeric overflow during finite checks, add oversized-integer regression tests and document the representable numeric contract.
+- Latest exact-head Push workflow `52010527225` is queued. No test pass is claimed yet; no PR-event run returned.
+- Reconciliation remains research-only and cannot authenticate source data or certify completeness.
+
+### Open priorities
+1. Recheck PR #156 run `52010527225` and repair any Ruff/pytest failure on its exact head.
+2. Review and selectively port PR #118's shared-transaction lifecycle outbox to a fresh main-based branch only after isolating minimal dependencies.
+3. Continue historical data chain with source authenticity/completeness gates; synthetic agreement is not market-data certification.
+4. Continue strategy evidence and leakage-aware OOS validation; no fixed strategy count ceiling.
+
+### Safety invariants
+Paper-only; ₹20,00,000 simulated capital; 0.5% planned per-trade risk ceiling inclusive of estimated costs; mandatory human YES/NO; independent Risk Guardian veto and kill switch. No live orders, credentials, deployment, risk-policy change or merge.
+
+## Follow-up verification — 2026-12-27 02:50 IST
+
+- PR #156 hardening head `1941f32f699a011b3f1ee57ac7db3edb236de9e6` Push run `52010527225` failed Ruff I001 on Python 3.11 and 3.13; pytest was skipped. Logs identified import-block spacing only; CrewAI was still running at inspection.
+- Fix commit `c53a4f383fec62b545e9ebcf9af813c036f586c0` corrects the import spacing. New exact-head Push run `52010606598` is queued; no pass claimed and no PR-event run returned.
+- PR #113 current head `a6616de998a49c3d6faa2320effe64da492aa1d6`: Push runs `52006471187`, `52006671275`, `52006740933` and PR run `52006675748` all successful; all three jobs on latest push `52006740933` passed.
+- PR #118 current head `d239f5e4a0c656561d22745955f4c68fab94870f`: Push `51999371073` all three jobs successful. Main comparison remains diverged 113 ahead / 17 behind, merge base `ba649b9df7b6ab7612a4c4b7c6557fc9f5ce05da`; no wholesale transplant.
+- PR #153 Push `52009802283`, #154 Push `52009922803` and `52009916543`, #155 Push `52010267058` successful. These are synthetic/contract tests, not exchange data certification; PR-event runs not returned for #155.
+- PR #143 documentation branch's previous head `98ae53d3636748b9301c9f61a769d5b02e280611` Push run `52010563845` was in progress at inspection.
+
+## PR #156 latest concurrent Ruff correction — 2026-12-27 02:50 IST
+- Superseded head `c53a4f383fec62b545e9ebcf9af813c036f586c0` still failed Ruff I001 because the datetime names remained ordered `datetime, UTC`; run `52010606598` confirms this on Python 3.11 and 3.13, with pytest skipped.
+- Commit `2417eda821f7c59069180f5693ab2d22cda587d9` changes the import to Ruff's required `UTC, datetime`; exact source fetch at that commit confirms blob `649b3b2e93a7c011893a23469b8921ac1c5ca763`.
+- Exact-head Push run `52010626638` on `2417eda821f7c59069180f5693ab2d22cda587d9` is in progress at checkpoint; no pass claimed.
+- PR #156 remains Draft and stacked on PR #155's provenance branch. No automatic merge.
+
+## PR #156 latest regression checkpoint — 2026-12-27 02:50 IST
+- PR #156 latest metadata head `f71b915d4886c40236f5cfdc9418bc41188966e4` adds `test_malformed_numeric_value_is_reported_and_blocks_match`, proving NaN input cannot produce a matched reconciliation.
+- Exact-head Push run `52010692121` is still in progress: Python 3.11, Python 3.13 and CrewAI jobs all in progress at last check. PR-event run not returned.
+- Prior head `2417eda821f7c59069180f5693ab2d22cda587d9` Push run `52010626638` completed successfully across all three jobs, but does not cover the later NaN regression commit.
+
