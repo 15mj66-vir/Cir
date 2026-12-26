@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -307,4 +308,156 @@ def _denied_loader(reason: str) -> dict[str, Any]:
         "broker_orders_enabled": False,
         "reasons": [reason],
         "sources": {},
+    }
+
+
+def run_authorized_daily_portfolio_research(
+    registry: Any,
+    *,
+    artifact_root: str | Path,
+    evidence_id: str,
+    dataset_sha256: str,
+    now: datetime,
+    symbols: tuple[str, ...],
+    expected_sessions: Mapping[str, list[Any] | tuple[Any, ...]],
+    max_weight: float = 0.50,
+    allow_test_data: bool = False,
+) -> dict[str, Any]:
+    """Authorize, construct DailyBar records and run the paper-only research engine.
+
+    Instrument identity, currency, FX, entitlement and adjustment flags must be
+    present in each stored signed-manifest payload. Duplicate instruments are
+    rejected: independently reconciled vendor copies are not silently treated as
+    separate portfolio assets or arbitrarily promoted to canonical data.
+    """
+    from datetime import date, datetime as DateTime
+    from akhand_arth.portfolio import DailyBar, run_daily_portfolio_research
+
+    loaded = load_authorized_portfolio_artifacts(
+        registry,
+        artifact_root=artifact_root,
+        evidence_id=evidence_id,
+        dataset_sha256=dataset_sha256,
+        now=now,
+    )
+    if not loaded.get("authorized"):
+        return {
+            "authorized": False,
+            "status": "blocked",
+            "decision": loaded,
+            "portfolio_snapshot": None,
+            "live_trading_enabled": False,
+            "broker_orders_enabled": False,
+        }
+
+    selected = tuple(sorted(set(symbol.upper() for symbol in symbols)))
+    if len(selected) < 2 or len(selected) != len(symbols):
+        return _denied_research("at least two unique portfolio symbols are required")
+    bars: list[Any] = []
+    observed_symbols: set[str] = set()
+    seen: set[tuple[date, str]] = set()
+    for source_id, source in loaded["sources"].items():
+        manifest = source["manifest"]
+        required = ("instrument_id", "currency", "fx_to_inr")
+        missing = [key for key in required if key not in manifest]
+        if missing:
+            return _denied_research(
+                f"source {source_id} manifest lacks portfolio fields: {', '.join(missing)}"
+            )
+        symbol = str(manifest["instrument_id"]).strip().upper()
+        if symbol not in selected:
+            return _denied_research(
+                f"source {source_id} instrument {symbol} is outside selected portfolio"
+            )
+        if symbol in observed_symbols:
+            return _denied_research(
+                f"multiple source artifacts map to {symbol}; canonical reconciled "
+                "portfolio artifact is required"
+            )
+        observed_symbols.add(symbol)
+        currency = manifest["currency"]
+        fx_to_inr = manifest["fx_to_inr"]
+        if (
+            not isinstance(currency, str)
+            or not currency.strip()
+            or isinstance(fx_to_inr, bool)
+            or not isinstance(fx_to_inr, (int, float))
+            or not math.isfinite(fx_to_inr)
+            or fx_to_inr <= 0
+        ):
+            return _denied_research(f"source {source_id} has invalid currency or FX metadata")
+        entitlement = manifest.get("entitlement_verified") is True
+        adjusted = manifest.get("adjusted") is True
+        if not entitlement or not adjusted:
+            return _denied_research(
+                f"source {source_id} lacks verified entitlement or corporate-action adjustment"
+            )
+        for row in source["bars"]:
+            try:
+                stamp = DateTime.fromisoformat(row["timestamp"].replace("Z", "+00:00"))
+                if stamp.tzinfo is None or stamp.utcoffset() is None:
+                    raise ValueError("timezone missing")
+                day = stamp.date()
+                bar = DailyBar(
+                    session_date=day,
+                    symbol=symbol,
+                    close=row["close"],
+                    currency=currency.upper(),
+                    fx_to_inr=float(fx_to_inr),
+                    source=source_id,
+                    entitlement_verified=entitlement,
+                    adjusted=adjusted,
+                    open=row["open"],
+                    high=row["high"],
+                    low=row["low"],
+                    volume=float(row["volume"]),
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                return _denied_research(f"source {source_id} cannot form a daily bar: {exc}")
+            key = (day, symbol)
+            if key in seen:
+                return _denied_research(f"duplicate daily bar detected: {day} {symbol}")
+            seen.add(key)
+            bars.append(bar)
+
+    if observed_symbols != set(selected):
+        missing_symbols = sorted(set(selected) - observed_symbols)
+        return _denied_research(
+            "certified artifacts do not cover every selected symbol: "
+            + ", ".join(missing_symbols)
+        )
+    if any(not isinstance(day, date) for sessions in expected_sessions.values() for day in sessions):
+        return _denied_research("expected exchange sessions must contain date objects")
+    try:
+        snapshot = run_daily_portfolio_research(
+            bars,
+            selected,
+            max_weight=max_weight,
+            allow_test_data=allow_test_data,
+            expected_sessions=expected_sessions,
+        )
+    except (TypeError, ValueError) as exc:
+        return _denied_research(f"daily portfolio validation or optimization blocked: {exc}")
+    return {
+        "authorized": True,
+        "status": "research_snapshot_ready",
+        "certification_id": evidence_id,
+        "dataset_sha256": dataset_sha256,
+        "portfolio_snapshot": snapshot,
+        "execution_scope": "paper_or_research_only",
+        "live_trading_enabled": False,
+        "broker_orders_enabled": False,
+        "trade_approval_required": True,
+    }
+
+
+def _denied_research(reason: str) -> dict[str, Any]:
+    return {
+        "authorized": False,
+        "status": "blocked",
+        "execution_scope": "none",
+        "reasons": [reason],
+        "portfolio_snapshot": None,
+        "live_trading_enabled": False,
+        "broker_orders_enabled": False,
     }
