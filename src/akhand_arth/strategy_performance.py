@@ -68,7 +68,9 @@ def analyze_strategy_performance(
             continue
         seen_ids.add(trade.trade_id)
         if trade.closed_at.tzinfo is None or trade.closed_at.utcoffset() is None:
-            errors.append(f"closed trade timestamp must be timezone-aware: {trade.trade_id}")
+            errors.append(
+                f"closed trade timestamp must be timezone-aware: {trade.trade_id}"
+            )
             continue
         if (
             not math.isfinite(trade.net_pnl)
