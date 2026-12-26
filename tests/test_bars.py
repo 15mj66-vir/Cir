@@ -7,8 +7,8 @@ ROW_1 = "2026-12-01T09:15:00+05:30,100,105,99,103,1200\n"
 ROW_2 = "2026-12-01T09:16:00+05:30,103,106,102,105,1400\n"
 
 
-def write_csv(tmp_path, content: str):
-    path = tmp_path / "history.csv"
+def write_csv(tmp_path, content: str, name: str = "history.csv"):
+    path = tmp_path / name
     path.write_text(content, encoding="utf-8")
     return path
 
@@ -54,8 +54,8 @@ def test_rejects_duplicate_headers_after_normalization(tmp_path):
 
 
 def test_rejects_empty_csv_and_header_only_csv(tmp_path):
-    empty = write_csv(tmp_path, "")
-    header_only = write_csv(tmp_path, HEADER)
+    empty = write_csv(tmp_path, "", name="empty.csv")
+    header_only = write_csv(tmp_path, HEADER, name="header-only.csv")
 
     with pytest.raises(BarCSVError, match="empty or has no header"):
         load_bars_csv(empty)
@@ -108,10 +108,12 @@ def test_rejects_missing_cell_and_extra_unheaded_cell(tmp_path):
     missing = write_csv(
         tmp_path,
         HEADER + "2026-12-01T09:15:00+05:30,100,105,99,103,\n",
+        name="missing-cell.csv",
     )
     extra = write_csv(
         tmp_path,
         HEADER + "2026-12-01T09:15:00+05:30,100,105,99,103,1200,unexpected\n",
+        name="extra-cell.csv",
     )
 
     with pytest.raises(BarCSVError, match="line 2"):
