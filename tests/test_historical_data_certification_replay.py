@@ -1,18 +1,58 @@
 from __future__ import annotations
 
+import hashlib
+
 import pytest
 
 from akhand_arth.historical_data_certification_replay import (
     verify_historical_data_certification_replay,
 )
-from test_historical_data_certification import _source
+
+
+def _source(source_id: str) -> dict[str, object]:
+    artifact = f"synthetic:{source_id}".encode()
+    bars = [{
+        "timestamp": "2026-01-05T09:15:00+05:30",
+        "session_id": "S1",
+        "is_complete": True,
+        "open": 99.5,
+        "high": 101.0,
+        "low": 99.0,
+        "close": 100.0,
+        "volume": 1000,
+    }]
+    manifest = {
+        "provider": source_id,
+        "instrument_id": "TEST",
+        "timeframe": "1m",
+        "session_id": "S1",
+        "schema_version": "1",
+        "retrieved_at": "2026-01-05T10:00:00+05:30",
+        "record_count": 1,
+        "byte_size": len(artifact),
+        "sha256": hashlib.sha256(artifact).hexdigest(),
+    }
+    sessions = [{
+        "session_id": "S1",
+        "exchange": "TEST",
+        "segment": "EQ",
+        "open": "2026-01-05T09:15:00+05:30",
+        "close": "2026-01-05T15:30:00+05:30",
+        "breaks": [],
+    }]
+    return {
+        "bars": bars,
+        "sessions": sessions,
+        "artifact": artifact,
+        "manifest": manifest,
+        "bar_interval_seconds": 60,
+        "expected_session_id": "S1",
+        "expected_interval_seconds": 60,
+    }
 
 
 def _sources() -> dict[str, dict[str, object]]:
-    return {
-        "source_a": _source("source_a"),
-        "source_b": _source("source_b"),
-    }
+    return {"source_a": _source("source_a"), "source_b": _source("source_b")}
 
 
 def test_identical_certification_replay_is_verified() -> None:
