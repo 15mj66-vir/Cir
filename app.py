@@ -46,7 +46,7 @@ async def head(r, nxt):
     if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/hedge.js", "/control.js", "/real.js", "/pre.js", "/morn.js", "/chart.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
     return x
 @app.get("/lab.json")
-def lab_results(): return JSONResponse(dict(ride=S.get("ride"), gamma=S.get("gamma"), omom=S.get("omom"), probe=S.get("omom_probe")))          # results of the studies on public prices; nothing of the owner
+def lab_results(): return JSONResponse(dict(ride=S.get("ride"), gamma=S.get("gamma"), omom=S.get("omom"), probe=S.get("omom_probe"), part=S.get("omom_part")))          # results of the studies on public prices; nothing of the owner
 @app.get("/health")
 def health():
     if GONE: return dict(ok=True, moved=True)

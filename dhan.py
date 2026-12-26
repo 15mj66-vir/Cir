@@ -60,7 +60,7 @@ class Dhan:
     def call(self, path, body=None):
         if path not in READ: raise Bad("यह ऐप Dhan पर सिर्फ़ data पढ़ सकता है")
         if not self.k.get("tok"): raise Bad("Dhan नहीं जुड़ा")
-        self._wait("c" if path.startswith("charts") else "oc" if path.startswith("option") else "q" if path.startswith("market") else "p", .25 if "rolling" in path else .5 if path.startswith("charts") else 3.1 if path.startswith("option") else 1.1); return self._send("GET" if body is None else "POST", path, body)
+        self._wait("c" if path.startswith("charts") else "oc" if path.startswith("option") else "q" if path.startswith("market") else "p", .21 if "rolling" in path else .5 if path.startswith("charts") else 3.1 if path.startswith("option") else 1.1); return self._send("GET" if body is None else "POST", path, body)
     def profile(self): return self.call("profile")
     def renew(self):
         """A token lives a day. From twelve hours before its end it is exchanged for a fresh one, at most once an hour."""

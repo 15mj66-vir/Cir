@@ -24,7 +24,9 @@ def fetch(dn, a, b, folder, sleep=time.sleep, more=True):
                 except Exception:
                     if t == 5: raise
                     sleep(12 * (t + 1))
-            if not x: continue
+            if not x:
+                if k == -NEAR and cp > 0 and a == b and not dn.past("NIFTY", 0, 1, a, b, more): return []          # a holiday
+                continue
             for T, o, h, l, c, v, K, u, oi, iv in zip(*x, *([[0.] * len(x[0])] * 2 if len(x) == 8 else [])):
                 z = dt.datetime.fromtimestamp(T, ist); i = z.hour * 60 + z.minute - 555
                 if not 0 <= i < W or c <= 0 or K <= 0 or u <= 0: continue
@@ -168,11 +170,11 @@ def report(R, L):
         v = [x for x in f(best) if not best["side"] or x[1] == best["side"]]; out["bestwhy"] = why(v); Y = {}; [Y.setdefault(x[0][:4], []).append(x) for x in v]; out["years"] = {y: st(z) for y, z in sorted(Y.items())}
     return out
 def prepare(d, K, cp, C, S, V, O, I): C, S = filled(K, cp, C, S); g = gauges(S, V, positions(cp, O), I); return (d, K, cp, C, S, V, {s: votes(S, g, s) for s in (1, -1)}), g
-def study(dn, last, folder, stop, busy, say=lambda R: None):
+def study(dn, last, folder, stop, busy, say=lambda R: None, part=lambda g: None):
     """All of it, a month at a time, so that the machine's memory stays small. None when it was interrupted; the months read so far are on the disk."""
     os.makedirs(folder, exist_ok=True); R, H, days = {}, {k: [] for k in ("r3_5", "r5_5")}, []; a = last - dt.timedelta(365 * YEARS - 5); X = []; n, more, tried = probe(dn, last); say(tried)
     if n is None: raise ValueError("Dhan ने पुराने ऑप्शन भाव नहीं दिए")
-    while a <= last: b = min(a + dt.timedelta(n), last); X.append((a, b)); a = b + dt.timedelta(1)
+    while a <= last: b = min(a + dt.timedelta(n), last); X += [(a, b)] if n or a.weekday() < 5 else []; a = b + dt.timedelta(1)
     prem = []; import plays; PR, PF, PT, mem = {}, {}, {}, (None, None)
     for i, (a, b) in enumerate(X):
         if stop(): return None
@@ -182,8 +184,11 @@ def study(dn, last, folder, stop, busy, say=lambda R: None):
         if not L: continue
         for k in H: H[k].append(whole(L, k))
         days += [(x[0],) for x in L]; prem += [float(C[q][60]) for d, K, cp, C, S, V, G in L for q in [pick(K, cp, S[60], 1, 0)] if q is not None and np.isfinite(C[q][60])]
+        if len(days) % 120 == 0 and len(days) < 1100: part(result(R, H, days, prem, PR, PF, PT))
     if len(days) < 200: raise ValueError(f"सिर्फ़ {len(days)} दिन आए")
-    g = report(R, days); g["whole"] = {}; g["prem"] = round(float(np.median(prem)), 1)
+    return result(R, H, days, prem, PR, PF, PT)
+def result(R, H, days, prem, PR, PF, PT):
+    import plays; g = report(R, days); g["whole"] = {}; g["prem"] = round(float(np.median(prem)), 1)
     for k, v in H.items(): v = [x for x in v if x["n"]]; n = sum(x["n"] for x in v); g["whole"][k] = dict(n=n, **{q: round(sum(x[q] * x["n"] for x in v) / n, 1) for q in ("win", "avg", "before", "after", "kept", "ended")})
     g["plays"] = plays.report(PR, PF, PT); return g
 # ---------- the team ----------
