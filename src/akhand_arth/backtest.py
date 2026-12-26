@@ -80,7 +80,7 @@ def run_backtest(
     bars: Sequence[Bar], strategy: Strategy, config: BacktestConfig, start: int = 0
 ) -> Result:
     """`start` is the first bar whose close may give a signal; earlier bars are warm-up."""
-    if any(b.time <= a.time for a, b in zip(bars, bars[1:])):
+    if any(b.time <= a.time for a, b in zip(bars, bars[1:], strict=False)):
         raise ValueError("backtest bars must be strictly increasing in time")
     costs, result = config.costs, Result([], initial_capital=config.capital)
     i = max(strategy.lookback - 1, start)
