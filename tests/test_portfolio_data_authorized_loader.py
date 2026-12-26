@@ -29,6 +29,7 @@ def make_registered_artifact(tmp_path):
         "session_timezone": "Asia/Kolkata",
         "currency": "INR",
         "fx_to_inr": 1.0,
+        "fx_as_of": "2026-01-05",
         "entitlement_verified": True,
         "adjusted": True,
         "timeframe": "1m",
