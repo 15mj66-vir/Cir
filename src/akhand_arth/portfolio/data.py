@@ -78,6 +78,12 @@ class DailyBar:
     source: str
     entitlement_verified: bool
     adjusted: bool = True
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
+    volume: float | None = None
+    open_interest: float | None = None
+    source_timestamp: int | None = None
 
     def __post_init__(self) -> None:
         if not self.symbol.strip() or not self.currency.strip() or not self.source.strip():
@@ -86,14 +92,38 @@ class DailyBar:
             raise ValueError("close and fx_to_inr must be finite")
         if self.close <= 0 or self.fx_to_inr <= 0:
             raise ValueError("close and fx_to_inr must be positive")
+        ohlcv = (self.open, self.high, self.low, self.volume)
+        if any(value is not None for value in ohlcv):
+            if any(value is None for value in ohlcv):
+                raise ValueError("OHLCV fields must be supplied together")
+            open_price, high_price, low_price, volume = ohlcv
+            assert open_price is not None and high_price is not None
+            assert low_price is not None and volume is not None
+            if any(not isfinite(value) for value in (open_price, high_price, low_price, volume)):
+                raise ValueError("OHLCV values must be finite")
+            if min(open_price, high_price, low_price, self.close) <= 0 or volume < 0:
+                raise ValueError("OHLC prices must be positive and volume non-negative")
+            if high_price < max(open_price, self.close, low_price):
+                raise ValueError("high must be at least open, close and low")
+            if low_price > min(open_price, self.close, high_price):
+                raise ValueError("low must be at most open, close and high")
+        if self.open_interest is not None and (
+            not isfinite(self.open_interest) or self.open_interest < 0
+        ):
+            raise ValueError("open interest must be finite and non-negative")
+        if self.source_timestamp is not None and self.source_timestamp <= 0:
+            raise ValueError("source_timestamp must be positive")
 
     @property
     def close_inr(self) -> float:
-        return self.close * self.fx_to_inr
+        value = self.close * self.fx_to_inr
+        if not isfinite(value):
+            raise ValueError("INR-normalized close is not finite")
+        return value
 
 
 def load_daily_csv(path: str | Path) -> list[DailyBar]:
-    """Read date,symbol,close,currency,fx_to_inr,source,entitlement_verified,adjusted."""
+    """Read daily bars; optional OHLCV/OI/timestamp columns preserve provider candles."""
     bars: list[DailyBar] = []
     seen: set[tuple[date, str]] = set()
     with open(path, newline="", encoding="utf-8-sig") as handle:
@@ -125,6 +155,16 @@ def load_daily_csv(path: str | Path) -> list[DailyBar]:
                     ),
                     adjusted=row.get("adjusted", "true").strip().lower()
                     in {"1", "true", "yes"},
+                    open=float(row["open"]) if row.get("open") else None,
+                    high=float(row["high"]) if row.get("high") else None,
+                    low=float(row["low"]) if row.get("low") else None,
+                    volume=float(row["volume"]) if row.get("volume") else None,
+                    open_interest=(
+                        float(row["open_interest"]) if row.get("open_interest") else None
+                    ),
+                    source_timestamp=(
+                        int(row["source_timestamp"]) if row.get("source_timestamp") else None
+                    ),
                 )
             )
     return sorted(bars, key=lambda bar: (bar.session_date, bar.symbol))
@@ -160,28 +200,57 @@ class DailyMarketStore:
                     source TEXT NOT NULL,
                     entitlement_verified INTEGER NOT NULL,
                     adjusted INTEGER NOT NULL,
+                    open REAL,
+                    high REAL,
+                    low REAL,
+                    volume REAL,
+                    open_interest REAL,
+                    source_timestamp INTEGER,
                     PRIMARY KEY(session_date, symbol)
                 )
                 """
             )
+            existing = {
+                row[1] for row in db.execute("PRAGMA table_info(daily_bars)").fetchall()
+            }
+            migrations = {
+                "open": "REAL",
+                "high": "REAL",
+                "low": "REAL",
+                "volume": "REAL",
+                "open_interest": "REAL",
+                "source_timestamp": "INTEGER",
+            }
+            for column, sql_type in migrations.items():
+                if column not in existing:
+                    db.execute(f"ALTER TABLE daily_bars ADD COLUMN {column} {sql_type}")
 
     def upsert(self, bars: Iterable[DailyBar]) -> int:
         rows = list(bars)
         with self._connect() as db:
             db.executemany(
                 """
-                INSERT INTO daily_bars VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO daily_bars (
+                    session_date, symbol, close, currency, fx_to_inr, source,
+                    entitlement_verified, adjusted, open, high, low, volume,
+                    open_interest, source_timestamp
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(session_date, symbol) DO UPDATE SET
                     close=excluded.close, currency=excluded.currency,
                     fx_to_inr=excluded.fx_to_inr, source=excluded.source,
                     entitlement_verified=excluded.entitlement_verified,
-                    adjusted=excluded.adjusted
+                    adjusted=excluded.adjusted, open=excluded.open, high=excluded.high,
+                    low=excluded.low, volume=excluded.volume,
+                    open_interest=excluded.open_interest,
+                    source_timestamp=excluded.source_timestamp
                 """,
                 [
                     (
                         bar.session_date.isoformat(), bar.symbol, bar.close,
                         bar.currency, bar.fx_to_inr, bar.source,
                         int(bar.entitlement_verified), int(bar.adjusted),
+                        bar.open, bar.high, bar.low, bar.volume,
+                        bar.open_interest, bar.source_timestamp,
                     )
                     for bar in rows
                 ],
@@ -200,13 +269,15 @@ class DailyMarketStore:
         with self._connect() as db:
             rows = db.execute(
                 "SELECT session_date,symbol,close,currency,fx_to_inr,source,"
-                f"entitlement_verified,adjusted FROM daily_bars {where} "
+                "entitlement_verified,adjusted,open,high,low,volume,open_interest,"
+                f"source_timestamp FROM daily_bars {where} "
                 "ORDER BY session_date,symbol"
             ).fetchall()
         return [
             DailyBar(
                 date.fromisoformat(row[0]), row[1], row[2], row[3], row[4],
                 row[5], bool(row[6]), bool(row[7]),
+                row[8], row[9], row[10], row[11], row[12], row[13],
             )
             for row in rows
         ]
