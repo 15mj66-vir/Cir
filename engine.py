@@ -4,7 +4,7 @@ import numpy as np
 import agents as AG, orders as OD, arena as AR, desk as DK, data as D, intel as IC, microlab as ML, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
-import dhan, opt, voice, broker, lists, both, assess, cortex, train, shield, deal, ten
+import dhan, opt, voice, broker, lists, both, assess, cortex, train, shield, deal, ten, hlink
 START = 2_000_000.0; M = rank.M
 SECT = json.load(open(__file__.rsplit("/", 1)[0] + "/sector.json")) if "/" in __file__ else json.load(open("sector.json"))
 XW = {0: "stop loss लगा", 1: "ट्रेंड टूटा, stop के नीचे बंद", 2: "25 दिन में आगे नहीं बढ़ा", 3: "समय पूरा", 5: "आपातकालीन बंदी", 6: "आपने बंद किया"}
@@ -14,12 +14,12 @@ def greeks(S, K, T, v, cp):
 
 class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
-        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.dh = self.Q.dh = self.O.dh = dhan.Dhan(folder, self.s.log); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.train = train.Train(self); self.shield = shield.Shield(self); self.deal = deal.Deal(self); self.ten = ten.Ten(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
+        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.dh = self.Q.dh = self.O.dh = dhan.Dhan(folder, self.s.log); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.train = train.Train(self); self.shield = shield.Shield(self); self.deal = deal.Deal(self); self.ten = ten.Ten(self); self.hedge = hlink.make(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
         self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self); self.ic = IC.Center(self); self.cx = cortex.Cortex(self, folder); self.tape = IC.FR.Tape(folder); self.obo = OD.Watch(self.s)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")
         D.HOL.update(self.s.get("holidays") or [])
-        if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); self.obo.start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.sides, daemon=True, name="sides").start(); threading.Thread(target=self.ten.run, daemon=True, name="ten").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start(); threading.Thread(target=self.ml.run, daemon=True, name="books").start(); threading.Thread(target=self.ml.runslow, daemon=True, name="micro").start(); threading.Thread(target=self.ic.run, daemon=True, name="intel").start(); threading.Thread(target=self.cx.run, daemon=True, name="cortex").start(); threading.Thread(target=self.train.loop, daemon=True, name="train").start()
+        if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); self.obo.start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.sides, daemon=True, name="sides").start(); threading.Thread(target=self.ten.run, daemon=True, name="ten").start(); threading.Thread(target=self.hedge.run, args=(100,), daemon=True, name="hedge").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start(); threading.Thread(target=self.ml.run, daemon=True, name="books").start(); threading.Thread(target=self.ml.runslow, daemon=True, name="micro").start(); threading.Thread(target=self.ic.run, daemon=True, name="intel").start(); threading.Thread(target=self.cx.run, daemon=True, name="cortex").start(); threading.Thread(target=self.train.loop, daemon=True, name="train").start()
     # ---------- account ----------
     def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False, ask_first=False, est_ok=False, pop=50), **(self.s.get("cfg") or {})}
     def setc(self, **k): self.s.set("cfg", {**self.cfg(), **k})

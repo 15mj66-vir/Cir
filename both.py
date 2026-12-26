@@ -189,7 +189,7 @@ class Both:
         if r["kind"] == "M": return self.future(r, c, bud, b, why)
         try: p, bad = dict(sell=self.plan_sell, itm=self.plan_itm).get(c.get("form"), self.plan)(s, di, bud)
         except Exception as e: return None, f"option का भाव नहीं मिला ({type(e).__name__})"
-        if not bad: bad = self.E.shield.gate(s, di, p["ml"], p["ml"], b)
+        if not bad: bad = self.E.shield.gate(s, di, p["ml"], p["ml"], b) or self.E.hedge.veto(s, di)
         if bad: return None, bad
         legs = p.get("legs") or [[1, di, p["K"]], [-1, di, p["K2"]]]; ch = self.chain(s); c0, S = ch["C"], ch["S"]; T = OP.years(dt.date.fromisoformat(p["e"])); K0 = p["K"]; cp = legs[0][1]; x0 = c0[K0, cp]; v = OP.iv((x0["bid"] + x0["ask"]) / 2, S, K0, T, cp) or .2; import assess as AS
         a = AS.assess([tuple(l) for l in legs], [c0[k, x]["ask" if g > 0 else "bid"] for g, x, k in legs], S, p["lot"], T, v, p["fee"], c.get("win"))

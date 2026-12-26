@@ -41,11 +41,11 @@ def signin(res):
 @app.middleware("http")
 async def head(r, nxt):
     x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"})
-    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/control.js", "/pre.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
+    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/hedge.js", "/control.js", "/pre.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
     return x
 @app.get("/health")
 def health():
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), dhan={k: v for k, v in E.dh.view().items() if k in ("on", "ok", "err")}, both=E.both.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), dhan={k: v for k, v in E.dh.view().items() if k in ("on", "ok", "err")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -122,6 +122,7 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     if k == "check": return out(A.check())
     if k == "intel": return out(E.ic.view())
     if k == "both": return out(E.both.view())
+    if k == "hedge": return out(E.hedge.view())
     if k == "train": return out(E.train.view())
     if k == "catalog": return out(CT.view(E.ml.R))
     raise HTTPException(404, "नहीं मिला")
@@ -151,6 +152,15 @@ async def agents_do(r: Request):
         ok, w = await run_in_threadpool(E.deal.take, str(j.get("s", "")).upper()[:20], TR_kind(j.get("k")), int(j.get("n") or 1), j.get("legs"), j.get("sure") is True); S.log("owner", f"सौदा बनाएँ: {w}"[:200])
         if not ok: raise HTTPException(400, w)
         return dict(ok=True, say=w)
+    elif a == "hedge":
+        b = j.get("b")
+        if b == "take": ok, w = await run_in_threadpool(E.hedge.take, "BANKNIFTY" if j.get("s") == "BANKNIFTY" else "NIFTY", str(j.get("code", ""))[:20])
+        elif b == "close": ok, w = await run_in_threadpool(E.hedge.close, int(j.get("id") or 0))
+        elif b in ("off", "kill"): S.set("hedge_" + b, bool(j.get("v"))); ok, w = True, "हेजिंग विभाग: " + (("अपने आप सौदे रुके" if j.get("v") else "अपने आप सौदे चालू") if b == "off" else ("Kill Switch चालू, सब बंद होगा" if j.get("v") else "Kill Switch हटा"))
+        else: raise HTTPException(400, "अनजान आदेश")
+        S.log("owner", w[:200])
+        if not ok: raise HTTPException(400, w)
+        return dict(ok=True, say=w)
     elif a == "kill":
         x = str(j.get("s", "")).upper().strip()[:20]; L = [y for y in (S.get("kill_syms") or []) if y != x]; S.set("kill_syms", (L + [x])[-50:] if j.get("v") and x else L); return dict(ok=True, say=f"{x} में नए सौदे {'रोक दिए' if j.get('v') else 'फिर चालू'}")
     elif a == "answer": return dict(ok=True, say=E.answer(int(j.get("id") or 0), bool(j.get("v"))))
@@ -174,7 +184,7 @@ def dhan_put(r: Request, j: dict = Body(...)):
 def backup(r: Request):
     """The owner's own copy of all records, without password or sign-in data. The feed key does not open this."""
     user(r); p = E.cx.backup(); return FileResponse(p, media_type="application/octet-stream", filename=f"Intelligent-AI-Trading-{time.strftime('%Y-%m-%d')}.db")
-FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "pre.js": ("pre.js", "text/javascript"), "control.js": ("control.js", "text/javascript"), "both.js": ("both.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "pre.js": ("pre.js", "text/javascript"), "control.js": ("control.js", "text/javascript"), "both.js": ("both.js", "text/javascript"), "hedge.js": ("hedge.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
 @app.post("/mcp/{key}")
 async def mcp(key: str, r: Request):
     if not secrets.compare_digest(key.encode(), FR.door(S).encode()): raise HTTPException(404, "नहीं मिला")
