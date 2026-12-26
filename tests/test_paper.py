@@ -621,6 +621,8 @@ def test_kill_outbox_failure_keeps_switch_latched_and_working_order(
     # process must remain fail-closed and reject every subsequent submission.
     assert broker.killed
     assert order.state is OrderState.OPEN
+    broker.on_quote("X", 99.9, 100, 100)
+    assert order.state is OrderState.OPEN and order.filled == 0
     saved = store.load()
     assert saved["killed"] is False
     assert saved["orders"][order.key][2] == OrderState.OPEN.value
