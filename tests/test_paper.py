@@ -543,7 +543,10 @@ def test_fill_partial_fill_cancel_and_close_enqueue_durable_lifecycle_events(
     assert [entry["action"] for entry in broker.audit.entries[-2:]] == [
         "cancelled", "closed"
     ]
-    assert store.load()["positions"] == {}
+    # The first partially filled order was cancelled but its filled position remains open.
+    saved_positions = store.load()["positions"]
+    assert set(saved_positions) == {"p1"}
+    assert second_order.key not in saved_positions
 
 
 def test_fill_outbox_failure_rolls_back_order_and_position_in_memory_and_sqlite(
