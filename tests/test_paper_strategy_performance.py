@@ -143,5 +143,6 @@ def test_strategy_performance_joins_fifo_segments_to_persisted_buy_lineage(tmp_p
     assert report.trade_count == 1
     metric = report.strategies[0]
     assert metric.strategy_id == "orb-v1"
+    assert metric.strategy_version == 1
     assert metric.expectancy_per_trade == pytest.approx(90)
     assert metric.average_r_multiple == pytest.approx(1.8)
