@@ -36,7 +36,9 @@ class PortfolioEngineConfig:
             < 1
         )
         if not valid_risk:
-            raise ValueError(\n                "risk fractions must satisfy normal <= exceptional < emergency < 1"\n            )
+            raise ValueError(
+                "risk fractions must satisfy normal <= exceptional < emergency < 1"
+            )
         if self.minimum_observations < 2:
             raise ValueError("minimum_observations must be at least 2")
         if not self.rolling_windows or any(w < 2 for w in self.rolling_windows):
