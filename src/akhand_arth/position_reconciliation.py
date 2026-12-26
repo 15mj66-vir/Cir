@@ -149,7 +149,11 @@ def reconcile_paper_positions(
         else:
             errors.append(f"unknown accounting event type: {event_type}")
 
-    buy_events = {event["event_id"]: event for event in events if event["event_type"] == "BUY"}
+    buy_events = {
+        event["event_id"]: event
+        for event in events
+        if event["event_type"] == "BUY"
+    }
     persisted_by_fill = {row["source_fill_id"]: row for row in persisted_lots}
     expected_fill_ids = {
         str(lot["event_id"])
@@ -228,7 +232,9 @@ def reconcile_paper_positions(
             rel_tol=0,
             abs_tol=tolerance,
         ):
-            position_errors.append("realized P&L differs from independent FIFO calculation")
+            position_errors.append(
+                "realized P&L differs from independent FIFO calculation"
+            )
         position_reports.append(
             PaperPositionReconciliation(
                 asset=asset,
