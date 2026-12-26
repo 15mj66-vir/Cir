@@ -154,3 +154,30 @@ def test_existing_outbox_schema_migrates_lease_token_column(tmp_path):
     columns = {row[1] for row in db.execute("PRAGMA table_info(audit_outbox)")}
     assert "lease_token" in columns
     db.close()
+
+def test_expired_lease_cannot_acknowledge_or_release_before_reclaim(tmp_path):
+    db = sqlite3.connect(tmp_path / "expiry-fence.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    now = datetime(2026, 12, 26, 5, tzinfo=UTC)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "fill"}, event_id="evt-expiry", created_at=now)
+    db.execute("COMMIT")
+    claimed = queue.claim(now=now, lease=timedelta(seconds=5))[0]
+    expired_at = now + timedelta(seconds=6)
+    with pytest.raises(AuditOutboxError, match="expired"):
+        queue.acknowledge(
+            "evt-expiry", lease_token=claimed["lease_token"], now=expired_at
+        )
+    with pytest.raises(AuditOutboxError, match="expired"):
+        queue.release(
+            "evt-expiry", claimed["lease_token"], "late delivery", now=expired_at
+        )
+    assert queue.pending_count() == 1
+    reclaimed = queue.claim(now=expired_at)[0]
+    assert reclaimed["lease_token"] != claimed["lease_token"]
+    queue.acknowledge(
+        "evt-expiry", lease_token=reclaimed["lease_token"],
+        now=expired_at + timedelta(seconds=1),
+    )
+    assert queue.pending_count() == 0
+    db.close()
