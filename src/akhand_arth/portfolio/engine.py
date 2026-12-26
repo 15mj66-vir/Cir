@@ -8,6 +8,7 @@ from .config import PortfolioEngineConfig
 from .correlation import CorrelationReport, build_correlation_report
 from .data import ASSET_UNIVERSE, DailyBar, DailyMarketStore, returns_panel
 from .optimization import MinimumVarianceResult, minimum_variance_weights
+from .validation import DailyDataValidationReport, DailyDataValidator
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,7 @@ class PortfolioResearchSnapshot:
     bar_count: int
     correlation: CorrelationReport
     allocation: MinimumVarianceResult
+    validation: DailyDataValidationReport
 
 
 def run_daily_portfolio_research(
@@ -27,6 +29,8 @@ def run_daily_portfolio_research(
     config: PortfolioEngineConfig | None = None,
     store: DailyMarketStore | None = None,
     max_weight: float = 0.50,
+    allow_test_data: bool = False,
+    expected_sessions: dict[str, list] | None = None,
 ) -> PortfolioResearchSnapshot:
     """Persist eligible bars, estimate relationships and optimize long-only weights.
 
@@ -38,20 +42,24 @@ def run_daily_portfolio_research(
     if len(selected) < 2 or len(selected) != len(symbols):
         raise ValueError("select at least two unique symbols")
     incoming = list(bars)
+    validation = DailyDataValidator().validate(
+        incoming,
+        symbols=selected,
+        minimum_return_observations=active_config.minimum_observations,
+        require_entitlement=True,
+        require_adjusted=True,
+        reject_synthetic_sources=not allow_test_data,
+        expected_sessions=expected_sessions,
+    )
+    if not validation.eligible:
+        raise ValueError(
+            "daily market data failed validation: " + "; ".join(validation.errors)
+        )
+    eligible = list(validation.accepted_bars)
     if store is not None:
-        store.upsert(incoming)
+        store.upsert(eligible)
         eligible = store.read(entitled_only=True, adjusted_only=True)
-    else:
-        eligible = [
-            bar for bar in incoming
-            if bar.entitlement_verified and bar.adjusted
-        ]
     selected_bars = [bar for bar in eligible if bar.symbol in selected]
-    present = {bar.symbol for bar in selected_bars}
-    missing = set(selected) - present
-    if missing:
-        raise ValueError(f"missing eligible daily bars for: {', '.join(sorted(missing))}")
-
     panel = returns_panel(selected_bars)
     panel = {symbol: panel[symbol] for symbol in selected}
     report = build_correlation_report(
@@ -86,4 +94,5 @@ def run_daily_portfolio_research(
         bar_count=len(selected_bars),
         correlation=report,
         allocation=allocation,
+        validation=validation,
     )
