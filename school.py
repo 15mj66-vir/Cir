@@ -184,12 +184,38 @@ class School:
         else: self.cx.pop(s, None)
         return True
     dhan_ok = False
+    # ---------- the test of the famous traders' methods, on the same candles ----------
+    def old(self, y, last):
+        """The candles of the last five years of one name, kept on the disk after the first reading; later only the new days are asked for."""
+        os.makedirs(os.path.join(self.d, "bars"), exist_ok=True); f = os.path.join(self.d, "bars", y.replace("&", "_and_").replace("^", "") + ".npz"); X = None; a = last - dt.timedelta(365 * YEARS)
+        try: z = np.load(f); X = np.r_[[z["t"].astype(np.float64)], np.cumsum(z["p"], 1) / 100, [z["v"].astype(np.float64)]]
+        except Exception: pass
+        if X is not None and dt.datetime.fromtimestamp(X[0, -1], D.IST).date() >= last: return X
+        C, src = self.bars(y, a if X is None else dt.datetime.fromtimestamp(X[0, -1], D.IST).date() - dt.timedelta(1), last)
+        if src != "dhan": raise ValueError("Dhan का इतिहास नहीं आया")
+        C = np.array(C, float); C = C if X is None else np.c_[X[:, X[0] < C[0, 0]], C]; C = C[:, C[0] >= C[0, -1] - 366 * YEARS * 86400]; p = np.round(C[1:5] * 100).astype(np.int64); t = f + ".tmp.npz"; np.savez_compressed(t, t=C[0].astype(np.int64), p=np.diff(p, axis=1, prepend=0).astype(np.int32), v=C[5].astype(np.uint32)); os.replace(t, f); return C
+    def lab(self, last):
+        """Fourteen methods of known traders on five years of the owner's data: 2022-24 chooses, 2025-26 judges."""
+        import gurus as G
+        st = self.s.get("gurus") or {}
+        if st.get("ver") == G.VER and st.get("day", "") >= (last - dt.timedelta(27)).isoformat() or not self.dhan_ok: return
+        N_ = self.names(); NF = nifty_moves(self.old("^NSEI", last)); X = []; I = []; miss = []
+        for i, s in enumerate(N_):
+            if D.nse_open() or self.stop or self.off(): return
+            self.busy = dict(i=i, of=len(N_), at=time.time(), s=s, lab=True)
+            try: X.append(G.learn(self.old(s + ".NS", last), NF))
+            except Exception as e: miss.append(f"{s}: {type(e).__name__}")
+            time.sleep(.05)
+        if len(X) < .8 * len(N_): raise ValueError(f"सिर्फ़ {len(X)} शेयर आए")
+        for y in ("^NSEI", "^NSEBANK"): I.append(G.learn(self.old(y, last), NF, G.FUT))
+        X = np.concatenate(X); R = G.judge(X); J = [dict(r, idx=k) for k, Y in zip(("NIFTY", "BANKNIFTY"), I) for r in G.judge(Y, top_n=())]
+        self.s.set("gurus", dict(ver=G.VER, day=last.isoformat(), at=time.time(), n=len(X), names=len(N_) - len(miss), miss=miss[:5], days=len(np.unique(X[:, 0])), tried=len(R) + len(J), pick=sum(r["pick"] for r in R + J), ok=[r for r in R + J if r["ok"]], rows=G.table(R, J)))
     def night(self):
         """Market closed: read what is missing, then learn everything again from the first day, judged day after day."""
         H = self.E.H; n = D.now()
         if not H.days or H.days[-1] < D.last_done(n) or not self.E.arena.feats or not self.E.arena.fo.get("L"): return
         last = H.days[-1]; st = self.s.get("school") or {}; self.dhan_ok = self.probe(last)
-        if st.get("day") == last.isoformat() and st.get("ver") == VER and (st.get("src") == "dhan" or not self.dhan_ok) and self.B is not None: return
+        if st.get("day") == last.isoformat() and st.get("ver") == VER and (st.get("src") == "dhan" or not self.dhan_ok) and self.B is not None: return self.lab(last)
         N_ = self.names(); a = last - dt.timedelta(365 * YEARS); C, src = self.bars("^NSEI", a, last); NF = nifty_moves(C); new = 0; self.busy = dict(i=0, of=len(N_), at=time.time())
         for i, s in enumerate(N_):
             if D.nse_open() or self.stop or self.off(): break          # the live session has the first right to Dhan's limits
@@ -198,7 +224,7 @@ class School:
             except Exception as e: self.bad = f"{s}: {type(e).__name__}"[:80]
             time.sleep(.05)
             if i % 20 == 19: self.lesson(N_, last)          # what is there already is used at once
-        self.lesson(N_, last); t = os.path.join(self.d, "ctx.json"); json.dump({k: {**v, "cv": np.round(v["cv"], 1).tolist()} for k, v in self.cx.items()}, open(t + ".tmp", "w")); os.replace(t + ".tmp", t); self.busy = None
+        self.lesson(N_, last); t = os.path.join(self.d, "ctx.json"); json.dump({k: {**v, "cv": np.round(v["cv"], 1).tolist()} for k, v in self.cx.items()}, open(t + ".tmp", "w")); os.replace(t + ".tmp", t); self.lab(last); self.busy = None
     bad = None
     def probe(self, last):
         dn = self.E.dn
@@ -325,8 +351,11 @@ class School:
             except Exception as e: self.E.err["दिन की ट्रेनिंग"] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
             finally: self.busy = None
             time.sleep(900)
-    def health(self): z = self.s.get("school") or {}; b = self.busy; return dict(busy=[b["i"], b["of"]] if b else None, src=z.get("src"), names=z.get("names"), n=z.get("n"), days=z.get("days"), since=z.get("since"), day=z.get("day"), ok=z.get("ok"), v=z.get("v"), other=z.get("other"), ctx=len(self.cx), open=len(self.P()), closed=len(self.P("CLOSED")), look=self.look and {k: self.look[k] for k in ("seen", "found")}, why=self.why, bad=self.bad)
+    def health(self): z = self.s.get("school") or {}; b = self.busy; return dict(busy=[b["i"], b["of"]] if b else None, src=z.get("src"), names=z.get("names"), n=z.get("n"), days=z.get("days"), since=z.get("since"), day=z.get("day"), ok=z.get("ok"), v=z.get("v"), other=z.get("other"), ctx=len(self.cx), open=len(self.P()), closed=len(self.P("CLOSED")), look=self.look and {k: self.look[k] for k in ("seen", "found")}, why=self.why, bad=self.bad, lab=(lambda g: g and dict(day=g["day"], n=g["n"], tried=g["tried"], pick=g["pick"], ok=g["ok"][:12], rows=g["rows"], miss=g["miss"]))(self.s.get("gurus")))
+    def gurus(self):
+        import gurus as G
+        g = self.s.get("gurus"); return g and dict({k: g[k] for k in ("day", "n", "names", "days", "tried")}, rows=[dict(r, n=G.G[r["k"]][0], who=G.G[r["k"]][1], w=G.G[r["k"]][2], ex=G.EX[r["ex"]]) for r in g["rows"]], ok=len(g["ok"]))
     def view(self):
         O, C = self.P(), self.P("CLOSED"); z = self.s.get("school") or {}; f = lambda p: dict(s=p["sym"], k=HI[p["k"]], side=p["side"], e=round(p["e"], 2), px=round(p["px"], 2), stop=round(p["stop"], 2), tg=p["tg"] and round(p["tg"], 2), q=p["q"], d=p["day"], w=p.get("xw"), stage=p["stage"], ml=round(p["r0"] + COST * p["e"] * p["q"]), pnl=round(p["pnl"] if "pnl" in p else (p["px"] - p["e"]) * p["side"] * p["q"] - COST * p["e"] * p["q"])); sn = self.s.get("school_seen") or {}
-        return dict(off=self.off(), busy=self.busy, st={**z, "form": FORM.get(z.get("y")), "cell": [{**c, "k": HI[c["k"]]} for c in z.get("cell", [])]}, ready=self.ready(), eq=round(START + sum(p["pnl"] for p in C) + sum(f(p)["pnl"] for p in O)), open=[f(p) for p in O], closed=[f(p) for p in C[::-1][:20]], nc=len(C), win=round(100 * sum(p["pnl"] > 0 for p in C) / len(C)) if C else None, look=self.look, today=sn.get("n") if sn.get("d") == D.now().date().isoformat() else 0, need=NEED, pop=self.E.cfg()["pop"])
+        return dict(off=self.off(), busy=self.busy, st={**z, "form": FORM.get(z.get("y")), "cell": [{**c, "k": HI[c["k"]]} for c in z.get("cell", [])]}, ready=self.ready(), eq=round(START + sum(p["pnl"] for p in C) + sum(f(p)["pnl"] for p in O)), open=[f(p) for p in O], closed=[f(p) for p in C[::-1][:20]], nc=len(C), win=round(100 * sum(p["pnl"] > 0 for p in C) / len(C)) if C else None, look=self.look, today=sn.get("n") if sn.get("d") == D.now().date().isoformat() else 0, need=NEED, gurus=self.gurus(), pop=self.E.cfg()["pop"])
 VER = 1
