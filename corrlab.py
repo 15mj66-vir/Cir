@@ -84,19 +84,19 @@ def closes(F):
         n = min(map(len, X.values())); return dy[-n:], {k: v[-n:] for k, v in X.items()}
     return F.x.once("corr8", f)
 def pair(X, a, b):
-    """Two series ready to compare. America and oil close hours after Mumbai, so with them both sides are taken over two days."""
-    x, y = X[a], X[b]; far = {"^GSPC", "BZ=F"} & {a, b}; return (x[1:] + x[:-1], y[1:] + y[:-1]) if far else (x, y)
+    """Two series ready to compare. America and oil close hours after Mumbai, and Yahoo's dollar day runs by London time, so with them both sides are taken over two days."""
+    x, y = X[a], X[b]; far = {"^GSPC", "BZ=F", "INR=X"} & {a, b}; return (x[1:] + x[:-1], y[1:] + y[:-1]) if far else (x, y)
 def t_match(F):
     d, X = closes(F); N = "^NSEI"; K_ = [k for k in AS if k in X]; C = [[1. if a == b else cor(*(v[-120:] for v in pair(X, a, b))) for b in K_] for a in K_]; R = []; al = []
     for k in K_[1:]:
         x, y = pair(X, N, k); w = {n: cor(x[-n:], y[-n:]) for n in (20, 60, 120, 250)}; z = broke(x[-140:], y[-140:])[-1] / (2 ** .5 if len(x) < len(X[N]) else 1); R.append([f"NIFTY और {AS[k]}: {kind(w[120])}", f"20 दिन {w[20]:+.2f}, 60 दिन {w[60]:+.2f}, 120 दिन {w[120]:+.2f}, साल {w[250]:+.2f}"])
         if abs(z) > 2: al.append(f"{AS[k]} {w[120]:+.2f} से {w[20]:+.2f}")
     if "^NSEBANK" in X: x, y = X[N][-250:], X["^NSEBANK"][-250:]; q, ab = dcc(x, y); R += [["NIFTY-BANKNIFTY, दर्जे से (Spearman)", f"{spear(x, y):+.2f}"], ["NIFTY-BANKNIFTY, कल का अनुमान (DCC)", f"{q[-1]:+.2f}"]]
-    lo = X[N][-250:] <= np.quantile(X[N][-250:], .1); R.append(["NIFTY के साल के सबसे बुरे 25 दिनों में औसत", ", ".join(f"{AS[k]} {100 * X[k][-250:][lo].mean():+.1f}%" for k in K_ if k not in ("^GSPC", "BZ=F"))])
+    lo = X[N][-250:] <= np.quantile(X[N][-250:], .1); R.append(["NIFTY के साल के सबसे बुरे 25 दिनों में औसत", ", ".join(f"{AS[k]} {100 * X[k][-250:][lo].mean():+.1f}%" for k in K_ if k not in ("^GSPC", "BZ=F", "INR=X"))])
     A, B = REC.get("alarm"), REC.get("bad")
     if B: R.append([f"10 साल के {B['n']} सबसे बुरे हफ़्तों में", f"NIFTY {B['avg']['NIFTY']:+.1f}%, BANKNIFTY {B['avg']['BANKNIFTY']:+.1f}%, सोना {B['avg']['GOLD_ETF']:+.1f}%, सरकारी बॉन्ड {B['avg']['LTGILT']:+.1f}%"])
     if A: R.append(["साथ टूटने की घंटी का पुराना रिकॉर्ड", f"10 साल में {A['episodes']} बार; अगले 20 दिन में 3% से ज़्यादा गिरावट {A['down']}% बार, आम दिनों में {A['dbase']}%। यह गिरावट का संकेत नहीं है"])
-    R.append(["सीमा", "अमेरिका और कच्चा तेल मुंबई के बाद बंद होते हैं, इसलिए उनका मेल दो-दो दिन की चाल से"]); nm = [AS[k] for k in K_]
+    R.append(["सीमा", "अमेरिका, कच्चा तेल और डॉलर मुंबई के समय पर बंद नहीं होते, इसलिए उनका मेल दो-दो दिन की चाल से"]); nm = [AS[k] for k in K_]
     return None, "साथ बदला: " + "; ".join(al) if al else f"NIFTY के साथ BANKNIFTY {C[0][K_.index('^NSEBANK')]:+.2f}, सोना {C[0][K_.index('GOLDBEES.NS')]:+.2f}" if {"^NSEBANK", "GOLDBEES.NS"} <= set(K_) else "मेल की तालिका तैयार", R, None, None, None, dict(mat=dict(n=nm, m=[[round(v, 2) for v in r] for r in C]))
 def held(F):
     """Open share trades of every paper account, in rupees, joined by name: names, rupees, 250 daily returns of each."""

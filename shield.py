@@ -71,7 +71,7 @@ class Shield:
             if len(ok) > 1:
                 sg = np.array([P[i]["dir"] or 1 for i in ok], float); M = np.array([X[i] for i in ok]) * sg[:, None]; q = np.array([P[i]["ml"] for i in ok], float); q /= q.sum(); cv = np.cov(M); hh = (q @ np.sqrt(np.diag(cv))) ** 2 / (q @ cv @ q); e = np.linalg.eigvalsh(np.corrcoef(M))[-1] / len(ok)
         add("T-100", "एक जैसे सौदों की भीड़", "—" if hh is None else f"{min(k, max(1, hh)):.1f} / {k}", none if not k else "एक ही सौदा है" if hh is None else f"{k} सौदे असल में इतने अलग सौदों जितना फैलाव देते हैं। 0.8 से ज़्यादा साथ चलने वाला नाम नहीं लेता।", True)
-        jt = self.together(); add("T-824", "सब सौदों का मिला-जुला जोखिम", rp(jt[0]) if jt else "—", f"आपसी मेल जोड़कर। नया सौदा इसे {rp(DAY * CAP)} से ऊपर ले जाए तो नहीं लिया जाता। उल्टी दिशा के सौदे इसे घटाते हैं।" if jt else none, True)
+        jt = self.together(); add("T-827", "सब सौदों का मिला-जुला जोखिम", rp(jt[0]) if jt else "—", f"आपसी मेल जोड़कर। नया सौदा इसे {rp(DAY * CAP)} से ऊपर ले जाए तो नहीं लिया जाता। उल्टी दिशा के सौदे इसे घटाते हैं।" if jt else none, True)
         add("PMIE", "अच्छे सौदे पहले", "50% से ऊपर", "जाँचे हुए setup में से बेहतर औसत वाला पहले। 50% या कम जीत वाला कभी नहीं।", True)
         add("T-446", "सब एक साथ तो नहीं चल रहे", "—" if hh is None else f"{100 * e:.0f}%", "दो या ज़्यादा खुले सौदे चाहिए" if hh is None else "चाल एक ही कारण से। " + ("60% से ऊपर: फैलाव कमज़ोर" if e > .6 else "फैलाव ठीक है"))
         mv = [(x, self.book(1 + x)) for x in (-.1, -.05, .05, .1)] if k else []; add("T-098", "झटके की जाँच", rp(min(g for _, g in mv)) if mv else "—", "; ".join(f"सब शेयर {100 * x:+.0f}%: {'+' if g >= 0 else '−'}{rp(g)}" for x, g in mv) + "। अनुमान, option के मॉडल भाव से।" if mv else none)
