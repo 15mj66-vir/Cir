@@ -18,11 +18,13 @@ class ClosedStrategyTrade:
     closed_at: datetime
     net_pnl: float
     planned_risk_amount: float
+    strategy_version: int = 1
 
 
 @dataclass(frozen=True)
 class StrategyPerformanceMetrics:
     strategy_id: str
+    strategy_version: int
     trade_count: int
     wins: int
     losses: int
@@ -60,7 +62,7 @@ def analyze_strategy_performance(
     Trade-equity drawdown is the peak-to-trough decline of cumulative realized
     P&L starting from zero, not portfolio-equity drawdown.
     """
-    grouped: dict[str, list[tuple[datetime, ClosedStrategyTrade]]] = {}
+    grouped: dict[tuple[str, int], list[tuple[datetime, ClosedStrategyTrade]]] = {}
     errors: list[str] = []
     seen_ids: set[str] = set()
     for trade in trades:
@@ -77,18 +79,21 @@ def analyze_strategy_performance(
             )
             continue
         if (
-            not math.isfinite(trade.net_pnl)
+            isinstance(trade.strategy_version, bool)
+            or not isinstance(trade.strategy_version, int)
+            or trade.strategy_version <= 0
+            or not math.isfinite(trade.net_pnl)
             or not math.isfinite(trade.planned_risk_amount)
             or trade.planned_risk_amount <= 0
         ):
             errors.append(f"invalid P&L or planned risk amount: {trade.trade_id}")
             continue
-        grouped.setdefault(trade.strategy_id, []).append(
+        grouped.setdefault((trade.strategy_id, trade.strategy_version), []).append(
             (trade.closed_at.astimezone(UTC), trade)
         )
 
     results: list[StrategyPerformanceMetrics] = []
-    for strategy_id, items in sorted(grouped.items()):
+    for (strategy_id, strategy_version), items in sorted(grouped.items()):
         items.sort(key=lambda item: (item[0], item[1].trade_id))
         pnls = [trade.net_pnl for _, trade in items]
         r_values = [
@@ -121,6 +126,7 @@ def analyze_strategy_performance(
         results.append(
             StrategyPerformanceMetrics(
                 strategy_id=strategy_id,
+                strategy_version=strategy_version,
                 trade_count=len(pnls),
                 wins=len(wins),
                 losses=len(losses),
@@ -166,7 +172,7 @@ def build_strategy_performance_from_accounting(
     with sqlite3.connect(str(database_path), timeout=10.0) as db:
         db.row_factory = sqlite3.Row
         metadata_rows = db.execute(
-            """SELECT buy_fill_id, strategy_id, strategy_family,
+            """SELECT buy_fill_id, strategy_id, strategy_version, strategy_family,
             planned_risk_amount, setup_tag
             FROM paper_trade_strategy_metadata"""
         ).fetchall()
@@ -204,6 +210,7 @@ def build_strategy_performance_from_accounting(
                 closed_at=datetime.fromisoformat(segment.exit_at_utc),
                 net_pnl=segment.realized_pnl,
                 planned_risk_amount=planned_risk,
+                strategy_version=int(lineage["strategy_version"]),
             )
         )
     report = analyze_strategy_performance(tuple(closed))
