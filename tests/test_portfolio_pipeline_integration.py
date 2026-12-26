@@ -3,15 +3,13 @@
 from datetime import timedelta
 from pathlib import Path
 
-from akhand_arth import (
-    capital_allocation,
-    historical_data,
-    historical_reconciliation,
-    historical_store,
-    portfolio_allocation_gate,
-    portfolio_analytics,
-    portfolio_readiness,
-)
+import akhand_arth.capital_allocation as capital_allocation
+import akhand_arth.historical_data as historical_data
+import akhand_arth.historical_reconciliation as historical_reconciliation
+import akhand_arth.historical_store as historical_store
+import akhand_arth.portfolio_allocation_gate as portfolio_allocation_gate
+import akhand_arth.portfolio_analytics as portfolio_analytics
+import akhand_arth.portfolio_readiness as portfolio_readiness
 
 
 INTERVAL = timedelta(minutes=1)
