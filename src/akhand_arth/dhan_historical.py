@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Literal
+import math
 from zoneinfo import ZoneInfo
 
 from .bars import Bar
@@ -18,6 +18,7 @@ from .dhan_feed import (
     DhanInstrumentRef,
     UrllibDhanTransport,
 )
+from .market_data import Venue
 
 IST = ZoneInfo("Asia/Kolkata")
 DHAN_HISTORICAL_URL = "https://api.dhan.co/v2/charts/historical"
@@ -31,13 +32,13 @@ class DhanHistoricalInstrument:
     security_id: str
     exchange_segment: str
     instrument_type: str
-    venue: str
+    venue: Venue
 
     def __post_init__(self) -> None:
         DhanInstrumentRef(
             security_id=self.security_id,
             exchange_segment=self.exchange_segment,
-            venue=self.venue,  # type: ignore[arg-type]
+            venue=self.venue,
         )
         allowed = {
             "EQUITY", "FUTCOM", "FUTCUR", "FUTIDX", "FUTSTK",
@@ -161,7 +162,12 @@ class DhanHistoricalDataFeed:
 
     @staticmethod
     def _validate_date_range(from_date: date, to_date: date) -> None:
-        if isinstance(from_date, datetime) or isinstance(to_date, datetime):
+        if (
+            not isinstance(from_date, date)
+            or not isinstance(to_date, date)
+            or isinstance(from_date, datetime)
+            or isinstance(to_date, datetime)
+        ):
             raise ValueError("daily historical range must use date values")
         if from_date > to_date:
             raise ValueError("from_date cannot be after to_date")
@@ -169,7 +175,7 @@ class DhanHistoricalDataFeed:
     @staticmethod
     def _validate_datetime_range(from_time: datetime, to_time: datetime) -> None:
         for value in (from_time, to_time):
-            if value.tzinfo is None or value.utcoffset() is None:
+            if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
                 raise ValueError("intraday range timestamps must be timezone-aware")
         if from_time > to_time:
             raise ValueError("from_time cannot be after to_time")
@@ -243,14 +249,19 @@ class DhanHistoricalDataFeed:
                     close=arrays["close"][index],
                     volume=arrays["volume"][index],
                 )
+                if not all(
+                    math.isfinite(value)
+                    for value in (bar.open, bar.high, bar.low, bar.close, bar.volume)
+                ):
+                    raise ValueError("OHLCV values must be finite")
                 oi_value = None
                 if include_oi:
                     raw_oi = arrays["open_interest"][index]
                     if isinstance(raw_oi, bool):
                         raise ValueError("open interest must be numeric")
                     oi_value = float(raw_oi)
-                    if oi_value < 0:
-                        raise ValueError("open interest cannot be negative")
+                    if not math.isfinite(oi_value) or oi_value < 0:
+                        raise ValueError("open interest must be finite and non-negative")
             except (OverflowError, TypeError, ValueError) as exc:
                 raise DhanFeedError(
                     f"Dhan historical response contains an invalid candle at index {index}"
