@@ -227,14 +227,14 @@ class HistoricalBarStore:
             args.append(end.astimezone(UTC).isoformat())
         rows = self._db.execute(
             "SELECT b.bar_time, b.open, b.high, b.low, b.close, b.volume, "
-            "(SELECT group_concat(bb.batch_id, ',') FROM historical_batch_bars bb "
-            "WHERE bb.source_name=b.source_name AND bb.instrument_id=b.instrument_id "
-            "AND bb.interval_seconds=b.interval_seconds AND bb.bar_time=b.bar_time), "
             "EXISTS (SELECT 1 FROM historical_batch_bars bb "
             "JOIN historical_batches h ON h.batch_id=bb.batch_id "
             "WHERE bb.source_name=b.source_name AND bb.instrument_id=b.instrument_id "
             "AND bb.interval_seconds=b.interval_seconds AND bb.bar_time=b.bar_time "
-            "AND (h.eligible_for_research=0 OR h.eligible_for_signal=0)) "
+            "AND (h.eligible_for_research=0 OR h.eligible_for_signal=0)), "
+            "(SELECT group_concat(bb.batch_id, ',') FROM historical_batch_bars bb "
+            "WHERE bb.source_name=b.source_name AND bb.instrument_id=b.instrument_id "
+            "AND bb.interval_seconds=b.interval_seconds AND bb.bar_time=b.bar_time) "
             "FROM historical_bars b "
             f"WHERE {' AND '.join(clauses)} ORDER BY b.bar_time",
             args,
@@ -249,7 +249,7 @@ class HistoricalBarStore:
             {
                 "time": row[0], "open": row[1], "high": row[2],
                 "low": row[3], "close": row[4], "volume": row[5],
-                "batch_ids": tuple(sorted((row[6] or "").split(","))) if row[6] else (),
+                "batch_ids": tuple(sorted((row[7] or "").split(","))) if row[7] else (),
             }
             for row in rows
         ]
