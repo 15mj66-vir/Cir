@@ -23,6 +23,7 @@ class PaperAccountSnapshot:
     unrealized_pnl: float
     total_equity: float
     positions: dict[str, int]
+    average_cost_by_asset: dict[str, float]
 
 
 class PaperAccountingLedger:
@@ -251,15 +252,20 @@ class PaperAccountingLedger:
                 "SELECT realized_pnl FROM paper_account_events"
             ).fetchall()
         quantities: dict[str, int] = {}
+        cost_totals: dict[str, float] = {}
         market_value = 0.0
         cost_value = 0.0
         for lot in lots:
             quantities[lot["asset"]] = (
                 quantities.get(lot["asset"], 0) + lot["remaining_quantity"]
             )
+            lot_cost = lot["remaining_quantity"] * lot["unit_cost"]
+            cost_totals[lot["asset"]] = (
+                cost_totals.get(lot["asset"], 0.0) + lot_cost
+            )
             mark = marks.get(lot["asset"], lot["unit_cost"])
             market_value += lot["remaining_quantity"] * mark
-            cost_value += lot["remaining_quantity"] * lot["unit_cost"]
+            cost_value += lot_cost
         realized = sum(row["realized_pnl"] for row in events)
         cash = account["cash_balance"]
         return PaperAccountSnapshot(
@@ -270,4 +276,8 @@ class PaperAccountingLedger:
             unrealized_pnl=market_value - cost_value,
             total_equity=cash + market_value,
             positions=quantities,
+            average_cost_by_asset={
+                asset: cost_totals[asset] / quantity
+                for asset, quantity in quantities.items()
+            },
         )
