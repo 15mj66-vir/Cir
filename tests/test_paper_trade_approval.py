@@ -26,6 +26,8 @@ def proposal():
         approval_required=True,
         readiness_passed=True,
         analytics_converged=True,
+        risk_guardian_passed=True,
+        risk_guardian_report=None,
         allocation=allocation,
         reconciliation_report_ids={"NIFTY": "report-1"},
         dataset_batch_ids={"NIFTY": ("batch-1",)},
@@ -96,4 +98,11 @@ def test_unapproved_or_blocked_allocation_cannot_request_approval():
     item = proposal()
     item.allocation.allowed = False
     with pytest.raises(ValueError, match="risk gate"):
+        create_paper_trade_approval_request(item, asset="NIFTY")
+
+
+def test_approval_is_blocked_without_independent_guardian_clearance():
+    item = proposal()
+    item.risk_guardian_passed = False
+    with pytest.raises(ValueError, match="Risk Guardian"):
         create_paper_trade_approval_request(item, asset="NIFTY")
