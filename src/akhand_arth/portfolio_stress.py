@@ -168,10 +168,15 @@ def build_covariance_stress_report(
     if total_weight > 1.0 + 1e-8:
         raise ValueError("portfolio weights cannot exceed total capital")
 
-    covariance = [
-        [float(analytics.covariance[left][right]) for right in assets]
-        for left in assets
-    ]
+    try:
+        covariance = [
+            [float(analytics.covariance[left][right]) for right in assets]
+            for left in assets
+        ]
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        raise ValueError(
+            "covariance matrix must cover every analytics asset pair"
+        ) from exc
     for i in range(len(assets)):
         for j in range(len(assets)):
             value = covariance[i][j]
