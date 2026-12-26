@@ -106,3 +106,34 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Scheduled engineering checkpoint — 2026-12-27 03:45 IST
+
+- Rechecked PR #113 recorded head `a6616de998a49c3d6faa2320effe64da492aa1d6`: Push runs `52006471187`, `52006671275`, `52006740933` and PR run `52006675748` are successful. Earlier Ruff failure was on superseded head `eb87cf5...`. PR remains Draft/open; dependency reconciliation is still required.
+- Rechecked PR #156 recorded head `f71b915d4886c40236f5cfdc9418bc41188966e4`: Push run `52010692121` completed successfully. Retrieved job details show Python 3.11, Python 3.13 and CrewAI all successful. No PR-event success is claimed.
+- PR #118 metadata still reports head `d239f5e4a0c656561d22745955f4c68fab94870f` based on `chatgpt/paperbroker-audit-failure-state-recovery`, not main. Push run `51999371073` passed. Do not transplant its stacked branch wholesale; JSONL delivery remains at-least-once, not a distributed transaction.
+- Current open historical-certification work includes PRs #157–#168. PR #167 composes authorized download, immutable artifact storage, canonical OHLCV parsing and signed-calendar gates; PR #168 adds a hash-chained certification evidence ledger. Their claims remain research/audit-layer claims, not proof of market-data authenticity, licensing, completeness, alpha or production readiness.
+- GitHub comments added to PRs #113, #118 and #156 with current CI and integration-boundary evidence (comment IDs 8104606965, 8104607528, 8104606470 respectively).
+- Current run could not safely make a new source-code change to the newer PR #168 workstream: the connected GitHub surface did not expose PR head branch/SHA or changed-file listing, and guessing a branch/path would risk editing the wrong dependency chain. No source-code change is claimed in this checkpoint.
+- Next exact task: obtain PR #168 head branch/SHA and changed-file list through repository PR metadata; inspect the certification ledger implementation and exact-head CI; add targeted tamper/replay/transaction rollback tests only on its existing branch, or port a cohesive fix to a fresh main-based branch after merge-base review.
+- Safety: research/paper-only; no broker credentials or orders; no deployment or PR merge. Preserve ₹20,00,000 simulated capital, 0.5% planned per-trade risk ceiling inclusive of estimated costs, human YES/NO approval, independent Risk Guardian veto and kill switch.
+
+
+## Scheduled engineering checkpoint — 2026-12-27 04:45 IST
+
+- Rechecked PR #113 head `a6616de998a49c3d6faa2320effe64da492aa1d6`: Push runs `52006740933`, `52006671275`, `52006471187` and PR run `52006675748` completed successfully. The current PR metadata body still contains some older superseded-head wording; use the actual current head and runs above.
+- Rechecked PR #156 head `f71b915d4886c40236f5cfdc9418bc41188966e4`: Push run `52021770473` completed successfully. No PR-event run returned for this head.
+- PR #169 head `82c72b8bc869cbf0e0e949608f3a2c4dc6ef8288`: Push run `52016847151` and PR run `52016855665` both completed successfully.
+- PR #168 current head advanced to `3c43b92ab476934d2917e8fd1cc7ca5ea177829e`. Commits `e4db70ca771cf2ad7b41b0cd544ab0d098210444` and `3c43b92ab476934d2917e8fd1cc7ca5ea177829e` close all SQLite registry connections deterministically and add a tracked-connection regression test. Verified source blob `f2473b756d1d0a214c6c333e94d8194c7fb29f30` and test blob `9e5a857f24ec2f95f3c6692d66f94481043f9397` by fetching after writes. No exact-head CI run has appeared yet.
+- PR #168 is stacked on PR #167 and compares 270 commits ahead / 50 behind main. Keep focused changes on its existing branch; do not transplant the whole stack.
+- PR #114 Dhan read-only branch remains main-based at recorded base SHA `834c564aa7eb2eef394357f808e52e5f7d4abe38`; head `96e9a8d08dea8beccdbafaa3b22f952f8f7e9fd3`. Exact-head Push runs `51947349554`, `51946010026`, `51805360157`, `51784494247` and PR run `51784498954` completed successfully. Public Dhan Support currently says WebSocket is second-by-second event snapshots, not tick-by-tick; account entitlement remains unverified and provider-issued sequence continuity is not established. PR #114 received a dated public-contract recheck comment.
+- Issue #107 remains open. PR #108 nonce store primitive is not end-to-end until nonce consumption is wired into executor order-state transaction; PR #118 has a separate stacked lifecycle/outbox implementation and still needs ancestry-aware integration review.
+- Next exact task: check PR #168 exact-head CI for `3c43b92...`; inspect/fix any failure. Then inspect PR #108 and #118 dependency ancestry and selectively port nonce+PaperBroker transaction integration onto a fresh main-based branch. Preserve all paper/human approval/risk controls.
+- Safety: no credentials, live broker orders, production deployment, risk-policy change or merge. ₹20,00,000 paper capital, 0.5% planned per-trade risk inclusive of estimated costs, human YES/NO, independent Guardian veto and kill switch remain mandatory.
+
+## CI follow-up — 2026-12-27 04:47 IST
+
+- PR #168 exact head `3c43b92ab476934d2917e8fd1cc7ca5ea177829e`: Push run `52023615065` completed successfully. Retrieved job results confirm Python 3.11, Python 3.13 and CrewAI all successful.
+- PR #169 current head `4a0873a6e7e9ce268e1fb7b49390e2157c837508`: Push run `52023647049` and PR run `52023651639` are still in progress; all three jobs were running in each at the latest check. No pass claim.
+- PR #108 exact head `48fe60e11f16334851090bee35804cd11392f5cc`: Push `51933415969` and PR `51933420256` successful, but the primitive remains stacked and not executor-integrated.
