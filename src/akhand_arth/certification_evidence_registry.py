@@ -238,3 +238,104 @@ class CertificationEvidenceRegistry:
             "live_trading_enabled": False,
             "research_only": True,
         }
+
+
+def build_source_diagnostics(result: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """Project only observed per-source ingestion, storage and signature evidence."""
+    if not isinstance(result, Mapping):
+        raise ValueError("pipeline result must be a mapping")
+    storage = result.get("storage_reports") or {}
+    signatures = result.get("signature_reports") or {}
+    issues = result.get("ingestion_issues") or {}
+    if not all(isinstance(value, Mapping) for value in (storage, signatures, issues)):
+        raise ValueError("pipeline evidence sections must be mappings")
+    source_ids = set(storage) | set(signatures) | set(issues)
+    diagnostics: dict[str, dict[str, Any]] = {}
+    for source_id in sorted(source_ids):
+        if not isinstance(source_id, str) or not source_id:
+            raise ValueError("source evidence keys must be non-empty strings")
+        storage_report = storage.get(source_id)
+        signature_report = signatures.get(source_id)
+        issue = issues.get(source_id)
+        diagnostics[source_id] = {
+            "status": (
+                "blocked" if issue or result.get("status") == "blocked"
+                else "observed"
+            ),
+            "storage_status": (
+                storage_report.get("status")
+                if isinstance(storage_report, Mapping) else "not_available"
+            ),
+            "sha256": (
+                storage_report.get("sha256")
+                if isinstance(storage_report, Mapping) else None
+            ),
+            "byte_size": (
+                storage_report.get("byte_size")
+                if isinstance(storage_report, Mapping) else None
+            ),
+            "record_count": (
+                storage_report.get("record_count")
+                if isinstance(storage_report, Mapping) else None
+            ),
+            "lineage_id": (
+                storage_report.get("lineage_id")
+                if isinstance(storage_report, Mapping) else None
+            ),
+            "calendar_signature": signature_report,
+            "issue": issue,
+        }
+    return diagnostics
+
+
+def record_ingestion_result(
+    registry: CertificationEvidenceRegistry,
+    result: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Persist a pipeline outcome and return its dashboard evidence identifier.
+
+    The ID is derived from the canonical pipeline result, making retries
+    idempotent. No source is promoted to canonical and no quality metrics are
+    inferred when the ingestion pipeline did not supply them.
+    """
+    if not isinstance(registry, CertificationEvidenceRegistry):
+        raise ValueError("registry must be a CertificationEvidenceRegistry")
+    if not isinstance(result, Mapping):
+        raise ValueError("pipeline result must be a mapping")
+    status = result.get("status")
+    if status not in _ALLOWED_STATUSES:
+        raise ValueError("pipeline result has an unsupported status")
+    normalized_result = dict(result)
+    result_digest = hashlib.sha256(
+        _canonical_json(normalized_result).encode("utf-8")
+    ).hexdigest()
+    diagnostics = build_source_diagnostics(result)
+    storage_reports = result.get("storage_reports") or {}
+    signature_reports = result.get("signature_reports") or {}
+    certification = result.get("certification")
+    certification_payload = {
+        "certification_id": f"ingestion-{result_digest}",
+        "status": status,
+        "reason": result.get("reason"),
+        "source_count": len(diagnostics),
+        "source_gate_count_passed": sum(
+            item.get("status") == "observed" for item in diagnostics.values()
+        ),
+        "reconciliation_status": (
+            certification.get("status")
+            if isinstance(certification, Mapping) else "not_available"
+        ),
+        "authority_authenticated": result.get("authority_authenticated", False),
+        "research_only": result.get("research_only") is True,
+        "live_trading_enabled": result.get("live_trading_enabled"),
+        "lineage": {
+            source_id: item.get("lineage_id")
+            for source_id, item in diagnostics.items()
+            if item.get("lineage_id") is not None
+        },
+        "storage_reports": storage_reports,
+        "signature_reports": signature_reports,
+        "ingestion_issues": result.get("ingestion_issues") or {},
+        "source_diagnostics": diagnostics,
+    }
+    return registry.record(certification_payload)
