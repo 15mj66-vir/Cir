@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import date
 from dataclasses import dataclass
+from datetime import date
 
 from .config import PortfolioEngineConfig
 from .correlation import CorrelationReport, build_correlation_report
