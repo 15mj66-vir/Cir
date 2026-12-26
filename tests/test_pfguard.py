@@ -29,3 +29,5 @@ def test_option_legs_become_rupees(E):
 def test_card_speaks_with_and_without_trades(E):
     c = nifty(E); F = types.SimpleNamespace(E=E, c=c); z = PG.t_pfg(F); assert "कोई खुला सौदा नहीं" in z[1]; buy(E); E.s.addpos(dict(agent="both", mkt="OPT", sym="NIFTY", legs=[[1, 1, 25000], [-1, 1, 25200]], q=65, S0=c[-1], exp=(D.now().date() + dt.timedelta(7)).isoformat(), ml=5000, e=80, px=80), "ARENA", "OPEN"); z = PG.t_pfg(F); assert "₹" in z[1] and any(r[0].startswith("Delta") for r in z[2]) and any("एजेंटों" in r[0] for r in z[2]); assert not any("nan" in str(r) for r in z[2])
 def test_registered_once(): assert [t[0] for t in IC.TOOLS].count("pfg") == 1
+def test_an_old_trade_without_its_own_price(E):
+    nifty(E); e = (D.now().date() + dt.timedelta(7)).isoformat(); z = E.pfg.item(dict(sym="SENSEX", mkt="OPT", legs=[[1, 1, 80000], [-1, 1, 80500]], q=20, exp=e, ml=5000)); assert np.isfinite(z["d"]) and z["d"] > 0 and z["r"] is None

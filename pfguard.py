@@ -20,9 +20,10 @@ class Guard:
         import opt as O
         s = p["sym"]; r = (self.moves([s]) if R is None else R).get(s)
         if p.get("legs"):
-            q = p.get("q") or O.LOT; c = self.E.nf["c"][-1] if s == "NIFTY" and self.E.nf is not None else None
-            if c is None and self.E.S is not None and s in self.E.H.names: c = self.E.S["C"][self.E.H.names.index(s), -1]
-            S = float(p.get("S") or (c if c and np.isfinite(c) else 0) or p["S0"]); T = O.years(dt.date.fromisoformat(p["exp"])); iv = p.get("iv"); v0 = max(self.E.vix or 13, 8) / 100 if s == "NIFTY" else max(float(np.std(r)) * 252 ** .5, .12) if r is not None else .3; G = dict(delta=0., gamma=0., theta=0., vega=0.)
+            q = p.get("q") or O.LOT; c = self.E.shield.closes(s); k = [x[2] for x in p["legs"] if x[1]]
+            S = float((c[max(c)] if c else 0) or p.get("S") or p.get("S0") or (sum(k) / len(k) if k else 0))          # old trades carry no price of their own
+            if S <= 0: raise ValueError(f"{s}: भाव नहीं")
+            T = O.years(dt.date.fromisoformat(p["exp"])); iv = p.get("iv"); v0 = max(self.E.vix or 13, 8) / 100 if s == "NIFTY" else max(float(np.std(r)) * 252 ** .5, .12) if r is not None else .3; G = dict(delta=0., gamma=0., theta=0., vega=0.)
             for i, (g, cp, K) in enumerate(p["legs"]):
                 if not cp: G["delta"] += g; continue
                 for a, b in O.greeks(S, K, T, (iv[i] if isinstance(iv, (list, tuple)) and i < len(iv) and iv[i] else v0), cp).items():
