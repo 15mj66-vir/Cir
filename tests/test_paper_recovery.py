@@ -31,6 +31,7 @@ def test_clean_restart_state_is_ready_and_read_only(tmp_path):
     )
     assert report.status == "READY"
     assert report.accounting_reconciled
+    assert report.position_reconciled
     assert report.kill_switch_state == "ARMED"
     assert report.audit_valid
     assert report.in_progress_approval_ids == ()
@@ -159,3 +160,37 @@ def test_exit_accounting_without_audit_outcome_blocks_restart(tmp_path):
     assert report.status == "BLOCKED"
     assert report.consumed_exit_approval_count == 1
     assert any("no matching audit outcome" in item for item in report.errors)
+
+
+
+def test_position_lot_drift_blocks_restart_even_when_cash_reconciles(tmp_path):
+    accounting, kill_switch, audit = setup_recovery(tmp_path)
+    accounting.record_buy(
+        SimpleNamespace(
+            execution_mode="paper_only",
+            live_order_submitted=False,
+            fill_id="position-drift-buy",
+            approval_request_id="position-drift-approval",
+            asset="NIFTY",
+            quantity=10,
+            fill_price=100.0,
+            notional=1_000.0,
+            total_costs=0.0,
+            slippage_cost=0.0,
+            brokerage=0.0,
+            other_costs=0.0,
+            filled_at_utc="2026-12-26T09:00:00+00:00",
+        )
+    )
+    with sqlite3.connect(accounting.database_path) as db:
+        db.execute(
+            "UPDATE paper_lots SET remaining_quantity = 9 "
+            "WHERE lot_id = 'position-drift-buy'"
+        )
+    report = inspect_paper_recovery(
+        accounting=accounting, kill_switch=kill_switch, audit_trail=audit
+    )
+    assert report.status == "BLOCKED"
+    assert report.accounting_reconciled
+    assert not report.position_reconciled
+    assert any("remaining quantity mismatch" in item for item in report.errors)
