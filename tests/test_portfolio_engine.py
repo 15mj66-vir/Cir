@@ -180,6 +180,25 @@ def test_integrated_daily_pipeline_produces_approved_paper_snapshot():
     assert len(snapshot.correlation.observation_dates) == 79
 
 
+def test_integrated_pipeline_tracks_vix_but_excludes_it_from_allocation():
+    bars = make_bars(80)
+    for index in range(80):
+        day = date(2025, 1, 1) + timedelta(days=index)
+        bars.append(
+            DailyBar(
+                day, "VIX", 15 + index * 0.08 + (index % 4) * 0.1,
+                "USD", 80.0, "test-fixture", True,
+            )
+        )
+    snapshot = run_daily_portfolio_research(
+        bars,
+        ("NIFTY", "GOLD", "VIX"),
+        max_weight=0.8,
+    )
+    assert "VIX" in snapshot.correlation.symbols
+    assert "VIX" not in snapshot.allocation.weights
+
+
 def test_integrated_pipeline_fails_closed_for_insufficient_history():
     with pytest.raises(ValueError, match="common daily observations"):
         run_daily_portfolio_research(
