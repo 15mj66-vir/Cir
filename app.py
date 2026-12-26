@@ -1,17 +1,18 @@
 """Web server: sign-in, the screen's data, the owner's controls. No route can send an order to a real broker; no such code exists in this app."""
-import base64, hashlib, hmac, json, os, secrets, threading, time
+import base64, hashlib, hmac, json, os, secrets, shutil, threading, time
 from fastapi.concurrency import run_in_threadpool
 from fastapi import Body, FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.middleware.gzip import GZipMiddleware
+from starlette.background import BackgroundTask
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization as sz
 from engine import Engine, M
-import catalog as CT, free as FR, voice as VO
+import catalog as CT, free as FR, move as MV, voice as VO
 from guests import AUDIT, V as VERDICT
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.environ.get("IAT_DATA", "/data"); SETUP = os.environ.get("IAT_SETUP", "")
 def notify(t, b): threading.Thread(target=_push, args=(t, b), daemon=True).start()
-E = Engine(DATA, notify, live=os.environ.get("IAT_LIVE", "1") == "1"); S = E.s; app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None); app.add_middleware(GZipMiddleware, minimum_size=800)
+GONE = MV.place(DATA); E = Engine(DATA, notify, live=os.environ.get("IAT_LIVE", "1") == "1" and not GONE); S = E.s; app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None); app.add_middleware(GZipMiddleware, minimum_size=800)
 def vapid():
     k = S.get("vapid")
     if not k:
@@ -40,11 +41,13 @@ def signin(res):
     t = secrets.token_urlsafe(32); S.x("DELETE FROM sess WHERE exp<?", time.time()); S.x("INSERT INTO sess VALUES(?,?)", h(t), time.time() + 86400 * 90); res.set_cookie("iat", t, max_age=86400 * 90, httponly=True, secure=os.environ.get("IAT_HTTP") != "1", samesite="lax"); return res
 @app.middleware("http")
 async def head(r, nxt):
+    if GONE and r.url.path != "/health": return Response(status_code=307, headers={"Location": GONE + r.url.path + (f"?{r.url.query}" if r.url.query else ""), "Cache-Control": "no-store"})
     x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"})
     if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/hedge.js", "/control.js", "/pre.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
     return x
 @app.get("/health")
 def health():
+    if GONE: return dict(ok=True, moved=True)
     ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
@@ -217,6 +220,24 @@ def angel_put(r: Request, j: dict = Body(...)):
 def backup(r: Request):
     """The owner's own copy of all records, without password or sign-in data. The feed key does not open this."""
     user(r); p = E.cx.backup(); return FileResponse(p, media_type="application/octet-stream", filename=f"Intelligent-Trading-{time.strftime('%Y-%m-%d')}.db")
+LINE = "curl -fsSL https://raw.githubusercontent.com/15mj66-vir/Cir/intelligent-ai-trading/deploy/india.sh | sudo bash -s -- {} {}"
+@app.post("/api/move")
+def move_start(r: Request):
+    """The line the owner pastes on his new server. It carries a key to all his records, so it is made only on his order and dies in two hours."""
+    same(r); user(r); limited(r); return dict(line=LINE.format(str(r.base_url).rstrip("/"), MV.start(S)), min=MV.TTL // 60)
+def mover(r):
+    limited(r); return r.headers.get("x-move", "")
+@app.get("/api/move/data")
+def move_data(r: Request):
+    if not MV.check(S, mover(r), use=True): FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(403, "code पुराना या गलत है। ऐप से नया बनाएँ।")
+    p = MV.pack(DATA, dict(IAT_FEED=FEED)); return FileResponse(p, media_type="application/gzip", background=BackgroundTask(shutil.rmtree, os.path.dirname(p), True))
+@app.post("/api/move/done")
+def move_done(r: Request, j: dict = Body(...)):
+    """The new server says it is running. Only then does this one stop; the restart that follows finds the note and sends every visitor on."""
+    if not MV.check(S, mover(r)): FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(403, "code पुराना या गलत है")
+    try: MV.done(DATA, S, j.get("url"))
+    except ValueError as e: raise HTTPException(400, str(e))
+    threading.Timer(1.5, lambda: os._exit(1)).start(); return dict(ok=True)
 FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "pre.js": ("pre.js", "text/javascript"), "control.js": ("control.js", "text/javascript"), "both.js": ("both.js", "text/javascript"), "hedge.js": ("hedge.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
 @app.post("/mcp/{key}")
 async def mcp(key: str, r: Request):
