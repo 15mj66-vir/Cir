@@ -46,7 +46,12 @@ def confirmed_regime_transitions(
 
         trend = snapshot.get("trend_state")
         volatility = snapshot.get("volatility_state")
-        if trend not in _TRENDS or volatility not in _VOLS:
+        if (
+            not isinstance(trend, str)
+            or not isinstance(volatility, str)
+            or trend not in _TRENDS
+            or volatility not in _VOLS
+        ):
             raise ValueError(f"snapshot {index} contains an invalid regime state")
         parsed.append((timestamp, trend, volatility))
 
