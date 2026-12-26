@@ -22,6 +22,13 @@ approval, simulated fill and accounting-reconciliation stages.
 - **ACCOUNTING_RECONCILIATION**: successful reconciliation totals and event
   count from the independent cash/FIFO accounting ledger. Failed
   reconciliation is rejected and cannot be recorded as a clean checkpoint.
+- **DAILY_PERFORMANCE_RECONCILIATION**: UTC-day buy/sell counts, net cash flow,
+  realized P&L and per-sell FIFO attribution. It is blocked if the global
+  accounting journal does not reconcile.
+- **PORTFOLIO_PERFORMANCE**: total return, maximum drawdown, win rate, profit
+  factor, Sharpe, Sortino, Calmar and benchmark-relative performance where
+  supplied. Values are persisted as calculated evidence; no performance
+  guarantee or independent market-price verification is implied.
 
 ## Tamper evidence
 
