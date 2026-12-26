@@ -271,3 +271,48 @@ def test_instrument_registry_rejects_stale_snapshot(tmp_path):
     with pytest.raises(DhanHistoricalError, match="stale"):
         registry.require_current(date(2026, 12, 26), max_age_days=1)
 
+
+
+def test_dhan_history_rejects_out_of_order_timestamps():
+    response = {"status": "success", "data": {
+        "open": [100, 101], "high": [105, 106], "low": [99, 100],
+        "close": [103, 104], "volume": [10, 20],
+        "timestamp": [
+            int(datetime(2025, 1, 3, tzinfo=IST).timestamp()),
+            int(datetime(2025, 1, 2, tzinfo=IST).timestamp()),
+        ],
+    }}
+    with pytest.raises(DhanHistoricalError, match="out-of-order"):
+        client(FakeHistoricalTransport(response)).fetch_daily(
+            instrument(), date(2025, 1, 2), date(2025, 1, 3)
+        )
+
+
+def test_registry_based_fetch_requires_fresh_mapping(tmp_path):
+    path = tmp_path / "instruments.csv"
+    path.write_text(
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\\n",
+        encoding="utf-8",
+    )
+    registry = DhanHistoricalInstrumentRegistry.from_csv(path)
+    transport = FakeHistoricalTransport()
+    source = client(transport)
+    candles = source.fetch_symbol_daily(
+        registry, "NIFTY", date(2025, 1, 2), date(2025, 1, 3),
+        as_of=date(2026, 12, 26),
+    )
+    assert len(candles) == 2
+    assert transport.calls[0][2]["securityId"] == "13"
+
+
+def test_validator_rejects_out_of_order_input_rows():
+    bars = make_bars("NIFTY") + make_bars("BANKNIFTY", 10)
+    first = bars[0]
+    bars[0] = bars[2]
+    bars[2] = first
+    report = DailyDataValidator().validate(
+        bars, symbols=("NIFTY", "BANKNIFTY"), minimum_return_observations=60
+    )
+    assert not report.eligible
+    assert any("out-of-order daily sessions" in reason for reason in report.errors)
