@@ -90,6 +90,18 @@ def simulate_approved_paper_exit(
     event_id = "paper-exit-" + hashlib.sha256(
         event_identity.encode("utf-8")
     ).hexdigest()
+    if audit_trail is not None:
+        audit_trail.append(
+            f"paper-exit-intent:{event_id}",
+            "PAPER_EXIT_APPROVED_INTENT",
+            {
+                "proposal": asdict(proposal),
+                "approval": asdict(approval),
+                "exit_price": exit_price,
+                "brokerage": brokerage,
+                "other_costs": other_costs,
+            },
+        )
     realized = accounting.record_sell(
         event_id=event_id,
         asset=proposal.asset,
