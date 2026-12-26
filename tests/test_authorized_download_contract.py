@@ -59,9 +59,7 @@ def test_policy_rejects_redirects_and_invalid_limits() -> None:
 
 
 def _validate(**overrides):
-    body = b"timestamp,open
-2026-01-01,100
-"
+    body = b"timestamp,open\\n2026-01-01,100\\n"
     args = {
         "requested_url": "https://archives.nseindia.com/data.csv",
         "final_url": "https://archives.nseindia.com/data.csv",
