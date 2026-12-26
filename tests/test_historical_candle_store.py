@@ -6,7 +6,6 @@ import pytest
 
 from akhand_arth.historical_candle_store import HistoricalCandleStore
 
-
 HEADER = (
     "timestamp,instrument,timeframe,open,high,low,close,volume\n"
 )
