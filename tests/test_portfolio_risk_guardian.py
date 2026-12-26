@@ -134,3 +134,40 @@ def test_guardian_vetoes_explicit_scenario_loss():
     )
     assert not report.allowed
     assert "explicit stress scenario exceeds Risk Guardian loss limit" in report.vetoes
+
+def test_guardian_rejects_non_finite_stress_evidence():
+    allocation, analytics, stress = fixtures()
+    stress.parametric_var = float("nan")
+    with pytest.raises(ValueError, match="parametric_var must be finite"):
+        evaluate_risk_guardian(
+            allocation,
+            analytics,
+            stress,
+            asset_to_sector={"A": "Index", "B": "Index"},
+        )
+
+
+def test_guardian_rejects_asymmetric_or_invalid_correlation_matrix():
+    allocation, analytics, stress = fixtures()
+    analytics.correlation["B"]["A"] = 0.2
+    with pytest.raises(ValueError, match="symmetric and bounded"):
+        evaluate_risk_guardian(
+            allocation,
+            analytics,
+            stress,
+            asset_to_sector={"A": "Index", "B": "Index"},
+        )
+
+
+def test_guardian_rejects_invalid_scenario_loss_fraction():
+    allocation, analytics, stress = fixtures()
+    scenario = SimpleNamespace(loss_fraction_of_capital=float("inf"))
+    with pytest.raises(ValueError, match="scenario loss fractions"):
+        evaluate_risk_guardian(
+            allocation,
+            analytics,
+            stress,
+            asset_to_sector={"A": "Index", "B": "Index"},
+            scenario_results=(scenario,),
+        )
+
