@@ -94,3 +94,25 @@ def test_dashboard_limit_is_bounded(tmp_path) -> None:
     registry = CertificationEvidenceRegistry(tmp_path / "evidence.db")
     with pytest.raises(ValueError, match="from 1 to 500"):
         registry.dashboard_snapshot(limit=0)
+
+
+def test_registry_closes_every_sqlite_connection(tmp_path, monkeypatch) -> None:
+    registry = CertificationEvidenceRegistry(tmp_path / "evidence.db")
+    original_connect = registry._connect
+    opened = []
+
+    def tracked_connect():
+        connection = original_connect()
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(registry, "_connect", tracked_connect)
+    registry.record(_report("cert-close-001"))
+    assert registry.get_evidence("cert-close-001") is not None
+    assert registry.verify_chain()["status"] == "verified"
+    registry.dashboard_snapshot()
+
+    assert len(opened) == 4
+    for connection in opened:
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            connection.execute("SELECT 1")
