@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -14,7 +14,7 @@ from akhand_arth.market_data import Venue
 
 IST = ZoneInfo("Asia/Kolkata")
 def epoch(value):
-    return int(value.astimezone(timezone.utc).timestamp())
+    return int(value.astimezone(UTC).timestamp())
 
 
 def payload():
