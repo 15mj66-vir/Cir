@@ -99,7 +99,7 @@ def backtest_buy_and_hold(
         benchmark[common[-1]] / benchmark[common[0]] - 1.0
         if benchmark is not None else None
     )
-    for previous, current in zip(common, common[1:], strict=True):
+    for previous, current in zip(common[:-1], common[1:], strict=True):
         value_before = sum(
             units[asset] * normalized[asset][previous] for asset in units
         )
