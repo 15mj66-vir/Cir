@@ -6,6 +6,7 @@ never treats authentication as proof of data entitlement or corporate-action adj
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import time
 from collections.abc import Mapping
@@ -174,39 +175,38 @@ class DhanHistoricalInstrumentRegistry:
     def from_csv(
         cls,
         path: str | Path,
-        *,
-        source_as_of: date,
-        source_file_sha256: str,
     ) -> DhanHistoricalInstrumentRegistry:
-        """Load a canonical mapping exported from a dated broker security master."""
-        if len(source_file_sha256) != 64 or any(
-            character not in "0123456789abcdefABCDEF"
-            for character in source_file_sha256
-        ):
-            raise ValueError("source_file_sha256 must be a 64-character SHA-256 digest")
+        """Load a canonical mapping with a source_as_of date on every row."""
         required = {
             "symbol", "security_id", "exchange_segment", "instrument",
-            "currency", "expiry_code",
+            "currency", "expiry_code", "source_as_of",
         }
         with open(path, newline="", encoding="utf-8-sig") as handle:
             reader = csv.DictReader(handle)
             if not reader.fieldnames or not required.issubset(reader.fieldnames):
                 raise ValueError("instrument CSV is missing required mapping columns")
-            records = [
-                DhanHistoricalInstrument(
-                    symbol=row["symbol"].strip().upper(),
-                    security_id=row["security_id"].strip(),
-                    exchange_segment=row["exchange_segment"].strip(),
-                    instrument=row["instrument"].strip().upper(),
-                    currency=row["currency"].strip().upper(),
-                    expiry_code=int(row["expiry_code"]),
-                )
-                for row in reader
-            ]
-        mapping = {item.symbol: item for item in records}
-        if not mapping or len(mapping) != len(records):
-            raise ValueError("instrument registry must be non-empty with unique symbols")
-        return cls(mapping, source_as_of, source_file_sha256.lower())
+            records = list(reader)
+        if not records:
+            raise ValueError("instrument registry CSV is empty")
+        source_dates = {date.fromisoformat(row["source_as_of"]) for row in records}
+        if len(source_dates) != 1:
+            raise ValueError("all instrument rows must share one source_as_of date")
+        instruments = [
+            DhanHistoricalInstrument(
+                symbol=row["symbol"].strip().upper(),
+                security_id=row["security_id"].strip(),
+                exchange_segment=row["exchange_segment"].strip(),
+                instrument=row["instrument"].strip().upper(),
+                currency=row["currency"].strip().upper(),
+                expiry_code=int(row["expiry_code"]),
+            )
+            for row in records
+        ]
+        mapping = {item.symbol: item for item in instruments}
+        if len(mapping) != len(instruments):
+            raise ValueError("instrument registry must contain unique symbols")
+        digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        return cls(mapping, source_dates.pop(), digest)
 
     def require_current(self, as_of: date, max_age_days: int = 1) -> None:
         """Reject stale security-master snapshots before resolving broker IDs."""
