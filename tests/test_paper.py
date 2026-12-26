@@ -242,3 +242,54 @@ def test_store_rejects_non_finite_state_on_save(tmp_path):
     with pytest.raises(ValueError, match="finite number"):
         store.save(invalid)
     store.close()
+
+
+def test_cancel_persistence_failure_restores_working_order(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    original_save = broker._store.save
+
+    def fail_save(_state):
+        raise RuntimeError("simulated cancel persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="cancel persistence failure"):
+        broker.cancel(order.key, "owner")
+    assert order.state is OrderState.OPEN
+
+    monkeypatch.setattr(broker._store, "save", original_save)
+    broker.cancel(order.key, "owner")
+    restarted = _guarded_broker(tmp_path, costs, clock, limits)
+    assert restarted.orders[order.key].state is OrderState.CANCELLED
+
+
+def test_kill_and_resume_persistence_failures_restore_switch_state(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    original_save = broker._store.save
+
+    def fail_save(_state):
+        raise RuntimeError("simulated switch persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="switch persistence failure"):
+        broker.kill("owner", "test")
+    assert not broker.killed
+
+    monkeypatch.setattr(broker._store, "save", original_save)
+    broker.kill("owner", "test")
+    assert broker.killed
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="switch persistence failure"):
+        broker.resume("owner")
+    assert broker.killed
