@@ -220,6 +220,16 @@ def build_capital_allocation(
             remaining -= amount
             active.remove(asset)
 
+    # Enforce the remaining aggregate risk budget across all proposed assets.
+    proposed_risk_before_scale = sum(
+        amounts[candidate.asset] * candidate.planned_risk_fraction
+        for candidate in candidates
+    )
+    if proposed_risk_before_scale > risk_room and proposed_risk_before_scale > 0:
+        scale = risk_room / proposed_risk_before_scale
+        for asset in amounts:
+            amounts[asset] *= scale
+
     allocation_map: dict[str, AssetAllocation] = {}
     proposed_total = 0.0
     proposed_risk = existing.total_open_risk
