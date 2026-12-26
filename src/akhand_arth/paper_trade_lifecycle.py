@@ -6,9 +6,9 @@ source of paper cash and open-position state.
 """
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import asdict, dataclass
 from datetime import datetime
-import sqlite3
 
 from .paper_accounting import PaperAccountingLedger
 from .paper_execution import (
