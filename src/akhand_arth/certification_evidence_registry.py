@@ -106,6 +106,7 @@ class CertificationEvidenceRegistry:
             "storage_reports": report.get("storage_reports"),
             "signature_reports": report.get("signature_reports"),
             "ingestion_issues": report.get("ingestion_issues"),
+            "source_diagnostics": report.get("source_diagnostics"),
         }
         _canonical_json(payload)
         return payload
