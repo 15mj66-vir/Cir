@@ -6,6 +6,7 @@ from akhand_arth.capital_allocation import (
     AssetAllocation,
     CapitalAllocationReport,
 )
+from akhand_arth.portfolio_risk import PortfolioPosition
 from akhand_arth.portfolio_risk_guardian import (
     RiskGuardianLimits,
     evaluate_risk_guardian,
@@ -173,3 +174,36 @@ def test_guardian_rejects_invalid_scenario_loss_fraction():
             scenario_results=(scenario,),
         )
 
+
+
+
+def test_guardian_includes_existing_positions_in_sector_and_cluster_caps():
+    allocation, analytics, stress = fixtures()
+    report = evaluate_risk_guardian(
+        allocation,
+        analytics,
+        stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+        existing_positions=(PortfolioPosition("A", 100_000, 500),),
+    )
+    assert report.allowed
+    assert report.sector_weights["Index"] == pytest.approx(0.7)
+    assert sum(report.adjusted_allocations.values()) == pytest.approx(400_000)
+    assert report.adjusted_allocations["A"] == pytest.approx(200_000)
+    assert report.adjusted_allocations["B"] == pytest.approx(200_000)
+    assert report.scaling_factors["A"] == pytest.approx(2 / 3)
+    assert report.scaling_factors["B"] == pytest.approx(2 / 3)
+
+
+def test_guardian_vetoes_existing_exposure_already_over_sector_limit():
+    allocation, analytics, stress = fixtures()
+    report = evaluate_risk_guardian(
+        allocation,
+        analytics,
+        stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+        existing_positions=(PortfolioPosition("A", 600_000, 500),),
+    )
+    assert not report.allowed
+    assert not report.adjusted_allocations
+    assert any("existing sector exposure exceeds" in item for item in report.vetoes)
