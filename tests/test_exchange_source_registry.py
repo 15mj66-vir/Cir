@@ -59,7 +59,10 @@ def test_matching_active_entitlement_allows_declared_research_use() -> None:
         (lambda item: item.update({"data_product": "tick"}), "data_product_mismatch"),
         (lambda item: item.update({"intended_use": "redistribution"}), "intended_use_mismatch"),
         (lambda item: item.update({"agreement_status": "expired"}), "agreement_not_active"),
-        (lambda item: item.update({"provider_verified": False}), "provider_entitlement_not_verified"),
+        (
+            lambda item: item.update({"provider_verified": False}),
+            "provider_entitlement_not_verified",
+        ),
         (lambda item: item.update({"expires_at": None}), "entitlement_expiry_missing"),
         (lambda item: item.update({"evidence_ref": None}), "agreement_evidence_missing"),
     ],
