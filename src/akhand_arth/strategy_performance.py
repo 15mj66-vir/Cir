@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import math
+import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-import sqlite3
 from statistics import median
 
 from .paper_trade_attribution import build_paper_trade_attribution
