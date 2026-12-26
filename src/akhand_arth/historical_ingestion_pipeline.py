@@ -9,6 +9,7 @@ import csv
 import hashlib
 import io
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +48,7 @@ def run_historical_ingestion_pipeline(
     trusted_keys: Mapping[str, Mapping[str, Any]],
     transports: Mapping[str, httpx.BaseTransport] | None = None,
     absolute_tolerance: float = 0.0,
+    certification_expires_at: datetime | None = None,
 ) -> dict[str, Any]:
     """Download, persist, verify, parse and signed-calendar certify 2+ sources.
 
@@ -55,6 +57,16 @@ def run_historical_ingestion_pipeline(
     bar_interval_seconds. The optional transports mapping is a test seam;
     production callers should omit it.
     """
+    if certification_expires_at is not None and (
+        not isinstance(certification_expires_at, datetime)
+        or certification_expires_at.tzinfo is None
+        or certification_expires_at.utcoffset() is None
+    ):
+        raise ValueError("certification_expires_at must be a timezone-aware datetime")
+    expires_at = (
+        certification_expires_at.isoformat()
+        if certification_expires_at is not None else None
+    )
     if not isinstance(sources, Mapping) or len(sources) < 2:
         raise ValueError("at least two named historical sources are required")
     if not isinstance(trusted_keys, Mapping) or not trusted_keys:
@@ -164,6 +176,7 @@ def run_historical_ingestion_pipeline(
             "certification": None,
             "research_only": True,
             "live_trading_enabled": False,
+            "expires_at": expires_at,
         }
 
     signature_reports: dict[str, Any] = {}
@@ -190,6 +203,7 @@ def run_historical_ingestion_pipeline(
             "authority_authenticated": False,
             "research_only": True,
             "live_trading_enabled": False,
+            "expires_at": expires_at,
         }
 
     certification = certify_historical_artifacts_with_signed_calendars(
@@ -213,4 +227,5 @@ def run_historical_ingestion_pipeline(
         "research_only": True,
         "live_trading_enabled": False,
         "broker_orders_enabled": False,
+        "expires_at": expires_at,
     }

@@ -21,6 +21,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field
 
 from .audit import AuditLog
+from .certification_evidence_registry import CertificationEvidenceRegistry
 from .contracts import (
     ApprovalDecision,
     ApprovalRecord,
@@ -37,6 +38,7 @@ from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .paper import GateError, PaperBroker, PortfolioLimits
+from .portfolio_data_authorization import authorize_registered_portfolio_dataset
 from .risk import evaluate_risk
 from .store import SqliteStore
 
@@ -94,6 +96,11 @@ class KillIn(Contract):
     reason: str = Field(min_length=1, max_length=200)
 
 
+class PortfolioAuthorizationIn(Contract):
+    evidence_id: str = Field(min_length=1, max_length=200)
+    dataset_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class Settings(Contract):
     capital: Positive
     costs: CostSchedule
@@ -128,6 +135,7 @@ def create_app(
     proposals: dict[str, TradeProposal] = {}
     quotes: dict[str, QuoteEvent] = {}
     age = timedelta(seconds=settings.quote_max_age_seconds)
+    evidence_registry = CertificationEvidenceRegistry(folder / "historical_evidence.db")
 
     def authorised(
         sent: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
@@ -263,6 +271,35 @@ def create_app(
         with lock:
             broker.resume(settings.owner)
         return {"killed": False}
+
+    @app.get("/v1/research/historical-data/evidence", dependencies=secure)
+    def historical_data_evidence(limit: int = 20) -> dict[str, Any]:
+        """Read-only research certification dashboard; no ingestion or trading side effects."""
+        if not 1 <= limit <= 500:
+            raise HTTPException(422, "limit must be between 1 and 500")
+        snapshot = evidence_registry.dashboard_snapshot(limit=limit)
+        chain = evidence_registry.verify_chain()
+        return {
+            "dashboard": snapshot,
+            "audit_chain": chain,
+            "data_scope": "historical_research_certification",
+            "live_trading_enabled": False,
+            "broker_orders_enabled": False,
+        }
+
+
+    @app.post("/v1/research/portfolio/authorize-data", dependencies=secure)
+    def authorize_portfolio_data(body: PortfolioAuthorizationIn) -> dict[str, Any]:
+        """Authorize an exact registered dataset for research/paper use only."""
+        decision = authorize_registered_portfolio_dataset(
+            evidence_registry,
+            evidence_id=body.evidence_id,
+            dataset_sha256=body.dataset_sha256,
+            now=clock(),
+        )
+        if not decision["authorized"]:
+            raise HTTPException(409, detail=decision)
+        return decision
 
     @app.get("/v1/paper/state", dependencies=secure)
     def state() -> dict[str, Any]:
