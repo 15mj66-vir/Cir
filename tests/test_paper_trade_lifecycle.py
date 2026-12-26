@@ -10,7 +10,7 @@ from akhand_arth.paper_kill_switch import (
     PaperExitProposal,
     PaperKillSwitchController,
 )
-from akhand_arth.paper_trade_lifecycle import PaperTradeLifecycle
+from akhand_arth.paper_trade_lifecycle import PaperTradeLifecycle\nfrom akhand_arth.portfolio_risk import PortfolioRiskReport
 from akhand_arth.paper_trade_approval import ApprovalDecision, PaperTradeApprovalReceipt
 
 
@@ -294,7 +294,17 @@ def test_lifecycle_audit_chain_records_entry_and_verifies(tmp_path, monkeypatch)
         lifecycle_module,
         "simulate_approved_paper_fill",
         lambda *args, **kwargs: PaperFillResult(
-            make_fill(), SimpleNamespace(allowed=True, violations=())
+            make_fill(),
+            PortfolioRiskReport(
+                allowed=True,
+                gross_exposure=900.0,
+                gross_exposure_fraction=0.09,
+                total_open_risk=5.0,
+                total_open_risk_fraction=0.0005,
+                current_drawdown_fraction=0.0,
+                asset_weights={"NIFTY": 0.09},
+                violations=(),
+            ),
         ),
     )
     service.enter(
