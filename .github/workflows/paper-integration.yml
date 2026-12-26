@@ -32,7 +32,7 @@ jobs:
             src/akhand_arth/paper_accounting.py \
             src/akhand_arth/paper_trade_attribution.py \
             src/akhand_arth/strategy_performance.py \
-            src/akhand_arth/strategy_performance.py \
+            src/akhand_arth/strategy_registry.py \
             src/akhand_arth/paper_exit_execution.py \
             src/akhand_arth/position_reconciliation.py \
             tests/test_paper_system_validation.py \
@@ -41,7 +41,7 @@ jobs:
             tests/test_paper_accounting.py \
             tests/test_paper_trade_attribution.py \
             tests/test_paper_strategy_performance.py \
-            tests/test_paper_strategy_performance.py \
+            tests/test_strategy_registry.py \
             tests/test_paper_position_reconciliation.py \
             tests/test_paper_trade_lifecycle.py \
             tests/test_paper_ci_analyzer.py
