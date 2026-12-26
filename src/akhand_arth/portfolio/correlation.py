@@ -146,7 +146,7 @@ def build_correlation_report(
                     else correlation(values[left][-window:], values[right][-window:])
                 )
     return CorrelationReport(
-        symbols= symbols,
+        symbols=symbols,
         observation_dates=tuple(common_dates),
         pearson=pearson,
         spearman=spearman,
