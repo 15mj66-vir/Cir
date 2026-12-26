@@ -112,3 +112,28 @@ def test_guardian_rejects_missing_sector_classification():
             current_equity=2_000_000,
             peak_equity=2_000_000,
         )
+
+def test_final_gate_aggregates_split_existing_positions_by_asset():
+    from akhand_arth.portfolio_risk import PortfolioPosition
+
+    readiness, analytics, reports, stress = inputs()
+    result = build_guarded_reconciled_capital_allocation(
+        readiness,
+        analytics,
+        reports,
+        CapitalAllocationConstraints(capital=2_000_000),
+        planned_risk_fractions={"A": 0.001, "B": 0.001},
+        liquidity_capacities={"A": 1_000_000, "B": 1_000_000},
+        stress=stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+        existing_positions=(
+            PortfolioPosition("A", 100_000, 6_000),
+            PortfolioPosition("A", 100_000, 6_000),
+        ),
+        current_equity=2_000_000,
+        peak_equity=2_000_000,
+    )
+    assert not result.allocation.allowed
+    assert not result.allocation.allocations
+    assert any("single-position planned risk limit exceeded" in item for item in result.allocation.violations)
+
