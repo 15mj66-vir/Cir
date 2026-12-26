@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from .paper_accounting import PaperAccountingLedger
 from .paper_audit import PaperAuditTrail
 from .paper_kill_switch import PaperKillSwitchController
-from .position_reconciliation import reconcile_paper_positions
 from .paper_trade_attribution import build_paper_trade_attribution
+from .position_reconciliation import reconcile_paper_positions
 
 
 @dataclass(frozen=True)
