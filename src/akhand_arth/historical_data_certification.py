@@ -220,8 +220,7 @@ def certify_historical_artifacts(
     )
     return {
         "status": certification["status"],
-        "reason": (\n            "artifact_derived_records_certified"\n            if certification["status"] == "certified_for_research"\n            else "certification_gate_failed"\n        ),
-        "lineage": lineage,
+        "reason": (\n            "artifact_derived_records_certified"\n            if certification["status"] == "certified_for_research"\n            else "certification_gate_failed"\n        ),\n        "lineage": lineage,
         "certification": certification,
         "research_only": True,
         "live_trading_enabled": False,
