@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from .capital_allocation import CapitalAllocationReport
 from .portfolio_analytics import PortfolioAnalytics
-from .portfolio_stress import CovarianceStressReport
+from .portfolio_stress import CovarianceStressReport, ScenarioStressResult
 
 
 @dataclass(frozen=True)
@@ -40,6 +40,7 @@ def evaluate_risk_guardian(
     *,
     asset_to_sector: Mapping[str, str],
     limits: RiskGuardianLimits = RiskGuardianLimits(),
+    scenario_results: tuple[ScenarioStressResult, ...] = (),
 ) -> RiskGuardianReport:
     """Independently constrain sector, correlated-cluster and stress exposure.
 
@@ -145,7 +146,7 @@ def evaluate_risk_guardian(
         vetoes.append("parametric expected shortfall exceeds Risk Guardian limit")
     if any(
         result.loss_fraction_of_capital > limits.max_stress_loss_fraction
-        for result in getattr(stress, "scenario_results", ())
+        for result in scenario_results
     ):
         vetoes.append("explicit stress scenario exceeds Risk Guardian loss limit")
 
