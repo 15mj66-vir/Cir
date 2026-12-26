@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import hashlib
 from datetime import UTC, datetime, timedelta
 
 from .historical_reconciliation import ReconciliationReport
@@ -24,6 +25,7 @@ class PortfolioBacktestResult:
     max_drawdown: float
     sharpe_ratio: float | None
     benchmark_return: float | None
+    reconciliation_lineage: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
 
 
 def _normalize(
@@ -111,6 +113,7 @@ def backtest_reconciled_store_sources(
         raise ValueError("one reconciliation report is required for every portfolio asset")
 
     primary: dict[str, tuple[PriceObservation, ...]] = {}
+    reconciliation_lineage: dict[str, Mapping[str, object]] = {}
     for asset, instrument_id in instrument_ids.items():
         if not instrument_id.strip():
             raise ValueError(f"{asset}: instrument identifier is required")
@@ -150,13 +153,36 @@ def backtest_reconciled_store_sources(
             reconciliation.matched_timestamps
         ):
             raise ValueError(f"{asset}: stored timestamps do not match reconciliation report")
-    return backtest_buy_and_hold(
+        timestamp_payload = "\\n".join(item.isoformat() for item in p_times)
+        reconciliation_lineage[asset] = {
+            "report_id": reconciliation.report_id,
+            "instrument_id": instrument_id,
+            "interval_seconds": int(interval.total_seconds()),
+            "primary_source": primary_source,
+            "secondary_source": secondary_source,
+            "matched_bars": len(p_times),
+            "matched_timestamps_sha256": hashlib.sha256(
+                timestamp_payload.encode("utf-8")
+            ).hexdigest(),
+        }
+    result = backtest_buy_and_hold(
         primary,
         beginning_weights,
         initial_capital=initial_capital,
         periods_per_year=periods_per_year,
         risk_free_period_return=risk_free_period_return,
         benchmark_prices=benchmark_prices,
+    )
+    return PortfolioBacktestResult(
+        timestamps=result.timestamps,
+        equity_curve=result.equity_curve,
+        period_returns=result.period_returns,
+        portfolio_return=result.portfolio_return,
+        annualized_volatility=result.annualized_volatility,
+        max_drawdown=result.max_drawdown,
+        sharpe_ratio=result.sharpe_ratio,
+        benchmark_return=result.benchmark_return,
+        reconciliation_lineage=reconciliation_lineage,
     )
 
 def backtest_buy_and_hold(
