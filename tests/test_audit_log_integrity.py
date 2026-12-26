@@ -202,13 +202,13 @@ def test_inspector_handles_empty_and_blank_line_files(tmp_path):
     path.write_bytes(b"")
     assert AuditLog.inspect_path(path)["status"] == "valid"
 
-    path.write_bytes(b"\\n")
+    path.write_bytes(b"\n")
     result = AuditLog.inspect_path(path)
     assert result["status"] == "valid"
     assert result["valid_records"] == 0
 
 
-@pytest.mark.parametrize("raw", [b"\\xff\\n", b"[]\\n", b"{broken}\\n"])
+@pytest.mark.parametrize("raw", [b"\xff\n", b"[]\n", b"{broken}\n"])
 def test_inspector_rejects_invalid_complete_records(tmp_path, raw):
     path = tmp_path / "bad.jsonl"
     path.write_bytes(raw)
