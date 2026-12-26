@@ -315,3 +315,26 @@ def test_guardian_accepts_covariance_stress_for_exact_proposed_portfolio():
         asset_to_sector={"A": "Index", "B": "Index"},
     )
     assert report.allowed
+
+
+def test_guardian_validates_covariance_stress_including_existing_positions():
+    allocation, analytics, _ = fixtures()
+    analytics.covariance = {
+        "A": {"A": 0.000004, "B": 0.000001},
+        "B": {"A": 0.000001, "B": 0.000009},
+    }
+    stress = build_covariance_stress_report(
+        analytics,
+        weights={"A": 0.4, "B": 0.3},
+        capital=1_000_000,
+        simulation_count=1_000,
+        seed=6,
+    )
+    report = evaluate_risk_guardian(
+        allocation,
+        analytics,
+        stress,
+        asset_to_sector={"A": "Index", "B": "Index"},
+        existing_positions=(PortfolioPosition("A", 100_000, 500),),
+    )
+    assert report.allowed
