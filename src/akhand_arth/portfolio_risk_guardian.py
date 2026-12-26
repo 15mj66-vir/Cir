@@ -1,0 +1,165 @@
+"""Independent fail-closed Risk Guardian for paper allocation proposals."""
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from .capital_allocation import CapitalAllocationReport
+from .portfolio_analytics import PortfolioAnalytics
+from .portfolio_stress import CovarianceStressReport
+
+
+@dataclass(frozen=True)
+class RiskGuardianLimits:
+    max_sector_weight: float = 0.50
+    high_correlation_threshold: float = 0.85
+    max_correlated_cluster_weight: float = 0.50
+    max_stress_loss_fraction: float = 0.015
+    max_var_fraction: float = 0.015
+
+
+@dataclass(frozen=True)
+class RiskGuardianReport:
+    allowed: bool
+    original_allocations: Mapping[str, float]
+    adjusted_allocations: Mapping[str, float]
+    sector_weights: Mapping[str, float]
+    correlated_clusters: tuple[tuple[str, ...], ...]
+    scaling_factors: Mapping[str, float]
+    vetoes: tuple[str, ...]
+    warnings: tuple[str, ...]
+    approval_required: bool = True
+    execution_mode: str = "paper_only"
+
+
+def evaluate_risk_guardian(
+    allocation: CapitalAllocationReport,
+    analytics: PortfolioAnalytics,
+    stress: CovarianceStressReport,
+    *,
+    asset_to_sector: Mapping[str, str],
+    limits: RiskGuardianLimits = RiskGuardianLimits(),
+) -> RiskGuardianReport:
+    """Independently constrain sector, correlated-cluster and stress exposure.
+
+    This is a second, independent paper-allocation veto. It never submits an
+    order. The correlation cluster rule conservatively scales the proposed
+    allocations in each connected high-correlation component. The caller must
+    rerun the primary allocation/risk gate on the adjusted proposals before
+    seeking the user's YES/NO approval.
+    """
+    for name, value in (
+        ("max_sector_weight", limits.max_sector_weight),
+        ("max_correlated_cluster_weight", limits.max_correlated_cluster_weight),
+        ("max_stress_loss_fraction", limits.max_stress_loss_fraction),
+        ("max_var_fraction", limits.max_var_fraction),
+    ):
+        if not math.isfinite(value) or not 0 < value <= 1:
+            raise ValueError(f"{name} must be within (0, 1]")
+    if not math.isfinite(limits.high_correlation_threshold) or not (
+        0 < limits.high_correlation_threshold <= 1
+    ):
+        raise ValueError("correlation threshold must be within (0, 1]")
+    if not allocation.allowed:
+        return RiskGuardianReport(
+            False, {}, {}, {}, (), {}, ("primary allocation gate is blocked",), ()
+        )
+    assets = tuple(allocation.allocations)
+    if not assets or set(assets) - set(analytics.assets):
+        raise ValueError("allocation assets must be present in analytics")
+    if set(asset_to_sector) != set(assets) or any(
+        not sector.strip() for sector in asset_to_sector.values()
+    ):
+        raise ValueError("sector mapping must exactly cover allocated assets")
+    if not analytics.converged:
+        raise ValueError("converged analytics are required for Risk Guardian")
+    if stress.simulation_count < 100 or not 0.5 < stress.confidence < 1:
+        raise ValueError("valid covariance stress evidence is required")
+
+    original = {
+        asset: allocation.allocations[asset].allocation_amount for asset in assets
+    }
+    adjusted = dict(original)
+    sectors: dict[str, list[str]] = {}
+    for asset in assets:
+        sectors.setdefault(asset_to_sector[asset], []).append(asset)
+    sector_weights: dict[str, float] = {}
+    warnings: list[str] = []
+    vetoes: list[str] = []
+    for sector, members in sectors.items():
+        amount = sum(original[asset] for asset in members)
+        weight = amount / allocation.capital
+        sector_weights[sector] = weight
+        if weight > limits.max_sector_weight + 1e-9:
+            factor = limits.max_sector_weight / weight
+            for asset in members:
+                adjusted[asset] *= factor
+            warnings.append(
+                f"{sector}: allocation scaled to sector concentration ceiling"
+            )
+
+    parent = {asset: asset for asset in assets}
+
+    def find(asset: str) -> str:
+        while parent[asset] != asset:
+            parent[asset] = parent[parent[asset]]
+            asset = parent[asset]
+        return asset
+
+    def union(left: str, right: str) -> None:
+        root_left, root_right = find(left), find(right)
+        if root_left != root_right:
+            parent[root_right] = root_left
+
+    for index, left in enumerate(assets):
+        for right in assets[index + 1:]:
+            correlation = analytics.correlation[left][right]
+            if not math.isfinite(correlation) or not -1 <= correlation <= 1:
+                raise ValueError("correlation matrix contains invalid values")
+            if abs(correlation) >= limits.high_correlation_threshold:
+                union(left, right)
+    components: dict[str, list[str]] = {}
+    for asset in assets:
+        components.setdefault(find(asset), []).append(asset)
+    clusters = tuple(
+        tuple(sorted(members))
+        for members in components.values()
+        if len(members) > 1
+    )
+    for cluster in clusters:
+        amount = sum(adjusted[asset] for asset in cluster)
+        weight = amount / allocation.capital
+        if weight > limits.max_correlated_cluster_weight + 1e-9:
+            factor = limits.max_correlated_cluster_weight / weight
+            for asset in cluster:
+                adjusted[asset] *= factor
+            warnings.append(
+                "high-correlation cluster " + ", ".join(cluster)
+                + ": allocation scaled"
+            )
+
+    if stress.parametric_var / allocation.capital > limits.max_var_fraction:
+        vetoes.append("parametric VaR exceeds Risk Guardian limit")
+    if stress.parametric_expected_shortfall / allocation.capital > limits.max_stress_loss_fraction:
+        vetoes.append("parametric expected shortfall exceeds Risk Guardian limit")
+    if any(
+        result.loss_fraction_of_capital > limits.max_stress_loss_fraction
+        for result in getattr(stress, "scenario_results", ())
+    ):
+        vetoes.append("explicit stress scenario exceeds Risk Guardian loss limit")
+
+    factors = {
+        asset: adjusted[asset] / original[asset] if original[asset] else 1.0
+        for asset in assets
+    }
+    return RiskGuardianReport(
+        allowed=not vetoes,
+        original_allocations=original,
+        adjusted_allocations=adjusted if not vetoes else {},
+        sector_weights=sector_weights,
+        correlated_clusters=clusters,
+        scaling_factors=factors,
+        vetoes=tuple(vetoes),
+        warnings=tuple(warnings),
+    )
