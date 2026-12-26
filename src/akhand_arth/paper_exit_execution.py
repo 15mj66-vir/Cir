@@ -21,6 +21,7 @@ class PaperExitApproval:
     authorized: bool
     execution_mode: str = "paper_only"
     executed: bool = False
+    approval_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,8 @@ def simulate_approved_paper_exit(
         raise ValueError("exit proposal is not in a reviewable state")
     if not approval.proposal_id.strip():
         raise ValueError("approval proposal ID cannot be blank")
+    if not approval.approval_id.strip():
+        raise ValueError("unique exit approval ID is required")
     if approval.proposal_id != proposal.position_id:
         raise ValueError("exit approval does not match the proposed position")
     if any(
@@ -110,6 +113,7 @@ def simulate_approved_paper_exit(
         brokerage=brokerage,
         other_costs=other_costs,
         occurred_at=occurred_at,
+        approval_id=approval.approval_id,
     )
     result = PaperExitSimulation(
         exit_event_id=event_id,
