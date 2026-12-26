@@ -66,3 +66,21 @@ haircuts are added as conservative unwind-loss amounts based on absolute
 position exposure; they are not market-impact estimates unless calibrated with
 validated liquidity data. Scenario inputs remain explicit rather than being
 invented by the gate.
+
+## Empirical historical downside scenarios
+
+`build_historical_stress_scenarios` creates per-asset marginal downside
+scenarios from the aligned return series already held by converged portfolio
+analytics. Default confidence levels are 95% and 99%. Each asset uses its
+empirical lower-tail return; positive tail values are floored at zero because
+these are downside-only shocks. The scenarios can be passed to the explicit
+scenario evaluator / Risk Guardian, optionally with validated per-asset
+liquidity haircuts.
+
+These are deliberately labelled *marginal-tail* scenarios: each asset's tail
+observation may come from a different historical date, so the combined shock
+is a conservative constructed scenario, not a claim that all shocks occurred
+together. At least 20 aligned observations are required. The source data must
+already have passed the two-source reconciliation and readiness gates. This
+does not establish that the sample is representative or that future losses
+are bounded by historical outcomes.
