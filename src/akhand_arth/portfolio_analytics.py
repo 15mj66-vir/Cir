@@ -16,6 +16,7 @@ class PriceObservation:
     timestamp: datetime
     close: float
     dataset_batch_id: str | None = None
+    dataset_batch_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -180,9 +181,12 @@ def analyze_portfolio(
         returns=returns,
         dataset_lineage={
             asset: tuple(sorted({
-                item.dataset_batch_id
+                batch_id
                 for item in prices[asset]
-                if item.dataset_batch_id is not None
+                for batch_id in (
+                    *((item.dataset_batch_ids)),
+                    *((item.dataset_batch_id,) if item.dataset_batch_id is not None else ()),
+                )
             }))
             for asset in assets
         },
