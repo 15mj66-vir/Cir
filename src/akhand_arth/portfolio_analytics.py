@@ -233,6 +233,14 @@ def analyze_reconciled_store_sources(
     signal-eligible stored source series. Analytics use the primary series;
     no averaging or silent source substitution occurs.
     """
+    if interval.total_seconds() <= 0 or interval.total_seconds() != int(interval.total_seconds()):
+        raise ValueError("interval must be a whole positive number of seconds")
+    if start is not None and (start.tzinfo is None or start.utcoffset() is None):
+        raise ValueError("start must be timezone-aware")
+    if end is not None and (end.tzinfo is None or end.utcoffset() is None):
+        raise ValueError("end must be timezone-aware")
+    if start is not None and end is not None and start > end:
+        raise ValueError("start must not be after end")
     if not primary_source.strip() or not secondary_source.strip():
         raise ValueError("both source names are required")
     if primary_source == secondary_source:
