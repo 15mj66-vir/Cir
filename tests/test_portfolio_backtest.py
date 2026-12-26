@@ -42,8 +42,12 @@ def test_benchmark_and_sharpe_only_when_explicitly_supplied():
 def test_missing_timestamps_are_intersected_without_forward_fill():
     a = series([100, 101, 102, 103])
     b = [a[0], a[2], a[3]]
+    b_prices = [
+        PriceObservation(item.timestamp, price)
+        for item, price in zip(b, (100, 102, 104), strict=True)
+    ]
     result = backtest_buy_and_hold(
-        {"A": a, "B": [PriceObservation(item.timestamp, price) for item, price in zip(b, (100, 102, 104), strict=True)]},
+        {"A": a, "B": b_prices},
         {"A": 0.5, "B": 0.5},
         initial_capital=100_000,
     )
