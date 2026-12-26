@@ -1,0 +1,42 @@
+name: Paper System Integration
+
+on:
+  push:
+    branches: ["chatgpt/**", "claude/**", "phase-*/**"]
+  pull_request:
+    branches: ["main", "chatgpt/**", "claude/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  paper-integration:
+    name: Paper-only integration tests (Python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Lint paper modules and integration tests
+        run: |
+          ruff check src/akhand_arth/paper_system_validation.py \
+            tests/test_paper_system_validation.py
+      - name: Run paper subsystem integration suite
+        run: |
+          pytest tests/test_paper_*.py -ra \
+            --junitxml=paper-integration-results.xml
+      - name: Upload integration test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-integration-results
+          path: paper-integration-results.xml
+          if-no-files-found: ignore
+          retention-days: 14
