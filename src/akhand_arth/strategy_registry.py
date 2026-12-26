@@ -239,6 +239,14 @@ class StrategyRegistry:
             for r in rows
         ]
 
+    def __enter__(self) -> StrategyRegistry:
+        """Return this registry for deterministic context-managed ownership."""
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        """Close the SQLite connection on normal and exceptional exits."""
+        self.close()
+
     def close(self) -> None:
         self._db.close()
 
