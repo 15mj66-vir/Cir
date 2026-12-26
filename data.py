@@ -126,7 +126,7 @@ COM = {  # Yahoo symbol: name, rupee unit factor from the world contract, unit t
 
 class Quotes:
     """Latest prices with their own time stamp. A price that is old, zero or far from the last close is not usable for a new order."""
-    def __init__(self): self.c = {}; self.fx = None; self.err = {}; self.ok_at = 0; self.dh = None; self.fac = {}          # dh: Dhan's live prices, when the owner has joined them; fac: MCX price over the price worked out from the world market
+    def __init__(self): self.c = {}; self.fx = None; self.err = {}; self.ok_at = 0; self.dh = None; self.fac = {}          # dh: the owner's own live prices (Angel One, Dhan), when he has joined them; fac: MCX price over the price worked out from the world market
     def _one(self, y):
         try:
             m = chart(y, "1d", "5m")["meta"]; p = float(m["regularMarketPrice"]); q = dict(p=p, at=float(m["regularMarketTime"]), prev=float(m.get("chartPreviousClose") or p), got=time.time(), hi=m.get("regularMarketDayHigh"), lo=m.get("regularMarketDayLow"), vol=m.get("regularMarketVolume") or 0); self.c[y] = q; self.err.pop(y, None); self.ok_at = time.time(); return q
@@ -134,8 +134,8 @@ class Quotes:
     def pull(self, ys):
         ys = list(dict.fromkeys(ys))
         if self.dh and self.dh.on():
-            try: q = self.dh.quotes(ys); self.c.update(q); self.err.pop("Dhan", None); ys = [y for y in ys if y not in q]
-            except Exception as e: self.err["Dhan"] = type(e).__name__
+            try: q = self.dh.quotes(ys); self.c.update(q); self.err.pop("live भाव", None); ys = [y for y in ys if y not in q]
+            except Exception as e: self.err["live भाव"] = type(e).__name__
         with cf.ThreadPoolExecutor(6) as ex: list(ex.map(self._one, ys))
     def real(self, y): q = self.c.get(y); return bool(q and q.get("rs") and time.time() - q["at"] < 900)
     @staticmethod
@@ -162,7 +162,7 @@ class Options:
         k = self.c.get(e)
         if k and time.time() - k["got"] < age: return k
         if self.dh and self.dh.on() and nse_open():
-            try: S, C = self.dh.chain("NIFTY", e); self.c[e] = dict(C=C, S=S, at=time.time(), got=time.time(), src="dhan"); return self.c[e]
+            try: S, C = self.dh.fullchain("NIFTY", e); self.c[e] = dict(C=C, S=S, at=time.time(), got=time.time(), src="dhan"); return self.c[e]
             except Exception: pass
         j = nse("option-chain-v3", type="Indices", symbol="NIFTY", expiry=f"{e:%d-%b-%Y}")["records"]; C = {}
         for r in j["data"]:

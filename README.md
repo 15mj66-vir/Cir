@@ -1,5 +1,5 @@
 # Intelligent AI Trading
-Autonomous **paper** trading for NSE shares and MCX commodities, with an option lab. Hindi installable web app for desktop, laptop, Android, iPhone and iPad. It reads live prices from Dhan when the owner connects it (`dhan.py`, data only). `ten.py` trades the ten-year rules in a paper account of its own. It contains no code that can reach a broker.
+Autonomous **paper** trading for NSE shares and MCX commodities, with an option lab. Hindi installable web app for desktop, laptop, Android, iPhone and iPad. It reads live prices from Angel One (`angel.py`, free, first choice) or Dhan (`dhan.py`) when the owner connects them; both are data only. `ten.py` trades the ten-year rules in a paper account of its own. It contains no code that can reach a broker.
 
 Built from the owner's 161-page specification (23 Dec 2026). Flow: `data.py` (NSE daily files, quotes) > `rank.py` (signals, ML score) > `agents.py` (committee) > `risk.py` (Risk Guardian, 15 checks, veto) > `broker.py` (paper orders: ACK, partial fills, charges) > `engine.py` (monitoring, stops, exits, reconciliation, learning) > `app.py`, `web/`.
 

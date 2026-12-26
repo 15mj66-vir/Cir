@@ -71,8 +71,9 @@ def test_weak_strategy_pauses_itself(E):
 def test_charges_are_taken(): assert 250 < broker.charges("EQ", 1, 2e5) + broker.charges("EQ", -1, 2e5) < 520
 def test_no_real_broker_code():
     """Dhan is a source of prices only: one file talks to it, and only to the addresses that read. No code anywhere can send an order."""
-    import re, dhan
-    d = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); F = {f: open(os.path.join(d, f)).read().lower() for f in os.listdir(d) if f.endswith(".py")}; s = "".join(F.values()); assert not any(w in s for w in ("kite.trade", "smartapi", "upstox.com")) and [f for f in F if "api.dhan" in f or "api.dhan" in F[f]] == ["dhan.py"]
+    import re, dhan, angel
+    d = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); F = {f: open(os.path.join(d, f)).read().lower() for f in os.listdir(d) if f.endswith(".py")}; s = "".join(F.values()); assert not any(w in s for w in ("kite.trade", "upstox.com")) and [f for f in F if "angelone.in" in F[f] or "smartapi" in F[f]] == ["angel.py"] and [f for f in F if "api.dhan" in f or "api.dhan" in F[f]] == ["dhan.py"]
+    assert not re.search(r"order/v1|gtt|placeorder|holding|position|margin/v1|getrms|fund|edis", F["angel.py"]) and set(angel.READ) == {angel.WHO, angel.QUOTE} and set(re.findall(r"(?:auth|secure)/angelbroking/[\w/]+", F["angel.py"])) == {x.lower() for x in (angel.LOGIN, angel.FRESH, angel.WHO, angel.QUOTE)}
     assert not re.search(r"""["'/](orders?|super|forever|positions|holdings|killswitch|edis|traders-control)["'/]""", F["dhan.py"]) and set(dhan.READ) == {"profile", "marketfeed/quote", "optionchain", "optionchain/expirylist"} and broker.MODE == "paper"
 def test_commodity_trades_in_whole_lots(E):
     E.setc(est_ok=True)          # the engine still works on commodity prices once a real MCX price is connected

@@ -45,7 +45,7 @@ async def head(r, nxt):
     return x
 @app.get("/health")
 def health():
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), dhan={k: v for k, v in E.dh.view().items() if k in ("on", "ok", "err")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health()), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -194,14 +194,24 @@ async def bars16(r: Request):
         MU.bars().replace(L); few = [s for s, k in n.items() if k < 260]; say = f"{len(L):,} भाव, {len(n)} बाज़ार जुड़े" + (f"। {', '.join(few)} में 260 दिन से कम हैं, इसलिए वे अभी इस्तेमाल नहीं होंगे" if few else "")
     (E.ic.R.get("multi") or {}).pop("hr", None); S.log("owner", "16 बाज़ार: " + say); return dict(ok=True, say=say + "। अगले हिसाब में दिखेगा")
 @app.get("/api/dhan")
-def dhan_view(r: Request): user(r); return out(E.dh.view())
+def dhan_view(r: Request): user(r); return out(E.dn.view())
 @app.post("/api/dhan")
 def dhan_put(r: Request, j: dict = Body(...)):
     """The owner's Dhan key, typed by him on his own screen. It is checked with Dhan, kept in its own file and never sent back."""
     same(r); user(r)
-    if j.get("off"): return dict(ok=True, say=E.dh.drop())
+    if j.get("off"): return dict(ok=True, say=E.dn.drop())
     limited(r)
-    try: return dict(ok=True, say=E.dh.put(j.get("cid", ""), j.get("tok", "")))
+    try: return dict(ok=True, say=E.dn.put(j.get("cid", ""), j.get("tok", "")))
+    except ValueError as e: FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(400, str(e))
+@app.get("/api/angel")
+def angel_view(r: Request): user(r); return out(E.an.view())
+@app.post("/api/angel")
+def angel_put(r: Request, j: dict = Body(...)):
+    """The owner's Angel One sign-in, typed by him on his own screen. It is checked with Angel One, kept in its own file and never sent back."""
+    same(r); user(r)
+    if j.get("off"): return dict(ok=True, say=E.an.drop())
+    limited(r)
+    try: return dict(ok=True, say=E.an.put(j.get("key", ""), j.get("cid", ""), j.get("pin", ""), j.get("totp", ""), j.get("auto") is True))
     except ValueError as e: FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(400, str(e))
 @app.get("/api/backup")
 def backup(r: Request):

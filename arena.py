@@ -210,8 +210,8 @@ class Arena:
             Y = sorted(ys(s) for s in U); X = {}
             if self.E.dh.on():
                 try: X = {k: v for k, v in self.E.dh.quotes(Y).items() if v["hi"] and v["lo"] and v["o"]}
-                except Exception as e: self.err["Dhan"] = type(e).__name__
-                else: self.err.pop("Dhan", None)
+                except Exception as e: self.err["live भाव"] = type(e).__name__
+                else: self.err.pop("live भाव", None)
             self.q.update({k[:-3] if k.endswith(".NS") else k: v for k, v in {**spark([y for y in Y if y not in X]), **X}.items()})
         if D.mcx_open(n): self.E.Q.pull(["INR=X", "GC=F", "SI=F", "CL=F"])
     def quote(self, p):

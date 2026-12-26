@@ -11,6 +11,8 @@ UND = dict(NIFTY=13, BANKNIFTY=25, FINNIFTY=27, MIDCPNIFTY=442, SENSEX=51, BANKE
 MCX = {"GC=F": ("GOLD", "GOLDM"), "SI=F": ("SILVER", "SILVERM"), "CL=F": ("CRUDEOIL",), "NG=F": ("NATURALGAS",)}          # the contract whose price stands for the name; all are quoted in the app's own rupee units
 class Bad(Exception): pass
 class Dhan:
+    name = "Dhan"; full = True
+    def lot(self, s, e): return None
     def __init__(self, folder, log=lambda k, t: None, http=None):
         self.p = os.path.join(folder, "dhan.json"); self.folder = folder; self.log = log; self.h = http or requests.Session(); self.lock = threading.RLock(); self.last = {}; self.k = {}; self.ids = {}; self.com = {}; self.day = None; self.ok_at = 0; self.err = None; self.n = 0; self.info = {}; self.stop = 0
         try: self.k = json.load(open(self.p))

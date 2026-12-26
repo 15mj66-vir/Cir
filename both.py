@@ -130,7 +130,7 @@ class Both:
         """The hedged pair nearest to the price whose gain is at least twice its loss, within the money allowed. (plan, reason)"""
         L = self.A.fo.get("L") or {}; lot = BSE[s][1] if s in BSE else L.get(s)
         if not lot: return None, "लॉट की जानकारी नहीं"
-        c = self.chain(s); lot = c.get("lot") or lot; C, S = c["C"], c["S"]; Z = []; Ks = sorted(K for K, cp in C if cp == di and abs(K / S - 1) < .08); big = 0
+        c = self.chain(s); lot = c.get("lot") or s in BSE and self.E.dh.lot(s, c["e"]) or lot; C, S = c["C"], c["S"]; Z = []; Ks = sorted(K for K, cp in C if cp == di and abs(K / S - 1) < .08); big = 0
         for K in Ks:
             for K2 in Ks:
                 w = (K2 - K) * di; x, y = C[K, di], C[K2, di]

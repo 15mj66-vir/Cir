@@ -38,7 +38,7 @@ def test_quotes_carry_their_own_time(H):
 def test_token_is_renewed_before_it_ends(H):
     H.put("1100000000", TOK); H.renew(); assert H.k["tok"] == TOK; H.k["exp"] = time.time() + 3600; H.renew(); assert H.k["tok"] == "n" * 200 and H.k["exp"] > time.time() + 80000
 def test_a_failed_answer_falls_back(H, monkeypatch):
-    H.put("1100000000", TOK); Q = D.Quotes(); Q.dh = H; got = []; monkeypatch.setattr(Q, "_one", got.append); Q.pull(["SBIN.NS", "XYZ.NS"]); assert got == ["XYZ.NS"]; H.h.bad = (dict(), 500); got.clear(); Q.pull(["SBIN.NS"]); assert got == ["SBIN.NS"] and "Dhan" in Q.err
+    H.put("1100000000", TOK); Q = D.Quotes(); Q.dh = H; got = []; monkeypatch.setattr(Q, "_one", got.append); Q.pull(["SBIN.NS", "XYZ.NS"]); assert got == ["XYZ.NS"]; H.h.bad = (dict(), 500); got.clear(); Q.pull(["SBIN.NS"]); assert got == ["SBIN.NS"] and "live भाव" in Q.err
 def test_mcx_rupee_price_is_not_converted_again():
     Q = D.Quotes(); n = time.time(); Q.c = {"GC=F": dict(p=140000., prev=139000., at=n, got=n, hi=1, lo=1, rs=True), "INR=X": dict(p=90., at=n)}; q, bad = Q.get("COM", "GC=F"); assert not bad and q["p"] == 140000 and Q.real("GC=F")
     Q.c["GC=F"] = dict(p=4000., prev=4000., at=n, got=n, hi=1, lo=1); a = Q.get("COM", "GC=F")[0]["p"]; Q.fac["GC=F"] = 1.1; assert abs(Q.get("COM", "GC=F")[0]["p"] / a - 1.1) < 1e-9 and not Q.real("GC=F")
