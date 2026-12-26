@@ -125,3 +125,58 @@ def _denied(reasons: list[str]) -> dict[str, Any]:
         "broker_orders_enabled": False,
         "reasons": reasons,
     }
+
+
+def authorize_registered_portfolio_dataset(
+    registry: Any,
+    *,
+    evidence_id: str,
+    dataset_sha256: str,
+    now: datetime,
+) -> dict[str, Any]:
+    """Authorize only evidence retrieved from the append-only registry.
+
+    The registry chain is verified before its exact evidence record is used.
+    The artifact-set digest and expiry must already be persisted in that record;
+    this adapter never accepts caller-invented certification fields.
+    """
+    from akhand_arth.certification_evidence_registry import CertificationEvidenceRegistry
+
+    if not isinstance(registry, CertificationEvidenceRegistry):
+        return _denied(["a CertificationEvidenceRegistry instance is required"])
+    chain = registry.verify_chain()
+    if chain.get("status") != "verified":
+        return _denied(["certification evidence audit chain is not verified"])
+    record = registry.get_evidence(evidence_id)
+    if record is None:
+        return _denied(["certification evidence ID was not found"])
+    raw_reconciliation = record.get("reconciliation_diagnostics")
+    if isinstance(raw_reconciliation, Mapping):
+        missing_records = raw_reconciliation.get("missing_records", [])
+        conflicts = raw_reconciliation.get("conflicts", [])
+        missing_count = len(missing_records) if isinstance(missing_records, list) else -1
+        conflict_count = len(conflicts) if isinstance(conflicts, list) else -1
+        reconciliation_status = (
+            "passed"
+            if raw_reconciliation.get("status") in {"matched", "passed"}
+            and missing_count == 0
+            and conflict_count == 0
+            else "blocked"
+        )
+        normalized_reconciliation = {
+            "status": reconciliation_status,
+            "missing_record_count": missing_count,
+            "conflict_count": conflict_count,
+        }
+    else:
+        normalized_reconciliation = None
+    envelope = {
+        **record,
+        "reconciliation_diagnostics": normalized_reconciliation,
+    }
+    return authorize_portfolio_dataset(
+        envelope,
+        dataset_sha256=dataset_sha256,
+        now=now,
+        audit_chain_verified=True,
+    )
