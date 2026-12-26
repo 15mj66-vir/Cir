@@ -232,6 +232,14 @@ def test_reconciled_sources_orchestrator_runs_portfolio_backtest(tmp_path):
         initial_capital=100_000,
     )
     assert result.portfolio_return == pytest.approx(0.04)
+    lineage = result.reconciliation_lineage["NIFTY"]
+    assert lineage["report_id"] == reconciliation.report_id
+    assert lineage["instrument_id"] == "NIFTY-TEST"
+    assert lineage["interval_seconds"] == 60
+    assert lineage["primary_source"] == "vendor-A"
+    assert lineage["secondary_source"] == "vendor-B"
+    assert lineage["matched_bars"] == 3
+    assert len(lineage["matched_timestamps_sha256"]) == 64
     store.close()
 
 
@@ -366,3 +374,18 @@ def test_readiness_report_blocks_missing_expected_timestamp(tmp_path):
     assert dashboard.assets[0].primary_coverage_fraction == pytest.approx(0.75)
     assert not dashboard.ready
     store.close()
+
+
+
+def test_reconciliation_report_identity_changes_with_evidence_scope(tmp_path):
+    rows = (
+        "2026-12-01T09:15:00+05:30,100,102,99,100,10\\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,104,14\\n"
+    )
+    primary = make_result(tmp_path, rows, source_name="vendor-A")
+    secondary = make_result(tmp_path, rows, source_name="vendor-B")
+    report = reconcile_historical_sources(primary, secondary)
+    original_id = report.report_id
+    report.matched_timestamps.pop()
+    assert report.report_id != original_id
