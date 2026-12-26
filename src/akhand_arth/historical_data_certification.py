@@ -230,3 +230,76 @@ def certify_historical_artifacts(
         "research_only": True,
         "live_trading_enabled": False,
     }
+
+
+
+def certify_historical_artifacts_with_calendars(
+    sources: Mapping[str, Mapping[str, Any]],
+    *,
+    absolute_tolerance: float = 0.0,
+) -> dict[str, Any]:
+    """Validate versioned calendars and certify only artifact-derived bars."""
+    from akhand_arth.authoritative_calendar_adapter import (
+        validate_versioned_exchange_calendar,
+    )
+
+    if not isinstance(sources, Mapping) or len(sources) < 2:
+        raise ValueError("at least two named sources are required")
+    prepared: dict[str, dict[str, Any]] = {}
+    calendar_lineage: dict[str, dict[str, Any]] = {}
+    calendar_issues: dict[str, str] = {}
+    for source_id, source in sources.items():
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise ValueError("source identifiers must be non-empty strings")
+        if not isinstance(source, Mapping):
+            raise ValueError(f"source {source_id} must be a mapping")
+        calendar = source.get("calendar")
+        try:
+            normalized = validate_versioned_exchange_calendar(calendar)
+        except (TypeError, ValueError) as exc:
+            calendar_issues[source_id] = str(exc)
+            continue
+        calendar_lineage[source_id] = {
+            "calendar_id": normalized["calendar_id"],
+            "calendar_sha256": normalized["calendar_sha256"],
+            "schema_version": normalized["schema_version"],
+            "exchange": normalized["exchange"],
+            "segment": normalized["segment"],
+        }
+        prepared[source_id] = {
+            **{key: value for key, value in source.items() if key != "calendar"},
+            "sessions": normalized["sessions"],
+        }
+
+    if calendar_issues:
+        return {
+            "status": "blocked",
+            "reason": "calendar_validation_failed",
+            "calendar_issues": calendar_issues,
+            "calendar_lineage": calendar_lineage,
+            "certification": None,
+            "authority_authenticated": False,
+            "research_only": True,
+            "live_trading_enabled": False,
+        }
+
+    certification = certify_historical_artifacts(
+        prepared, absolute_tolerance=absolute_tolerance
+    )
+    identity = {
+        "certification_id": certification.get("certification_id"),
+        "calendar_lineage": calendar_lineage,
+    }
+    calendar_bound_id = hashlib.sha256(
+        json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return {
+        "status": certification["status"],
+        "reason": certification["reason"],
+        "certification_id": calendar_bound_id,
+        "calendar_lineage": calendar_lineage,
+        "certification": certification,
+        "authority_authenticated": False,
+        "research_only": True,
+        "live_trading_enabled": False,
+    }
