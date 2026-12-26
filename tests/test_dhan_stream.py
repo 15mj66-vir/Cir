@@ -311,3 +311,104 @@ def test_pump_accepts_contiguous_sequences_per_instrument():
         result = asyncio.run(pump.pump_once())
         assert result.delivered_to == ("consumer",)
     assert [event.payload["sequence_id"] for event in received] == [4, 5, 6]
+
+
+
+def test_subscriber_failure_does_not_advance_local_sequence_checkpoint():
+    from akhand_arth.event_bus import DeliveryFailure, DispatchResult
+
+    class FailOncePublisher:
+        def __init__(self):
+            self.calls = 0
+            self.accepted = []
+
+        def publish(self, event):
+            self.calls += 1
+            if self.calls == 1:
+                return DispatchResult(
+                    event.event_id, (), (DeliveryFailure("risk-engine", "temporary failure"),)
+                )
+            self.accepted.append(event)
+            return DispatchResult(event.event_id, ("risk-engine",), ())
+
+    client = SequencedFakeStreamClient([8, 8])
+    publisher = FailOncePublisher()
+    pump = DhanStreamPump(client, publisher, clock=lambda: NOW)
+
+    with pytest.raises(DhanWebSocketError, match="subscribers failed"):
+        asyncio.run(pump.pump_once())
+
+    result = asyncio.run(pump.pump_once())
+    assert result.delivered_to == ("risk-engine",)
+    assert publisher.calls == 2
+    assert publisher.accepted[0].payload["sequence_id"] == 8
+
+
+def test_publish_failure_does_not_advance_local_sequence_checkpoint():
+    class FailOncePublisher:
+        def __init__(self):
+            self.calls = 0
+            self.accepted = []
+
+        def publish(self, event):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("temporary outbox failure")
+            self.accepted.append(event)
+            from akhand_arth.event_bus import DispatchResult
+            return DispatchResult(event.event_id, (), ())
+
+    client = SequencedFakeStreamClient([7, 7])
+    publisher = FailOncePublisher()
+    pump = DhanStreamPump(client, publisher, clock=lambda: NOW)
+
+    with pytest.raises(RuntimeError, match="temporary outbox failure"):
+        asyncio.run(pump.pump_once())
+
+    # Retrying the same sequence after a failed publish must remain admissible.
+    result = asyncio.run(pump.pump_once())
+    assert result.event_id == publisher.accepted[0].event_id
+    assert publisher.calls == 2
+    assert publisher.accepted[0].payload["sequence_id"] == 7
+
+
+
+@pytest.mark.parametrize(
+    "initial,sequence,expected",
+    [
+        (8, 9, None),
+        (8, 8, "duplicate or out of order"),
+        (8, 10, "sequence gap"),
+    ],
+)
+def test_reconnected_pump_can_resume_from_explicit_local_checkpoint(
+    initial, sequence, expected
+):
+    client = SequencedFakeStreamClient([sequence])
+    bus = InMemoryEventBus(clock=lambda: NOW)
+    pump = DhanStreamPump(
+        client, bus, clock=lambda: NOW,
+        initial_sequences={INSTRUMENT.instrument_id: initial},
+    )
+    if expected:
+        with pytest.raises(ValueError, match=expected):
+            asyncio.run(pump.pump_once())
+    else:
+        result = asyncio.run(pump.pump_once())
+        assert result.event_id.endswith(f":{sequence}")
+
+
+@pytest.mark.parametrize("checkpoint", [-1, True, 1.5])
+def test_reconnected_pump_rejects_invalid_sequence_checkpoint(checkpoint):
+    with pytest.raises(ValueError, match="non-negative integers"):
+        DhanStreamPump(
+            FakeStreamClient(), InMemoryEventBus(clock=lambda: NOW),
+            initial_sequences={INSTRUMENT.instrument_id: checkpoint},
+        )
+
+def test_reconnected_pump_rejects_empty_instrument_checkpoint_key():
+    with pytest.raises(ValueError, match="non-negative integers"):
+        DhanStreamPump(
+            FakeStreamClient(), InMemoryEventBus(clock=lambda: NOW),
+            initial_sequences={"": 0},
+        )
