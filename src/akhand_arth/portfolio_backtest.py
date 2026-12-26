@@ -114,6 +114,11 @@ def backtest_reconciled_store_sources(
         if not reconciliation.eligible_for_signal:
             raise ValueError(f"{asset}: historical source reconciliation is not signal-eligible")
         if (
+            reconciliation.instrument_id != instrument_id
+            or reconciliation.interval_seconds != int(interval.total_seconds())
+        ):
+            raise ValueError(f"{asset}: reconciliation instrument or interval does not match")
+        if (
             reconciliation.primary_source != primary_source
             or reconciliation.secondary_source != secondary_source
         ):
@@ -137,6 +142,10 @@ def backtest_reconciled_store_sources(
             raise ValueError(f"{asset}: stored source timestamps differ")
         if len(p_times) != reconciliation.matched_bars:
             raise ValueError(f"{asset}: stored bar count does not match reconciliation report")
+        if tuple(item.isoformat() for item in p_times) != tuple(
+            reconciliation.matched_timestamps
+        ):
+            raise ValueError(f"{asset}: stored timestamps do not match reconciliation report")
     return backtest_buy_and_hold(
         primary,
         beginning_weights,
