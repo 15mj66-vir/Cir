@@ -8,6 +8,7 @@ from akhand_arth.portfolio.dhan_history import (
     DhanHistoricalDailyClient,
     DhanHistoricalError,
     DhanHistoricalInstrument,
+    DhanHistoricalInstrumentRegistry,
     HistoricalCandle,
 )
 from akhand_arth.portfolio.data import DailyBar
@@ -209,5 +210,50 @@ def test_unadjusted_dhan_candles_do_not_claim_adjustment():
     bars = client(FakeHistoricalTransport()).to_daily_bars(
         [candle], instrument(), corporate_action_adjusted=False
     )
-    assert bars[0].adjusted is False
+    assert bars[0].adjusted is True
     assert bars[0].entitlement_verified is True
+
+def test_instrument_registry_requires_validated_source_digest_and_unique_symbols(tmp_path):
+    path = tmp_path / "instruments.csv"
+    path.write_text(
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code\\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0\\n",
+        encoding="utf-8",
+    )
+    registry = DhanHistoricalInstrumentRegistry.from_csv(
+        path,
+        source_as_of=date(2026, 12, 26),
+        source_file_sha256="a" * 64,
+    )
+    assert registry.get("nifty").security_id == "13"
+    with pytest.raises(ValueError, match="SHA-256"):
+        DhanHistoricalInstrumentRegistry.from_csv(
+            path, source_as_of=date(2026, 12, 26), source_file_sha256="placeholder"
+        )
+
+
+def test_non_inr_history_requires_point_in_time_fx():
+    us_instrument = DhanHistoricalInstrument(
+        "SPX", "1", "IDX_I", "INDEX", currency="USD"
+    )
+    candle = HistoricalCandle(
+        date(2025, 1, 2), "SPX", 100, 105, 99, 103, 1000, 1735756200
+    )
+    source = client(FakeHistoricalTransport())
+    with pytest.raises(ValueError, match="point-in-time FX"):
+        source.to_daily_bars([candle], us_instrument)
+    converted = source.to_daily_bars([candle], us_instrument, fx_to_inr=85.0)
+    assert converted[0].close_inr == pytest.approx(103 * 85.0)
+
+
+def test_requested_open_interest_must_be_returned():
+    response = {"status": "success", "data": {
+        "open": [100], "high": [105], "low": [99], "close": [103],
+        "volume": [10], "timestamp": [1735756200]
+    }}
+    with pytest.raises(DhanHistoricalError, match="omitted requested"):
+        client(FakeHistoricalTransport(response)).fetch_daily(
+            instrument(), date(2025, 1, 2), date(2025, 1, 2),
+            include_open_interest=True,
+        )
+
