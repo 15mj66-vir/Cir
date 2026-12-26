@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from math import isfinite
+from pathlib import Path
 from threading import Lock
 from typing import Protocol
 from urllib.error import HTTPError, URLError
@@ -286,7 +287,10 @@ class DhanHistoricalDailyClient:
 
     @staticmethod
     def _parse_response(
-        response: Mapping[str, object], instrument: DhanHistoricalInstrument
+        response: Mapping[str, object],
+        instrument: DhanHistoricalInstrument,
+        *,
+        require_open_interest: bool = False,
     ) -> list[HistoricalCandle]:
         if response.get("status") != "success":
             raise DhanHistoricalError("Dhan did not return successful historical-data status")
