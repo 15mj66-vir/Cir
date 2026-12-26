@@ -93,3 +93,20 @@ def test_negative_tolerance_is_rejected(tmp_path):
         assert "tolerances cannot be negative" in str(exc)
     else:
         raise AssertionError("negative tolerance should be rejected")
+
+
+def test_different_declared_timezones_block_reconciliation(tmp_path):
+    primary = dataset(tmp_path, "vendor-A", rows())
+    secondary_path = tmp_path / "vendor-B.csv"
+    secondary_path.write_text(
+        "time,open,high,low,close,volume\\n" + rows(), encoding="utf-8"
+    )
+    secondary_provenance = HistoricalDataProvenance(
+        source_name="vendor-B", source_kind="licensed_vendor", entitled=True,
+        timezone_name="UTC", instrument_id="NIFTY-TEST",
+        interval=timedelta(minutes=1), expected_interval=timedelta(minutes=1),
+    )
+    secondary = load_historical_csv(secondary_path, provenance=secondary_provenance)
+    report = reconcile_historical_sources(primary, secondary)
+    assert not report.eligible_for_signal
+    assert "declared source timezones do not match" in report.reasons
