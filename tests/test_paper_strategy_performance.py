@@ -150,7 +150,9 @@ def test_strategy_performance_joins_fifo_segments_to_persisted_buy_lineage(tmp_p
         other_costs=3,
         occurred_at=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
     )
-    report = build_strategy_performance_from_accounting(ledger.database_path)
+    report = build_strategy_performance_from_accounting(
+        ledger.database_path, strategy_registry=registry
+    )
     assert report.errors == ()
     assert report.strategy_count == 1
     assert report.trade_count == 1
@@ -176,3 +178,63 @@ def test_strategy_performance_keeps_versions_as_separate_series():
     assert {
         (item.strategy_id, item.strategy_version) for item in report.strategies
     } == {("orb", 1), ("orb", 2)}
+
+
+
+def test_strategy_performance_surfaces_registry_family_mismatch(tmp_path):
+    from datetime import UTC
+    from types import SimpleNamespace
+
+    from akhand_arth.paper_accounting import PaperAccountingLedger
+    from akhand_arth.strategy_registry import StrategyRegistry
+
+    registry = StrategyRegistry(tmp_path / "registry.sqlite")
+    registry.create_strategy(
+        strategy_id="mean-revert",
+        family="mean-reversion",
+        name="Mean Reversion",
+        definition={"lookback": 20},
+    )
+    registry.set_status(
+        strategy_id="mean-revert", version=1, status="ACTIVE"
+    )
+    ledger = PaperAccountingLedger(
+        tmp_path / "account.sqlite",
+        initial_cash=20_000,
+        strategy_registry=registry,
+    )
+    fill = SimpleNamespace(
+        execution_mode="paper_only",
+        live_order_submitted=False,
+        fill_id="buy-mr",
+        approval_request_id="approval-mr",
+        asset="NIFTY",
+        quantity=5,
+        fill_price=100.0,
+        notional=500.0,
+        total_costs=5.0,
+        slippage_cost=2.5,
+        brokerage=1.25,
+        other_costs=1.25,
+        filled_at_utc="2026-12-26T09:00:00+00:00",
+    )
+    ledger.record_buy(
+        fill,
+        strategy_id="mean-revert",
+        strategy_family="mean-reversion",
+        planned_risk_amount=50,
+    )
+    ledger.record_sell(
+        event_id="sell-mr",
+        asset="NIFTY",
+        quantity=5,
+        price=110,
+        brokerage=1,
+        other_costs=1,
+        occurred_at=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+    )
+    report = build_strategy_performance_from_accounting(
+        ledger.database_path, strategy_registry=registry
+    )
+    assert report.errors == ()
+    assert report.trade_count == 1
