@@ -73,7 +73,8 @@ class HistoricalCandleStore:
                     row_count INTEGER NOT NULL CHECK(row_count > 0),
                     first_timestamp_utc TEXT NOT NULL,
                     last_timestamp_utc TEXT NOT NULL,
-                    imported_at_utc TEXT NOT NULL
+                    imported_at_utc TEXT NOT NULL,
+                    source_bytes BLOB NOT NULL
                 )"""
             )
             db.execute(
@@ -207,10 +208,11 @@ class HistoricalCandleStore:
             if existing is not None:
                 raise ValueError("dataset fingerprint has already been imported")
             db.execute(
-                """INSERT INTO historical_datasets VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO historical_datasets
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     dataset_hash, instrument, timeframe, len(candles),
-                    first, last, imported_text,
+                    first, last, imported_text, sqlite3.Binary(csv_bytes),
                 ),
             )
             db.executemany(
@@ -236,14 +238,22 @@ class HistoricalCandleStore:
     def read_dataset(self, dataset_sha256: str) -> tuple[HistoricalCandle, ...]:
         """Return an imported dataset in timestamp order without modifying it."""
         with self._connect() as db:
+            dataset = db.execute(
+                """SELECT source_bytes FROM historical_datasets
+                WHERE dataset_sha256 = ?""",
+                (dataset_sha256,),
+            ).fetchone()
             rows = db.execute(
                 """SELECT timestamp_utc, instrument, timeframe, open, high, low,
                 close, volume FROM historical_candles
                 WHERE dataset_sha256 = ? ORDER BY timestamp_utc""",
                 (dataset_sha256,),
             ).fetchall()
-        if not rows:
+        if dataset is None or not rows:
             raise ValueError("unknown historical dataset fingerprint")
+        source_bytes = bytes(dataset["source_bytes"])
+        if hashlib.sha256(source_bytes).hexdigest() != dataset_sha256:
+            raise ValueError("historical dataset source fingerprint mismatch")
         return tuple(
             HistoricalCandle(
                 timestamp_utc=row["timestamp_utc"],
