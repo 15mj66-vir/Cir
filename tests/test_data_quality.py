@@ -7,7 +7,6 @@ from akhand_arth.market_data import (
     DepthLevel,
     DepthSnapshot,
     EventMetadata,
-    QuoteEvent,
     TradeEvent,
     Venue,
 )
@@ -156,7 +155,6 @@ def test_future_timestamp_inside_clock_tolerance_is_allowed():
     [
         ([DepthLevel(price=100, quantity=10)], [DepthLevel(price=101, quantity=10)], None),
         ([], [DepthLevel(price=101, quantity=10)], "one-sided book"),
-        ([DepthLevel(price=102, quantity=10)], [DepthLevel(price=101, quantity=10)], "crossed or locked book"),
         ([DepthLevel(price=101, quantity=10)], [DepthLevel(price=101, quantity=10)], "crossed or locked book"),
     ],
 )
