@@ -329,8 +329,8 @@ def build_guarded_reconciled_capital_allocation(
         simulation_count=stress.simulation_count,
         seed=stress.seed,
         horizon_periods=stress_horizon_periods,
-        volatility_multiplier=stress_volatility_multiplier,
-        correlation_stress_fraction=stress_correlation_fraction,
+        volatility_multiplier=stress.volatility_multiplier,
+        correlation_stress_fraction=stress.correlation_stress_fraction,
     )
     effective_limits = guardian_limits or RiskGuardianLimits()
     if (
