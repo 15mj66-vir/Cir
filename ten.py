@@ -79,6 +79,7 @@ class Ten:
                 else: self.s.put(p)
             O = self.P(); done = {p["sym"] for p in self.P("CLOSED") if p["day"] == today}
             for r in want[:6]:
+                if self.E.tight(r["s"]) or self.E.halted(): continue          # a share that can lock at 5%, or a day the exchange itself stops
                 if fresh >= NEW or len(O) >= MAXP: break
                 q, bad = self.E.Q.get("EQ", r["s"])
                 if bad or r["s"] in done or abs(q["p"] - r["c"]) > r["a"]: continue          # too far from the evening's price: it is no longer the trade that was tested
