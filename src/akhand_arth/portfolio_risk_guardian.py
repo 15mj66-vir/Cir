@@ -227,10 +227,18 @@ def evaluate_risk_guardian(
         for sector, members in sectors.items()
     }
 
-    if stress.parametric_var / allocation.capital > limits.max_var_fraction:
-        vetoes.append("parametric VaR exceeds Risk Guardian limit")
-    if stress.parametric_expected_shortfall / allocation.capital > limits.max_stress_loss_fraction:
-        vetoes.append("parametric expected shortfall exceeds Risk Guardian limit")
+    if (
+        stress.parametric_var / allocation.capital > limits.max_var_fraction
+        or stress.monte_carlo_var / allocation.capital > limits.max_var_fraction
+    ):
+        vetoes.append("VaR exceeds Risk Guardian limit")
+    if (
+        stress.parametric_expected_shortfall / allocation.capital
+        > limits.max_stress_loss_fraction
+        or stress.monte_carlo_expected_shortfall / allocation.capital
+        > limits.max_stress_loss_fraction
+    ):
+        vetoes.append("expected shortfall exceeds Risk Guardian limit")
     if any(
         result.loss_fraction_of_capital > limits.max_stress_loss_fraction
         for result in scenario_results
