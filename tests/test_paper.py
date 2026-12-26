@@ -1,5 +1,5 @@
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from pydantic import ValidationError
@@ -764,3 +764,54 @@ def test_emergency_kill_latch_survives_audit_failure_and_process_restart(
     restarted.resume("owner")
     assert not restarted.killed and not reopened_latch.tripped
     reopened_latch.close()
+
+
+def test_sink_append_then_stale_ack_retries_without_duplicate_or_release(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError
+
+    broker, _store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD)
+
+    original_claim = outbox.claim
+    original_ack = outbox.acknowledge
+    original_release = outbox.release
+    base = datetime.now(UTC)
+    claim_calls = 0
+    release_calls = []
+
+    def advancing_claim(*, limit=100, now=None, lease=timedelta(seconds=30)):
+        nonlocal claim_calls
+        claim_calls += 1
+        return original_claim(
+            limit=limit, now=base + timedelta(minutes=claim_calls), lease=lease
+        )
+
+    def fail_first_ack(*args, **kwargs):
+        if not hasattr(fail_first_ack, "failed"):
+            fail_first_ack.failed = True
+            raise AuditOutboxError("simulated stale acknowledgement")
+        return original_ack(*args, **kwargs)
+
+    def track_release(*args, **kwargs):
+        release_calls.append(args)
+        return original_release(*args, **kwargs)
+
+    monkeypatch.setattr(outbox, "claim", advancing_claim)
+    monkeypatch.setattr(outbox, "acknowledge", fail_first_ack)
+    monkeypatch.setattr(outbox, "release", track_release)
+
+    with pytest.raises(AuditOutboxError, match="stale acknowledgement"):
+        broker.drain_audit_outbox(limit=1)
+
+    assert len(broker.audit.entries) == 1
+    assert outbox.pending_count() == 1
+    assert release_calls == []
+
+    monkeypatch.setattr(outbox, "acknowledge", original_ack)
+    assert broker.drain_audit_outbox(limit=1) == 1
+    assert len(broker.audit.entries) == 1
+    assert outbox.pending_count() == 0
+    assert release_calls == []
