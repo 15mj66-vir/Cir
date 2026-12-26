@@ -21,6 +21,7 @@ class PaperRecoveryInspection:
     audit_event_count: int
     in_progress_approval_ids: tuple[str, ...]
     consumed_approval_count: int
+    consumed_exit_approval_count: int
     errors: tuple[str, ...]
 
 
@@ -72,6 +73,20 @@ def inspect_paper_recovery(
             + ", ".join(in_progress)
         )
 
+    exit_claims = ()
+    with sqlite3.connect(accounting.database_path, timeout=10.0) as db:
+        exit_table = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'paper_exit_approval_claims'"
+        ).fetchone()
+        if exit_table is not None:
+            exit_claims = tuple(
+                db.execute(
+                    "SELECT approval_id, event_id FROM paper_exit_approval_claims "
+                    "ORDER BY approval_id"
+                ).fetchall()
+            )
+
     state = kill_switch.state
     if state not in {"ARMED", "BLOCKED"}:
         errors.append("kill-switch state is invalid")
@@ -89,6 +104,14 @@ def inspect_paper_recovery(
                 "audit verification failed: " + item
                 for item in verification.errors
             )
+        for approval_id, event_id in exit_claims:
+            if not audit_trail.has_event(
+                f"paper-exit:{event_id}", "PAPER_EXIT_SIMULATED"
+            ):
+                errors.append(
+                    "exit accounting claim has no matching audit outcome: "
+                    + approval_id
+                )
 
     if errors:
         status = "BLOCKED"
@@ -108,5 +131,6 @@ def inspect_paper_recovery(
         audit_event_count=audit_event_count,
         in_progress_approval_ids=in_progress,
         consumed_approval_count=consumed,
+        consumed_exit_approval_count=len(exit_claims),
         errors=tuple(errors),
     )
