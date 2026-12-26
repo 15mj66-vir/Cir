@@ -25,8 +25,8 @@ from .paper_kill_switch import (
     PaperKillSwitchController,
 )
 from .paper_trade_approval import PaperTradeApprovalReceipt
-from .strategy_registry import StrategyRegistry
 from .portfolio_risk import PortfolioPosition, PortfolioRiskLimits
+from .strategy_registry import StrategyRegistry
 
 
 @dataclass(frozen=True)
