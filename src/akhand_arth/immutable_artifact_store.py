@@ -162,3 +162,41 @@ class ImmutableArtifactStore:
             "byte_size": len(artifact),
             "metadata": manifest["metadata"],
         }
+
+
+    def read_verified(self, digest: str) -> dict[str, Any]:
+        """Read artifact bytes and manifest from one integrity-checked snapshot."""
+        data_path, manifest_path = self._paths(digest)
+        if (
+            data_path.is_symlink()
+            or manifest_path.is_symlink()
+            or not data_path.is_file()
+            or not manifest_path.is_file()
+        ):
+            return {"status": "blocked", "reason": "artifact_or_manifest_missing"}
+        try:
+            artifact = data_path.read_bytes()
+            manifest_bytes = manifest_path.read_bytes()
+            manifest = json.loads(manifest_bytes)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            return {"status": "blocked", "reason": "artifact_or_manifest_unreadable"}
+        actual_digest = hashlib.sha256(artifact).hexdigest()
+        if actual_digest != digest:
+            return {"status": "mismatch", "reason": "artifact_sha256_mismatch"}
+        if not isinstance(manifest, dict):
+            return {"status": "blocked", "reason": "manifest_schema_invalid"}
+        if (
+            manifest.get("schema_version") != 1
+            or manifest.get("sha256") != digest
+            or manifest.get("byte_size") != len(artifact)
+            or not isinstance(manifest.get("metadata"), dict)
+            or self._canonical_json(manifest) != manifest_bytes
+        ):
+            return {"status": "mismatch", "reason": "manifest_integrity_mismatch"}
+        return {
+            "status": "verified",
+            "sha256": digest,
+            "byte_size": len(artifact),
+            "metadata": manifest["metadata"],
+            "artifact": artifact,
+        }
