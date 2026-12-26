@@ -84,7 +84,9 @@ misaligned session calendars, missing currency/FX metadata, unverified entitleme
 unverified corporate-action adjustment, and future-dated or more-than-five-calendar-day
 stale FX rates. The default threshold is 60 common daily return observations (61
 eligible daily bars per instrument). The caller must supply a certified session
-calendar; the adapter does not infer holidays or fill missing prices.
+calendar; the adapter does not infer holidays or fill missing prices. FX as-of dates
+are evaluated against each exchange session (not today's date), and stale or future
+FX metadata fails closed.
 
 The set registry is a tamper-evident local SQLite ledger, not WORM storage. Its
 component evidence records are independently re-authorized at load time. Vendor
