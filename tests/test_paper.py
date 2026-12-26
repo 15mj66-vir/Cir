@@ -493,3 +493,77 @@ def test_outbox_failure_rolls_back_guardian_nonce_and_paper_order(
     assert order.key == proposal.proposal_id
     assert ledger.contains("risk-guardian-primary", verdict["nonce"], proposal.digest)
     assert outbox.pending_count() == 1
+
+
+def _outbox_broker(tmp_path, costs, clock, *, audit=None):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "paper-lifecycle.db")
+    outbox = SqliteAuditOutbox(store.connection)
+    broker = PaperBroker(
+        2_000_000, costs, limits, audit=audit, clock=clock, store=store,
+        audit_outbox=outbox,
+    )
+    return broker, store, outbox
+
+
+def test_fill_partial_fill_cancel_and_close_enqueue_durable_lifecycle_events(
+    tmp_path, costs, clock, make
+):
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    assert broker.drain_audit_outbox() == 1
+
+    broker.on_quote("X", 99.9, 100, 120)
+    assert order.state is OrderState.PARTIAL and order.filled == 100
+    assert outbox.pending_count() == 1
+    assert broker.drain_audit_outbox() == 1
+    assert broker.audit.entries[-1]["action"] == "fill"
+    assert broker.audit.entries[-1]["detail"]["units"] == 100
+
+    broker.cancel(order.key, "owner")
+    assert order.state is OrderState.CANCELLED
+    assert outbox.pending_count() == 1
+    assert broker.drain_audit_outbox() == 1
+    assert broker.audit.entries[-1]["action"] == "cancelled"
+
+    # A fresh order exercises close after a durable fill.
+    second, second_approval = make("p2", instrument="Y")
+    second_order = broker.submit(second, second_approval, GOOD)
+    broker.drain_audit_outbox()
+    broker.on_quote("Y", 99.9, 100, 100)
+    assert second_order.filled == 100
+    broker.drain_audit_outbox()
+    broker.close(second_order.key, 101, "owner")
+    assert second_order.key not in broker.positions
+    assert outbox.pending_count() == 2  # cancellation of remainder + close
+    assert broker.drain_audit_outbox() == 2
+    assert [entry["action"] for entry in broker.audit.entries[-2:]] == [
+        "cancelled", "closed"
+    ]
+    assert store.load()["positions"] == {}
+
+
+def test_fill_outbox_failure_rolls_back_order_and_position_in_memory_and_sqlite(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError
+
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.drain_audit_outbox()
+
+    def fail_enqueue(*_args, **_kwargs):
+        raise AuditOutboxError("simulated fill audit failure")
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_enqueue)
+    with pytest.raises(GateError, match="durable fill audit transaction failed"):
+        broker.on_quote("X", 99.9, 100, 120)
+    assert order.filled == 0 and order.state is OrderState.OPEN
+    assert "p1" not in broker.positions
+    saved = store.load()
+    assert saved["orders"]["p1"][3] == 0
+    assert saved["positions"] == {}
