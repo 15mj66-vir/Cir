@@ -211,3 +211,35 @@ def test_exit_approval_claim_and_accounting_roll_back_together(tmp_path):
     ledger.record_sell(**kwargs)
     assert ledger.snapshot().positions == {"NIFTY": 5}
     assert ledger.reconcile().reconciled
+
+
+def test_buy_fill_persists_strategy_lineage_and_risk_metadata(tmp_path):
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=50_000)
+    ledger.record_buy(
+        fill("lineage-fill", 5, 100, 5, "2026-12-26T09:00:00+00:00"),
+        strategy_id="orb-nifty-v1",
+        strategy_family="opening-range-breakout",
+        planned_risk_amount=250,
+        setup_tag="ORB_BREAKOUT",
+    )
+    reopened = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=50_000)
+    metadata = reopened.strategy_metadata()
+    assert len(metadata) == 1
+    assert metadata[0]["buy_fill_id"] == "lineage-fill"
+    assert metadata[0]["approval_request_id"] == "approval-lineage-fill"
+    assert metadata[0]["strategy_id"] == "orb-nifty-v1"
+    assert metadata[0]["strategy_family"] == "opening-range-breakout"
+    assert metadata[0]["planned_risk_amount"] == pytest.approx(250)
+    assert metadata[0]["setup_tag"] == "ORB_BREAKOUT"
+
+
+def test_buy_rejects_incomplete_strategy_lineage(tmp_path):
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=50_000)
+    with pytest.raises(ValueError, match="complete valid strategy lineage"):
+        ledger.record_buy(
+            fill("bad-lineage", 5, 100, 5, "2026-12-26T09:00:00+00:00"),
+            strategy_id="orb-nifty-v1",
+            planned_risk_amount=250,
+        )
+    assert ledger.snapshot().positions == {}
+    assert ledger.strategy_metadata() == ()
