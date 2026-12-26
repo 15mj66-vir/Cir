@@ -5,6 +5,8 @@ never fetches market data, places orders, or enables live trading.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -154,6 +156,25 @@ def authorize_registered_portfolio_dataset(
     record = registry.get_evidence(evidence_id)
     if record is None:
         return _denied(["certification evidence ID was not found"])
+    source_diagnostics = record.get("source_diagnostics")
+    if not isinstance(source_diagnostics, Mapping) or not source_diagnostics:
+        return _denied(["registered source diagnostics are missing"])
+    source_digests: dict[str, str] = {}
+    for source_id, source_report in source_diagnostics.items():
+        if not isinstance(source_id, str) or not isinstance(source_report, Mapping):
+            return _denied(["registered source diagnostics are malformed"])
+        source_digest = source_report.get("sha256")
+        if not isinstance(source_digest, str) or _SHA256.fullmatch(source_digest) is None:
+            return _denied([f"source {source_id} has no valid immutable artifact digest"])
+        source_digests[source_id] = source_digest
+    calculated_dataset_digest = hashlib.sha256(
+        json.dumps(
+            source_digests, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+    ).hexdigest()
+    if record.get("dataset_sha256") != calculated_dataset_digest:
+        return _denied(["registered dataset digest does not match its source artifact digests"])
+
     raw_reconciliation = record.get("reconciliation_diagnostics")
     if isinstance(raw_reconciliation, Mapping):
         missing_records = raw_reconciliation.get("missing_records", [])
