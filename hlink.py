@@ -19,7 +19,8 @@ class Link:
             if mk.trading_day(x):
                 r = requests.get(f"https://nsearchives.nseindia.com/content/indices/ind_close_all_{x:%d%m%Y}.csv", headers=mk.H, timeout=20); r.raise_for_status(); y = next(z for z in csv.DictReader(io.StringIO(r.text)) if z["Index Name"].strip().upper() == dict(NIFTY="NIFTY 50", BANKNIFTY="NIFTY BANK")[s]); R.append((x, *(float(y[f"{k_} Index Value"]) for k_ in ("Open", "High", "Low", "Closing")), 0.))
             x += dt.timedelta(1)
-        r = tuple(np.array([z[i] for z in R], float) for i in range(1, 6)); self.b[s] = (d, r); return r
+        r = tuple(np.array([z[i] for z in R], float) for i in range(1, 6)); self.b[s] = (d, r); self.__dict__.setdefault("dd", {})[s] = [z[0].toordinal() for z in R]; return r
+    def days(self, s): self.bars(s); return self.dd[s]
     def now(self): return mk.now()
     def is_open(self): return mk.is_open(mk.now())
     def get(self, k): return self.E.s.get(k)

@@ -47,6 +47,7 @@ class A:
             R.append(r)
         return dict(records=dict(data=R, underlyingValue=S, timestamp=f"{s.n:%d-%b-%Y %H:%M:%S}"))
     def bars(s, x): return bars(s.k)
+    def days(s, x): return list(range(739000, 739000 + len(bars(s.k)[3])))
     def now(s): return s.n
     def is_open(s): return s.op
     def get(s, k): return json.loads(json.dumps(s.K.get(k)))

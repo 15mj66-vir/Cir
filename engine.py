@@ -2,7 +2,7 @@
 No AI model is in this path; every exit is a fixed rule. All state lives in the database, so a restart resumes."""
 import datetime as dt, json, math, os, threading, time, uuid
 import learn, market as mk, quant, radar, strategies as st
-import five, trailing, intraday, livefeed, scanner, hub, hlink
+import five, trailing, intraday, livefeed, scanner, hub, hlink, folio
 import numpy as np
 from dhan import Dhan, DhanError, Unknown, FINAL
 
@@ -28,7 +28,7 @@ class Engine:
         self.s, self.notify = store, notify
         self.lock = threading.RLock(); self.dhan = None; self.bars = {}; self.scanning = False
         self.zone = {}; self.hist = {}; self.today = {}; self.spot = {}; self.done_bar = {}; self.quotes = {}; self.err = {}; self.beat = 0; self.stop_flag = False; self.radar = None; self.server_ip = None; self.ips = None
-        self.feed = livefeed.LiveFeed({k: v['id'] for k, v in {**scanner.UNI, **mk.INST}.items()}); self.sc = scanner.Scanner(self); self.hub = hub.Hub(self); self.hedge = hlink.make(self)
+        self.feed = livefeed.LiveFeed({k: v['id'] for k, v in {**scanner.UNI, **mk.INST}.items()}); self.sc = scanner.Scanner(self); self.hub = hub.Hub(self); self.hedge = hlink.make(self); self.folio = folio.Folio(self)
         st.MIN_RR = float(self.s.get("min_rr", st.MIN_RR))
         self.load_dhan()
 
@@ -366,6 +366,12 @@ class Engine:
             if len(inst["legs"]) > 1 and m != "paper": raise Refuse("कई हिस्सों वाला option सौदा अभी सिर्फ़ Paper में चलेगा")
         if sum(self.risk_of(t) for t in same) + p["risk"] > cap * self.capital(): raise Refuse(f"कुल खुला जोखिम {100 * cap:g}% से ऊपर जाएगा")
         if (st.RULES.get(p["strategy"]) or st.OPTIONS[p["strategy"]])["trial"] and m != "paper": raise Refuse("यह रणनीति अभी परीक्षण में है, सिर्फ़ Paper में चलेगी")
+        if inst["kind"] == "OPT":
+            z = self.hedge.veto(inst.get("und") or "NIFTY", w)          # his order of 26 Dec 2026: the agents listen to the hedging department
+            if z: raise Refuse(z)
+        try: w = self.folio.why(p, m); self.err.pop("folio", None)
+        except Exception as e: w = None; self.err["folio"] = f"Portfolio Guardian का हिसाब रुका: {type(e).__name__}"   # every other check above has passed
+        if w: raise Refuse(w)
         if m == "live":
             if not self.s.get("live_on"): raise Refuse("असली ट्रेडिंग चालू नहीं है")
             for n, ok in self.live_checks():

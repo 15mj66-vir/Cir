@@ -20,3 +20,7 @@ Real-money safety (23 Dec 2026): every live single-leg position also gets a stop
 Hedging department (26 Dec 2026): `hedge.py`, `hmarket.py`, `hdesk.py`, `hedge_ev.json`, `web/hedge.js` and `tests/test_hedge.py` are the same files as in the Intelligent AI Trading branch, where they are described; `hlink.py` joins them to this app. It trades in a Paper account of its own.
 
 Correlation page (26 Dec 2026): Agents, tab "मेल और हेज". It reads the two tools `match` and `calm` of the Intelligent AI Trading app over the same read-only feed, and has the owner's own-number simulator. Information only; it does not change a trade.
+
+Portfolio department (26 Dec 2026): `folio.py` with `pfmath.py` (same file as in the Intelligent AI Trading branch). All open trades as one book: share of the risk, minimum-variance split, added-up Greeks, index hedge in whole lots (shown, not placed) and the Portfolio Guardian in `Engine.guard`, which refuses a new trade that lifts the loss of a one-in-twenty day above 1.5% of capital. Trades marked free (`five.py`) are not gated but do count in the book. Screen: scanner, tab Portfolio.
+
+Shared days (26 Dec 2026, from the owner's screenshot of ChatGPT's calendar validator): `dates.py`, the same file as in the Intelligent AI Trading branch. Two price series are compared only over days on which both have their own real price. Used by the hedging department and the Portfolio department. `Engine.guard` also asks the hedging department (`hdesk.veto`) before every index option trade.

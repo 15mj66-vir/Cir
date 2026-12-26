@@ -132,11 +132,11 @@ rules=[dict(key=k, name=v["name"], why=v["why"], test=v["test"], rr_ok=st.rr_ok(
 
 # ---------- world, all shares, options, technical analysis, repair ----------
 def hub_view(k):
-    H = E.hub; return dict(world=H.world.view, shares=lambda: dict(H.every.view(), lab=H.lab()), futures=H.desk.futures, doctor=H.health, champ=H.champ.view, pivot=H.pivot.view)[k]()
+    H = E.hub; return dict(world=H.world.view, shares=lambda: dict(H.every.view(), lab=H.lab()), futures=H.desk.futures, doctor=H.health, champ=H.champ.view, pivot=H.pivot.view, port=E.folio.view)[k]()
 @app.get("/api/hub/{k}")
 def hub_(k: str, req: Request):
     user(req, False)
-    if k not in ("world", "shares", "futures", "doctor", "champ", "pivot"): raise HTTPException(404, "नहीं मिला")
+    if k not in ("world", "shares", "futures", "doctor", "champ", "pivot", "port"): raise HTTPException(404, "नहीं मिला")
     return hub_view(k)
 @app.get("/api/find")
 def find_(req: Request, q: str = ""): user(req, False); return E.hub.find(q[:40]) if len(q.strip()) > 1 else []

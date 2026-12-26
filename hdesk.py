@@ -3,7 +3,7 @@
 Paper only: nothing here can reach a broker. No limit is ever raised here: 0.5% a trade or the app's own smaller cap, 1.5% a day."""
 import datetime as dt, json, math, os, threading, time, traceback
 import numpy as np
-import hedge as H, hmarket as M
+import dates as DT, hedge as H, hmarket as M
 EV = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hedge_ev.json"))); SYM = dict(NIFTY=(65, 50), BANKNIFTY=(30, 100)); START = 2e6; NM = dict(NIFTY="NIFTY", BANKNIFTY="BANK NIFTY")
 VAR = [(.5, .004), (1., .004), (1., .008), (.5, .015)]
 def clean(x):
@@ -14,7 +14,7 @@ def clean(x):
     return None if isinstance(x, float) and not math.isfinite(x) else x
 def r0(x): return None if x is None else round(float(x))
 class Desk:
-    """A: what the app gives. nse(path, **query), bars(symbol) -> o h l c v, now(), is_open(), get(key), put(key, value), log(text), cap() rupees a trade, others() -> [dict(n, L, lot)] open index positions elsewhere in the app, halted() -> reason or None."""
+    """A: what the app gives. nse(path, **query), bars(symbol) -> o h l c v, days(symbol) -> the days of those bars, now(), is_open(), get(key), put(key, value), log(text), cap() rupees a trade, others() -> [dict(n, L, lot)] open index positions elsewhere in the app, halted() -> reason or None."""
     def __init__(self, A): self.A = A; self.lock = threading.RLock(); self.c, self.V, self.err, self.at = {}, {}, {}, 0; self.last = {}
     # ---------- data ----------
     def expiries(self, s):
@@ -122,7 +122,9 @@ class Desk:
         except Exception as e: self.err["others"] = type(e).__name__
         return (P, False) if P else ([dict(n=s, L=x["L"], S=self.V[s]["m"]["S"], lot=x["lot"], q=self.V[s]["q"] / 100) for s, x in cand], True) if cand else ([], True)
     def whole(self):
-        r = {s: np.diff(np.log(np.asarray(self.A.bars(s)[3], float)))[-260:] for s in SYM}; n = min(map(len, r.values())); a, b = r["NIFTY"][-n:], r["BANKNIFTY"][-n:]; cw = H.corr_watch(a, b); be = H.beta(cw[60], b[-60:].std(), a[-60:].std()); cap = min(self.A.cap(), .005 * START); cand = [(s, next((x for x in v["X"] if x["can"]), v["X"][0])) for s, v in self.V.items() if v.get("X")]; B, demo = self.books(cand); mvh = H.min_var(b, a)
+        r = DT.returns({s: DT.series(self.A.days(s), self.A.bars(s)[3]) for s in SYM}, keep=260)[1]          # both moves cover the same days
+        if len(r) < 2: raise ValueError("NIFTY और BANKNIFTY के साझा दिन काफ़ी नहीं")
+        a, b = r["NIFTY"], r["BANKNIFTY"]; cw = H.corr_watch(a, b); be = H.beta(cw[60], b[-60:].std(), a[-60:].std()); cap = min(self.A.cap(), .005 * START); cand = [(s, next((x for x in v["X"] if x["can"]), v["X"][0])) for s, v in self.V.items() if v.get("X")]; B, demo = self.books(cand); mvh = H.min_var(b, a)
         out = dict(demo=demo, corr={str(k): round(v, 2) if k != "broken" else v for k, v in cw.items()}, beta=round(be, 3), sd=[round(100 * float(x[-60:].std()), 2) for x in (a, b)], mv=round(mvh["h"], 3), he=round(100 * mvh["he"]), lots=H.lots(-mvh["h"] * self.V["BANKNIFTY"]["m"]["S"] * 30 / self.V["NIFTY"]["m"]["S"], 65) if len(self.V) > 1 else None)
         if not B: return out
         for x in B: x["beta"] = be if x["n"] != "NIFTY" else 1.
