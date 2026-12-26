@@ -373,29 +373,48 @@ class PaperBroker:
             )
         return order
 
-    def drain_audit_outbox(self, *, limit: int = 100) -> int:
-        """Deliver leased durable audit events; retries are deduplicated by event ID."""
+    def drain_audit_outbox(
+        self, *, limit: int = 100, lease: timedelta = timedelta(seconds=30)
+    ) -> int:
+        """Deliver one leased event at a time; never release after sink append."""
         if self._audit_outbox is None:
             return 0
-        delivered = 0
-        for item in self._audit_outbox.claim(limit=limit):
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("limit must be a positive integer")
+        if not isinstance(lease, timedelta) or lease <= timedelta(0):
+            raise ValueError("lease must be a positive timedelta")
+
+        acknowledged = 0
+        for _ in range(limit):
+            claimed = self._audit_outbox.claim(limit=1, lease=lease)
+            if not claimed:
+                break
+            item = claimed[0]
             event = item["event"]
             try:
                 self.audit.record_once(
                     item["event_id"], event["action"], event["entity"],
                     event.get("actor", "system"), **event.get("detail", {}),
                 )
-                self._audit_outbox.acknowledge(
-                    item["event_id"], lease_token=item["lease_token"]
-                )
-                delivered += 1
-            except Exception as exc:
-                self._audit_outbox.release(
-                    item["event_id"], item["lease_token"], type(exc).__name__
-                )
+            except Exception as sink_error:
+                # Release only after a sink failure. A failed release must not
+                # hide the original sink exception; lease expiry enables retry.
+                try:
+                    self._audit_outbox.release(
+                        item["event_id"], item["lease_token"], type(sink_error).__name__
+                    )
+                except Exception:
+                    pass
                 raise
-        return delivered
 
+            # The sink append is now durable (or was already present identically).
+            # If this acknowledgement fails, do not release the lease: a future
+            # worker will retry and record_once will deduplicate by event_id.
+            self._audit_outbox.acknowledge(
+                item["event_id"], lease_token=item["lease_token"]
+            )
+            acknowledged += 1
+        return acknowledged
 
     def reconcile_audit_outbox(self) -> dict[str, object]:
         """Return a read-only consistency report; never repairs either audit store."""
