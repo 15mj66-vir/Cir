@@ -12,6 +12,7 @@ from akhand_arth.portfolio import (
     DailyMarketStore,
     PortfolioEngineConfig,
     build_correlation_report,
+    complete_case_panel,
     load_daily_csv,
     minimum_variance_weights,
     returns_panel,
@@ -129,7 +130,7 @@ def test_correlation_report_and_rolling_windows():
 
 def test_correlation_requires_minimum_common_observations():
     panel = returns_panel(make_bars(10))
-    with pytest.raises(ValueError, match="common calendar alignment"):
+    with pytest.raises(ValueError, match="common daily observations"):
         build_correlation_report(panel, min_observations=60)
 
 
@@ -214,7 +215,7 @@ def test_integrated_pipeline_tracks_vix_but_excludes_it_from_allocation():
 
 
 def test_integrated_pipeline_fails_closed_for_insufficient_history():
-    with pytest.raises(ValueError, match="common daily observations"):
+    with pytest.raises(ValueError, match="common calendar alignment"):
         run_daily_portfolio_research(
             make_bars(10),
             ("NIFTY", "GOLD"),
@@ -297,3 +298,89 @@ def test_daily_bar_rejects_incomplete_or_invalid_ohlcv():
             date(2026, 1, 2), "NIFTY", 103, "INR", 1, "vendor", True,
             open=110, high=105, low=99, volume=10,
         )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"capital_inr": 0},
+        {"historical_frequency": "minute"},
+        {"options_risk": "partial"},
+        {"normal_planned_risk_fraction": 0},
+        {"exceptional_planned_risk_fraction": 0.004},
+        {"emergency_loss_trigger_fraction": 0.01},
+        {"minimum_observations": 1},
+        {"rolling_windows": ()},
+        {"rolling_windows": (1, 5)},
+        {"annualization_days": 0},
+    ],
+)
+def test_portfolio_config_rejects_unsafe_or_unsupported_values(kwargs):
+    with pytest.raises(ValueError):
+        PortfolioEngineConfig(**kwargs)
+
+
+def test_daily_bar_rejects_missing_identity_and_nonfinite_values():
+    with pytest.raises(ValueError, match="symbol, currency and source"):
+        DailyBar(date(2026, 1, 2), "", "100", "INR", 1, "vendor", True)
+    with pytest.raises(ValueError, match="finite"):
+        DailyBar(date(2026, 1, 2), "NIFTY", float("inf"), "INR", 1, "vendor", True)
+    with pytest.raises(ValueError, match="positive"):
+        DailyBar(date(2026, 1, 2), "NIFTY", 100, "INR", 0, "vendor", True)
+
+
+def test_daily_bar_rejects_bad_open_interest_and_source_timestamp():
+    with pytest.raises(ValueError, match="open interest"):
+        DailyBar(
+            date(2026, 1, 2), "NIFTY", 100, "INR", 1, "vendor", True,
+            open=99, high=101, low=98, volume=10, open_interest=-1,
+        )
+    with pytest.raises(ValueError, match="source_timestamp"):
+        DailyBar(
+            date(2026, 1, 2), "NIFTY", 100, "INR", 1, "vendor", True,
+            source_timestamp=0,
+        )
+
+
+def test_daily_csv_rejects_missing_required_columns(tmp_path):
+    path = tmp_path / "bad.csv"
+    path.write_text("date,symbol,close\\n2026-01-02,NIFTY,100\\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="CSV requires columns"):
+        load_daily_csv(path)
+
+
+def test_complete_case_panel_returns_aligned_matrix_and_rejects_empty_or_short_data():
+    first = date(2026, 1, 2)
+    second = date(2026, 1, 3)
+    panel = {
+        "NIFTY": {first: 0.01, second: 0.02},
+        "GOLD": {first: -0.01, second: 0.03},
+    }
+    dates, symbols, matrix = complete_case_panel(panel)
+    assert dates == [first, second]
+    assert symbols == ["GOLD", "NIFTY"]
+    assert matrix == [[-0.01, 0.01], [0.03, 0.02]]
+    with pytest.raises(ValueError, match="empty"):
+        complete_case_panel({})
+    with pytest.raises(ValueError, match="two common return dates"):
+        complete_case_panel({"A": {first: 0.1}, "B": {second: 0.2}})
+
+
+def test_returns_panel_can_use_simple_returns_and_filter_adjustment_flags():
+    day1, day2, day3 = date(2026, 1, 2), date(2026, 1, 3), date(2026, 1, 4)
+    bars = [
+        DailyBar(day1, "NIFTY", 100, "INR", 1, "vendor", True, True),
+        DailyBar(day2, "NIFTY", 110, "INR", 1, "vendor", True, True),
+        DailyBar(day3, "NIFTY", 120, "INR", 1, "vendor", True, False),
+    ]
+    result = returns_panel(bars, log_returns=False)
+    assert result["NIFTY"][day2] == pytest.approx(0.10)
+    assert day3 not in returns_panel(bars)["NIFTY"]
+
+
+def test_daily_store_can_be_closed_and_read_unfiltered():
+    store = DailyMarketStore()
+    bar = DailyBar(date(2026, 1, 2), "NIFTY", 100, "INR", 1, "vendor", False, False)
+    store.upsert([bar])
+    assert store.read(entitled_only=False, adjusted_only=False) == [bar]
+    store.close()
