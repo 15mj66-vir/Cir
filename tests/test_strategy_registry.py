@@ -2,7 +2,22 @@ from datetime import UTC, datetime
 
 import pytest
 
-from akhand_arth.strategy_registry import StrategyRegistry
+from akhand_arth.strategy_registry import StrategyPromotionEvidence, StrategyRegistry
+
+
+def promote(registry, strategy_id, version, approval_id):
+    return registry.promote_to_active(
+        strategy_id=strategy_id,
+        version=version,
+        evidence=StrategyPromotionEvidence(
+            validation_passed=True,
+            sample_count=60,
+            minimum_sample_count=30,
+            approval_id=approval_id,
+            approved_by="test-reviewer",
+            evidence_sha256="a" * 64,
+        ),
+    )
 
 
 def test_registry_creates_immutable_versions_and_persists_history(tmp_path):
@@ -41,9 +56,9 @@ def test_registry_activation_retires_previous_active_version_with_events(tmp_pat
         name="NIFTY ORB",
         definition={"window": 15},
     )
-    registry.set_status(strategy_id="nifty-orb", version=1, status="ACTIVE")
+    promote(registry, "nifty-orb", 1, "approval-orb-v1")
     registry.add_version(strategy_id="nifty-orb", definition={"window": 20})
-    registry.set_status(strategy_id="nifty-orb", version=2, status="ACTIVE")
+    promote(registry, "nifty-orb", 2, "approval-orb-v2")
 
     versions = registry.list_versions("nifty-orb")
     assert [item.status for item in versions] == ["RETIRED", "ACTIVE"]
@@ -73,7 +88,7 @@ def test_registry_rejects_duplicate_ids_invalid_definitions_and_reactivation(tmp
             definition={"invalid": float("nan")},
         )
     registry.set_status(strategy_id="nifty-orb", version=1, status="RETIRED")
-    with pytest.raises(ValueError, match="cannot be reactivated"):
+    with pytest.raises(ValueError, match="direct activation is disabled"):
         registry.set_status(strategy_id="nifty-orb", version=1, status="ACTIVE")
 
 
