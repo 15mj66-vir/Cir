@@ -120,28 +120,38 @@ class SqliteAuditOutbox:
 
     def acknowledge(
         self, event_id: str, *, lease_token: str,
-        delivered_at: datetime | None = None,
+        delivered_at: datetime | None = None, now: datetime | None = None,
     ) -> None:
         stamp = delivered_at or datetime.now(UTC)
+        checked_at = now or datetime.now(UTC)
         if stamp.tzinfo is None or stamp.utcoffset() is None:
             raise AuditOutboxError("delivered_at must be timezone-aware")
+        if checked_at.tzinfo is None or checked_at.utcoffset() is None:
+            raise AuditOutboxError("acknowledgement time must be timezone-aware")
         cursor = self._db.execute(
             "UPDATE audit_outbox SET delivered_at=?, lease_until=NULL, lease_token=NULL, "
-            "last_error=NULL WHERE event_id=? AND delivered_at IS NULL AND lease_token=?",
-            (stamp.isoformat(), event_id, lease_token),
+            "last_error=NULL WHERE event_id=? AND delivered_at IS NULL AND lease_token=? "
+            "AND lease_until>?",
+            (stamp.isoformat(), event_id, lease_token, checked_at.isoformat()),
         )
         if cursor.rowcount != 1:
-            raise AuditOutboxError("unknown, stale, or already acknowledged audit lease")
+            raise AuditOutboxError("unknown, expired, stale, or already acknowledged audit lease")
 
-    def release(self, event_id: str, lease_token: str, error: str) -> None:
-        """Release only the caller's current lease; stale workers cannot release a newer lease."""
+    def release(
+        self, event_id: str, lease_token: str, error: str, *,
+        now: datetime | None = None,
+    ) -> None:
+        """Release only an unexpired current lease; stale workers cannot release newer leases."""
+        checked_at = now or datetime.now(UTC)
+        if checked_at.tzinfo is None or checked_at.utcoffset() is None:
+            raise AuditOutboxError("release time must be timezone-aware")
         cursor = self._db.execute(
             "UPDATE audit_outbox SET lease_until=NULL,lease_token=NULL,last_error=? "
-            "WHERE event_id=? AND delivered_at IS NULL AND lease_token=?",
-            (error[:500], event_id, lease_token),
+            "WHERE event_id=? AND delivered_at IS NULL AND lease_token=? AND lease_until>?",
+            (error[:500], event_id, lease_token, checked_at.isoformat()),
         )
         if cursor.rowcount != 1:
-            raise AuditOutboxError("unknown or stale audit lease")
+            raise AuditOutboxError("unknown, expired, or stale audit lease")
 
     def pending_count(self) -> int:
         row = self._db.execute(
