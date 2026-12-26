@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import sqrt
+from math import atan2, cos, sin, sqrt
 from typing import Sequence
 
 
@@ -45,11 +45,29 @@ def _validate_covariance(matrix: Sequence[Sequence[float]]) -> None:
                 raise ValueError("covariance matrix must be symmetric")
         if matrix[i][i] < -1e-12:
             raise ValueError("variance cannot be negative")
-    # Gershgorin lower bound: conservative PSD guard; reject obviously indefinite inputs.
-    for i in range(n):
-        if matrix[i][i] + 1e-10 < sum(abs(matrix[i][j]) for j in range(n) if j != i):
-            # A PSD matrix need not be diagonally dominant, so this is not a rejection.
-            continue
+    # Jacobi eigenvalue iteration provides a dependency-free PSD check.
+    work = [list(row) for row in matrix]
+    for _ in range(max(1, 50 * n * n)):
+        p, q, largest = 0, 0, 0.0
+        for i in range(n):
+            for j in range(i + 1, n):
+                if abs(work[i][j]) > largest:
+                    p, q, largest = i, j, abs(work[i][j])
+        if largest < 1e-12:
+            break
+        angle = 0.5 * atan2(2 * work[p][q], work[q][q] - work[p][p])
+        c, s = cos(angle), sin(angle)
+        app, aqq, apq = work[p][p], work[q][q], work[p][q]
+        work[p][p] = c*c*app - 2*s*c*apq + s*s*aqq
+        work[q][q] = s*s*app + 2*s*c*apq + c*c*aqq
+        work[p][q] = work[q][p] = 0.0
+        for k in range(n):
+            if k not in (p, q):
+                akp, akq = work[k][p], work[k][q]
+                work[k][p] = work[p][k] = c*akp - s*akq
+                work[k][q] = work[q][k] = s*akp + c*akq
+    if min(work[i][i] for i in range(n)) < -1e-10:
+        raise ValueError("covariance matrix must be positive semidefinite")
 
 
 def _quadratic(weights: Sequence[float], matrix: Sequence[Sequence[float]]) -> float:
