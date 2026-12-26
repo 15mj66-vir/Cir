@@ -22,3 +22,17 @@ This service is paper-only. It does not call a broker, obtain live prices,
 submit orders, or guarantee stop execution prices. A kill-switch BLOCKED state
 prevents new entries. Existing positions remain in accounting until an
 explicitly approved paper exit is posted. A simulated exit is not a real fill.
+
+## Failure handling
+
+Entry approval request IDs are persisted in the accounting database. A request
+is claimed before fill simulation and marked consumed after the accounting BUY
+is posted. A pre-post failure releases the claim so the same approved request
+can be retried. If the process stops after the BUY is posted but before the
+claim is marked consumed, the claim remains fail-closed and must be reconciled
+manually; the service will not automatically replay it.
+
+Duplicate exits are blocked by checking the remaining open quantity and by the
+accounting event's unique ID. Audit append failures after an accounting post
+must be treated as an evidence incident: the accounting event may already be
+committed, so do not blindly replay the operation.
