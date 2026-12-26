@@ -210,3 +210,26 @@ def test_list_entities_filters_kind_and_validates_page_size(tmp_path):
         assert [item["entity_id"] for item in page] == [strategy_id]
         with pytest.raises(ValueError, match="limit must be between 1 and 1000"):
             registry.list_entities(limit=0)
+
+
+@pytest.mark.parametrize("metrics", [[1, 2], "not-an-object", 7, False])
+def test_record_evidence_rejects_non_object_metrics_without_inserting(tmp_path, metrics):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        with pytest.raises(ValueError, match="metrics must be a JSON object"):
+            registry.record_evidence(
+                entity_id, "invalid-metrics", EvidenceStage.BACKTEST,
+                EvidenceStatus.PASSED, metrics=metrics,
+            )
+        assert registry.list_evidence(entity_id) == []
+
+
+def test_record_evidence_rejects_non_text_note_without_inserting(tmp_path):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        with pytest.raises(ValueError, match="note must be text"):
+            registry.record_evidence(
+                entity_id, "invalid-note", EvidenceStage.BACKTEST,
+                EvidenceStatus.PASSED, note=None,
+            )
+        assert registry.list_evidence(entity_id) == []
