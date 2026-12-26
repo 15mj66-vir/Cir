@@ -151,3 +151,16 @@ Safety invariants remain unchanged: ₹20,00,000 simulated paper capital, 0.5% p
 - PRs #128–#132 are stacked in a dependency chain (#128 → #129 → #130 → #131 → #132). Their latest inspected Push runs were successful, but several had no PR-event run. Do not reorder or merge the chain based only on Push CI.
 - Safety remains unchanged: ₹20,00,000 simulated paper capital; 0.5% planned risk ceiling per trade inclusive of estimated costs; human YES/NO approval; independent Risk Guardian veto; kill switch; no live orders or production deployment.
 - Next: recheck exact-head CI for PR #113's new evidence pagination head; then create a fresh main-based selective outbox/lifecycle reconciliation branch only after reviewing current main implementations and PR #118/#125 diffs.
+
+
+## Continuous engineering run — 2026-12-26 20:42 IST
+
+- Rechecked open PRs and issues. PR #113 remains open/draft at exact head `fa0937c5b92356c4e5bd8eb8237657d4fb03e715`; Push run `51959747349` and PR run `51959749380` both completed successfully.
+- PR #137 market-data quality gate exact head `d59b6b2c82133678c078ae3a19b61c36b337e6af`: Push `51965280678` and PR `51965284945` successful.
+- PR #138 Dhan historical connector exact head before correction `704760bbaee42e21f53a9c462eb8d08998ce4086`: Push `51965595479` and PR `51965597505` successful, but review found a timestamp semantic defect despite CI.
+- Dhan v2 timestamps are Unix epoch seconds. The adapter initially added those values to a 1980-IST base, which would shift candle dates by decades. Corrected source in `28f64db33f2822e30de119fe9b9602c05528dbf1` to use `datetime.fromtimestamp(..., Asia/Kolkata)`; corrected fixtures in `23aa44ed8474afb767ce994e840271377408b5a0` to generate Unix epoch seconds. PR #138 body now records this correction. Exact-head Push `51966496533` and PR `51966498816` are in progress; no pass is claimed.
+- PR #136 historical CSV validator exact head `deb861d5e8aad91099e707f30902fea661676fa9` failed both Push `51965696461` and PR `51965705396`. Ruff and CrewAI passed; pytest failed because the empty-file and header-only fixtures reused the same path, so the first fixture was overwritten. Corrected the test helper to accept distinct filenames in commit `f1cd295bb86c4e95cfec7c34fe7597c4d9592db3`. Re-fetched the test file and verified distinct `empty.csv` and `header-only.csv` paths. Exact-head Push `51966465557` and PR `51966470396` are in progress; no pass is claimed.
+- PR #118 remains stacked on `chatgpt/paperbroker-audit-failure-state-recovery`, not main. Its outbox/lifecycle work is not safe to wholesale transplant; preserve SQLite transaction atomicity and separately document JSONL at-least-once delivery.
+- External Dhan entitlement, account identity and provider live feed remain unverified; no credentials or live account calls were used.
+- Next: recheck exact-head CI for PRs #136 and #138; if either fails, inspect logs and repair. Then continue a fresh main-based, narrowly scoped audit-outbox integration and strategy evidence validation.
+- Safety unchanged: ₹20,00,000 simulated paper capital, 0.5% planned per-trade risk ceiling inclusive of estimated costs, mandatory human YES/NO, independent Risk Guardian veto, kill switch, paper-only; no live orders, production deployment or PR merge without explicit owner approval.
