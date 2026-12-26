@@ -168,6 +168,13 @@ def reconcile_historical_sources(
         "missing_records": missing_records,
         "conflicts": conflicts,
         "issues": issues,
+        "normalized_source_values": {
+            source_id: {
+                timestamp.isoformat(): normalized[source_id][timestamp]
+                for timestamp in sorted(normalized[source_id])
+            }
+            for source_id in sorted(normalized)
+        },
     }
     reconciliation_id = hashlib.sha256(
         json.dumps(
