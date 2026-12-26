@@ -106,6 +106,8 @@ class Engine:
     def refresh(self):
         try: self.ev = D.events(); self.evok = True; self.err.pop("नतीजों की तारीख़ें", None)
         except Exception as e: self.evok = False; self.err["नतीजों की तारीख़ें"] = type(e).__name__
+        try: self.s.set("bands", D.bands()); self.err.pop("circuit सीमा", None)
+        except Exception as e: self.err["circuit सीमा"] = type(e).__name__
         try: h = D.holidays(); D.HOL.update(h); self.s.set("holidays", sorted(D.HOL))
         except Exception: pass
     def event(self, s):
@@ -212,7 +214,15 @@ class Engine:
             if abs(px - f["c"][i]) > a: self.decide(k, y, "छोड़ा", "भाव संकेत से 1 ATR से ज़्यादा दूर", label=nm); continue
             t = dict(mkt="COM", sym=y, side=1, entry=px, stop=RK.cap_stop(px, Q.first_stop(f, i, px, 1, 2., 4.)), cost=cost, lot=lot, margin=mar, unit=unit.split("/")[1], atrp=a / px, bad=bad, sector="Commodity", corr=lambda p: .75 if p["mkt"] == "COM" else 0, modelbad=self.modelbad("com_supertrend"))
             if self.submit(k, t, y, "com_supertrend", "Commodity Supertrend", None, AG.commodity(y, f, i, px, M), a, nm + " · " + ct): self.s.set(f"sig:{y}:{ds[-1]}", 1)
+    def tight(self, sym):
+        """A share whose price may move only 5% or less a day can lock at the limit, and then no stop works there."""
+        b = (self.s.get("bands") or {}).get(sym); return f"circuit सीमा सिर्फ़ {b:g}% है; भाव वहाँ अटके तो stop काम नहीं करता" if b and b <= 5 else None
+    def halted(self):
+        """The exchange itself stops the whole market when the index falls 10%; no new trade on such a day."""
+        q = self.both.quote("NIFTY") or {}; return "NIFTY आज 10% या ज़्यादा गिरा है, नया सौदा बंद" if q.get("prev") and q["p"] <= .9 * q["prev"] else None
     def submit(self, key, t, sym, strat, sname, score, ag, atr, label=None):
+        w = t["mkt"] == "EQ" and (self.tight(sym) or self.halted())
+        if w: self.decide(key, sym, "VETO", w, ag=ag, label=label or sym); return False
         A = self.account(); qty, C = RK.review(t, A, self.open()); qty = round(qty, 6); label = label or sym; no = [c for c in C if not c["ok"]]
         if not qty: self.decide(key, sym, "VETO", "Risk Guardian: " + "; ".join(f"{c['n']}: {c['w']}" for c in no[:2]), ag=ag, checks=C, label=label); return False
         if (broker.needs_yes() or self.cfg()["ask_first"] and strat != "owner") and not t.get("yes"):

@@ -1,0 +1,16 @@
+610 83239 Counter({'buyP': 30125, 'buyC': 19756, 'condor': 9614, 'sellC': 9009, 'strangleW': 6864, 'fly': 3979, 'sellP': 3892})
+159 cells tested
+PASS 0
+best by t anyway
+win 42 avg +0.482 t 3.2 buyP 0 (8, 30) (2, 9) 3674 187 [np.float64(1.01), np.float64(-0.22), np.float64(0.84)]
+win 58 avg +0.810 t 3.2 sellC None (8, 30) (2, 9) 101 67 [np.float64(0.97), np.float64(-0.24), np.float64(1.62)]
+win 37 avg +0.334 t 2.5 buyP None (8, 30) (2, 9) 9653 545 [np.float64(0.59), np.float64(-0.27), np.float64(0.85)]
+win 38 avg +0.386 t 1.9 buyP -1 (8, 30) (2, 9) 2590 178 [np.float64(0.03), np.float64(-0.99), np.float64(1.05)]
+win 52 avg +0.072 t 1.4 sellC 0 (8, 30) (1, 2) 620 167 [np.float64(0.25), np.float64(-0.27), np.float64(0.31)]
+win 37 avg +0.196 t 1.3 buyP -1 (4, 7) (2, 9) 1654 115 [np.float64(-0.17), np.float64(-0.88), np.float64(0.51)]
+win 47 avg +0.044 t 1.3 buyP 1 (1, 3) (1, 2) 120 62 [np.float64(-0.43), np.float64(0.22), np.float64(-0.18)]
+win 48 avg +0.028 t 1.2 buyP 0 (8, 30) (1, 2) 1401 189 [np.float64(0.4), np.float64(-0.24), np.float64(-0.04)]
+win 58 avg +0.024 t 1.2 sellC None (1, 3) (0.5, 1) 309 191 [np.float64(-0.04), np.float64(0.1), np.float64(0.06)]
+win 42 avg -0.036 t 1.0 buyP None (1, 3) (1, 2) 423 204 [np.float64(-0.16), np.float64(0.08), np.float64(0.08)]
+win 46 avg +0.030 t 0.9 buyP 0 (1, 3) (1, 2) 131 71 [np.float64(-0.13), np.float64(-0.19), np.float64(0.49)]
+win 49 avg +0.041 t 0.8 sellC None (8, 30) (1, 2) 1707 493 [np.float64(0.08), np.float64(-0.24), np.float64(0.33)]

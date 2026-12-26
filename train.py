@@ -5,7 +5,7 @@ import numpy as np
 import data as D
 HERE = os.path.dirname(os.path.abspath(__file__)); Z = {k: v for k, v in np.load(os.path.join(HERE, "train.npz")).items()}; DAYS = [str(x) for x in Z["D"]]; EV = json.load(open(os.path.join(HERE, "evid.json")))["opt"]
 # brk is the owner's order of 25 Dec 2026: a trade ends when the structure behind it breaks. Judged near the close, one ATR past the level: closer stops lost more in the same retest (research/exit_2026-12-25).
-OPTS = ("both", "fno", "opt"); KIND = dict(cb="CALL ख़रीद", pb="PUT ख़रीद", cs="CALL बिक्री", ps="PUT बिक्री", fb="फ्यूचर ख़रीद", fs="फ्यूचर बिक्री"); KINDS = {k + h: f"{n}, {'हेज के साथ' if h == 'h' else 'नेकेड'}" for k, n in KIND.items() for h in "hn"} | dict(ic="Iron Condor, दोनों तरफ़ हेज")
+OPTS = ("both", "fno", "opt"); KIND = dict(cb="CALL ख़रीद", pb="PUT ख़रीद", cs="CALL बिक्री", ps="PUT बिक्री", fb="फ्यूचर ख़रीद", fs="फ्यूचर बिक्री"); KINDS = {k + h: f"{n}, {'हेज के साथ' if h == 'h' else 'नेकेड'}" for k, n in KIND.items() for h in "hn"} | dict(ic="Iron Condor, दोनों तरफ़ हेज", ifl="Iron Butterfly, दोनों तरफ़ हेज", sdl="Straddle ख़रीद (CALL और PUT दोनों)", sgl="Strangle ख़रीद (CALL और PUT दोनों)"); BOTHWAY = ("ic", "ifl", "sdl", "sgl")
 RISKY = ("csn", "psn", "fbn", "fsn")          # the loss has no fixed end: off until he turns them on, and never kept overnight without a hedge
 BASE = dict(off=False, side=0, trial=False, max=2, t0=930, t1=1510, cut=100, brk=True, win=55, risk=.5, cap=2000, mkt=False) | {k: k not in RISKY for k in KINDS}
 # 25 Dec 2026: compression, breakout, breakdown, reversal and retest, both directions, were run on NSE's real option premiums (July 2024 to 24 Dec 2026, about 280 F&O names) as hedged bought pairs of 1:2 and 1:1 and as hedged sales. Kept: a gain in each of three periods, 100 trades or more, and a gain in 2024, 2025 and 2026 with position limits.
@@ -18,6 +18,15 @@ def regime(f, c=None):
     """1: NIFTY above its 20-day average and that above the 50-day one, -1: the other way round, 0: sideways."""
     if f is None: return None
     c = float(f["c"][-1]) if c is None else c; a, b = float(f["e20"][-1]), float(f["e50"][-1]); return 1 if c > a > b else -1 if c < a < b else 0
+def box(f):
+    """His words of 25 Dec 2026: compression has no candle limit; it is measured by time and by size. The longest run of days, back from today, that fits inside three usual daily moves, and the height of that box in usual moves. A slow steady climb or fall is not a rest."""
+    if f is None or len(f["c"]) < 30: return None
+    h, l, a = f["h"], f["l"], float(f["atr"][-1]); i = len(h) - 1; hi, lo = float(h[i]), float(l[i]); k = i
+    while k > 0:
+        x, y = max(hi, float(h[k - 1])), min(lo, float(l[k - 1]))
+        if x - y > 3 * a: break
+        hi, lo, k = x, y, k - 1
+    n = i - k + 1; flat = abs(float(f["c"][i] - f["c"][k])) <= .6 * (hi - lo); r5 = float(np.max(h[-5:]) - np.min(l[-5:])) / a; return dict(days=n, hi=round(hi, 2), lo=round(lo, 2), size=round((hi - lo) / a, 1), on=n >= 12 and flat or r5 <= 1.6, by="समय" if n >= 12 and flat else "साइज़" if r5 <= 1.6 else None)
 def kind(form, di): return "ic" if form == "condor" else ("cs" if di < 0 else "ps") + "h" if form == "sell" else ("cb" if di > 0 else "pb") + "h"
 SETUPS = json.load(open(os.path.join(HERE, "evid.json")))["setups"]
 WAS = dict(pnl=-24739, n=1064, win=35, dd=409624); KN = json.load(open(os.path.join(HERE, "evid.json")))["kinds"]; CALLS = dict(pnl=-564590, n=827, win=31, dd=804763)          # the old rules, and the CALL side alone, in the same retest
@@ -97,8 +106,8 @@ def clean(f, v):
 def both(ch):
     """buy and sell as one word: all bought pairs, or all option sales (switching on never switches on the unhedged ones)."""
     ch = dict(ch); b, s = ch.pop("buy", None), ch.pop("sell", None)
-    if b is not None: ch |= {k: bool(b) for k in ("cbh", "cbn", "pbh", "pbn")}
-    if s is not None: ch |= {k: bool(s) for k in ("csh", "psh", "ic") + (() if s else ("csn", "psn"))}
+    if b is not None: ch |= {k: bool(b) for k in ("cbh", "cbn", "pbh", "pbn", "sdl", "sgl")}
+    if s is not None: ch |= {k: bool(s) for k in ("csh", "psh", "ic", "ifl") + (() if s else ("csn", "psn"))}
     return ch
 class Train:
     def __init__(self, E):
@@ -212,8 +221,11 @@ class Train:
         return dict(say=w, opts=O, go="control")
     @staticmethod
     def kinds(c, rx, no):
-        """Which of the thirteen kinds of trade he names in one clause."""
+        """Which of the sixteen kinds of trade he names in one clause."""
         if rx("कंडोर|कोंडोर|condor", c): return ["ic"]
+        if rx("बटरफ्लाई|बटरफ्लाय|butterfly", c): return ["ifl"]
+        if rx("स्ट्रैडल|स्ट्रेडल|straddle", c): return ["sdl"]
+        if rx("स्ट्रैंगल|स्ट्रेंगल|strangle", c): return ["sgl"]
         nk = rx("नेकेड|नेक्ड|नैकेड|नेकड|naked|बिना हेज", c); hd = rx("हेज|hedge", c) and not nk; f = rx("फ्यूचर|फ्युचर|future", c); s = rx("सेलिंग|selling|राइटिंग|writing|बेच|बिक्री|सेल |शॉर्ट", c); b = rx("बाइंग|बाईंग|buying|खरीद|बाय ", c)
         if not (f or nk or s or b): return []
         a, p = rx("कॉल|काल|call", c), rx("पुट|put", c); I = ["f"] if f else [k for k, on in (("c", a or not p), ("p", p or not a)) if on]; D_ = [k for k, on in (("b", b or not s), ("s", s or not b)) if on]; H = ["n"] if nk else ["h"] if hd else ["h", "n"]; K = [i + d + h for i in I for d in D_ for h in H]

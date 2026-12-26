@@ -45,7 +45,8 @@ def test_exchanges_that_disagree_are_quarantined(E):
     x = lambda s, c: dict(ISIN="I" + s, TckrSymb=s, ClsPric=c, TtlTrfVal=1e8); d = D.now().date(); E.cx.recon([x("A", 100), x("B", 100), {**x("A", 80), "SctySrs": "BL"}], [x("A", 100.5), x("B", 90)], d); assert E.cx.may("nr7", "paper_buy", "EQ", "A") is None and "मेल नहीं" in E.cx.may("nr7", "paper_buy", "EQ", "B")
 def test_router_keeps_heavy_work_out_of_market_hours(monkeypatch):
     r = CX.Router(); monkeypatch.setattr(CX.os, "getloadavg", lambda: (0, 0, 0)); monkeypatch.setattr(D, "nse_open", lambda n=None: True); assert not r.go("a", True) and r.go("b") and not r.go("b", beat=500); monkeypatch.setattr(D, "nse_open", lambda n=None: False); assert r.go("a", True); monkeypatch.setattr(CX.os, "getloadavg", lambda: (99, 0, 0)); assert not r.go("a", True)
-def test_whole_step_and_view_under_load(E):
+def test_whole_step_and_view_under_load(E, monkeypatch):
+    monkeypatch.setattr(CX.os, "getloadavg", lambda: (0, 0, 0))          # the router rightly waits on a busy computer; that made this test fail now and then
     E.cx.step(); assert not E.cx.err; v = E.cx.view(); json.dumps(v, default=float); assert len(v["cards"]) == len(E.arena.R) and all((c["rel"] is None or 0 <= c["rel"] <= 100) and c["stage"] < 4 for c in v["cards"]); bad = []
     def go():
         try:

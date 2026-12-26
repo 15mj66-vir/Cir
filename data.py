@@ -184,4 +184,13 @@ def events():
         try: out.setdefault(x["symbol"], []).append((dt.datetime.strptime(x["date"], "%d-%b-%Y").date(), x.get("purpose") or ""))
         except Exception: pass
     return out
+def bands():
+    """{share: its daily price limit in %, only where it is 10 or less}, from NSE's own list. In a share locked at its limit a stop cannot be filled."""
+    r = requests.get("https://nsearchives.nseindia.com/content/equities/sec_list.csv", headers=H, timeout=30); r.raise_for_status(); out = {}
+    for x in csv.DictReader(io.StringIO(r.text)):
+        try: b = float(x["Band"])
+        except (KeyError, TypeError, ValueError): continue          # "No Band": the F&O shares
+        if b <= 10: out[x["Symbol"].strip()] = b
+    if len(out) < 50: raise ValueError("सूची अधूरी")
+    return out
 def holidays(): return {dt.datetime.strptime(x["tradingDate"], "%d-%b-%Y").date().isoformat() for x in nse("holiday-master", type="trading")["CM"]}

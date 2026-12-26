@@ -77,7 +77,7 @@ def test_every_kind_of_trade_is_laid_out(E):
     d = desk(E)
     for k in T.KINDS:
         m = d.make("SBIN", k); r = m["r"]; assert r["plan"] > 0 and r["words"], k
-        if k.endswith("h") or k == "ic": assert r["ml"] and not r["uL"] and len(r["legs"]) in (2, 4), k
+        if k.endswith("h") or k in T.BOTHWAY: assert r["ml"] and not r["uL"] and len(r["legs"]) in (2, 4), k
         else: assert len(r["legs"]) == 1, k
         if m["ok"]: assert r["plan"] <= 2000
     assert d.make("SBIN", "csn")["r"]["uL"] and d.make("SBIN", "fsn")["r"]["uL"]
@@ -96,7 +96,7 @@ def test_take_obeys_switch_limit_and_clock(E):
     d = desk(E, 1000); E.clock.t = E.clock.t.replace(hour=11, minute=0); assert "सीमा" in d.take("SBIN", "csn")[1]; E.train.put(["*"], dict(csn=False), "x"); assert "बटन" in d.take("SBIN", "csn")[1]; E.clock.t = E.clock.t.replace(hour=14, minute=56); assert "2:55" in d.take("SBIN", "fbn")[1]; E.clock.t = E.clock.t.replace(hour=20); assert "बंद" in d.take("SBIN", "csh")[1]
 def test_risk_desk(E):
     E.deal; b = E.both.book(); G = E.shield.gate; assert G("SBIN", 1, 2000, 2000, b) is None and "सीमा" in G("SBIN", 1, 10500, 10500, b) and "1.5%" in G("SBIN", 1, 5000, 5000, {**b, "day": -26000}) and "margin" in G("SBIN", 1, 5000, 5e6, b); E.s.set("kill_syms", ["SBIN"]); assert "रोके" in G("SBIN", 1, 100, 100, b); E.s.set("kill_syms", [])
-    assert len(E.shield.tools()["L"]) == 18; E.s.set("train_rules", {}); naked(E, "csh", 2000); x = {t["id"]: t for t in E.shield.tools()["L"]}; assert x["T-434"]["v"] != "—" and x["T-098"]["v"] != "—"
+    assert len(E.shield.tools()["L"]) == 19; E.s.set("train_rules", {}); naked(E, "csh", 2000); x = {t["id"]: t for t in E.shield.tools()["L"]}; assert x["T-434"]["v"] != "—" and x["T-098"]["v"] != "—"
 def test_strategy_follows_the_market_state():
     f = dict(c=np.array([110.]), e20=np.array([105.]), e50=np.array([100.])); assert T.regime(f) == 1 and T.regime(f, 104.) == 0 and T.regime(dict(c=np.array([90.]), e20=np.array([95.]), e50=np.array([100.]))) == -1 and all(set(p[3]) <= {1, 0, -1} for p in T.PLAN)
 def test_a_trade_likely_to_lose_is_never_entered(E):
@@ -104,3 +104,19 @@ def test_a_trade_likely_to_lose_is_never_entered(E):
     d = desk(E); E.clock.t = E.clock.t.replace(hour=11, minute=0); ok, w = d.take("SBIN", "cbh"); assert not ok and "जोखिम" in w and not E.s.pos("ARENA", "OPEN")
     ok, w = d.take("SBIN", "cbh", sure=True); assert ok, w
 def test_the_limit_never_goes_above_two_thousand(E): assert T.clean("cap", 2001) is None and T.clean("cap", 2000) == 2000 and T.BASE["cap"] == 2000 and "2,000" in h(E, "एक सौदे में नुकसान 5000 रखो")
+def test_two_sided_trade_is_not_closed_for_a_trend_it_never_had(E):
+    d = desk(E); E.shield.assess = lambda r, rec=None: []; E.clock.t = E.clock.t.replace(hour=11, minute=0); A = E.arena; A.chain = lambda s, e=None, lo=5: dict(C=book(), S=100., e=e, got=0)
+    for k in ("ic", "ifl"):
+        ok, w = d.take("SBIN", k, sure=True); assert ok, w; A.option(D.now(), A.books()); p = next(p for p in E.s.pos("ARENA", "OPEN") if p.get("kind") == k); assert p["dir"] == 0; p["status"] = "CLOSED"; p.update(pnl=0., R=0., xd=p["day"]); E.s.put(p)
+def test_five_steps_before_entry(E):
+    d = desk(E); m = d.make("SBIN", "csh"); L = m["r"]["steps"]; assert len(L) == 5 and "पुरानी जाँच" in L[3]["w2"] and L[4]["ok"] == all(x["ok"] for x in L[:4]); c = d.make("SBIN", "cbh")["r"]; assert not c["steps"][1]["ok"] and any("मेल नहीं" in b for b in c["bad"])
+    s = d.make("SBIN", "sdl")["r"]; assert not s["uL"] and s["steps"][3]["w2"].startswith("इस तरह") and all(x["steps"] for x in d.make("SBIN", "csn")["alt"])
+def test_compression_by_time_or_by_size_without_a_candle_limit():
+    n = 700; c = 100 + .3 * np.sin(np.arange(n)); x = T.box(Q.features(c, c + .5, c - .5, c, np.full(n, 1e6))); assert x["on"] and x["by"] == "समय" and x["days"] > 600; c = np.linspace(80, 200, n); y = T.box(Q.features(c, c + .5, c - .5, c, np.full(n, 1e6))); assert not y["on"], y
+def test_new_words(E):
+    for t, f, v in (("स्ट्रैडल बंद करो", "sdl", False), ("स्ट्रैंगल बंद करो", "sgl", False), ("बटरफ्लाई बंद करो", "ifl", False)): E.s.set("train_rules", {}); w = h(E, t); assert E.train.rules()["*"].get(f) == v, w
+def test_a_share_that_can_lock_at_its_limit_is_not_bought(E):
+    E.s.set("bands", {"BBB": 5., "CCC": 10.}); B = E.arena.books(); assert "circuit" in E.arena.buy("nr7", "EQ", "BBB", "BBB", 100., 95., 2., "", B, dry=True) and E.arena.buy("nr7", "EQ", "CCC", "CCC", 100., 95., 2., "", B, dry=True) is None and E.tight("AAA") is None
+    E.s.set("bands", {"AAA": 5.}); spin(E, 100., 4); assert not E.open()
+def test_no_new_trade_when_the_index_is_down_ten_percent(E):
+    assert E.halted() is None; q = E.both.quote; E.both.quote = lambda s: dict(p=89., prev=100.) if s == "NIFTY" else q(s); assert E.halted() and "10%" in E.shield.gate("SBIN", 1, 2000, 2000, E.both.book())

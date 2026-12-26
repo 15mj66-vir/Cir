@@ -14,6 +14,7 @@ class Shield:
     def gate(self, s, di, ml, mgn, b):
         """None when the trade may go on, else the reason. ml: planned loss, mgn: money it holds, b: the account."""
         if not all(map(math.isfinite, (ml, mgn))) or ml <= 0: return "जोखिम का हिसाब नहीं बैठा"
+        if self.E.halted(): return self.E.halted()
         if s in (self.E.s.get("kill_syms") or []): return "आपने इस नाम में सौदे रोके हैं"
         if ml > TRADE * b["eq"] + 1: return f"जोखिम {rp(ml)}, सीमा {rp(TRADE * b['eq'])}"
         if b["day"] - ml < -DAY * CAP: return f"यह सौदा हारे तो आज का नुकसान 1.5% ({rp(DAY * CAP)}) पार हो जाएगा"
@@ -51,6 +52,7 @@ class Shield:
         add("Night", "रात का हेज", f"{sum(bool(p.get('naked')) for p in P)} नेकेड खुले", "3:00 बजे हर नेकेड सौदे में हेज जुड़ता है। नुकसान सीमा में न बँधे तो उसी दिन बंद।", True)
         add("ProfitProtection", "फ़ायदे की रक्षा", "40%", "बड़े फ़ायदे का 40% लौटते ही सौदा बंद। लक्ष्य का 85% मिलते ही फ़ायदा ले लेता है।", True)
         add("T-093", "structure और ATR stop", "1 ATR", "setup के स्तर से 1 ATR पार बंद होने पर सौदा ख़त्म।", True)
+        bn = E.s.get("bands") or {}; add("T-814", "Circuit Band और Index Halt", f"{sum(v <= 5 for v in bn.values()):,} शेयर" if bn else "सूची आ रही है", "इन शेयरों में रोज़ की सीमा 5% या कम है। भाव वहाँ अटके तो stop नहीं लगता, इसलिए इनमें सौदा नहीं। NIFTY 10% गिरे तो उस दिन नया सौदा नहीं।", True)
         k = len(P); hh = None
         if k > 1:
             X = [self.rets(p["sym"], 120) for p in P]; ok = [i for i, x in enumerate(X) if x is not None and x.std()]

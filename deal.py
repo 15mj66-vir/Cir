@@ -4,8 +4,8 @@ import datetime as dt, time
 import data as D, opt as OP, train as TR
 from assess import assess, short
 def parts(k):
-    """(what: c, p, f or ic; +1 bought, -1 sold; hedged). Direction +1: gains when the price rises."""
-    if k == "ic": return "ic", 0, True, 0
+    """(what: c, p, f or one of the two-sided ones; +1 bought, -1 sold; hedged). Direction +1: gains when the price rises."""
+    if k in TR.BOTHWAY: return k, 1 if k[0] == "s" else 0, True, 0
     w, q, h = k[0], 1 if k[1] == "b" else -1, k[2] == "h"; return w, q, h, q * (-1 if w == "p" else 1)
 class Deal:
     def __init__(self, E): self.E = E
@@ -32,6 +32,18 @@ class Deal:
                 for j in (1, 2, 3):
                     A = [K for K in O[1] if K > a][:j]; Z = [K for K in O[-1] if K < b][-j:]
                     if len(A) == j and len(Z) == j: add([(-1, 1, a), (1, 1, A[-1]), (-1, -1, b), (1, -1, Z[0])])
+        elif w == "ifl":          # both sold at one strike, a further CALL and PUT bought: the loss is fixed on both sides
+            for j in range(1, 7):
+                A = [K for K in O[1] if K > a0][:j]; Z = [K for K in O[-1] if K < a0][-j:]
+                if len(A) == j and len(Z) == j and a0 in O[-1]: add([(-1, 1, a0), (-1, -1, a0), (1, 1, A[-1]), (1, -1, Z[0])])
+        elif w in ("sdl", "sgl"):          # both bought: gains from a fast move either way, loses at most what was paid; sold wings make it cheaper
+            for x in ((0,) if w == "sdl" else (.01, .02, .03)):
+                a, b = (a0, a0) if w == "sdl" else (near(S * (1 + x), 1), near(S * (1 - x), -1))
+                if a not in O[1] or b not in O[-1] or w == "sgl" and a <= b: continue
+                add([(1, 1, a), (1, -1, b)])
+                for j in range(1, 7):
+                    A = [K for K in O[1] if K > a][:j]; Z = [K for K in O[-1] if K < b][-j:]
+                    if len(A) == j and len(Z) == j: add([(1, 1, a), (1, -1, b), (-1, 1, A[-1]), (-1, -1, Z[0])])
         elif w == "f":
             if (0., 0) not in C: raise ValueError("फ्यूचर का भाव अभी नहीं बन पाया")
             if not h: add([(q, 0, 0.)])
@@ -55,11 +67,27 @@ class Deal:
             except ValueError: pass
         else:
             for r in B: r.update(plan=r["ml"], tgt=r["mg"] and round(.85 * r["mg"]), mgn=round((.06 if w == "f" else 0) * S * lot * n) or r["ml"])
-            I = [r for r in B if r["ml"] and r["ml"] <= cap]; ok = bool(I); key = lambda r: (q <= 0 and w != "f" or (r["mg"] or 9e9) >= 2 * r["ml"], r["pop"], -r["ml"]); r = max(I, key=key) if I else min(B, key=lambda r: r["ml"] or 9e9); alt = sorted((x for x in B if x is not r), key=lambda x: (x["ml"], -(x["mg"] or 9e9)))[:8]
+            I = [r for r in B if r["ml"] and r["ml"] <= cap]; ok = bool(I); key = lambda r: (q <= 0 and w != "f" or (r["mg"] or 9e9) >= 2 * r["ml"], r["pop"] > 50, r["ev"], -r["ml"])          # the better average after charges, not the highest chance of winning a few rupees
+            r = max(I, key=key) if I else min(B, key=lambda r: r["ml"] or 9e9); alt = sorted((x for x in B if x is not r), key=lambda x: (x["ml"], -(x["mg"] or 9e9)))[:8]
         nm = lambda l: ("ख़रीदें" if l[0] > 0 else "बेचें") + ": " + (f"{l[2]:g} का {'CALL' if l[1] > 0 else 'PUT'}" if l[1] else "Future")
         for x in [r] + alt: x["words"] = [f"{nm(l)}, ₹{p:,.2f}, {n} लॉट ({lot * n:,})" for l, p in zip(x["legs"], x["P"])]
-        for x in [r] + alt: x["bad"] = E.shield.assess(x, TR.KN.get(k))
+        st = self.state(s, S, k)
+        for x in [r] + alt: x["steps"] = self.steps(x, st, cap, TR.KN.get(k)); x["bad"] = E.shield.assess(x, TR.KN.get(k)) + [z["w"] for z in x["steps"][1:3] if not z["ok"] and not x["plan"] > cap and not x["uL"]]
         return dict(s=s, n=E.voice.name(s), k=k, kn=TR.KINDS[k], di=di, S=round(S, 2), lot=lot, lots=n, e=e.isoformat(), iv=round(100 * v, 1), cap=cap, ok=ok, r=r, alt=alt, hedged=h, rec=TR.KN.get(k), open=D.nse_open(), on=E.train.rule("both")[k])
+    def state(self, s, S, k):
+        """Market and share right now, and whether this kind of trade fits that state."""
+        E = self.E; f = E.both.feats(s, D.now()); m = E.train.regime() if s != "NIFTY" else TR.regime(f, S); g = TR.regime(f, S); b = TR.box(f); w, q, h, di = parts(k); W = {1: "ऊपर के ट्रेंड में", 0: "साइडवेज़", -1: "नीचे के ट्रेंड में"}
+        fit = None if g is None else bool(b and b["on"]) if w in ("sdl", "sgl") else g == 0 and not (b and b["on"]) if w in ("ic", "ifl") else g == di if q > 0 or w == "f" else g != -di
+        want = "यह सौदा कंप्रेशन के बाद तेज़ चाल पर कमाता है" if w in ("sdl", "sgl") else "यह सौदा भाव दायरे में रहने पर कमाता है" if w in ("ic", "ifl") else f"यह सौदा भाव {'चढ़ने' if di > 0 else 'गिरने'} पर कमाता है" if q > 0 or w == "f" else f"यह सौदा भाव {'गिरने' if di > 0 else 'चढ़ने'} पर हारता है"
+        now = "" if not b else f"; {b['days']} दिन से ₹{b['lo']:,g} से ₹{b['hi']:,g} के बीच" + (f" (कंप्रेशन, {b['by']} से)" if b["on"] else ""); return dict(m=m, g=g, fit=fit, want=want, box=b, words=("बाज़ार का हाल नहीं मिला" if m is None else f"NIFTY {W[m]}") + "; " + ("शेयर का हाल नहीं मिला" if g is None else f"शेयर {W[g]}") + now)
+    @staticmethod
+    def steps(r, st, cap, rec):
+        """His order of 25 Dec 2026 before any entry: market, structure, loss and gain, chance, and only then the decision. The chance from today's premiums and the tested record stay two separate numbers."""
+        rs = lambda v: f"₹{v:,.0f}"; g2 = r["uG"] or (r["mg"] or 0) >= 2 * r["plan"]; ok3 = not r["uL"] and r["plan"] <= cap and g2; L = [dict(t="बाज़ार और दिशा", ok=st["m"] is not None and st["g"] is not None, w=st["words"])]
+        L.append(dict(t="उस हाल के लिए सही ढाँचा", ok=bool(st["fit"]), w=st["want"] + (": अभी का हाल मेल खाता है" if st["fit"] else ": अभी का हाल मेल नहीं खाता")))
+        L.append(dict(t="नुकसान और फ़ायदा पहले से", ok=ok3, w=f"नुकसान {'की पक्की सीमा नहीं, stop पर ' if r['uL'] else ''}{rs(r['plan'])} (सीमा {rs(cap)}), फ़ायदा {'असीमित' if r['uG'] else rs(r['mg'] or 0)}" + ("" if g2 else ", जो नुकसान के दुगुने से कम है")))
+        L.append(dict(t="जीत की संभावना 50% से ऊपर", ok=r["pop"] > 50, w=f"आज के option भाव से अनुमान {r['pop']}%", w2=f"पुरानी जाँच में {rec['win']}% ({rec['n']:,} सौदे)" + ("" if rec["ok"] else ", पर प्रॉफिट नहीं टिका") if rec else "इस तरह के सौदे की पुरानी जाँच नहीं हुई"))
+        n = sum(x["ok"] for x in L); L.append(dict(t="तब सौदा", ok=n == 4, w="चारों शर्तें पूरी" if n == 4 else f"4 में से {n} शर्तें पूरी; फ़ैसला आपका")); return L
     def take(self, s, k, n=1, legs=None, sure=False):
         """The owner's own order: open it now with fake money. Returns (done, words)."""
         E = self.E; A = E.arena; now = D.now(); w, q, h, di = parts(k); t = now.time()
