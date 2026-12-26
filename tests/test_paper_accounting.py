@@ -33,6 +33,7 @@ def test_buy_cash_debit_mark_to_market_and_restart_recovery(tmp_path):
     snapshot = reopened.snapshot(marks={"NIFTY": 110})
     assert snapshot.cash_balance == pytest.approx(89_900)
     assert snapshot.positions == {"NIFTY": 100}
+    assert snapshot.average_cost_by_asset == {"NIFTY": pytest.approx(101)}
     assert snapshot.market_value == pytest.approx(11_000)
     assert snapshot.unrealized_pnl == pytest.approx(900)
     assert snapshot.total_equity == pytest.approx(100_900)
@@ -55,6 +56,7 @@ def test_fifo_partial_sell_realizes_net_pnl_and_updates_cash(tmp_path):
     snapshot = ledger.snapshot(marks={"NIFTY": 130})
     assert realized == pytest.approx(298)
     assert snapshot.positions == {"NIFTY": 8}
+    assert snapshot.average_cost_by_asset == {"NIFTY": pytest.approx(121)}
     assert snapshot.cash_balance == pytest.approx(99_330)
     assert snapshot.realized_pnl == pytest.approx(340)
     assert snapshot.unrealized_pnl == pytest.approx(72)
