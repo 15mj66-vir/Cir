@@ -143,14 +143,15 @@ class Quotes:
     def get(self, mkt, s, age=600):
         q = self.c.get(self.key(mkt, s))
         if not q: return None, "भाव नहीं मिला"
-        if time.time() - q["at"] > age: return q, "भाव पुराना है"
+        old = time.time() - q["at"] > age
         if not q["p"] > 0: return q, "भाव गलत है"
-        if mkt == "EQ" and not .78 < q["p"] / q["prev"] < 1.25: return q, "भाव असामान्य: split/bonus हो सकता है"
+        if mkt == "EQ" and not old and not .78 < q["p"] / q["prev"] < 1.25: return q, "भाव असामान्य: split/bonus हो सकता है"
         if mkt == "COM" and not q.get("rs"):
             f = self.c.get("INR=X")
-            if not f or time.time() - f["at"] > 90000: return q, "डॉलर का भाव नहीं"
-            k = COM[s][1] * f["p"] * self.fac.get(s, 1.); q = {**q, "p": q["p"] * k, "prev": q["prev"] * k, "hi": (q["hi"] or q["p"]) * k, "lo": (q["lo"] or q["p"]) * k}
-        return q, None
+            if not f: return q, "डॉलर का भाव नहीं"
+            k = COM[s][1] * f["p"] * self.fac.get(s, 1.); q = {**q, "p": q["p"] * k, "prev": q["prev"] * k, "hi": (q["hi"] or q["p"]) * k, "lo": (q["lo"] or q["p"]) * k}          # turned into rupees first: an old price must never be shown or marked in dollars
+            if time.time() - f["at"] > 90000: return q, "डॉलर का भाव पुराना है"
+        return q, "भाव पुराना है" if old else None
 
 class Options:
     """NIFTY chain: NSE's live chain, else the official closing file."""

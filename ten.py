@@ -2,6 +2,7 @@
 State of the market first (NIFTY against its 50- and 200-day averages), then the setups that paid in that state, at most two new shares a day, bought on the next session. Stop three ATR below, raised under the highest close by five ATR, out after 90 sessions.
 It wins fewer than half of its trades: the few large gains pay for the many small losses. That is why it is kept apart from the main account, whose agents need a record above 50%."""
 import datetime as dt, json, math, os, threading, time, traceback
+import panel as PN
 import numpy as np
 import data as D, quant as Q
 from broker import charges, SLIP
@@ -74,7 +75,7 @@ class Ten:
             for p in O:
                 q, bad = self.E.Q.get("EQ", p["sym"])
                 if bad: continue
-                p["px"] = q["p"]
+                p["px"] = q["p"]; p["low"] = min(p.get("low", 0), (q["p"] - p["e"]) * p["q"] - p["fee"])
                 if q["p"] <= p["stop"]: self.sell(p, q["p"], "stop लगा")
                 elif self.E.emergency(): self.sell(p, q["p"], self.E.emergency())
                 else: self.s.put(p)
@@ -84,14 +85,14 @@ class Ten:
                 if fresh >= NEW or len(O) >= MAXP: break
                 q, bad = self.E.Q.get("EQ", r["s"])
                 if bad or r["s"] in done or abs(q["p"] - r["c"]) > r["a"]: continue          # too far from the evening's price: it is no longer the trade that was tested
-                e = q["p"] * (1 + SLIP["EQ"]); per = STOP * r["a"]; E_, cash = self.eq(O); k = math.floor(min(RISK / per, WT * E_ / e, cash / (e * 1.002)))
-                if k < 1 or k * per < .5 * RISK: continue
-                p = dict(sym=r["s"], k=r["k"], g=pl["g"], e=e, q=k, stop=e - per, best=e, atr=r["a"], px=q["p"], fee=charges("EQ", 1, k * e), day=today, seen=pl["day"], n=0, r0=per * k, at=time.time()); self.s.addpos(p, "TEN", "OPEN"); O = self.P(); fresh += 1; self.s.log("trade", f"10 साल वाली टीम: {r['s']} ख़रीदा, ₹{e:,.1f}, stop ₹{p['stop']:,.1f}। {SETUP[r['k'][0]]}")
+                e = q["p"] * (1 + SLIP["EQ"]); per = STOP * r["a"]; E_, cash = self.eq(O); tl = PN.vote(self.E); k = math.floor(min(RISK * PN.size(tl, 1) / per, WT * E_ / e, cash / (e * 1.002)))
+                if k < 1 or k * per < .5 * RISK * PN.size(tl, 1): continue
+                p = dict(sym=r["s"], k=r["k"], g=pl["g"], e=e, q=k, stop=e - per, best=e, atr=r["a"], px=q["p"], fee=charges("EQ", 1, k * e), day=today, seen=pl["day"], n=0, r0=per * k, tl=tl, at=time.time()); self.s.addpos(p, "TEN", "OPEN"); O = self.P(); fresh += 1; self.s.log("trade", f"10 साल वाली टीम: {r['s']} ख़रीदा, ₹{e:,.1f}, stop ₹{p['stop']:,.1f}। {SETUP[r['k'][0]]}")
     def run(self):
         while True:
             try: self.tick(D.now()); self.E.err.pop("10 साल वाली टीम", None)
             except Exception as e: self.E.err["10 साल वाली टीम"] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
             time.sleep(60)
     def view(self):
-        O, C = self.P(), self.P("CLOSED"); pl = self.s.get("ten_plan") or {}; g = pl.get("g"); row = lambda p: dict(s=p["sym"], k=SETUP[p["k"][0]], e=round(p["e"], 2), px=round(p["px"], 2), stop=round(p["stop"], 2), q=p["q"], d=p["day"], n=p["n"], w=p.get("xw"), pnl=round(p["pnl"] if "pnl" in p else (p["px"] - p["e"]) * p["q"] - p["fee"]))
+        O, C = self.P(), self.P("CLOSED"); pl = self.s.get("ten_plan") or {}; g = pl.get("g"); row = lambda p: dict(s=p["sym"], k=SETUP[p["k"][0]], e=round(p["e"], 2), px=round(p["px"], 2), stop=round(p["stop"], 2), q=p["q"], d=p["day"], n=p["n"], w=p.get("xw"), ml=round(p["r0"]), be=round(p["e"] + 2 * p["fee"] / p["q"], 1), low=round(p.get("low", 0)), pnl=round(p["pnl"] if "pnl" in p else (p["px"] - p["e"]) * p["q"] - p["fee"]))
         return dict(off=self.off(), g=g, stages=STAGE, day=pl.get("day"), for_=pl.get("for_"), n=pl.get("n"), found=pl.get("found"), rows=[dict(s=r["s"], k=SETUP[r["k"][0]], c=round(r["c"], 2), stop=round(r["c"] - STOP * r["a"], 2), mom=round(100 * r["mom"])) for r in pl.get("rows", [])[:6]], eq=round(self.eq(O, C)[0]), open=[row(p) for p in O[::-1]], closed=[row(p) for p in C[::-1][:20]], nc=len(C), win=round(100 * sum(p["pnl"] > 0 for p in C) / len(C)) if C else None, ev=EV)

@@ -5,7 +5,7 @@ import agents as AG, orders as OD, arena as AR, desk as DK, data as D, intel as 
 from broker import Paper, charges
 from store import Store
 import dhan, opt, voice, broker, lists, both, assess, cortex, train, shield, deal, ten, hlink, pfguard, dates as DT
-START = 2_000_000.0; M = rank.M
+START = 2_000_000.0; M = rank.M; CFG = threading.RLock()
 SECT = json.load(open(__file__.rsplit("/", 1)[0] + "/sector.json")) if "/" in __file__ else json.load(open("sector.json"))
 XW = {0: "stop loss लगा", 1: "ट्रेंड टूटा, stop के नीचे बंद", 2: "25 दिन में आगे नहीं बढ़ा", 3: "समय पूरा", 5: "आपातकालीन बंदी", 6: "आपने बंद किया"}
 ncdf = lambda x: .5 * (1 + math.erf(x / 2 ** .5))
@@ -22,7 +22,9 @@ class Engine:
         if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); self.obo.start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.sides, daemon=True, name="sides").start(); threading.Thread(target=self.ten.run, daemon=True, name="ten").start(); threading.Thread(target=self.hedge.run, args=(100,), daemon=True, name="hedge").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start(); threading.Thread(target=self.ml.run, daemon=True, name="books").start(); threading.Thread(target=self.ml.runslow, daemon=True, name="micro").start(); threading.Thread(target=self.ic.run, daemon=True, name="intel").start(); threading.Thread(target=self.cx.run, daemon=True, name="cortex").start(); threading.Thread(target=self.train.loop, daemon=True, name="train").start()
     # ---------- account ----------
     def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False, ask_first=False, est_ok=False, pop=50), **(self.s.get("cfg") or {})}
-    def setc(self, **k): self.s.set("cfg", {**self.cfg(), **k})
+    def setc(self, **k):
+        """Settings have a lock of their own, so that the Kill Switch never waits for a round that is talking to the exchange."""
+        with CFG: self.s.set("cfg", {**self.cfg(), **k})
     # ---------- his yes and no ----------
     def propose(self, text, go, sec=300):
         """Ask before the trade; nothing is bought until his yes. The question ends after five minutes, because the price has moved by then."""
@@ -38,6 +40,10 @@ class Engine:
         r = a["go"](); ok, w = r if isinstance(r, tuple) else (bool(r), ""); return ("सौदा ले लिया। " if ok else "सौदा नहीं हुआ: ") + (w or ("" if ok else "जाँच में शर्त अब पूरी नहीं है।"))
     def undo(self, pid):
         """His no after a paper trade was taken at once: it is closed at the next price."""
+        L = [k for k in (self.lock, self.arena.lock) if k.acquire(timeout=20)]          # a round in progress would otherwise write its older copy over his order
+        try: return self._undo(pid)
+        finally: [k.release() for k in L]
+    def _undo(self, pid):
         p = next((p for p in self.s.pos("ARENA", "OPEN") + self.s.pos("MAIN", "OPENING") + self.s.pos("MAIN", "OPEN") if p["id"] == int(pid)), None)
         if not p: return "यह सौदा पहले ही बंद है।"
         p["flag"] = "आपने नहीं कहा" if "agent" in p else 6; self.s.put(p); self.s.log("owner", f"नहीं: {p['label']} बंद करने का आदेश"); return f"{p['label']} बंद कर रहा हूँ।"

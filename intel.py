@@ -262,6 +262,8 @@ import pfguard as PG                                           # every open trad
 TOOLS += PG.TOOLS; EX.FORM.update(PG.FORM)
 import multi as MU                                             # sixteen markets in rupees, from the chat of 26 Dec 2026
 TOOLS += MU.TOOLS; SLOW |= MU.SLOW; EX.FORM.update(MU.FORM)
+import panel as PN                                             # the tools' words on every trade, and which tool was right
+TOOLS += PN.TOOLS; SLOW |= PN.SLOW; EX.FORM.update(PN.FORM)
 def trim():
     """Give the memory of a finished round back to the server, which has under 1 GB."""
     import ctypes, gc
@@ -282,7 +284,7 @@ class Center:
             try: F = Facts(E, MC.Ctx(E.ml)); bad = None
             except Wait as e: F, bad = None, str(e)
             R = {}; hour = int(time.time() // 3600)
-            for k, n, w, f in sorted(TOOLS, key=lambda t: t[0] == "court"):
+            for k, n, w, f in sorted(TOOLS, key=lambda t: t[0] in ("court", "vote")):
                 o = self.R.get(k)
                 if F and self.at and not every and k in SLOW and k != "lead" and o and o.get("st") == "ok" and o.get("hr") == hour: R[k] = o; continue
                 r = dict(k=k, n=n, w=w, fx=EX.FORM.get(k), at=time.time(), hr=hour); t0 = time.time()

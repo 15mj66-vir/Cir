@@ -1,6 +1,7 @@
 """Build a trade before taking it: every kind of trade (CALL, PUT, future; bought or sold; hedged or not; Iron Condor), what it can win and lose at the present prices, and what each hedge does to the largest loss.
 All prices are NSE's live bid and ask. A future is priced as a CALL and a PUT at one strike trade it. No unhedged trade is ever kept overnight."""
 import datetime as dt, time
+import panel as PN
 import data as D, opt as OP, train as TR
 from assess import assess, short
 def parts(k):
@@ -105,7 +106,7 @@ class Deal:
         if any(p["sym"] == s for p in E.shield.P): return False, "इस नाम में सौदा पहले से खुला है"
         no = E.train.may("both", "OPT", di, True) or E.shield.gate(s, di, r["plan"], r["mgn"], E.both.book())
         if no: return False, no
-        why = f"आपका आदेश: {TR.KINDS[k]}; " + "; ".join(r["words"]); o = dict(pre={x: r[x] for x in ("ml", "mg", "uL", "uG", "rr", "be", "pop", "ev", "dd", "run")}, agent="both", mkt="OPT", sym=s, label=f"{s} {TR.KINDS[k].split(',')[0]} {'/'.join(f'{l[2]:g}' for l in r['legs'] if l[1]) or 'FUT'}", legs=r["legs"], S0=m["S"], dir=di, exp=m["e"], e=r["net"], q=m["lot"] * n, stop=0, s0=0, best=r["net"], n=0, atr=0, px=r["net"], fee=r["fee"], gap0=r["gap"], ml=r["plan"], r0=r["plan"], mgn=r["mgn"], day=now.date().isoformat(), last=None, at=time.time(), ek=f"आपका|{k}", est=False, why=why, unit="यूनिट", kind=k)
+        why = f"आपका आदेश: {TR.KINDS[k]}; " + "; ".join(r["words"]); o = dict(pre={x: r[x] for x in ("ml", "mg", "uL", "uG", "rr", "be", "pop", "ev", "dd", "run")}, agent="both", mkt="OPT", sym=s, label=f"{s} {TR.KINDS[k].split(',')[0]} {'/'.join(f'{l[2]:g}' for l in r['legs'] if l[1]) or 'FUT'}", legs=r["legs"], S0=m["S"], dir=di, exp=m["e"], e=r["net"], q=m["lot"] * n, stop=0, s0=0, best=r["net"], n=0, atr=0, px=r["net"], fee=r["fee"], gap0=r["gap"], ml=r["plan"], r0=r["plan"], mgn=r["mgn"], day=now.date().isoformat(), last=None, at=time.time(), ek=f"आपका|{k}", est=False, why=why, tl=PN.vote(E), unit="यूनिट", kind=k)
         if r["tgt"]: o["mg"] = round(r["tgt"] / .85)
         if not h: o["naked"] = True
         with A.lock: E.s.addpos(o, "ARENA", "OPEN")

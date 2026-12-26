@@ -58,6 +58,50 @@ class Lists:
             m, m0 = np.mean(c[-200:]), np.mean(c[-220:-20]); r = np.diff(np.log(c[-253:])); A.append((s, c[-1] / c[-127] - 1, c[-22] / c[-253] - 1, np.sqrt(np.mean(r * r)), bool(c[-1] > m > m0 and c[-1] >= .85 * np.max(f["h"])), c[-1] / c[-253] - 1))
         if not A: return []
         rk = lambda v: np.argsort(np.argsort(v)) / max(1, len(v) - 1); a = np.array([[x[1], x[2], x[2] / x[3]] for x in A], float); p = rk(a[:, 0]) + rk(a[:, 1]) + rk(a[:, 2]); out = sorted(((x[0], round(float(q) / 3 * 100), x[5], x[1]) for x, q in zip(A, p) if x[4]), key=lambda z: -z[1]); self._sc = (F, out); return out
+    def strong(self):
+        """First sieve of the 20%-a-year list, as counted on ten years of prices (research/train10y_2026-12-26/mb2.py): rising 200-day average, within 15% of the high, in the best 30% by six- and twelve-month strength, and calmer than the middle share."""
+        F = (self.E.S or {}).get("feats") or {}; c0 = getattr(self, "_st", None)
+        if c0 and c0[0] is F: return c0[1]
+        A = []
+        for s, f in F.items():
+            c = f["c"]
+            if len(c) < 260 or c[-1] <= 20 or s.endswith(".BO"): continue
+            v = float(np.diff(np.log(c[-254:])).std() * 252 ** .5); y = float(c[-1] / c[-253] - 1); A.append((s, float(c[-1] / c[-127] - 1), float(c[-22] / c[-253] - 1), y / max(v, .05), v, bool(c[-1] > f["e200"][-1] > f["e200"][-61]), float(c[-1] / np.max(f["h"]) - 1), y))
+        if len(A) < 50: return []
+        rk = lambda k: np.argsort(np.argsort([a[k] for a in A])) / (len(A) - 1); p = (rk(1) + rk(2) + rk(3)) / 3; m = float(np.median([a[4] for a in A])); out = sorted((dict(s=a[0], st=round(100 * float(q)), y=a[7]) for a, q in zip(A, p) if a[5] and a[6] > -.15 and q > .7 and a[4] < m), key=lambda x: -x["st"]); self._st = (F, out); return out
+    def books(self, s):
+        """Second sieve, from the company's own yearly and quarterly results. None: no answer from the source."""
+        import requests
+        T = ("annualNetIncome", "annualStockholdersEquity", "annualTotalDebt", "annualOperatingCashFlow", "quarterlyNetIncome", "quarterlyBasicAverageShares", "annualBasicAverageShares"); V = {}
+        j = requests.get(f"https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{requests.utils.quote(s)}.NS", params=dict(symbol=s + ".NS", type=",".join(T), period1=1500000000, period2=int(time.time())), headers=D.H, timeout=15).json()["timeseries"]["result"]
+        for x in j: k = x["meta"]["type"][0]; V[k] = [(z["asOfDate"], z["reportedValue"]["raw"]) for z in x.get(k) or [] if z]
+        n, e, d, o, q = ([z[1] for z in V.get(k) or []] for k in T[:5]); sh = [z[1] for z in V.get(T[5]) or V.get(T[6]) or []]
+        if not n or not e: return None
+        return dict(np3=(n[-1] / n[-4]) ** (1 / 3) - 1 if len(n) >= 4 and n[-4] > 0 and n[-1] > 0 else None, roe=n[-1] / e[-1] if e[-1] > 0 else None, de=(d[-1] if d else 0) / e[-1] if e[-1] > 0 else None, ocf=o[-1] / n[-1] if o and n[-1] > 0 else None, qn=q[-1] / q[-5] - 1 if len(q) >= 5 and q[-5] > 0 else None, qd=(V.get(T[4]) or [[None]])[-1][0], loss=sum(x < 0 for x in n[-4:]), eps=sum(q[-4:]) / sh[-1] if len(q) >= 4 and sh and sh[-1] else None)
+    @staticmethod
+    def sound(b, fin):
+        """Profit up 15% a year for three years and still rising, return on equity 15%, no loss year; debt under equity and cash behind the profit, which banks and lenders cannot be asked."""
+        return bool(b and (b["np3"] or 0) >= .15 and (b["roe"] or 0) >= .15 and (fin or b["de"] is not None and b["de"] <= 1 and (b["ocf"] or 0) >= .5) and (b["qn"] or 0) > 0 and not b["loss"])
+    def multi(self):
+        """The names that pass both sieves today; results are asked for once a week, a few at a time."""
+        from engine import SECT
+        L = self.strong(); K = self.E.s.get("mbk") or {}; old = [x["s"] for x in L if time.time() - (K.get(x["s"]) or {}).get("at", 0) > 7 * 86400]
+        if old and not getattr(self, "mbb", False):
+            self.mbb = True
+            def go():
+                try:
+                    for s in old:
+                        try: K[s] = dict(at=time.time(), b=self.books(s))
+                        except Exception: K[s] = dict(at=time.time() - 6.8 * 86400, b=(K.get(s) or {}).get("b"))
+                        time.sleep(.3)
+                    self.E.s.set("mbk", {x["s"]: K[x["s"]] for x in L if x["s"] in K})
+                finally: self.mbb = False
+            threading.Thread(target=go, daemon=True).start()
+        F = self.E.S["feats"] if self.E.S else {}; R = []; fin = lambda s: "Financial" in str(SECT.get(s) or (CAP[s][2] if s in CAP else ""))
+        for x in L:
+            b = (K.get(x["s"]) or {}).get("b")
+            if self.sound(b, fin(x["s"])): p = float(F[x["s"]]["c"][-1]); R.append(dict(s=x["s"], n=UNI.get(x["s"]) or (CAP[x["s"]][1] if x["s"] in CAP else self.E.voice.name(x["s"])), p=round(p, 2), st=x["st"], y=round(100 * x["y"]), np3=round(100 * b["np3"]), roe=round(100 * b["roe"]), de=None if fin(x["s"]) else round(b["de"], 2), qn=round(100 * b["qn"]), qd=b["qd"], pe=round(p / b["eps"]) if b["eps"] and b["eps"] > 0 else None))
+        return dict(rows=R[:25], strong=len(L), left=len(old), n=len(F))
     def results(self, s):
         """Sales and profit of the last four quarters against the four before, as the company reported them."""
         import requests
@@ -88,7 +132,7 @@ class Lists:
                 try: [self.results(s) for s in [z[0] for z in P] + B[:20]]
                 finally: self.fb = False
             threading.Thread(target=go, daemon=True).start()
-        return dict(best=[row(s) for s in B[:20]] if X else [], next=[row(s, sc=a) for s, a, _, _ in P] if X else [], odds=ev, n=len(F))
+        return dict(mb=self.multi(), best=[row(s) for s in B[:20]] if X else [], next=[row(s, sc=a) for s, a, _, _ in P] if X else [], odds=ev, n=len(F))
     def view(self):
         R, live = self.rows(); d = self.E.H.days; return dict(rows=R, live=live > 100, day=d[-1].isoformat() if d else None, date=J["date"], odds=ODDS, growth=self.growth(), at=(self.E.s.get("lists") or {}).get("at"), busy=self.busy)
     def pick(self, u="", g="", o="up", n=10):

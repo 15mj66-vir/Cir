@@ -63,25 +63,34 @@ async def login(r: Request):
     same(r); limited(r); j = await r.json(); k = S.get("pw")
     if not k or not hmac.compare_digest(pw(str(j.get("pw", ""))[:200], k[0]), k[1]): FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(403, "पासवर्ड सही नहीं है")
     FAIL.pop(ip(r), None); return signin(JSONResponse(dict(ok=True)))
+@app.post("/api/password")
+def password(r: Request, j: dict = Body(...)):
+    """A new password by the owner, who must know the old one. Every other phone and computer is signed out."""
+    same(r); user(r); limited(r); k = S.get("pw"); n = str(j.get("new", ""))[:200]
+    if not hmac.compare_digest(pw(str(j.get("old", ""))[:200], k[0]), k[1]): FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(403, "पुराना पासवर्ड सही नहीं है")
+    if len(n) < 8: raise HTTPException(400, "नया पासवर्ड कम से कम 8 अक्षर का रखें")
+    s = secrets.token_hex(16); S.set("pw", [s, pw(n, s)]); S.x("DELETE FROM sess"); S.log("owner", "पासवर्ड बदला, बाकी सब जगह से लॉगआउट"); return signin(JSONResponse(dict(ok=True)))
 @app.post("/api/logout")
 def logout(r: Request): same(r); user(r); S.x("DELETE FROM sess WHERE h=?", h(r.cookies["iat"])); x = JSONResponse(dict(ok=True)); x.delete_cookie("iat"); return x
 @app.get("/api/state")
 def state(r: Request): user(r); return JSONResponse(json.loads(json.dumps(E.state(), default=float).replace("NaN", "null")))
 @app.get("/api/model")
 def model(r: Request): user(r); return {k: M[k] for k in ("tour", "com", "opt", "bt", "built")} | dict(push=vapid()["pub"])
+def shut(v):
+    with E.lock:
+        try: i = int(v)
+        except (TypeError, ValueError): raise HTTPException(400, "गलत नंबर")
+        p = next((p for k in ("MAIN", "OPT") for p in S.pos(k, "OPEN") if p["id"] == i), None)
+        if not p: raise HTTPException(404, "यह पोज़ीशन खुली नहीं है")
+        p["flag"] = 6; S.put(p); S.log("owner", f"{p['label']} बंद करने का आदेश")
 @app.post("/api/do")
 async def do(r: Request):
     same(r); user(r); j = await r.json(); a = j.get("a"); v = j.get("v")
-    with E.lock:
-        if a == "pause": E.setc(paused=bool(v)); S.log("owner", "Kill Switch 1: नई एंट्री " + ("रोकी" if v else "फिर चालू"))
-        elif a == "emergency": E.setc(emergency=bool(v), **(dict(paused=True) if v else {})); S.log("owner", "Kill Switch 2: " + ("सब पोज़ीशन बंद करने का आदेश" if v else "हटाया गया"))
-        elif a == "review": E.setc(reviewed=bool(v)); S.log("owner", "Drawdown की समीक्षा की")
-        elif a == "close":
-            p = next((p for p in S.pos("MAIN", "OPEN") if p["id"] == int(v)), None)
-            if not p: p = next((p for p in S.pos("OPT", "OPEN") if p["id"] == int(v)), None)
-            if not p: raise HTTPException(404, "यह पोज़ीशन खुली नहीं है")
-            p["flag"] = 6; S.put(p); S.log("owner", f"{p['label']} बंद करने का आदेश")
-        else: raise HTTPException(400, "अनजान आदेश")
+    if a == "pause": E.setc(paused=bool(v)); S.log("owner", "Kill Switch 1: नई एंट्री " + ("रोकी" if v else "फिर चालू"))
+    elif a == "emergency": E.setc(emergency=bool(v), **(dict(paused=True) if v else {})); S.log("owner", "Kill Switch 2: " + ("सब पोज़ीशन बंद करने का आदेश" if v else "हटाया गया"))
+    elif a == "review": E.setc(reviewed=bool(v)); S.log("owner", "Drawdown की समीक्षा की")
+    elif a == "close": await run_in_threadpool(shut, v)
+    else: raise HTTPException(400, "अनजान आदेश")
     return dict(ok=True)
 @app.post("/api/say")
 def say(r: Request, j: dict = Body(...)):
@@ -163,8 +172,8 @@ async def agents_do(r: Request):
         return dict(ok=True, say=w)
     elif a == "kill":
         x = str(j.get("s", "")).upper().strip()[:20]; L = [y for y in (S.get("kill_syms") or []) if y != x]; S.set("kill_syms", (L + [x])[-50:] if j.get("v") and x else L); return dict(ok=True, say=f"{x} में नए सौदे {'रोक दिए' if j.get('v') else 'फिर चालू'}")
-    elif a == "answer": return dict(ok=True, say=E.answer(int(j.get("id") or 0), bool(j.get("v"))))
-    elif a == "undo": return dict(ok=True, say=E.undo(int(j.get("id") or 0)))
+    elif a == "answer": return dict(ok=True, say=await run_in_threadpool(E.answer, int(j.get("id") or 0), bool(j.get("v"))))
+    elif a == "undo": return dict(ok=True, say=await run_in_threadpool(E.undo, int(j.get("id") or 0)))
     elif a == "pick":
         try: E.desk.lib.pick(str(j.get("u", ""))[:300], bool(j.get("v")))
         except ValueError as e: raise HTTPException(400, str(e))

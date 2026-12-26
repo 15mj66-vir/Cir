@@ -1,8 +1,8 @@
 """Pre-assessment: before any trade, what can be won and lost. For one name it lays out the strategies side by side: largest loss, largest gain (or 'no limit'), break-even, chance of profit, expected swing against the trade, a likely losing run, and the money it needs. All numbers come from the present premiums; the chance comes from the volatility in those premiums, so it is an estimate and not a forecast."""
 import datetime as dt, math
 import numpy as np, data as D, opt as OP
-from arena import RISK, START
-BUD = RISK * START
+from arena import ONE, RISK, START
+BUD = min(RISK * START, ONE)
 def value(legs, S, T, v): return sum(q * ((S if not cp else OP.price(S, K, T, v, cp)) if T > 0 else (S if not cp else max(0., (S - K) * cp))) for q, cp, K in legs)
 def assess(legs, px, S, lot, T, v, fee, win=None):
     """legs [(quantity, 1 call / -1 put / 0 the future itself, strike)], px the price of each leg now."""

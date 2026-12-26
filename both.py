@@ -1,7 +1,7 @@
 """Both sides: every F&O share, every index with options, SENSEX, BANKEX and MCX, ready for a rise (CALL) and for a fall (PUT).
 The market condition of each name picks the strategy by what that strategy earned on NSE's real closing premiums (evid.json) and by its own finished trades since. Every option trade is hedged: one leg bought, one sold, so the largest loss is known before entry, and the largest gain must be at least twice that."""
 import datetime as dt, json, os, threading, time
-import numpy as np, broker, bsefo as BF, data as D, opt as OP, quant as Q, risk as RK, train as TR
+import numpy as np, panel as PN, broker, bsefo as BF, data as D, opt as OP, quant as Q, risk as RK, train as TR
 from broker import charges
 HERE = os.path.dirname(os.path.abspath(__file__)); EV = json.load(open(os.path.join(HERE, "evid.json"))); UPS, DNS = ("ऊपर टूटा", "ऊपर के ट्रेंड में वापसी", "ऊपर टूटा, ट्रेंड बिना"), ("नीचे टूटा", "नीचे के ट्रेंड में वापसी", "नीचे टूटा, ट्रेंड बिना")
 IDX = dict(NIFTY=("NIFTY 50", "^NSEI"), BANKNIFTY=("BANK NIFTY", "^NSEBANK"), FINNIFTY=("FIN NIFTY", "NIFTY_FIN_SERVICE.NS"), MIDCPNIFTY=("MIDCAP NIFTY", "NIFTY_MID_SELECT.NS"), NIFTYNXT50=("NIFTY NEXT 50", "^NSMIDCP"), SENSEX=("SENSEX", "^BSESN"), BANKEX=("BANKEX", "BSE-BANK.BO"))
@@ -16,7 +16,7 @@ def state(f, c, h, l, j=-1):
     if not S and abs(e20 - e50) < .5 * a and hh - ll < 5 * a: S.append("दायरा")
     return S, dict(hh=hh, ll=ll, t=1 if u else -1 if w else 0, a=float(a))
 class Both:
-    def __init__(self, E): self.E = E; self.X = []; self.at = 0; self.strong = False; self.mc = None; self.lock = threading.RLock(); self.net = dict(ok=0, bad=0, why=None)
+    def __init__(self, E): self.E = E; self.X = []; self.at = 0; self.strong = False; self.mc = None; self.lock = threading.RLock(); self.net = dict(ok=0, bad=0, why=None); self.t0 = time.time()
     @property
     def A(self): return self.E.arena
     # ---------- evidence ----------
@@ -193,7 +193,7 @@ class Both:
         if bad: return None, bad
         legs = p.get("legs") or [[1, di, p["K"]], [-1, di, p["K2"]]]; ch = self.chain(s); c0, S = ch["C"], ch["S"]; T = OP.years(dt.date.fromisoformat(p["e"])); K0 = p["K"]; cp = legs[0][1]; x0 = c0[K0, cp]; v = OP.iv((x0["bid"] + x0["ask"]) / 2, S, K0, T, cp) or .2; import assess as AS
         a = AS.assess([tuple(l) for l in legs], [c0[k, x]["ask" if g > 0 else "bid"] for g, x, k in legs], S, p["lot"], T, v, p["fee"], c.get("win"))
-        with A.lock: pid = self.E.s.addpos(dict(pre={k: a[k] for k in ("ml", "mg", "uL", "uG", "rr", "be", "pop", "ev", "dd", "run")}, agent="both", mkt="OPT", sym=s, label=p["label"], legs=legs, lvl=c.get("lvl"), a0=c.get("a"), S0=round(S, 2), sell=bool(c.get("sell")), dir=di, exp=p["e"], e=p["net"], q=p["lot"], stop=0, s0=0, best=p["net"], n=0, atr=0, px=p["net"], fee=p["fee"], gap0=sum((c0[k, x]["ask"] - c0[k, x]["bid"]) for _, x, k in legs) * p["lot"], ml=p["ml"], mg=p["mg"], r0=p["ml"], day=n.date().isoformat(), last=None, at=time.time(), ek=c["k"], est=p["est"], why=f"{why}; {p['words']}; ज़्यादा से ज़्यादा नुकसान ₹{p['ml']:,.0f}, फ़ायदा ₹{p['mg']:,.0f}", unit="यूनिट"), "ARENA", "OPEN")
+        with A.lock: pid = self.E.s.addpos(dict(pre={k: a[k] for k in ("ml", "mg", "uL", "uG", "rr", "be", "pop", "ev", "dd", "run")}, agent="both", mkt="OPT", sym=s, label=p["label"], legs=legs, lvl=c.get("lvl"), a0=c.get("a"), S0=round(S, 2), sell=bool(c.get("sell")), dir=di, exp=p["e"], e=p["net"], q=p["lot"], stop=0, s0=0, best=p["net"], n=0, atr=0, px=p["net"], fee=p["fee"], gap0=sum((c0[k, x]["ask"] - c0[k, x]["bid"]) for _, x, k in legs) * p["lot"], ml=p["ml"], mg=p["mg"], r0=p["ml"], day=n.date().isoformat(), last=None, at=time.time(), ek=c["k"], est=p["est"], tl=(tl := PN.vote(self.E)), why=f"{why}{PN.words(tl, di, False)}; {p['words']}; ज़्यादा से ज़्यादा नुकसान ₹{p['ml']:,.0f}, फ़ायदा ₹{p['mg']:,.0f}", unit="यूनिट"), "ARENA", "OPEN")
         return pid, f"{r['n']}: {c['st']}। {p['words']}। " + (f"शेयर ₹{S:,.1f} पर एंट्री, structure का stop ₹{c['lvl'] - di * c['a']:,.1f}। " if c.get("lvl") and c.get("a") else "") + f"{AS.short(a)}।" + (" यह भाव अनुमान से है।" if p["est"] else "")
     def future(self, r, c, bud, b, why):
         s, di = r["s"], c["d"]
@@ -205,12 +205,13 @@ class Both:
         k = min(k, int(max(0, b["eq"] - b["used"]) * .3 / (e * lot * mar)))
         if k < 1: return None, "मार्जिन के लिए जगह नहीं"
         qn = round(k * lot, 6); st = e - di * per; fee = charges("COM", di, qn * e)
-        with self.A.lock: pid = self.E.s.addpos(dict(agent="both", mkt="COM", sym=s, label=f"{nm} {'ख़रीद' if di > 0 else 'बिक्री'}", side=di, e=e, q=qn, stop=st, s0=st, best=e, n=0, atr=a, px=e, fee=fee, day=D.now().date().isoformat(), last=None, at=time.time(), ek=c["k"], why=f"{why}; stop {st:,.0f}, लक्ष्य कम से कम {e + 2 * di * per:,.0f}", mar=mar, unit=unit.split("/")[1], src=None, r0=per * qn), "ARENA", "OPEN")
+        with self.A.lock: pid = self.E.s.addpos(dict(agent="both", mkt="COM", sym=s, label=f"{nm} {'ख़रीद' if di > 0 else 'बिक्री'}", side=di, e=e, q=qn, stop=st, s0=st, best=e, n=0, atr=a, px=e, fee=fee, day=D.now().date().isoformat(), last=None, at=time.time(), ek=c["k"], why=f"{why}; stop {st:,.0f}, लक्ष्य कम से कम {e + 2 * di * per:,.0f}", mar=mar, tl=PN.vote(self.E), unit=unit.split("/")[1], src=None, r0=per * qn), "ARENA", "OPEN")
         return pid, f"{nm}: {c['st']}। {e:,.0f} पर {'ख़रीदा' if di > 0 else 'बेचा'}, stop {st:,.0f}, पहला लक्ष्य {e + 2 * di * per:,.0f}। stop पर नुकसान लगभग {per * qn:,.0f} रुपये। MCX में हेज option का भाव नहीं आता, इसलिए बचाव stop से है।"
     # ---------- the loop ----------
     def tick(self, n):
         eq, mc = D.nse_open(n), D.mcx_open(n)
-        if not (eq or mc) and self.X and time.time() - self.at < 1800: return
+        early = time.time() - self.t0 < 2400 and (len(self.X) <= len(IDX) + len(MCX) or any(r.get("no") for r in self.X if r["kind"] != "F"))          # after a restart the names and their history arrive a few minutes later
+        if not (eq or mc) and self.X and not early and time.time() - self.at < 1800: return
         self.scan(n); self.tidy()
         if self.A.off() or self.E.killed() or not (eq and dt.time(9, 30) <= n.time() < dt.time(15, 10) or mc and dt.time(9, 15) <= n.time() < dt.time(22, 30)): return
         d = n.date().isoformat(); done = self.E.s.get("both_done") or {}; done = done if done.get("d") == d else dict(d=d, x=[], g=0, t={}, seen={}, last=0); W = []; rule = self.E.train.rule("both"); now = time.time(); known = done.setdefault("seen", {}); gap = now - done.get("last", 0) > 300 and n.time() > dt.time(9, 35); done["last"] = now
