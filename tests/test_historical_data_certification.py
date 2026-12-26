@@ -9,6 +9,7 @@ def _source(source_id: str, close: float = 100.0) -> dict[str, object]:
     artifact = f"synthetic:{source_id}".encode()
     bars = [{
         "timestamp": "2026-01-05T09:15:00+05:30",
+        "session_id": "S1",
         "open": close - 0.5,
         "high": close + 1,
         "low": close - 1,
