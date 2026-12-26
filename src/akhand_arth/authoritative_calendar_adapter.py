@@ -9,8 +9,8 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 def validate_versioned_exchange_calendar(
@@ -131,7 +131,7 @@ def validate_versioned_exchange_calendar(
                 raise ValueError(f"session {session_id} break is outside session bounds")
             normalized_breaks.append({"start": start.isoformat(), "end": end.isoformat()})
         ordered_breaks = sorted(normalized_breaks, key=lambda item: item["start"])
-        for previous, current in zip(ordered_breaks, ordered_breaks[1:]):
+        for previous, current in zip(ordered_breaks, ordered_breaks[1:], strict=False):
             if current["start"] < previous["end"]:
                 raise ValueError(f"session {session_id} breaks overlap")
         normalized.append({
