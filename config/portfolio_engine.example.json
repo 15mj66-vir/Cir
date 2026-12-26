@@ -1,0 +1,27 @@
+{
+  "project": "AKHAND ARTH PARAM AI TRADING INTELLIGENCE HUB",
+  "capital_inr": 2000000,
+  "market_coverage": "all",
+  "historical_frequency": "daily",
+  "execution_mode": "paper",
+  "options_risk": "full",
+  "approval_required": true,
+  "normal_planned_risk_fraction": 0.005,
+  "exceptional_planned_risk_fraction": 0.01,
+  "emergency_loss_trigger_fraction": 0.015,
+  "minimum_observations": 60,
+  "rolling_windows": [5, 20, 60, 120, 250],
+  "annualization_days": 252,
+  "base_currency": "INR",
+  "data_policy": {
+    "require_verified_entitlement": true,
+    "require_adjusted_prices": true,
+    "reject_duplicate_daily_bars": true,
+    "no_synthetic_data_in_production_research": true
+  },
+  "execution_safety": {
+    "live_orders_enabled": false,
+    "paper_only": true,
+    "human_yes_no_approval_required": true
+  }
+}
