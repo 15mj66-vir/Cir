@@ -36,3 +36,17 @@ A production portfolio engine still needs rolling-window/out-of-sample
 validation, shrinkage/robust covariance estimation, regime and stress tests,
 constraints for holdings/liquidity/sector/asset class, costs and taxes, and
 paper-trading approval integration.
+
+## Dataset-version lineage
+
+When price observations are loaded through `load_price_observations_from_store`,
+each observation carries the immutable historical batch IDs linked to its
+stored bar. `analyze_portfolio` includes the sorted, deduplicated batch IDs
+per asset in `PortfolioAnalytics.dataset_lineage`. A bar can retain multiple
+eligible batch IDs when the same source bar was imported under distinct
+provenance versions. If any linked version is ineligible for research or signal
+use, the store's signal-eligible read fails closed before analytics can run.
+
+Directly constructed `PriceObservation` inputs may omit batch IDs; in that
+case the corresponding lineage tuple is empty. Such direct mathematical
+calculations must not be represented as store-backed or source-reconciled runs.
