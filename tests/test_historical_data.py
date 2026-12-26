@@ -61,6 +61,7 @@ def test_duplicate_timestamps_block_signal_eligibility(tmp_path):
     )
     result = load_historical_csv(path, provenance=provenance())
     assert result.report.duplicate_timestamps
+    assert not result.report.eligible_for_research
     assert not result.report.eligible_for_signal
 
 
@@ -73,6 +74,7 @@ def test_out_of_order_rows_are_reported(tmp_path):
     )
     result = load_historical_csv(path, provenance=provenance())
     assert result.report.out_of_order_timestamps
+    assert not result.report.eligible_for_research
     assert not result.report.eligible_for_signal
 
 
