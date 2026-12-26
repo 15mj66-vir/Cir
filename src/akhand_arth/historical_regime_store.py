@@ -8,7 +8,6 @@ import sqlite3
 from datetime import UTC, datetime
 from typing import Any
 
-
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS historical_regime_mappings (
     mapping_id TEXT PRIMARY KEY,
