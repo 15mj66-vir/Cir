@@ -134,28 +134,36 @@ class MarketCalendar:
                 eligible=False, reasons=reasons, source=self.source, as_of=self.as_of,
                 checked_at=datetime.now().astimezone(),
             )
-        local_date = timestamp.date()
+        candidates = [
+            item for (item_venue, _), item in self._records.items()
+            if item_venue is venue
+            and timestamp.astimezone(ZoneInfo(item.timezone_name)).date() == item.session_date
+        ]
+        if len(candidates) > 1:
+            reasons.append("ambiguous calendar rows for timestamp")
+            record = None
+            local = timestamp
+        elif candidates:
+            record = candidates[0]
+            local = timestamp.astimezone(ZoneInfo(record.timezone_name))
+        else:
+            record = None
+            local = timestamp
+        local_date = local.date()
         if not self.covered_from <= local_date <= self.covered_to:
             reasons.append("timestamp is outside declared calendar coverage")
-            return CalendarReport(
-                eligible=False, reasons=reasons, source=self.source, as_of=self.as_of,
-                checked_at=datetime.now().astimezone(),
-            )
-        record = self._records.get((venue, local_date))
-        if record is None:
+        elif record is None:
             reasons.append("calendar row missing for venue and date")
         elif not self.entitled:
             reasons.append("calendar entitlement is not verified")
+        elif record.status == SessionStatus.CLOSED:
+            reasons.append("venue is explicitly closed")
         else:
             zone = ZoneInfo(record.timezone_name)
-            local = timestamp.astimezone(zone)
-            if record.status == SessionStatus.CLOSED:
-                reasons.append("venue is explicitly closed")
-            else:
-                start = datetime.combine(local_date, record.open_time, tzinfo=zone)
-                end = datetime.combine(local_date, record.close_time, tzinfo=zone)
-                if not start <= local < end:
-                    reasons.append("timestamp is outside the declared trading session")
+            start = datetime.combine(local_date, record.open_time, tzinfo=zone)
+            end = datetime.combine(local_date, record.close_time, tzinfo=zone)
+            if not start <= local < end:
+                reasons.append("timestamp is outside the declared trading session")
         return CalendarReport(
             eligible=not reasons,
             reasons=reasons,
