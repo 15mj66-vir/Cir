@@ -1,5 +1,1 @@
-symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of,source_file_sha256
-NIFTY,13,IDX_I,INDEX,INR,0,YYYY-MM-DD,REPLACE_WITH_REAL_HASH
-BANKNIFTY,25,IDX_I,INDEX,INR,0,YYYY-MM-DD,REPLACE_WITH_REAL_HASH
-FINNIFTY,27,IDX_I,INDEX,INR,0,YYYY-MM-DD,REPLACE_WITH_REAL_HASH
-SENSEX,51,IDX_I,INDEX,INR,0,YYYY-MM-DD,REPLACE_WITH_REAL_HASH
+symbol,security_id,exchange_segment,instrument,currency,expiry_code
