@@ -11,6 +11,16 @@ from typing import Any
 
 
 @dataclass(frozen=True)
+class StrategyPromotionEvidence:
+    validation_passed: bool
+    sample_count: int
+    minimum_sample_count: int
+    approval_id: str
+    approved_by: str
+    evidence_sha256: str
+
+
+@dataclass(frozen=True)
 class StrategyVersion:
     strategy_id: str
     version: int
@@ -51,6 +61,22 @@ class StrategyRegistry:
                     created_at_utc TEXT NOT NULL,
                     PRIMARY KEY(strategy_id, version),
                     FOREIGN KEY(strategy_id) REFERENCES strategy_registry(strategy_id)
+                )"""
+            )
+            db.execute(
+                """CREATE TABLE IF NOT EXISTS strategy_promotions (
+                    approval_id TEXT PRIMARY KEY,
+                    strategy_id TEXT NOT NULL,
+                    version INTEGER NOT NULL,
+                    definition_sha256 TEXT NOT NULL,
+                    sample_count INTEGER NOT NULL CHECK(sample_count >= 0),
+                    minimum_sample_count INTEGER NOT NULL
+                        CHECK(minimum_sample_count > 0),
+                    evidence_sha256 TEXT NOT NULL,
+                    approved_by TEXT NOT NULL,
+                    approved_at_utc TEXT NOT NULL,
+                    FOREIGN KEY(strategy_id, version)
+                        REFERENCES strategy_versions(strategy_id, version)
                 )"""
             )
             db.execute(
@@ -183,6 +209,10 @@ class StrategyRegistry:
         """Change lifecycle state while retaining an append-only event record."""
         if status not in self._STATUSES:
             raise ValueError("strategy status must be DRAFT, ACTIVE or RETIRED")
+        if status == "ACTIVE":
+            raise ValueError(
+                "direct activation is disabled; use promote_to_active with evidence"
+            )
         timestamp = self._timestamp(occurred_at)
         with self._connect() as db:
             row = db.execute(
@@ -236,6 +266,110 @@ class StrategyRegistry:
                     ),
                 )
         return self.get_version(strategy_id, version)
+
+
+    def promote_to_active(
+        self,
+        *,
+        strategy_id: str,
+        version: int,
+        evidence: StrategyPromotionEvidence,
+        approved_at: datetime | None = None,
+    ) -> StrategyVersion:
+        """Promote a draft only with passing, sampled, attributable evidence."""
+        if not isinstance(evidence, StrategyPromotionEvidence):
+            raise ValueError("typed strategy promotion evidence is required")
+        if evidence.validation_passed is not True:
+            raise ValueError("strategy promotion requires passing validation")
+        if (
+            isinstance(evidence.sample_count, bool)
+            or not isinstance(evidence.sample_count, int)
+            or isinstance(evidence.minimum_sample_count, bool)
+            or not isinstance(evidence.minimum_sample_count, int)
+            or evidence.minimum_sample_count <= 0
+            or evidence.sample_count < evidence.minimum_sample_count
+        ):
+            raise ValueError("strategy promotion sample threshold not met")
+        if not evidence.approval_id.strip() or not evidence.approved_by.strip():
+            raise ValueError("promotion approval identity cannot be blank")
+        if (
+            len(evidence.evidence_sha256) != 64
+            or any(ch not in "0123456789abcdef" for ch in evidence.evidence_sha256)
+        ):
+            raise ValueError("promotion evidence SHA-256 must be 64 lowercase hex chars")
+        timestamp = self._timestamp(approved_at)
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT status, definition_sha256 FROM strategy_versions
+                WHERE strategy_id = ? AND version = ?""",
+                (strategy_id, version),
+            ).fetchone()
+            if row is None:
+                raise ValueError("unknown strategy version")
+            if row["status"] != "DRAFT":
+                raise ValueError("only DRAFT strategy versions can be promoted")
+            current = self.get_version(strategy_id, version)
+            try:
+                db.execute(
+                    """INSERT INTO strategy_promotions
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        evidence.approval_id, strategy_id, version,
+                        current.definition_sha256, evidence.sample_count,
+                        evidence.minimum_sample_count, evidence.evidence_sha256,
+                        evidence.approved_by, timestamp,
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ValueError("promotion approval ID has already been used") from exc
+            active_rows = db.execute(
+                """SELECT version FROM strategy_versions
+                WHERE strategy_id = ? AND status = 'ACTIVE'""",
+                (strategy_id,),
+            ).fetchall()
+            for active_row in active_rows:
+                old_version = int(active_row["version"])
+                db.execute(
+                    """UPDATE strategy_versions SET status = 'RETIRED'
+                    WHERE strategy_id = ? AND version = ?""",
+                    (strategy_id, old_version),
+                )
+                db.execute(
+                    """INSERT INTO strategy_version_events
+                    VALUES (?, ?, ?, 'STATUS_ACTIVE_TO_RETIRED',
+                    'ACTIVE', 'RETIRED', ?)""",
+                    (
+                        f"{strategy_id}:{old_version}:"
+                        f"STATUS_ACTIVE_TO_RETIRED:{timestamp}",
+                        strategy_id, old_version, timestamp,
+                    ),
+                )
+            db.execute(
+                """UPDATE strategy_versions SET status = 'ACTIVE'
+                WHERE strategy_id = ? AND version = ?""",
+                (strategy_id, version),
+            )
+            db.execute(
+                """INSERT INTO strategy_version_events
+                VALUES (?, ?, ?, 'PROMOTED_TO_ACTIVE', 'DRAFT', 'ACTIVE', ?)""",
+                (
+                    f"{strategy_id}:{version}:PROMOTED_TO_ACTIVE:{timestamp}",
+                    strategy_id, version, timestamp,
+                ),
+            )
+        return self.get_version(strategy_id, version)
+
+    def promotion_records(self, strategy_id: str) -> tuple[dict[str, object], ...]:
+        """Return immutable promotion evidence records for audit."""
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT approval_id, strategy_id, version, definition_sha256,
+                sample_count, minimum_sample_count, evidence_sha256, approved_by,
+                approved_at_utc FROM strategy_promotions
+                WHERE strategy_id = ? ORDER BY approved_at_utc, approval_id""",
+                (strategy_id,),
+            ).fetchall()
+        return tuple(dict(row) for row in rows)
 
     def get_version(self, strategy_id: str, version: int) -> StrategyVersion:
         with self._connect() as db:
