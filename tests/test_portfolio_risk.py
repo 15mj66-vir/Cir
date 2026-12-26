@@ -47,11 +47,11 @@ def test_emergency_drawdown_threshold_blocks_new_risk():
     report = evaluate_portfolio_risk(
         (PortfolioPosition("NIFTY", 100_000, 1_000),),
         limits(),
-        current_equity=1_700_000,
+        current_equity=1_970_000,
         peak_equity=2_000_000,
     )
     assert not report.allowed
-    assert report.current_drawdown_fraction == pytest.approx(0.15)
+    assert report.current_drawdown_fraction == pytest.approx(0.015)
     assert "emergency drawdown threshold reached; block new risk" in report.violations
 
 
@@ -82,3 +82,15 @@ def test_drawdown_is_zero_when_equity_exceeds_peak():
         (), limits(), current_equity=2_100_000, peak_equity=2_000_000
     )
     assert report.current_drawdown_fraction == 0
+
+
+
+def test_gross_exposure_limit_blocks_leveraged_portfolio():
+    positions = (
+        PortfolioPosition("NIFTY", 1_100_000, 2_000),
+    )
+    report = evaluate_portfolio_risk(
+        positions, limits(), current_equity=2_000_000, peak_equity=2_000_000
+    )
+    assert not report.allowed
+    assert "gross exposure limit exceeded" in report.violations
