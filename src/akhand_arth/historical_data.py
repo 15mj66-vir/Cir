@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -96,8 +97,6 @@ def load_historical_csv(
         report.invalid_rows.append((0, "file is not valid UTF-8"))
         report.eligible_for_research = False
         return HistoricalDataResult((), provenance, report)
-
-    import io
 
     reader = csv.DictReader(io.StringIO(text))
     columns = {str(name).strip().lower() for name in (reader.fieldnames or [])}
