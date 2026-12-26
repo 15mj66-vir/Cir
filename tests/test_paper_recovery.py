@@ -184,7 +184,7 @@ def test_position_lot_drift_blocks_restart_even_when_cash_reconciles(tmp_path):
     )
     with sqlite3.connect(accounting.database_path) as db:
         db.execute(
-            "UPDATE paper_lots SET remaining_quantity = 9 "
+            "UPDATE paper_lots SET unit_cost = 101 "
             "WHERE lot_id = 'position-drift-buy'"
         )
     report = inspect_paper_recovery(
@@ -193,4 +193,4 @@ def test_position_lot_drift_blocks_restart_even_when_cash_reconciles(tmp_path):
     assert report.status == "BLOCKED"
     assert report.accounting_reconciled
     assert not report.position_reconciled
-    assert any("remaining quantity mismatch" in item for item in report.errors)
+    assert any("unit cost mismatch" in item for item in report.errors)
