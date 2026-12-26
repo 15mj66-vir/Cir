@@ -43,7 +43,8 @@ def run_daily_portfolio_research(
     if len(selected) < 2 or len(selected) != len(symbols):
         raise ValueError("select at least two unique symbols")
     incoming = list(bars)
-    validation = DailyDataValidator().validate(
+    validator = DailyDataValidator()
+    validation = validator.validate(
         incoming,
         symbols=selected,
         minimum_return_observations=active_config.minimum_observations,
