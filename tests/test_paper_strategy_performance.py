@@ -67,10 +67,7 @@ def test_strategy_metrics_normalize_timezone_and_order_monthly_results():
     second = trade("intraday", "earlier-utc", "2026-01-31T22:30:00", -50, 50)
     report = analyze_strategy_performance((first, second))
     metrics = report.strategies[0]
-    assert metrics.monthly_returns == (
-        ("2026-01", -50),
-        ("2026-01", 100),
-    ) if False else metrics.monthly_returns
+    assert metrics.monthly_returns == (("2026-01", 50.0),)
     assert metrics.trade_count == 2
     assert metrics.max_consecutive_losses == 1
 
