@@ -16,6 +16,7 @@ from .paper_accounting import PaperAccountingLedger
 from .paper_execution import PaperSimulatedFill
 from .paper_performance import PaperPerformanceReport
 from .paper_risk_dashboard import PaperPortfolioRiskDashboard
+from .paper_continuous_monitor import PaperMonitorReport
 from .paper_trade_approval import PaperTradeApprovalRequest, PaperTradeApprovalReceipt
 from .portfolio_allocation_gate import GatedCapitalAllocation
 
@@ -341,4 +342,21 @@ class PaperAuditTrail:
             f"risk-dashboard:{dashboard_id}",
             "PAPER_PORTFOLIO_RISK_DASHBOARD",
             asdict(dashboard),
+        )
+
+
+    def record_monitor_report(self, report: PaperMonitorReport) -> str:
+        """Anchor a paper monitor health observation in the audit hash chain."""
+        if report.execution_mode != "paper_only":
+            raise ValueError("monitor report must be paper-only")
+        if report.status == "HEALTHY" and (
+            not report.accounting_reconciled
+            or not report.risk_allowed
+            or not report.guardian_allowed
+        ):
+            raise ValueError("healthy monitor report contradicts risk evidence")
+        return self.append(
+            f"monitor:{report.monitor_id}",
+            "PAPER_CONTINUOUS_MONITOR",
+            asdict(report),
         )
