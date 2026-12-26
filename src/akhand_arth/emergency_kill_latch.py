@@ -17,6 +17,9 @@ class EmergencyKillLatch:
         self._db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
         self._db.execute("PRAGMA synchronous=FULL")
         self._db.execute("PRAGMA journal_mode=WAL")
+        existing = self._db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='emergency_kill_latch'"
+        ).fetchone()
         self._db.execute(
             """
             CREATE TABLE IF NOT EXISTS emergency_kill_latch (
@@ -28,10 +31,13 @@ class EmergencyKillLatch:
             )
             """
         )
-        self._db.execute(
-            "INSERT OR IGNORE INTO emergency_kill_latch(id,tripped,actor,reason) "
-            "VALUES(1,0,'system','initialised')"
-        )
+        # Initialise only a genuinely new database. An existing table with a
+        # missing singleton row is corruption and must never silently clear a kill.
+        if existing is None:
+            self._db.execute(
+                "INSERT INTO emergency_kill_latch(id,tripped,actor,reason) "
+                "VALUES(1,0,'system','initialised')"
+            )
 
     @property
     def tripped(self) -> bool:
