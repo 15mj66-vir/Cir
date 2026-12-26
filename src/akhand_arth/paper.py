@@ -342,8 +342,17 @@ class PaperBroker:
         buy, sell = (pos.average, price) if long else (price, pos.average)
         fees = self.costs.fees_per_unit(buy, sell) * pos.units + self.costs.fixed_round_trip
         net = (sell - buy) * pos.units - fees
+        previous_realised = self.realised_today
         self.realised_today += net
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            # Keep the in-memory portfolio aligned with the last durable snapshot.
+            # The entry cancellation above may already be durable; retaining the
+            # position is fail-closed and prevents an unpersisted exit from vanishing.
+            self.positions[key] = pos
+            self.realised_today = previous_realised
+            raise
         self.audit.record("closed", key, actor, reason=reason, price=price, net_pnl=net)
         return net
 
