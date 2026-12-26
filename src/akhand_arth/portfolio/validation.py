@@ -79,7 +79,7 @@ class DailyDataValidator:
 
         observations: dict[str, int] = {}
         accepted: list[DailyBar] = []
-        return_dates: dict[str, set[date]] = {}
+        price_dates: dict[str, set[date]] = {}
         for symbol in selected:
             series = grouped.get(symbol, [])
             input_dates = [bar.session_date for bar in series]
@@ -112,20 +112,20 @@ class DailyDataValidator:
                     errors.add(
                         f"{symbol}: {len(unexpected)} bars fall outside supplied session calendar"
                     )
-            if len(ordered) >= 2:
-                return_dates[symbol] = {
-                    current.session_date for _, current in zip(
-                        ordered, ordered[1:], strict=False
-                    )
-                }
+            price_dates[symbol] = set(by_date)
             accepted.extend(ordered)
 
-        common_dates = (
-            set.intersection(*(return_dates.get(symbol, set()) for symbol in selected))
-            if all(symbol in return_dates for symbol in selected)
+        common_price_dates = (
+            set.intersection(*(price_dates.get(symbol, set()) for symbol in selected))
+            if all(symbol in price_dates for symbol in selected)
             else set()
         )
-        common_count = len(common_dates)
+        if any(price_dates.get(symbol, set()) != common_price_dates for symbol in selected):
+            errors.add(
+                "session calendars are not aligned across selected instruments; "
+                "daily returns would cover different intervals"
+            )
+        common_count = max(0, len(common_price_dates) - 1)
         if common_count < minimum_return_observations:
             errors.add(
                 f"common calendar alignment: requires {minimum_return_observations} "
