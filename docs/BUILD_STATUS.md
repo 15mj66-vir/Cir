@@ -133,3 +133,21 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 4. PR #113, #114 and #115 were checked at exact heads in this run. Keep all draft/open and do not merge without explicit owner approval.
 
 Safety invariants remain unchanged: ₹20,00,000 simulated paper capital, 0.5% planned per-trade risk ceiling inclusive of estimated costs, explicit human YES/NO for each trade, independent Risk Guardian veto and kill switch. Planned risk is not a guaranteed maximum realized loss. No live orders or production deployment.
+
+
+## Continuous engineering run — 2026-12-26 19:44 IST
+
+- Repository rechecked: default branch `main`; latest inspected main commit remains `f907eeaae661f3ca4cc46364fddb44d0f3411ff8`.
+- PR #113 remains draft/open. Its current head was advanced with:
+  - `69d95ab8b3a571626e728ebfe3f95ec30a78260b`: add keyset-paginated strategy evidence retrieval, with optional stage/outcome filters and stable `(created_at, run_id)` cursor.
+  - `fa0937c5b92356c4e5bd8eb8237657d4fb03e715`: test 73 evidence rows across 11-item pages, uniqueness/completeness, outcome filtering and invalid cursor/page-size rejection.
+- Both changed files were re-fetched after the writes; implementation and regression test are present. Exact-head Push/PR workflow runs had not appeared at the time of this update. Do not infer local or CI test success.
+- Evidence pagination has no total-history ceiling; 1–1000 limits only a single page. Existing all-evidence retrieval remains available for compatibility.
+- PR #113 exact head before this addition (`5ca9ad8d970b5f83ebaef98787be9708a6fee2e7`) had successful Push run `51946382138` and PR run `51946384919`; those runs do not validate the new head.
+- PR #125 exact head `2d5f03d6f16f3575acee08b7f9f89658865a061b` has successful Push run `51959074981`; no PR-event run was returned. It remains stacked on PR #118 and is not mainline-integrated.
+- PR #118 head `bae472954e82ea5d39e45ccf2b50b2f52583ffcc` is diverged from main: 74 commits ahead and 11 behind, merge base `ba649b9df7b6ab7612a4c4b7c6557fc9f5ce05da`. Its Push run `51941980667` succeeded, but no PR-event run was returned. Do not transplant wholesale; selectively reconcile lifecycle semantics onto a fresh main-based branch.
+- PR #114 Dhan read-only adapter exact head `96e9a8d08dea8beccdbafaa3b22f952f8f7e9fd3`: successful Push runs `51947349554` and `51946010026`, plus PR run `51784498954`. Provider-issued sequence continuity and live entitlement remain unverified.
+- PR #115 walk-forward leakage regression exact head `65818e7719a2b26b63b04a5965fe5b57f1deac2a`: Push `51942175832` and PR `51942179993` successful; PR is still marked non-mergeable in the current metadata snapshot.
+- PRs #128–#132 are stacked in a dependency chain (#128 → #129 → #130 → #131 → #132). Their latest inspected Push runs were successful, but several had no PR-event run. Do not reorder or merge the chain based only on Push CI.
+- Safety remains unchanged: ₹20,00,000 simulated paper capital; 0.5% planned risk ceiling per trade inclusive of estimated costs; human YES/NO approval; independent Risk Guardian veto; kill switch; no live orders or production deployment.
+- Next: recheck exact-head CI for PR #113's new evidence pagination head; then create a fresh main-based selective outbox/lifecycle reconciliation branch only after reviewing current main implementations and PR #118/#125 diffs.
