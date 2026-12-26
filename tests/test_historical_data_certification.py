@@ -96,3 +96,14 @@ def test_missing_required_source_input_blocks_certification() -> None:
     })
     assert result["status"] == "blocked"
     assert result["source_reports"]["source_b"]["issues"][0]["code"] == "MISSING_INPUT"
+
+
+def test_invalid_session_calendar_blocks_certification() -> None:
+    source_a = _source("source_a")
+    source_a["sessions"] = []
+    result = certify_historical_dataset({
+        "source_a": source_a,
+        "source_b": _source("source_b"),
+    })
+    assert result["status"] == "blocked"
+    assert result["source_reports"]["source_a"]["session_integrity"]["is_valid"] is False
