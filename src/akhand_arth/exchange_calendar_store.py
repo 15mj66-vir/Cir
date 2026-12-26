@@ -232,8 +232,8 @@ class ExchangeCalendarStore:
         self,
         dataset_sha256: str,
         *,
-        start_date: date,
-        end_date: date,
+        start_date: datetime.date,
+        end_date: datetime.date,
         require_verified: bool = True,
     ) -> tuple[historical_session_validator.TradingSession, ...]:
         if start_date > end_date:
