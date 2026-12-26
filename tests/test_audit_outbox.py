@@ -123,3 +123,16 @@ def test_close_does_not_close_borrowed_connection(tmp_path):
     outbox.close()
     db.execute("SELECT 1").fetchone()
     db.close()
+
+
+@pytest.mark.parametrize("raw_payload", ["{broken", "[]", "null", '"text"'])
+def test_corrupt_or_non_object_persisted_payload_fails_closed(tmp_path, raw_payload):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    outbox.enqueue_in_transaction("evt-1", {"action": "fill"}, created_at=NOW)
+    db.execute("COMMIT")
+    db.execute("UPDATE audit_outbox SET payload = ? WHERE event_id = 'evt-1'", (raw_payload,))
+    with pytest.raises(AuditOutboxError, match="payload is corrupt"):
+        outbox.pending()
+    db.close()
