@@ -33,6 +33,8 @@ from .portfolio_stress import (
     CovarianceStressReport,
     ScenarioStressResult,
     build_covariance_stress_report,
+    build_historical_stress_scenarios,
+    evaluate_stress_scenarios,
 )
 
 
@@ -51,6 +53,7 @@ class GatedCapitalAllocation:
     risk_guardian_passed: bool = False
     risk_guardian_report: RiskGuardianReport | None = None
     covariance_stress_report: CovarianceStressReport | None = None
+    historical_stress_results: tuple[ScenarioStressResult, ...] = ()
 
 
 def build_reconciled_capital_allocation(
@@ -209,13 +212,21 @@ def build_guarded_reconciled_capital_allocation(
             volatility_multiplier=stress_volatility_multiplier,
             correlation_stress_fraction=stress_correlation_fraction,
         )
+    historical_scenarios = build_historical_stress_scenarios(analytics)
+    initial_scenario_results = evaluate_stress_scenarios(
+        combined_exposure,
+        historical_scenarios,
+        capital=constraints.capital,
+        emergency_drawdown_fraction=constraints.emergency_drawdown_fraction,
+    )
+    all_initial_scenarios = tuple(scenario_results) + initial_scenario_results
     guardian = evaluate_risk_guardian(
         initial.allocation,
         analytics,
         stress,
         asset_to_sector=asset_to_sector,
         limits=guardian_limits or RiskGuardianLimits(),
-        scenario_results=scenario_results,
+        scenario_results=all_initial_scenarios,
         existing_positions=existing_positions,
     )
     if not guardian.allowed:
@@ -332,6 +343,25 @@ def build_guarded_reconciled_capital_allocation(
         volatility_multiplier=stress.volatility_multiplier,
         correlation_stress_fraction=stress.correlation_stress_fraction,
     )
+    final_historical_scenarios = build_historical_stress_scenarios(analytics)
+    final_scenario_results = evaluate_stress_scenarios(
+        {
+            asset: exposure
+            for asset, (exposure, _) in position_totals.items()
+        } | {
+            asset: 0.0
+            for asset in analytics.assets
+            if asset not in position_totals
+        },
+        final_historical_scenarios,
+        capital=constraints.capital,
+        emergency_drawdown_fraction=constraints.emergency_drawdown_fraction,
+    )
+    if any(
+        result.loss_fraction_of_capital > effective_limits.max_stress_loss_fraction
+        for result in final_scenario_results
+    ):
+        violations.append("final adjusted historical stress exceeds Risk Guardian loss limit")
     effective_limits = guardian_limits or RiskGuardianLimits()
     if (
         final_stress.parametric_var / constraints.capital > effective_limits.max_var_fraction
@@ -366,4 +396,5 @@ def build_guarded_reconciled_capital_allocation(
         risk_guardian_passed=not violations,
         risk_guardian_report=guardian,
         covariance_stress_report=final_stress,
+        historical_stress_results=final_scenario_results,
     )
