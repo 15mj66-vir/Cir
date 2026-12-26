@@ -125,3 +125,45 @@ def test_accounting_reconciliation_fails_closed_on_cash_drift(tmp_path):
     report = ledger.reconcile()
     assert not report.reconciled
     assert "cash balance does not reconcile to event journal" in report.errors
+
+
+def test_trade_level_pnl_attribution_and_daily_reconciliation(tmp_path):
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=100_000)
+    ledger.record_buy(fill("buy-1", 10, 100, 10, "2026-12-25T10:00:00+00:00"))
+    ledger.record_buy(fill("buy-2", 10, 120, 10, "2026-12-26T10:00:00+00:00"))
+    ledger.record_sell(
+        event_id="sell-1",
+        asset="NIFTY",
+        quantity=12,
+        price=130,
+        brokerage=5,
+        other_costs=5,
+        occurred_at=datetime(2026, 12, 26, 11, 0, tzinfo=UTC),
+    )
+
+    attribution = ledger.trade_pnl_attribution()
+    assert len(attribution) == 1
+    assert attribution[0].event_id == "sell-1"
+    assert attribution[0].asset == "NIFTY"
+    assert attribution[0].realized_pnl == pytest.approx(298)
+    assert attribution[0].costs == pytest.approx(10)
+
+    daily = ledger.daily_reconciliation()
+    assert [item.utc_date for item in daily] == ["2026-12-25", "2026-12-26"]
+    assert daily[0].buy_count == 1
+    assert daily[0].cash_flow == pytest.approx(-1_010)
+    assert daily[1].buy_count == 1
+    assert daily[1].sell_count == 1
+    assert daily[1].realized_pnl == pytest.approx(298)
+    assert daily[1].cash_flow == pytest.approx(-10 + 1_550)
+    assert all(item.reconciled for item in daily)
+
+
+def test_daily_reconciliation_fails_closed_on_accounting_drift(tmp_path):
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=50_000)
+    import sqlite3
+
+    with sqlite3.connect(tmp_path / "account.sqlite") as db:
+        db.execute("UPDATE paper_account SET cash_balance = cash_balance - 5")
+    with pytest.raises(ValueError, match="daily reconciliation blocked"):
+        ledger.daily_reconciliation()
