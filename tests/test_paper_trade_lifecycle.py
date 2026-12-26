@@ -159,3 +159,33 @@ def test_exit_requires_yes_and_updates_fifo_accounting(tmp_path):
     assert result.accounting_reconciled
     assert result.open_positions == {}
     assert result.exit_result.realized_pnl == pytest.approx(77.0)
+
+
+def test_entry_approval_request_cannot_be_reused_after_consumption(tmp_path, monkeypatch):
+    import akhand_arth.paper_trade_lifecycle as lifecycle_module
+
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    service = PaperTradeLifecycle(kill_switch=controller, accounting=ledger)
+    monkeypatch.setattr(
+        lifecycle_module,
+        "simulate_approved_paper_fill",
+        lambda *args, **kwargs: PaperFillResult(
+            make_fill(), SimpleNamespace(allowed=True, violations=())
+        ),
+    )
+    kwargs = {
+        "reference_price": 90,
+        "lot_size": 1,
+        "slippage_bps": 0,
+        "brokerage": 0,
+        "other_costs": 0,
+        "existing_positions": (),
+        "risk_limits": None,
+        "current_equity": 10_000,
+        "peak_equity": 10_000,
+        "filled_at": datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
+    }
+    service.enter(receipt(), **kwargs)
+    with pytest.raises(ValueError, match="already been consumed"):
+        service.enter(receipt(), **kwargs)
