@@ -1,6 +1,6 @@
 """End-to-end historical-data to portfolio-allocation integration coverage."""
 
-from datetime import timedelta
+from datetime import timedelta  # noqa: I001
 from pathlib import Path
 
 import akhand_arth.capital_allocation as capital_allocation
