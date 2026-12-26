@@ -7,6 +7,7 @@ data-use rights.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any
 
 OFFICIAL_EXCHANGE_SOURCES: dict[str, dict[str, Any]] = {
@@ -134,8 +135,17 @@ def validate_data_entitlement(
         return {"allowed": False, "reason": "provider_entitlement_not_verified"}
     if entitlement.get("redistribution_allowed") is not True and intended_use == "redistribution":
         return {"allowed": False, "reason": "redistribution_not_authorized"}
-    if entitlement.get("expires_at") is None:
+    expires_at = entitlement.get("expires_at")
+    if not isinstance(expires_at, str):
         return {"allowed": False, "reason": "entitlement_expiry_missing"}
+    try:
+        expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+    except ValueError:
+        return {"allowed": False, "reason": "entitlement_expiry_invalid"}
+    if expiry.tzinfo is None or expiry.utcoffset() is None:
+        return {"allowed": False, "reason": "entitlement_expiry_timezone_missing"}
+    if expiry <= datetime.now(UTC):
+        return {"allowed": False, "reason": "entitlement_expired"}
     if entitlement.get("evidence_ref") is None:
         return {"allowed": False, "reason": "agreement_evidence_missing"}
     return {
