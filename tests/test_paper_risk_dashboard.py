@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from akhand_arth.paper_accounting import PaperAccountingLedger
+from akhand_arth.paper_audit import PaperAuditTrail
 from akhand_arth.paper_attribution import build_paper_attribution
 from akhand_arth.paper_performance import EquityObservation, calculate_paper_performance
 from akhand_arth.paper_risk_dashboard import build_paper_portfolio_risk_dashboard
@@ -74,6 +75,10 @@ def test_dashboard_combines_reconciled_cash_risk_attribution_and_performance(tmp
     assert dashboard.risk_allowed and dashboard.guardian_allowed
     assert "Risk Guardian warning: Correlation watch" in dashboard.alerts
     assert dashboard.execution_mode == "paper_only"
+    audit = PaperAuditTrail(tmp_path / "audit.sqlite")
+    audit.record_risk_dashboard(dashboard_id="dashboard-1", dashboard=dashboard)
+    assert audit.verify().valid
+    assert audit.verify().event_count == 1
 
 
 def test_dashboard_fails_closed_when_accounting_is_not_reconciled(tmp_path):
