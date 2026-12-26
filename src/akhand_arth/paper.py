@@ -386,6 +386,10 @@ class PaperBroker:
             long = pos.proposal.side is Side.BUY
             if (bid <= pos.stop) if long else (ask >= pos.stop):
                 self._close(key, bid if long else ask, "stop")
+        # A failed kill transaction can leave the durable order snapshot working.
+        # The in-process kill latch must still prevent any such order from filling.
+        if self._killed:
+            return
         for order in self.orders.values():
             p = order.proposal
             if p.instrument != instrument or order.state not in WORKING:
