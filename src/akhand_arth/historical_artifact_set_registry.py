@@ -199,7 +199,7 @@ class HistoricalArtifactSetRegistry:
                 "FROM artifact_sets ORDER BY sequence"
             ).fetchall()
         previous = _GENESIS
-        for verified, row in enumerate(rows):
+        for _verified, row in enumerate(rows):
             try:
                 payload = json.loads(row["payload_json"])
                 canonical = _canonical(payload)
