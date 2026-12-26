@@ -102,3 +102,15 @@ def test_audit_trail_rejects_duplicate_event(tmp_path):
     audit.record_approval(receipt())
     with pytest.raises(ValueError, match="duplicate audit"):
         audit.record_approval(receipt())
+
+
+def test_fill_requires_matching_prior_yes_receipt(tmp_path):
+    audit = PaperAuditTrail(tmp_path / "audit.sqlite")
+    with pytest.raises(ValueError, match="no prior audited approval"):
+        audit.record_fill(fill())
+
+    audit.record_approval(receipt())
+    mismatched = fill()
+    object.__setattr__(mismatched, "proposal_fingerprint", "stale-fingerprint")
+    with pytest.raises(ValueError, match="does not match"):
+        audit.record_fill(mismatched)
