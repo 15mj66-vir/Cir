@@ -49,7 +49,7 @@ def test_streaming_download_returns_body_and_digest_metadata() -> None:
     assert metadata["byte_size"] == len(body)
     assert metadata["sha256"]
     assert metadata["streaming_byte_limit_enforced"] is True
-    assert metadata["environment_proxies_disabled"] is True
+    assert metadata["environment_proxies_disabled"] is True\n    assert metadata["tls_verified_reported_by_transport"] is False\n    assert metadata["test_transport_injected"] is True
 
 
 def test_oversized_declared_response_rejected_before_body_read() -> None:
@@ -64,15 +64,25 @@ def test_oversized_declared_response_rejected_before_body_read() -> None:
         )
 
 
+class _ChunkStream(httpx.SyncByteStream):
+    def __iter__(self):
+        yield b"x" * 40
+        yield b"y" * 40
+
+    def close(self) -> None:
+        return None
+
+
 def test_oversized_stream_rejected_even_without_content_length() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        return _response(
-            request,
-            body=b"x" * 100,
-            headers={"content-length": "100"},
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/csv"},
+            stream=_ChunkStream(),
+            request=request,
         )
 
-    with pytest.raises(ValueError, match="declared response size"):
+    with pytest.raises(ValueError, match="maximum size"):
         download_authorized_artifact(
             "https://archives.nseindia.com/daily.csv",
             _policy(),
