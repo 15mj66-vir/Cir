@@ -13,7 +13,7 @@ from akhand_arth.portfolio_backtest import (
 
 
 def make_result(
-    tmp_path: Path, rows: str, *, entitled=True, source_name="vendor-A"
+    tmp_path: Path, rows: str, *, entitled=True, source_name="vendor-A", instrument_id="NIFTY-TEST"
 ):
     path = tmp_path / "bars.csv"
     path.write_text(
@@ -25,7 +25,7 @@ def make_result(
         source_kind="licensed_vendor",
         entitled=entitled,
         timezone_name="Asia/Kolkata",
-        instrument_id="NIFTY-TEST",
+        instrument_id=instrument_id,
         interval=timedelta(minutes=1),
         expected_interval=timedelta(minutes=1),
     )
@@ -197,6 +197,32 @@ def test_reconciled_sources_orchestrator_blocks_discrepant_sources(tmp_path):
     store.ingest(primary)
     store.ingest(secondary)
     with pytest.raises(ValueError, match="not signal-eligible"):
+        backtest_reconciled_store_sources(
+            store,
+            {"NIFTY": "NIFTY-TEST"},
+            timedelta(minutes=1),
+            primary_source="vendor-A",
+            secondary_source="vendor-B",
+            reconciliations={"NIFTY": reconciliation},
+            beginning_weights={"NIFTY": 1.0},
+            initial_capital=100_000,
+        )
+    store.close()
+
+
+def test_reconciled_sources_orchestrator_rejects_report_for_other_instrument(
+    tmp_path,
+):
+    rows = (
+        "2026-12-01T09:15:00+05:30,100,102,99,100,10\n"
+        "2026-12-01T09:16:00+05:30,101,103,100,102,12\n"
+        "2026-12-01T09:17:00+05:30,102,104,101,104,14\n"
+    )
+    primary = make_result(tmp_path, rows, source_name="vendor-A", instrument_id="OTHER")
+    secondary = make_result(tmp_path, rows, source_name="vendor-B", instrument_id="OTHER")
+    reconciliation = reconcile_historical_sources(primary, secondary)
+    store = HistoricalBarStore(tmp_path / "history.sqlite")
+    with pytest.raises(ValueError, match="instrument or interval does not match"):
         backtest_reconciled_store_sources(
             store,
             {"NIFTY": "NIFTY-TEST"},
