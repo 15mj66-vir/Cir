@@ -490,3 +490,36 @@ def test_registry_gated_entry_rejects_family_mismatch(tmp_path):
             strategy_version=1,
         )
     assert ledger.snapshot().positions == {}
+
+
+
+def test_strategy_linked_entry_without_registry_fails_before_simulation(
+    tmp_path, monkeypatch
+):
+    import akhand_arth.paper_trade_lifecycle as lifecycle_module
+
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    service = PaperTradeLifecycle(kill_switch=controller, accounting=ledger)
+
+    def should_not_run(*args, **kwargs):
+        raise AssertionError("registry-less strategy must not reach simulation")
+
+    monkeypatch.setattr(lifecycle_module, "simulate_approved_paper_fill", should_not_run)
+    with pytest.raises(ValueError, match="registry is required"):
+        service.enter(
+            receipt(),
+            reference_price=90,
+            lot_size=1,
+            slippage_bps=0,
+            brokerage=0,
+            other_costs=0,
+            existing_positions=(),
+            risk_limits=None,
+            current_equity=10_000,
+            peak_equity=10_000,
+            filled_at=datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
+            strategy_id="nifty-orb",
+            strategy_family="breakout",
+        )
+    assert ledger.snapshot().positions == {}
