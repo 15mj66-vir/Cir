@@ -1,8 +1,8 @@
 """Orchestrate the daily paper-portfolio research pipeline."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from .config import PortfolioEngineConfig
 from .correlation import CorrelationReport, build_correlation_report
