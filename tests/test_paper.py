@@ -684,6 +684,70 @@ def test_pending_kill_lifecycle_events_survive_sqlite_reopen(
     assert audit.verify()
     assert reopened_outbox.pending_count() == 0
 
+def test_partial_fill_pending_audit_and_emergency_latch_survive_full_restart(
+    tmp_path, costs, clock, make
+):
+    from akhand_arth.audit_outbox import SqliteAuditOutbox
+    from akhand_arth.emergency_kill_latch import EmergencyKillLatch
+
+    store_path = tmp_path / "partial-restart.db"
+    latch_path = tmp_path / "partial-restart-kill.db"
+    audit_path = tmp_path / "partial-restart-audit.jsonl"
+    store = SqliteStore(store_path)
+    outbox = SqliteAuditOutbox(store.connection)
+    latch = EmergencyKillLatch(latch_path)
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    audit = AuditLog(audit_path)
+    broker = PaperBroker(
+        2_000_000, costs, limits, audit=audit, clock=clock, store=store,
+        audit_outbox=outbox, emergency_kill_latch=latch,
+    )
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.on_quote("X", 99.9, 100, 120)
+    assert order.state is OrderState.PARTIAL
+    assert order.filled == 100
+    assert broker.positions[order.key].units == 100
+    assert outbox.pending_count() == 2
+
+    # The independent latch is tripped and SQLite records cancellation of the
+    # unfilled remainder while preserving the already-filled position.
+    assert broker.kill("owner", "restart partial-fill safety test") == [order.key]
+    assert broker.killed and latch.tripped
+    assert outbox.pending_count() == 4
+    store.close()
+    latch.close()
+
+    reopened_store = SqliteStore(store_path)
+    reopened_outbox = SqliteAuditOutbox(reopened_store.connection)
+    reopened_latch = EmergencyKillLatch(latch_path)
+    recovered_audit = AuditLog(audit_path)
+    recovered = PaperBroker(
+        2_000_000, costs, limits, audit=recovered_audit, clock=clock,
+        store=reopened_store, audit_outbox=reopened_outbox,
+        emergency_kill_latch=reopened_latch,
+    )
+
+    restored = recovered.orders[order.key]
+    assert recovered.killed and reopened_latch.tripped
+    assert restored.state is OrderState.CANCELLED
+    assert restored.filled == 100
+    assert recovered.positions[order.key].units == 100
+    assert reopened_outbox.pending_count() == 4
+
+    assert recovered.drain_audit_outbox() == 4
+    assert reopened_outbox.pending_count() == 0
+    assert [entry["action"] for entry in recovered_audit.entries] == [
+        "submitted", "fill", "kill", "cancelled"
+    ]
+    assert recovered_audit.verify()
+    assert recovered.drain_audit_outbox() == 0
+    assert len(recovered_audit.entries) == 4
+
+    reopened_store.close()
+    reopened_latch.close()
+
+
 def test_resume_outbox_failure_keeps_kill_switch_durable(
     tmp_path, costs, clock, make, monkeypatch
 ):
