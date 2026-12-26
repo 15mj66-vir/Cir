@@ -132,21 +132,38 @@ class PaperBroker:
         if self._store:
             self._store.save(self._state_payload())
 
-    def _persist_lifecycle_event(
-        self, action: str, entity: str, actor: str = "system", **detail: object
-    ) -> None:
-        """Persist a paper-state mutation and its audit intent in one SQLite commit."""
-        event = {"action": action, "entity": entity, "actor": actor, "detail": detail}
+    def _persist_lifecycle_events(self, events: list[dict[str, object]]) -> None:
+        """Persist one state snapshot and ordered audit intents in one SQLite commit."""
+        if not events:
+            return
         if self._store is not None and self._audit_outbox is not None:
             try:
                 with self._store.transaction():
                     self._store.save_in_transaction(self._state_payload())
-                    self._audit_outbox.enqueue_in_transaction(event, created_at=self._clock())
+                    for event in events:
+                        self._audit_outbox.enqueue_in_transaction(
+                            event, created_at=self._clock()
+                        )
             except Exception as exc:
-                raise GateError(f"durable {action} audit transaction failed: {exc}") from exc
+                action = str(events[0]["action"])
+                raise GateError(
+                    f"durable {action} audit transaction failed: {exc}"
+                ) from exc
             return
         self._save()
-        self.audit.record(action, entity, actor, **detail)
+        for event in events:
+            self.audit.record(
+                str(event["action"]), str(event["entity"]),
+                str(event.get("actor", "system")), **event.get("detail", {})
+            )
+
+    def _persist_lifecycle_event(
+        self, action: str, entity: str, actor: str = "system", **detail: object
+    ) -> None:
+        """Persist one paper-state mutation with its durable audit intent."""
+        self._persist_lifecycle_events(
+            [{"action": action, "entity": entity, "actor": actor, "detail": detail}]
+        )
 
     def _restore(self, saved: dict) -> None:
         for key, (proposal, units, state, filled, average) in saved["orders"].items():
@@ -164,19 +181,43 @@ class PaperBroker:
         return self._killed
 
     def kill(self, actor: str, reason: str) -> list[str]:
-        """Block new orders and cancel working ones. Positions stay open, stops stay active."""
+        """Block new orders and atomically cancel working orders with audit intent."""
+        previous_killed = self._killed
+        cancelled = [key for key, order in self.orders.items() if order.state in WORKING]
+        previous_states = {key: self.orders[key].state for key in cancelled}
         self._killed = True
-        self._save()
-        cancelled = [k for k, o in self.orders.items() if o.state in WORKING]
         for key in cancelled:
-            self.cancel(key, actor)
-        self.audit.record("kill", "global", actor, reason=reason, cancelled=cancelled)
+            self.orders[key].state = OrderState.CANCELLED
+        events = [
+            {
+                "action": "kill", "entity": "global", "actor": actor,
+                "detail": {"reason": reason, "cancelled": cancelled},
+            },
+            *[
+                {
+                    "action": "cancelled", "entity": key, "actor": actor,
+                    "detail": {"filled": self.orders[key].filled},
+                }
+                for key in cancelled
+            ],
+        ]
+        try:
+            self._persist_lifecycle_events(events)
+        except Exception:
+            self._killed = previous_killed
+            for key, state in previous_states.items():
+                self.orders[key].state = state
+            raise
         return cancelled
 
     def resume(self, actor: str) -> None:
+        previous_killed = self._killed
         self._killed = False
-        self._save()
-        self.audit.record("resume", "global", actor)
+        try:
+            self._persist_lifecycle_event("resume", "global", actor)
+        except Exception:
+            self._killed = previous_killed
+            raise
 
     def _today(self) -> date:
         """The trading day in India; a UTC day would roll over at 5:30 am."""
@@ -453,7 +494,8 @@ class PaperBroker:
             ours[name] = ours.get(name, 0.0) + sign * pos.units
         names = sorted(ours.keys() | external_units.keys())
         wrong = [n for n in names if ours.get(n, 0.0) != external_units.get(n, 0.0)]
-        self.audit.record("reconciled", "positions", mismatches=wrong)
         if wrong:
+            # Persist the protective kill before recording the mismatch detail.
             self.kill("system", f"position mismatch: {', '.join(wrong)}")
+        self._persist_lifecycle_event("reconciled", "positions", mismatches=wrong)
         return wrong
