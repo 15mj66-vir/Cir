@@ -216,8 +216,9 @@ class PaperAccountingLedger:
         brokerage: float,
         other_costs: float,
         occurred_at: datetime,
+        approval_id: str | None = None,
     ) -> float:
-        """Close quantity FIFO and return realized P&L net of sell costs."""
+        """Close quantity FIFO and atomically consume an optional exit approval."""
         if not event_id.strip() or not asset.strip():
             raise ValueError("sell event identity cannot be blank")
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
