@@ -16,15 +16,16 @@ def test_audit_log_round_trip_and_hash_chain(tmp_path):
     assert reopened.entries[0]["action"] == "submitted"
 
 
-def test_incomplete_final_record_fails_closed_without_modifying_file(tmp_path):
+def test_incomplete_final_record_is_kept_as_evidence_and_flagged(tmp_path):
     path = tmp_path / "audit.jsonl"
-    path.write_bytes(b'{"seq":0,"action":"submitted"')
-    before = path.read_bytes()
+    torn = b'{"seq":0,"action":"submitted"'
+    path.write_bytes(torn)
 
-    with pytest.raises(ValueError, match="incomplete final record"):
-        AuditLog(path)
+    log = AuditLog(path)
 
-    assert path.read_bytes() == before
+    # PaperBroker starts killed on this flag, so stops keep working but no trade opens.
+    assert log.unhandled_recovery and log.verify()
+    assert (tmp_path / log.unhandled_recovery["detail"]["kept_in"]).read_bytes() == torn
 
 
 def test_complete_malformed_record_fails_closed(tmp_path):

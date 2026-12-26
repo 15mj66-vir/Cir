@@ -303,6 +303,7 @@ def create_app(
             return {
                 "mode": "paper",
                 "killed": broker.killed,
+                "notices": list(broker.notices),
                 "capital": settings.capital,
                 "realised_today": broker.realised_today,
                 "audit_intact": broker.audit.verify(),
