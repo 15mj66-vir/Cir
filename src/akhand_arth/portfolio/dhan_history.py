@@ -208,6 +208,14 @@ class DhanHistoricalInstrumentRegistry:
             raise ValueError("instrument registry must be non-empty with unique symbols")
         return cls(mapping, source_as_of, source_file_sha256.lower())
 
+    def require_current(self, as_of: date, max_age_days: int = 1) -> None:
+        """Reject stale security-master snapshots before resolving broker IDs."""
+        if max_age_days < 0:
+            raise ValueError("max_age_days cannot be negative")
+        age = (as_of - self.source_as_of).days
+        if age < 0 or age > max_age_days:
+            raise DhanHistoricalError("Dhan instrument registry is stale for requested session")
+
     def get(self, symbol: str) -> DhanHistoricalInstrument:
         try:
             return self.instruments[symbol.strip().upper()]
@@ -364,7 +372,9 @@ class DhanHistoricalDailyClient:
                 payload=payload,
                 timeout_seconds=self._timeout,
             )
-            chunk = self._parse_response(\n                response, instrument, require_open_interest=include_open_interest\n            )
+            chunk = self._parse_response(
+                response, instrument, require_open_interest=include_open_interest
+            )
             output.extend(
                 candle for candle in chunk
                 if cursor <= candle.session_date < chunk_exclusive_end
@@ -382,7 +392,7 @@ class DhanHistoricalDailyClient:
         instrument: DhanHistoricalInstrument,
         *,
         fx_to_inr: float | None = None,
-        corporate_action_adjusted: bool = False,
+        corporate_action_adjusted: bool | None = None,
     ) -> list[DailyBar]:
         """Convert candles to optimizer input; adjustment is opt-in, never assumed."""
         if fx_to_inr is None:
