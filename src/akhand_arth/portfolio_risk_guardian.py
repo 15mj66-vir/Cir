@@ -69,10 +69,10 @@ def evaluate_risk_guardian(
     assets = tuple(allocation.allocations)
     if not assets or set(assets) - set(analytics.assets):
         raise ValueError("allocation assets must be present in analytics")
-    if set(asset_to_sector) != set(assets) or any(
-        not sector.strip() for sector in asset_to_sector.values()
+    if set(assets) - set(asset_to_sector) or any(
+        not asset_to_sector[asset].strip() for asset in assets
     ):
-        raise ValueError("sector mapping must exactly cover allocated assets")
+        raise ValueError("sector mapping must cover every allocated asset")
     if not analytics.converged:
         raise ValueError("converged analytics are required for Risk Guardian")
     if (
