@@ -115,3 +115,13 @@ def test_oversized_integer_market_value_is_reported_not_raised() -> None:
         issue["code"] == "NON_FINITE_VALUE" and issue["field"] == "close"
         for issue in result["issues"]
     )
+
+
+def test_malformed_numeric_value_is_reported_and_blocks_match() -> None:
+    malformed = bars([100])
+    malformed[0]["close"] = float("nan")
+    result = reconcile_historical_sources(
+        {"vendor_a": malformed, "vendor_b": bars([100])}
+    )
+    assert result["status"] == "review_required"
+    assert "NON_FINITE_VALUE" in {item["code"] for item in result["issues"]}
