@@ -58,6 +58,21 @@ class PaperTradeLifecycle:
         self.kill_switch = kill_switch
         self.accounting = accounting
         self.audit_trail = audit_trail
+        with self._connect() as db:
+            db.execute(
+                """CREATE TABLE IF NOT EXISTS paper_lifecycle_approvals (
+                    request_id TEXT PRIMARY KEY,
+                    status TEXT NOT NULL CHECK(status IN ('IN_PROGRESS', 'CONSUMED'))
+                )"""
+            )
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(
+            self.accounting.database_path,
+            timeout=10.0,
+            isolation_level="IMMEDIATE",
+        )
+        return db
 
     def enter(
         self,
@@ -77,20 +92,45 @@ class PaperTradeLifecycle:
         """Simulate and account an entry only when the kill switch is ARMED."""
         if self.kill_switch.state != "ARMED":
             raise ValueError("paper kill switch is BLOCKED; new entries are disabled")
-        result = simulate_approved_paper_fill(
-            receipt,
-            reference_price=reference_price,
-            lot_size=lot_size,
-            slippage_bps=slippage_bps,
-            brokerage=brokerage,
-            other_costs=other_costs,
-            existing_positions=existing_positions,
-            risk_limits=risk_limits,
-            current_equity=current_equity,
-            peak_equity=peak_equity,
-            filled_at=filled_at,
-        )
-        self.accounting.record_buy(result.fill)
+        if receipt.decision.value != "YES" or not receipt.authorized:
+            raise ValueError("explicit YES paper approval is required")
+        try:
+            with self._connect() as db:
+                db.execute(
+                    "INSERT INTO paper_lifecycle_approvals VALUES (?, 'IN_PROGRESS')",
+                    (receipt.request_id,),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("paper approval request has already been consumed") from exc
+        try:
+            result = simulate_approved_paper_fill(
+                receipt,
+                reference_price=reference_price,
+                lot_size=lot_size,
+                slippage_bps=slippage_bps,
+                brokerage=brokerage,
+                other_costs=other_costs,
+                existing_positions=existing_positions,
+                risk_limits=risk_limits,
+                current_equity=current_equity,
+                peak_equity=peak_equity,
+                filled_at=filled_at,
+            )
+            self.accounting.record_buy(result.fill)
+            with self._connect() as db:
+                db.execute(
+                    "UPDATE paper_lifecycle_approvals SET status = 'CONSUMED' "
+                    "WHERE request_id = ?",
+                    (receipt.request_id,),
+                )
+        except Exception:
+            with self._connect() as db:
+                db.execute(
+                    "DELETE FROM paper_lifecycle_approvals "
+                    "WHERE request_id = ? AND status = 'IN_PROGRESS'",
+                    (receipt.request_id,),
+                )
+            raise
         reconciliation = self.accounting.reconcile()
         if self.audit_trail is not None:
             self.audit_trail.append(
