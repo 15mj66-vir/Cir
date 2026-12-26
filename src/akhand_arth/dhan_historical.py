@@ -13,8 +13,8 @@ from zoneinfo import ZoneInfo
 from .bars import Bar
 from .dhan_feed import (
     DhanFeedError,
-    DhanJsonTransport,
     DhanInstrumentRef,
+    DhanJsonTransport,
     UrllibDhanTransport,
 )
 from .market_data import Venue
@@ -275,7 +275,7 @@ class DhanHistoricalDataFeed:
 
         if any(
             current.bar.time <= previous.bar.time
-            for previous, current in zip(candles, candles[1:])
+            for previous, current in zip(candles, candles[1:], strict=False)
         ):
             raise DhanFeedError("Dhan historical candles are not strictly chronological")
 
