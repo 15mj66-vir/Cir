@@ -38,8 +38,12 @@ def reconcile_historical_sources(
     source_ids: list[str] = []
 
     for source_id, rows in sources.items():
-        if not isinstance(source_id, str) or not source_id.strip():
-            raise ValueError("source identifiers must be non-empty strings")
+        if (
+            not isinstance(source_id, str)
+            or not source_id
+            or source_id != source_id.strip()
+        ):
+            raise ValueError("source identifiers must be non-empty canonical strings")
         if source_id in normalized:
             raise ValueError(f"duplicate source identifier: {source_id}")
         if isinstance(rows, (str, bytes)) or not isinstance(rows, Sequence):
