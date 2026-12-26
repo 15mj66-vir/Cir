@@ -38,6 +38,8 @@ def fixtures(*, var=10_000, es=12_000, correlation=0.9):
     stress = SimpleNamespace(
         parametric_var=var,
         parametric_expected_shortfall=es,
+        monte_carlo_var=var,
+        monte_carlo_expected_shortfall=es,
         simulation_count=2_000,
         confidence=0.95,
         scenario_results=(),
