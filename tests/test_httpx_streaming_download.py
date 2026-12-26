@@ -21,7 +21,9 @@ def _policy(**overrides) -> DownloadPolicy:
 def _response(
     request: httpx.Request,
     *,
-    body: bytes = b"open,close\n100,101\n",
+    body: bytes = b"open,close
+100,101
+",
     status: int = 200,
     headers: dict[str, str] | None = None,
 ) -> httpx.Response:
@@ -45,11 +47,15 @@ def test_streaming_download_returns_body_and_digest_metadata() -> None:
         _policy(),
         _transport=httpx.MockTransport(handler),
     )
-    assert body == b"open,close\n100,101\n"
+    assert body == b"open,close
+100,101
+"
     assert metadata["byte_size"] == len(body)
     assert metadata["sha256"]
     assert metadata["streaming_byte_limit_enforced"] is True
-    assert metadata["environment_proxies_disabled"] is True\n    assert metadata["tls_verified_reported_by_transport"] is False\n    assert metadata["test_transport_injected"] is True
+    assert metadata["environment_proxies_disabled"] is True
+    assert metadata["tls_verified_reported_by_transport"] is False
+    assert metadata["test_transport_injected"] is True
 
 
 def test_oversized_declared_response_rejected_before_body_read() -> None:
