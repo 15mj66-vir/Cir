@@ -149,3 +149,6 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 2. Add restart/reopen recovery tests for pending kill/resume/reconciliation outbox events.
 3. Test that partial fill + cancel retains the filled position and cannot refill the cancelled remainder after restart.
 4. Continue JSONL partial-write recovery and strategy provenance / leakage-aware walk-forward validation.
+
+- Follow-up exact-head Push run `51938118535` failed in Python 3.11 and 3.13 only at `test_reconciliation_mismatch_durably_records_protective_kill`. The test expected two events, but the partial order was correctly cancelled by kill, so the transaction emitted three ordered events: kill, cancelled, reconciled. Ruff and CrewAI passed; pytest had 330 passed, 1 failed, 1 skipped and aggregate coverage 89.75% because the failing test was excluded from successful coverage.
+- Commit `0577b2381f89c6ce55f17f8ef7d92b41a9c294c8` corrects the regression to assert the partial order remains filled for 100 units but its remainder is CANCELLED, and verifies all three durable events in order. Exact-head CI for this correction is pending/not yet returned; no pass claim.
