@@ -46,7 +46,8 @@ class StrategyRegistry:
                     version INTEGER NOT NULL CHECK(version > 0),
                     definition_json TEXT NOT NULL,
                     definition_sha256 TEXT NOT NULL,
-                    status TEXT NOT NULL CHECK(status IN ('DRAFT', 'ACTIVE', 'RETIRED')),
+                    status TEXT NOT NULL
+                        CHECK(status IN ('DRAFT', 'ACTIVE', 'RETIRED')),
                     created_at_utc TEXT NOT NULL,
                     PRIMARY KEY(strategy_id, version),
                     FOREIGN KEY(strategy_id) REFERENCES strategy_registry(strategy_id)
@@ -84,7 +85,9 @@ class StrategyRegistry:
                 ensure_ascii=False, allow_nan=False,
             )
         except (TypeError, ValueError) as exc:
-            raise ValueError("strategy definition must contain finite JSON values") from exc
+            raise ValueError(
+                "strategy definition must contain finite JSON values"
+            ) from exc
         digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
         return serialized, digest
 
@@ -160,7 +163,12 @@ class StrategyRegistry:
             db.execute(
                 """INSERT INTO strategy_version_events
                 VALUES (?, ?, ?, 'VERSION_CREATED', NULL, 'DRAFT', ?)""",
-                (f"{strategy_id}:{version}:VERSION_CREATED", strategy_id, version, timestamp),
+                (
+                    f"{strategy_id}:{version}:VERSION_CREATED",
+                    strategy_id,
+                    version,
+                    timestamp,
+                ),
             )
         return self.get_version(strategy_id, version)
 
@@ -209,7 +217,10 @@ class StrategyRegistry:
                             VALUES (?, ?, ?, 'STATUS_ACTIVE_TO_RETIRED',
                             'ACTIVE', 'RETIRED', ?)""",
                             (
-                                f"{strategy_id}:{old_version}:STATUS_ACTIVE_TO_RETIRED:{timestamp}",
+                                (
+                                    f"{strategy_id}:{old_version}:"
+                                    f"STATUS_ACTIVE_TO_RETIRED:{timestamp}"
+                                ),
                                 strategy_id, old_version, timestamp,
                             ),
                         )
