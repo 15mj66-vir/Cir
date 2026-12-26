@@ -184,14 +184,19 @@ class HistoricalBarStore:
                     "multiple historical sources match; specify source_name to avoid mixing"
                 )
         rows = self._db.execute(
-            f"SELECT source_name, bar_time, open, high, low, close, volume FROM historical_bars "
-            f"WHERE {' AND '.join(clauses)} ORDER BY bar_time",
+            "SELECT b.source_name, b.bar_time, b.open, b.high, b.low, b.close, b.volume, "
+            "b.batch_id, m.entitled, m.eligible_for_research, m.eligible_for_signal, "
+            "m.sha256 FROM historical_bars AS b "
+            "JOIN historical_batches AS m ON m.batch_id=b.batch_id "
+            f"WHERE {' AND '.join('b.' + clause for clause in clauses)} ORDER BY b.bar_time",
             args,
         ).fetchall()
         return [
             {
                 "source_name": row[0], "time": row[1], "open": row[2], "high": row[3],
-                "low": row[4], "close": row[5], "volume": row[6],
+                "low": row[4], "close": row[5], "volume": row[6], "batch_id": row[7],
+                "entitled": bool(row[8]), "eligible_for_research": bool(row[9]),
+                "eligible_for_signal": bool(row[10]), "sha256": row[11],
             }
             for row in rows
         ]
