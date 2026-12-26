@@ -162,3 +162,21 @@ def test_empty_trust_registry_rejected(tmp_path) -> None:
         assert "trusted calendar key registry" in str(exc)
     else:
         raise AssertionError("empty trusted key registry must be rejected")
+
+
+def test_whitespace_padded_source_identifier_rejected_before_download(tmp_path) -> None:
+    private_key = Ed25519PrivateKey.generate()
+    calendar, signature = _signed_calendar(private_key)
+    source = _source(calendar, signature)
+
+    try:
+        run_historical_ingestion_pipeline(
+            {" source_a": source, "source_b": source},
+            artifact_root=tmp_path / "raw",
+            trusted_keys=_trusted_keys(private_key),
+            transports={" source_a": _transport(), "source_b": _transport()},
+        )
+    except ValueError as exc:
+        assert "leading or trailing whitespace" in str(exc)
+    else:
+        raise AssertionError("ambiguous source identifier must be rejected")
