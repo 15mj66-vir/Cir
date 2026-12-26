@@ -164,3 +164,11 @@ Safety invariants remain unchanged: ₹20,00,000 simulated paper capital, 0.5% p
 - External Dhan entitlement, account identity and provider live feed remain unverified; no credentials or live account calls were used.
 - Next: recheck exact-head CI for PRs #136 and #138; if either fails, inspect logs and repair. Then continue a fresh main-based, narrowly scoped audit-outbox integration and strategy evidence validation.
 - Safety unchanged: ₹20,00,000 simulated paper capital, 0.5% planned per-trade risk ceiling inclusive of estimated costs, mandatory human YES/NO, independent Risk Guardian veto, kill switch, paper-only; no live orders, production deployment or PR merge without explicit owner approval.
+
+
+## CI repair follow-up — 2026-12-26 20:50 IST
+
+- PR #136 correction commit `f1cd295bb86c4e95cfec7c34fe7597c4d9592db3` passed exact-head PR workflow `51966470396` (Python 3.11, Python 3.13 and CrewAI all successful). Exact-head Push workflow `51966465557` was rechecked and all three jobs completed successfully.
+- PR #138 timestamp correction was caught by CI: Ruff UP017 rejected `timezone.utc` in the new Unix-epoch fixture. Corrected to `datetime.UTC` in commit `286bf297f614b0978fd7de517a3b4cc68a339d1f`. The prior exact-head runs `51966496533` and `51966498816` failed at Ruff before pytest; this latest head requires fresh exact-head CI and is not yet verified.
+- Re-fetched PR #138 test file after the lint correction; blob `7b112e2bb98a92be03b18e5227b66f78043ffee2` contains the UTC alias.
+- Next: check exact-head CI for PR #138 at `286bf297f614b0978fd7de517a3b4cc68a339d1f`, repair any new failures, then inspect current main and begin the narrow mainline audit-outbox reconciliation. Do not merge any PR.
