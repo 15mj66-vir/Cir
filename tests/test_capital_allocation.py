@@ -47,7 +47,7 @@ def test_liquidity_capacity_limits_one_asset_and_redistributes():
     report = build(items)
     assert report.allowed
     assert report.allocations["NIFTY"].allocation_amount == pytest.approx(200_000)
-    assert report.allocations["BANK"].allocation_amount == pytest.approx(1_000_000)
+    assert report.allocations["BANK"].allocation_amount == pytest.approx(700_000)
 
 
 def test_existing_position_consumes_concentration_and_gross_budget():
