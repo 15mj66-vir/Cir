@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from math import log
 from pathlib import Path
-from typing import Iterable, Mapping
+from collections.abc import Iterable, Mapping
 
 
 @dataclass(frozen=True)
@@ -34,13 +34,13 @@ ASSET_UNIVERSE: tuple[AssetSpec, ...] = (
     AssetSpec("CRUDEOIL", "energy_future", "MCX", instrument_kind="dated_future"),
     AssetSpec("USDINR", "currency_pair", "NSE", quote_currency="INR"),
     AssetSpec("SPX", "global_equity_index", "CBOE", quote_currency="USD", requires_fx_to_inr=True),
-    AssetSpec("NASDAQ100", "global_equity_index", "NASDAQ", quote_currency="USD", requires_fx_to_inr=True),
+    AssetSpec(\n        "NASDAQ100", "global_equity_index", "NASDAQ", quote_currency="USD",\n        requires_fx_to_inr=True,\n    ),
     AssetSpec("DJI", "global_equity_index", "NYSE", quote_currency="USD", requires_fx_to_inr=True),
     AssetSpec("DAX", "global_equity_index", "XETRA", quote_currency="EUR", requires_fx_to_inr=True),
-    AssetSpec("FTSE100", "global_equity_index", "LSE", quote_currency="GBP", requires_fx_to_inr=True),
-    AssetSpec("NIKKEI225", "global_equity_index", "TSE", quote_currency="JPY", requires_fx_to_inr=True),
-    AssetSpec("HANGSENG", "global_equity_index", "HKEX", quote_currency="HKD", requires_fx_to_inr=True),
-    AssetSpec("VIX", "volatility_index", "CBOE", quote_currency="USD", requires_fx_to_inr=True, instrument_kind="risk_indicator"),
+    AssetSpec(\n        "FTSE100", "global_equity_index", "LSE", quote_currency="GBP",\n        requires_fx_to_inr=True,\n    ),
+    AssetSpec(\n        "NIKKEI225", "global_equity_index", "TSE", quote_currency="JPY",\n        requires_fx_to_inr=True,\n    ),
+    AssetSpec(\n        "HANGSENG", "global_equity_index", "HKEX", quote_currency="HKD",\n        requires_fx_to_inr=True,\n    ),
+    AssetSpec(\n        "VIX", "volatility_index", "CBOE", quote_currency="USD",\n        requires_fx_to_inr=True, instrument_kind="risk_indicator",\n    ),
 )
 
 
@@ -72,7 +72,7 @@ def load_daily_csv(path: str | Path) -> list[DailyBar]:
     seen: set[tuple[date, str]] = set()
     with open(path, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        required = {"date", "symbol", "close", "currency", "fx_to_inr", "source", "entitlement_verified"}
+        required = {\n            "date", "symbol", "close", "currency", "fx_to_inr", "source",\n            "entitlement_verified",\n        }
         if not reader.fieldnames or not required.issubset(reader.fieldnames):
             raise ValueError(f"CSV requires columns: {', '.join(sorted(required))}")
         for row in reader:
@@ -89,7 +89,7 @@ def load_daily_csv(path: str | Path) -> list[DailyBar]:
                 currency=row["currency"].upper(),
                 fx_to_inr=float(row["fx_to_inr"]),
                 source=row["source"].strip(),
-                entitlement_verified=row["entitlement_verified"].strip().lower() in {"1", "true", "yes"},
+                entitlement_verified=(\n                    row["entitlement_verified"].strip().lower() in {"1", "true", "yes"}\n                ),
                 adjusted=row.get("adjusted", "true").strip().lower() in {"1", "true", "yes"},
             ))
     return sorted(bars, key=lambda b: (b.session_date, b.symbol))
@@ -148,10 +148,10 @@ class DailyMarketStore:
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with self._connect() as db:
             rows = db.execute(
-                f"SELECT session_date,symbol,close,currency,fx_to_inr,source,entitlement_verified,adjusted "
+                "SELECT session_date,symbol,close,currency,fx_to_inr,source,"\n                "entitlement_verified,adjusted "
                 f"FROM daily_bars {where} ORDER BY session_date,symbol"
             ).fetchall()
-        return [DailyBar(date.fromisoformat(r[0]), r[1], r[2], r[3], r[4], r[5], bool(r[6]), bool(r[7])) for r in rows]
+        return [\n            DailyBar(date.fromisoformat(r[0]), r[1], r[2], r[3], r[4], r[5], bool(r[6]), bool(r[7]))\n            for r in rows\n        ]
 
 
 def returns_panel(
@@ -176,14 +176,14 @@ def returns_panel(
         if len({b.session_date for b in ordered}) != len(ordered):
             raise ValueError(f"duplicate session dates for {symbol}")
         values: dict[date, float] = {}
-        for previous, current in zip(ordered, ordered[1:]):
+        for previous, current in zip(ordered, ordered[1:], strict=False):
             p0, p1 = previous.close_inr, current.close_inr
             values[current.session_date] = log(p1 / p0) if log_returns else (p1 / p0) - 1.0
         output[symbol] = values
     return output
 
 
-def complete_case_panel(panel: Mapping[str, Mapping[date, float]]) -> tuple[list[date], list[str], list[list[float]]]:
+def complete_case_panel(\n    panel: Mapping[str, Mapping[date, float]],\n) -> tuple[list[date], list[str], list[list[float]]]:
     if not panel:
         raise ValueError("returns panel is empty")
     symbols = sorted(panel)
