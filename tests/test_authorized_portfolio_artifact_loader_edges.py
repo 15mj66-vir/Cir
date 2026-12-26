@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from akhand_arth.certification_evidence_registry import CertificationEvidenceRegistry
 from akhand_arth import historical_artifact_parser, immutable_artifact_store
+from akhand_arth.certification_evidence_registry import CertificationEvidenceRegistry
 from akhand_arth.portfolio_data_authorization import load_authorized_portfolio_artifacts
 
 NOW = datetime(2026, 12, 27, 12, 0, tzinfo=UTC)
