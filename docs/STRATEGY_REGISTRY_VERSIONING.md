@@ -10,7 +10,7 @@ Each strategy has a stable strategy ID, family and display name. Its executable 
 - `ACTIVE`: explicitly selected for paper evaluation.
 - `RETIRED`: superseded or withdrawn; retired versions cannot be reactivated.
 
-Activating a new version automatically retires the previous active version and records both lifecycle events. Version definitions and their fingerprints remain available for audit.
+Direct DRAFT-to-ACTIVE status changes are disabled. Promotion requires typed evidence with passing validation, at least 30 observations (and the declared minimum sample threshold), a unique approval ID, an approver identity, and a SHA-256 evidence fingerprint. Promotion persists the exact strategy-definition fingerprint, sample counts, evidence fingerprint, approver and UTC approval time. Activating a new version automatically retires the previous active version and records both lifecycle events. Version definitions and their fingerprints remain available for audit.
 
 ## Trade lineage
 
