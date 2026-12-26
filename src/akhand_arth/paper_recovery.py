@@ -8,6 +8,7 @@ from .paper_accounting import PaperAccountingLedger
 from .paper_audit import PaperAuditTrail
 from .paper_kill_switch import PaperKillSwitchController
 from .position_reconciliation import reconcile_paper_positions
+from .paper_trade_attribution import build_paper_trade_attribution
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,7 @@ class PaperRecoveryInspection:
     execution_mode: str
     accounting_reconciled: bool
     position_reconciled: bool
+    trade_attribution_reconciled: bool
     accounting_event_count: int
     kill_switch_state: str
     audit_configured: bool
@@ -41,10 +43,15 @@ def inspect_paper_recovery(
     """
     reconciliation = accounting.reconcile()
     position_reconciliation = reconcile_paper_positions(accounting.database_path)
+    trade_attribution = build_paper_trade_attribution(accounting.database_path)
     errors = list(reconciliation.errors)
     errors.extend(
         "position reconciliation failed: " + item
         for item in position_reconciliation.errors
+    )
+    errors.extend(
+        "trade attribution reconciliation failed: " + item
+        for item in trade_attribution.errors
     )
     connection = sqlite3.connect(accounting.database_path, timeout=10.0)
     try:
@@ -132,6 +139,7 @@ def inspect_paper_recovery(
         execution_mode="paper_only",
         accounting_reconciled=reconciliation.reconciled,
         position_reconciled=position_reconciliation.reconciled,
+        trade_attribution_reconciled=trade_attribution.reconciled,
         accounting_event_count=reconciliation.event_count,
         kill_switch_state=state,
         audit_configured=audit_configured,
