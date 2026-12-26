@@ -160,15 +160,25 @@ class HistoricalBarStore:
         if source_name is not None:
             clauses.append("source_name=?")
             args.append(source_name)
+        if source_name is None:
+            source_rows = self._db.execute(
+                f"SELECT DISTINCT source_name FROM historical_bars "
+                f"WHERE {' AND '.join(clauses)}",
+                args,
+            ).fetchall()
+            if len(source_rows) > 1:
+                raise HistoricalStoreError(
+                    "multiple historical sources match; specify source_name to avoid mixing"
+                )
         rows = self._db.execute(
-            f"SELECT bar_time, open, high, low, close, volume FROM historical_bars "
+            f"SELECT source_name, bar_time, open, high, low, close, volume FROM historical_bars "
             f"WHERE {' AND '.join(clauses)} ORDER BY bar_time",
             args,
         ).fetchall()
         return [
             {
-                "time": row[0], "open": row[1], "high": row[2],
-                "low": row[3], "close": row[4], "volume": row[5],
+                "source_name": row[0], "time": row[1], "open": row[2], "high": row[3],
+                "low": row[4], "close": row[5], "volume": row[6],
             }
             for row in rows
         ]
