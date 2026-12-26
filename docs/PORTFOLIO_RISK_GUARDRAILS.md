@@ -12,6 +12,7 @@ open risk, and peak-to-current equity drawdown.
 - Emergency drawdown threshold: 1.5% from peak equity; at or above this level,
   new risk is blocked.
 - Per-asset concentration ceiling: 35% of capital.
+- Gross market exposure ceiling: 100% of capital (no leverage in this foundation).
 
 These are planned-risk controls, not guarantees of realized loss. Gaps,
 slippage, illiquidity, execution failures and market closures can cause actual
