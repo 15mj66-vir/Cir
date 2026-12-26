@@ -7,7 +7,7 @@ the validator below.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -111,10 +111,10 @@ def validate_download_response(
             declared_size = int(content_length)
         except ValueError as exc:
             raise ValueError("invalid Content-Length header") from exc
-        if declared_size != len(body):
-            raise ValueError("Content-Length does not match received body size")
         if declared_size > policy.max_bytes:
             raise ValueError("declared response size exceeds configured maximum")
+        if declared_size != len(body):
+            raise ValueError("Content-Length does not match received body size")
 
     return {
         "requested_url": requested_url,
