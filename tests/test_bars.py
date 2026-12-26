@@ -1,6 +1,6 @@
 import pytest
 
-from akhand_arth.bars import BarCSVError, load_bars_csv
+from akhand_arth.bars import BarCSVError, load_bars_csv  # noqa: I001
 
 
 HEADER = "time,open,high,low,close,volume\n"
