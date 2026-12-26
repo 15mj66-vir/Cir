@@ -235,7 +235,10 @@ class PaperKillSwitchController:
                 "SELECT state FROM paper_kill_switch_state WHERE singleton = 1"
             ).fetchone()
             current: ControllerState = row["state"]
-            if current == "BLOCKED" and report.status == "HEALTHY" and approval == "YES":
+            if report.status == "BLOCKED":
+                current = "BLOCKED"
+                reason = "Monitor is BLOCKED; recovery is prohibited"
+            elif current == "BLOCKED" and report.status == "HEALTHY" and approval == "YES":
                 current = "ARMED"
                 reason = "Healthy monitor and explicit YES approval; paper entries re-armed"
             elif current == "BLOCKED":
