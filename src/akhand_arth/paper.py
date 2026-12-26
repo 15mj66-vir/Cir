@@ -296,14 +296,27 @@ class PaperBroker:
             size -= size % p.lot_size
             if size <= 0:
                 continue
+            previous_filled, previous_average, previous_state = (
+                order.filled, order.average, order.state
+            )
+            previous_position = self.positions.get(order.key)
             available -= size
             order.average = (order.average * order.filled + price * size) / (order.filled + size)
             order.filled += size
             order.state = OrderState.FILLED if order.filled >= order.units else OrderState.PARTIAL
-            old = self.positions.get(order.key)
-            stop = old.stop if old else p.stop_price
+            stop = previous_position.stop if previous_position else p.stop_price
             self.positions[order.key] = Position(p, order.filled, order.average, stop)
-            self._save()
+            try:
+                self._save()
+            except Exception:
+                order.filled, order.average, order.state = (
+                    previous_filled, previous_average, previous_state
+                )
+                if previous_position is None:
+                    self.positions.pop(order.key, None)
+                else:
+                    self.positions[order.key] = previous_position
+                raise
             self.audit.record("fill", order.key, price=price, units=size, state=order.state)
 
     def cancel(self, key: str, actor: str) -> None:
