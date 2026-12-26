@@ -68,3 +68,23 @@ def test_invalid_source_count_and_tolerance_are_rejected() -> None:
             {"a": bars([100]), "b": bars([100])},
             absolute_tolerance=-1,
         )
+
+
+def test_reconciliation_id_changes_when_conflict_values_change() -> None:
+    first = reconcile_historical_sources(
+        {"vendor_a": bars([100]), "vendor_b": bars([102])}
+    )
+    second = reconcile_historical_sources(
+        {"vendor_a": bars([100]), "vendor_b": bars([103])}
+    )
+    assert first["reconciliation_id"] != second["reconciliation_id"]
+
+
+def test_reconciliation_id_is_independent_of_source_input_order() -> None:
+    left = reconcile_historical_sources(
+        {"vendor_a": bars([100]), "vendor_b": bars([100])}
+    )
+    right = reconcile_historical_sources(
+        {"vendor_b": bars([100]), "vendor_a": bars([100])}
+    )
+    assert left["reconciliation_id"] == right["reconciliation_id"]
