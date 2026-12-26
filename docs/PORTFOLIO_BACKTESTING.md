@@ -20,3 +20,8 @@ Returns are gross of transaction costs, taxes, slippage, and market impact. The 
 ## Validated historical-store adapter
 
 load_price_observations_from_store converts closes from one explicitly named source into backtest observations. It reads only batches marked both research-eligible and signal-eligible, and fails closed if the requested source range contains any ineligible batch or no bars. The adapter does not silently combine sources. Where policy requires independent-source confirmation, callers must also require a passing reconcile_historical_sources report for the same instrument, interval and covered timestamps before treating the run as multi-source validated. The reconciliation report is not yet persisted in the SQLite store, so that gate remains an explicit orchestration responsibility.
+
+
+## Reconciliation-gated orchestration
+
+`backtest_reconciled_store_sources` requires one successful independent-source reconciliation report for every portfolio asset. The report must identify the exact primary and secondary source names, contain no unmatched timestamps, discrepancies or unresolved reasons, and report a matched-bar count equal to the two signal-eligible source series loaded from the store. The orchestration then confirms exact timestamp equality between the stored sources and runs the deterministic backtest using the primary source series only. It never averages source prices. A failed or mismatched reconciliation blocks the run. This is a code-level gate; upstream callers must generate the reconciliation reports from the actual same instrument, interval and requested time range.
