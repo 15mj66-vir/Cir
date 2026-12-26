@@ -1,13 +1,16 @@
 """HTTP API so the Floot app can use this engine. Paper only: there is no broker route.
 
-Run: AKHAND_API_TOKEN=<32+ random characters> AKHAND_DATA_DIR=./data \
-     uvicorn --factory akhand_arth.api:from_env
-The token belongs on the Floot server, never in browser code.
+Run: AKHAND_API_TOKEN=<32+ random characters> \
+     AKHAND_GUARDIAN_KEYS_JSON='{"risk-guardian-primary":"<64+ hex chars>"}' \
+     AKHAND_DATA_DIR=./data uvicorn --factory akhand_arth.api:from_env
+The API token and Guardian HMAC keys belong in server-side secret storage.
+Never put them in browser code or committed files.
 """
 
 from __future__ import annotations
 
 import hmac
+import json
 import os
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -33,6 +36,8 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
+from .guardian_nonce_ledger import GuardianNonceLedger
+from .guardian_verifier import GuardianVerdictVerifier
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
@@ -80,6 +85,7 @@ class ProposalOut(Contract):
 class DecisionIn(Contract):
     proposal_hash: str
     decision: ApprovalDecision
+    guardian_verdict: dict[str, Any] | None = None
 
 
 class QuoteIn(Contract):
@@ -110,19 +116,34 @@ def create_app(
     data_dir: str | Path,
     instruments: InstrumentMaster | None = None,
     clock: Callable[[], datetime] = utc_now,
+    guardian_keys: dict[str, bytes] | None = None,
+    allow_unguarded_for_tests: bool = False,
 ) -> FastAPI:
+    if not guardian_keys and not allow_unguarded_for_tests:
+        raise ValueError(
+            "Risk Guardian keys are required; unguarded mode is restricted to explicit tests"
+        )
     if len(token) < 32:
         raise ValueError("the API token must have at least 32 characters")
     folder = Path(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
+    store = SqliteStore(folder / "paper.db")
+    guardian_verifier = (
+        GuardianVerdictVerifier(guardian_keys, clock=clock) if guardian_keys else None
+    )
+    guardian_ledger = (
+        GuardianNonceLedger(connection=store.connection) if guardian_verifier else None
+    )
     broker = PaperBroker(
         settings.capital,
         settings.costs,
         settings.limits,
         AuditLog(folder / "audit.jsonl"),
         clock,
-        store=SqliteStore(folder / "paper.db"),
+        store=store,
         instruments=instruments,
+        guardian_verifier=guardian_verifier,
+        guardian_nonce_ledger=guardian_ledger,
     )
     lock = Lock()  # FastAPI runs these handlers in threads; the broker is single-threaded
     proposals: dict[str, TradeProposal] = {}
@@ -225,8 +246,8 @@ def create_app(
                 raise HTTPException(404, "proposal not found or expired")
             if not hmac.compare_digest(body.proposal_hash.encode(), proposal.digest.encode()):
                 raise GateError("approval is for a different proposal")
-            del proposals[proposal_id]  # one decision each, whatever the outcome
             if body.decision is ApprovalDecision.NO:
+                del proposals[proposal_id]
                 broker.audit.record("rejected", proposal_id, settings.owner)
                 return {"state": "rejected"}
             approval = ApprovalRecord(
@@ -236,7 +257,11 @@ def create_app(
                 approver=settings.owner,
                 approved_at=clock(),
             )
-            order = broker.submit(proposal, approval, quality(proposal.instrument))
+            order = broker.submit(
+                proposal, approval, quality(proposal.instrument),
+                guardian_verdict=body.guardian_verdict,
+            )
+            del proposals[proposal_id]  # consume only after the guarded order is accepted
             return {"state": order.state, "units": order.units}
 
     @app.post("/v1/paper/positions/{proposal_id}/close", dependencies=secure)
@@ -303,4 +328,23 @@ def from_env() -> FastAPI:
     """Settings come from AKHAND_DATA_DIR/settings.json; the token only from the environment."""
     folder = Path(os.environ["AKHAND_DATA_DIR"])
     settings = Settings.model_validate_json((folder / "settings.json").read_text("utf-8"))
-    return create_app(settings, os.environ["AKHAND_API_TOKEN"], folder)
+    raw_keys = os.environ.get("AKHAND_GUARDIAN_KEYS_JSON")
+    if not raw_keys:
+        raise ValueError(
+            "AKHAND_GUARDIAN_KEYS_JSON is required; configure Guardian HMAC keys server-side"
+        )
+    try:
+        encoded_keys = json.loads(raw_keys)
+        if not isinstance(encoded_keys, dict) or not encoded_keys:
+            raise ValueError("Guardian key map must be a non-empty JSON object")
+        guardian_keys = {
+            guardian_id: bytes.fromhex(secret_hex)
+            for guardian_id, secret_hex in encoded_keys.items()
+        }
+    except (json.JSONDecodeError, TypeError, ValueError) as exc:
+        raise ValueError(
+            "AKHAND_GUARDIAN_KEYS_JSON must map Guardian IDs to hex-encoded keys"
+        ) from exc
+    return create_app(
+        settings, os.environ["AKHAND_API_TOKEN"], folder, guardian_keys=guardian_keys
+    )

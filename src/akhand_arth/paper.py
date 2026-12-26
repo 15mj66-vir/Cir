@@ -21,6 +21,8 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import QualityReport
+from .guardian_nonce_ledger import GuardianNonceLedger, GuardianNonceLedgerError
+from .guardian_verifier import GuardianVerdictVerifier, GuardianVerificationError
 from .instruments import InstrumentMaster
 from .risk import evaluate_risk
 from .store import SqliteStore
@@ -79,6 +81,8 @@ class PaperBroker:
         max_approval_age: timedelta = timedelta(minutes=5),
         store: SqliteStore | None = None,
         instruments: InstrumentMaster | None = None,
+        guardian_verifier: GuardianVerdictVerifier | None = None,
+        guardian_nonce_ledger: GuardianNonceLedger | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -88,25 +92,38 @@ class PaperBroker:
         self._day = self._today()
         self._killed = False
         self._store, self._instruments = store, instruments
+        if (guardian_verifier is None) != (guardian_nonce_ledger is None):
+            raise ValueError("Guardian verifier and nonce ledger must be configured together")
+        if guardian_verifier is not None and store is None:
+            raise ValueError("Guardian-protected paper execution requires durable SqliteStore")
+        if guardian_nonce_ledger is not None and guardian_nonce_ledger._db is not store.connection:
+            raise ValueError("Guardian nonce ledger must share the paper store connection")
+        self._guardian_verifier = guardian_verifier
+        self._guardian_nonce_ledger = guardian_nonce_ledger
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
 
     # --- storage ----------------------------------------------------------
-    def _save(self) -> None:
-        if not self._store:
-            return
+    def _state_payload(self, extra_order: Order | None = None) -> dict:
         orders = {
             k: [o.proposal.model_dump(mode="json"), o.units, o.state, o.filled, o.average]
             for k, o in self.orders.items()
         }
+        if extra_order is not None:
+            o = extra_order
+            orders[o.key] = [
+                o.proposal.model_dump(mode="json"), o.units, o.state, o.filled, o.average
+            ]
         positions = {k: [p.units, p.average, p.stop] for k, p in self.positions.items()}
-        self._store.save(
-            {
-                "orders": orders, "positions": positions, "killed": self._killed,
-                "day": self._day.isoformat(), "realised_today": self.realised_today,
-            }
-        )
+        return {
+            "orders": orders, "positions": positions, "killed": self._killed,
+            "day": self._day.isoformat(), "realised_today": self.realised_today,
+        }
+
+    def _save(self) -> None:
+        if self._store:
+            self._store.save(self._state_payload())
 
     def _restore(self, saved: dict) -> None:
         for key, (proposal, units, state, filled, average) in saved["orders"].items():
@@ -201,7 +218,8 @@ class PaperBroker:
         return per_unit * p.lots * p.lot_size + self.costs.fixed_round_trip
 
     def submit(
-        self, proposal: TradeProposal, approval: ApprovalRecord, quality: QualityReport
+        self, proposal: TradeProposal, approval: ApprovalRecord, quality: QualityReport,
+        *, guardian_verdict: dict | None = None,
     ) -> Order:
         """Idempotent: sending the same proposal again returns the first order."""
         self._roll_day()
@@ -214,13 +232,38 @@ class PaperBroker:
         if problems:
             self.audit.record("denied", proposal.proposal_id, approval.approver, reasons=problems)
             raise GateError("; ".join(problems))
+
+        verified = None
+        if self._guardian_verifier is not None:
+            if guardian_verdict is None:
+                raise GateError("signed Risk Guardian verdict is required")
+            try:
+                verified = self._guardian_verifier.verify(guardian_verdict, proposal)
+            except GuardianVerificationError as exc:
+                raise GateError(f"Risk Guardian verification failed: {exc}") from exc
+        elif guardian_verdict is not None:
+            raise GateError("Guardian verdict supplied but Guardian verification is not configured")
+
         order = Order(proposal.proposal_id, proposal, proposal.lots * proposal.lot_size)
+        if verified is not None:
+            # Nonce consumption and durable order state commit or roll back together.
+            try:
+                with self._store.transaction():
+                    self._guardian_nonce_ledger.consume_in_transaction(
+                        verified.guardian_id, verified.nonce, verified.proposal_hash,
+                        consumed_at=self._clock(),
+                    )
+                    self._store.save_in_transaction(self._state_payload(order))
+            except GuardianNonceLedgerError as exc:
+                raise GateError(f"Risk Guardian nonce rejected: {exc}") from exc
+        elif self._store:
+            self._store.save(self._state_payload(order))
+
+        self.orders[order.key] = order
         self.audit.record(
             "submitted", order.key, approval.approver, proposal=proposal.model_dump(mode="json"),
-            proposal_hash=proposal.digest,
+            proposal_hash=proposal.digest, guardian_id=verified.guardian_id if verified else None,
         )
-        self.orders[order.key] = order
-        self._save()
         return order
 
     def on_quote(self, instrument: str, bid: float, ask: float, available: float) -> None:
@@ -253,14 +296,27 @@ class PaperBroker:
             size -= size % p.lot_size
             if size <= 0:
                 continue
+            previous_filled, previous_average, previous_state = (
+                order.filled, order.average, order.state
+            )
+            previous_position = self.positions.get(order.key)
             available -= size
             order.average = (order.average * order.filled + price * size) / (order.filled + size)
             order.filled += size
             order.state = OrderState.FILLED if order.filled >= order.units else OrderState.PARTIAL
-            old = self.positions.get(order.key)
-            stop = old.stop if old else p.stop_price
+            stop = previous_position.stop if previous_position else p.stop_price
             self.positions[order.key] = Position(p, order.filled, order.average, stop)
-            self._save()
+            try:
+                self._save()
+            except Exception:
+                order.filled, order.average, order.state = (
+                    previous_filled, previous_average, previous_state
+                )
+                if previous_position is None:
+                    self.positions.pop(order.key, None)
+                else:
+                    self.positions[order.key] = previous_position
+                raise
             self.audit.record("fill", order.key, price=price, units=size, state=order.state)
 
     def cancel(self, key: str, actor: str) -> None:
@@ -299,8 +355,17 @@ class PaperBroker:
         buy, sell = (pos.average, price) if long else (price, pos.average)
         fees = self.costs.fees_per_unit(buy, sell) * pos.units + self.costs.fixed_round_trip
         net = (sell - buy) * pos.units - fees
+        previous_realised = self.realised_today
         self.realised_today += net
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            # Keep the in-memory portfolio aligned with the last durable snapshot.
+            # The entry cancellation above may already be durable; retaining the
+            # position is fail-closed and prevents an unpersisted exit from vanishing.
+            self.positions[key] = pos
+            self.realised_today = previous_realised
+            raise
         self.audit.record("closed", key, actor, reason=reason, price=price, net_pnl=net)
         return net
 
