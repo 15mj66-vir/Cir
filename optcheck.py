@@ -34,6 +34,7 @@ class Check:
             try: q = np.load(p); q = (list(map(str, q["s"])), list(map(str, q["d"])), q["v"].astype(np.float32))
             except Exception: continue
             if z is None or q[1][-1] > z[1][-1]: z = q
+        if z is None: z = ([], [(D.last_done() - dt.timedelta(25)).isoformat()], np.zeros((0, 1), np.float32))          # no year of volatility: the app still starts, the ranks stay unknown until it is there
         self.N, self.D, self.V = z; self.F = E.s.get("opt_eod") or {}
     # ---------- the evening file ----------
     def add(self, d, R):

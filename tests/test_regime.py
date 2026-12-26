@@ -56,3 +56,20 @@ def test_compression_is_seen_only_when_it_breaks_upward(E):
     X = coil(); assert M.spring(*X[:, :-1]) is None; r = M.spring(*X); assert r and r["days"] >= 12 and r["box"][1] < r["c"] and 1.5 * r["a"] <= r["c"] - r["box"][0] + 1e-6
     Y = X.copy(); Y[3, -1] = Y[3, -2] * .97; Y[2, -1] = Y[3, -1] * .998; Y[1, -1] = Y[0, -1] * 1.002; assert M.spring(*Y) is None
     load(E, X); nifty(E, False); E.momo.evening(); p = E.s.get("momo_plan"); assert not p["up"] and p["rows"][0]["k"] == ["CT"]; put(E, r["c"]); E.momo.tick(D.now()); q = E.momo.P(); assert len(q) == 1 and q[0]["r0"] <= 5000 and E.momo.view()["open"][0]["k"].startswith("कंप्रेशन")
+
+
+def test_everything_the_app_reads_at_start_is_in_git():
+    """27 Dec 2026: ivh.npz was left out of git by .gitignore and the live app could not start."""
+    import subprocess, os, pytest
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    r = subprocess.run(["git", "ls-files"], cwd=here, capture_output=True, text=True)
+    if r.returncode: pytest.skip("not a git folder")
+    L = set(r.stdout.split())
+    assert "ivh.npz" in L
+
+
+def test_option_check_starts_without_its_file(tmp_path, monkeypatch):
+    import optcheck, types
+    monkeypatch.setattr(optcheck, "HERE", str(tmp_path))
+    c = optcheck.Check(types.SimpleNamespace(s={}), str(tmp_path))
+    assert c.rank("RELIANCE") is None and c.health()["names"] == 0
