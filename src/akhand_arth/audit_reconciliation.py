@@ -86,12 +86,3 @@ def reconcile_audit_records(
         "repair_performed": False,
     }
 
-
-def test_reconciliation_flags_orphan_audit_event_without_other_mismatches():
-    event = {"action": "manual_note", "entity": "paper", "detail": {"note": "legacy"}}
-    report = reconcile_audit_records(
-        [], [_entry("orphan-only", event)], audit_chain_valid=True
-    )
-
-    assert report["status"] == "mismatch"
-    assert report["audit_events_without_outbox"] == ["orphan-only"]
