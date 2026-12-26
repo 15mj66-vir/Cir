@@ -160,4 +160,5 @@ def test_authorization_accepts_legacy_signature_status_alias():
         item, dataset_sha256=DIGEST, now=NOW, audit_chain_verified=True
     )
     assert result["authorized"]
-    assert result["trade_approval_required"] if "trade_approval_required" in result else True
+    assert result["execution_scope"] == "paper_or_research_only"
+    assert result["live_trading_enabled"] is False
