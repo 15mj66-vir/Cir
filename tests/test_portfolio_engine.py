@@ -206,6 +206,7 @@ def test_integrated_pipeline_tracks_vix_but_excludes_it_from_allocation():
         ("NIFTY", "GOLD", "VIX"),
         max_weight=0.8,
         allow_test_data=True,
+        expected_sessions=expected_sessions_for(bars),
     )
     assert "VIX" in snapshot.correlation.symbols
     assert "VIX" not in snapshot.allocation.weights
