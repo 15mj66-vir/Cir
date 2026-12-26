@@ -32,6 +32,7 @@ def add_session_evidence(tmp_path, registry, symbol, day, close):
         "session_timezone": "Asia/Kolkata",
         "currency": "INR",
         "fx_to_inr": 1.0,
+        "fx_as_of": day.isoformat(),
         "entitlement_verified": True,
         "adjusted": True,
         "timeframe": "1m",
