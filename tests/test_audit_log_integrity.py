@@ -29,7 +29,7 @@ def test_incomplete_final_record_fails_closed_without_modifying_file(tmp_path):
 
 def test_complete_malformed_record_fails_closed(tmp_path):
     path = tmp_path / "audit.jsonl"
-    path.write_bytes(b'{"seq":0,broken}\\n')
+    path.write_bytes(b'{"seq":0,broken}\n')
 
     with pytest.raises(ValueError, match="invalid complete record"):
         AuditLog(path)
@@ -37,7 +37,7 @@ def test_complete_malformed_record_fails_closed(tmp_path):
 
 def test_complete_json_non_object_fails_closed(tmp_path):
     path = tmp_path / "audit.jsonl"
-    path.write_text('[]\\n', encoding="utf-8")
+    path.write_text('[]\n', encoding="utf-8")
 
     with pytest.raises(ValueError, match="JSON objects"):
         AuditLog(path)
@@ -49,7 +49,7 @@ def test_hash_chain_tampering_fails_closed(tmp_path):
     log.record("submitted", "paper-order", order_id="p-1")
     entry = json.loads(path.read_text(encoding="utf-8"))
     entry["action"] = "altered"
-    path.write_text(json.dumps(entry) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(entry) + "\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match="corrupted or was modified"):
         AuditLog(path)
@@ -84,3 +84,57 @@ def test_record_once_rejects_event_id_rebound_to_different_payload(
 
     assert len(log.entries) == 1
     assert log.verify()
+
+
+def test_inspector_reports_valid_file_without_modifying_it(tmp_path):
+    path = tmp_path / "audit.jsonl"
+    log = AuditLog(path)
+    log.record("submitted", "paper-order", order_id="p-1")
+    before = path.read_bytes()
+
+    result = AuditLog.inspect_path(path)
+
+    assert result["status"] == "valid"
+    assert result["valid_records"] == 1
+    assert path.read_bytes() == before
+
+
+def test_inspector_identifies_incomplete_tail_and_preserves_bytes(tmp_path):
+    path = tmp_path / "audit.jsonl"
+    log = AuditLog(path)
+    log.record("submitted", "paper-order", order_id="p-1")
+    with path.open("ab") as handle:
+        handle.write(b'{"partial":')
+    before = path.read_bytes()
+
+    result = AuditLog.inspect_path(path)
+
+    assert result["status"] == "incomplete_tail"
+    assert result["valid_records"] == 1
+    assert result["last_complete_offset"] < result["byte_length"]
+    assert path.read_bytes() == before
+
+
+def test_inspector_identifies_hash_chain_corruption(tmp_path):
+    path = tmp_path / "audit.jsonl"
+    log = AuditLog(path)
+    log.record("submitted", "paper-order", order_id="p-1")
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    entry["action"] = "tampered"
+    path.write_text(json.dumps(entry) + "\n", encoding="utf-8")
+
+    result = AuditLog.inspect_path(path)
+
+    assert result["status"] == "corrupt"
+    assert result["valid_records"] == 0
+
+
+def test_inspector_reports_missing_file(tmp_path):
+    result = AuditLog.inspect_path(tmp_path / "missing.jsonl")
+
+    assert result == {
+        "status": "missing",
+        "valid_records": 0,
+        "byte_length": 0,
+        "last_complete_offset": 0,
+    }
