@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import sqlite3
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -105,6 +104,23 @@ class PaperAuditTrail:
             raise ValueError("live fills cannot enter the paper audit trail")
         if not fill.fill_id or not fill.approval_request_id:
             raise ValueError("paper fill identity is incomplete")
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT payload_json FROM paper_audit_events
+                WHERE event_id = ? AND event_type = 'APPROVAL'""",
+                (f"approval:{fill.approval_request_id}",),
+            ).fetchone()
+        if row is None:
+            raise ValueError("paper fill has no prior audited approval")
+        approval = json.loads(row["payload_json"])
+        if (
+            approval.get("decision") != "YES"
+            or not approval.get("authorized")
+            or approval.get("executed")
+            or approval.get("proposal_fingerprint") != fill.proposal_fingerprint
+            or approval.get("asset") != fill.asset
+        ):
+            raise ValueError("paper fill does not match an audited YES approval")
         return self.append(f"fill:{fill.fill_id}", "PAPER_FILL", asdict(fill))
 
     def record_accounting_reconciliation(
