@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from .historical_reconciliation import ReconciliationReport
 from .historical_store import HistoricalBarStore
 from .portfolio_analytics import PriceObservation
 
@@ -71,6 +72,74 @@ def load_price_observations_from_store(
     return tuple(
         PriceObservation(datetime.fromisoformat(str(row["time"])), float(row["close"]))
         for row in rows
+    )
+
+
+def backtest_reconciled_store_sources(
+    store: HistoricalBarStore,
+    instrument_id: str,
+    interval: timedelta,
+    *,
+    primary_source: str,
+    secondary_source: str,
+    reconciliation: ReconciliationReport,
+    beginning_weights: Mapping[str, float],
+    initial_capital: float,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    periods_per_year: int = 252,
+    risk_free_period_return: float | None = None,
+    benchmark_prices: Sequence[PriceObservation] | None = None,
+) -> PortfolioBacktestResult:
+    """Run only after explicit, passing independent-source reconciliation.
+
+    Both sources must be signal-eligible in the store, and their exact timestamp
+    sets must match the successful reconciliation report. No source is averaged
+    or silently substituted for the other.
+    """
+    if not primary_source.strip() or not secondary_source.strip():
+        raise ValueError("both source names are required")
+    if primary_source == secondary_source:
+        raise ValueError("independent source names must be distinct")
+    if not reconciliation.eligible_for_signal:
+        raise ValueError("historical source reconciliation is not signal-eligible")
+    if (
+        reconciliation.primary_source != primary_source
+        or reconciliation.secondary_source != secondary_source
+    ):
+        raise ValueError("reconciliation source identities do not match request")
+    if (
+        reconciliation.primary_only_timestamps
+        or reconciliation.secondary_only_timestamps
+        or reconciliation.discrepancies
+        or reconciliation.reasons
+    ):
+        raise ValueError("reconciliation report contains unresolved differences")
+
+    primary: dict[str, tuple[PriceObservation, ...]] = {}
+    secondary: dict[str, tuple[PriceObservation, ...]] = {}
+    for asset in beginning_weights:
+        primary[asset] = load_price_observations_from_store(
+            store, asset, interval, source_name=primary_source, start=start, end=end
+        )
+        secondary[asset] = load_price_observations_from_store(
+            store, asset, interval, source_name=secondary_source, start=start, end=end
+        )
+        p_times = tuple(item.timestamp.astimezone(UTC) for item in primary[asset])
+        s_times = tuple(item.timestamp.astimezone(UTC) for item in secondary[asset])
+        if p_times != s_times:
+            raise ValueError(f"stored source timestamps differ for {asset}")
+        if len(p_times) != reconciliation.matched_bars:
+            raise ValueError(
+                f"stored bar count for {asset} does not match reconciliation report"
+            )
+    return backtest_buy_and_hold(
+        primary,
+        beginning_weights,
+        initial_capital=initial_capital,
+        periods_per_year=periods_per_year,
+        risk_free_period_return=risk_free_period_return,
+        benchmark_prices=benchmark_prices,
     )
 
 
