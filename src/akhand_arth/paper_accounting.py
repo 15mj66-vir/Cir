@@ -244,8 +244,7 @@ class PaperAccountingLedger:
                             strategy_family,
                             planned_risk_amount,
                             setup_tag,
-                            datetime.fromisoformat(fill.filled_at_utc)
-                            .astimezone(UTC).isoformat(),
+                            fill.filled_at_utc,
                         ),
                     )
             except sqlite3.IntegrityError as exc:
