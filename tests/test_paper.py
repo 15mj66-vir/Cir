@@ -570,3 +570,77 @@ def test_fill_outbox_failure_rolls_back_order_and_position_in_memory_and_sqlite(
     saved = store.load()
     assert saved["orders"]["p1"][3] == 0
     assert saved["positions"] == {}
+
+def test_kill_and_resume_enqueue_ordered_durable_lifecycle_events(
+    tmp_path, costs, clock, make
+):
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.drain_audit_outbox()
+
+    assert broker.kill("owner", "operator request") == [order.key]
+    assert broker.killed and order.state is OrderState.CANCELLED
+    saved = store.load()
+    assert saved["killed"] is True
+    assert saved["orders"][order.key][2] == OrderState.CANCELLED.value
+    assert outbox.pending_count() == 2
+    assert broker.drain_audit_outbox() == 2
+    assert [entry["action"] for entry in broker.audit.entries[-2:]] == [
+        "kill", "cancelled"
+    ]
+
+    broker.resume("owner")
+    assert not broker.killed and store.load()["killed"] is False
+    assert outbox.pending_count() == 1
+    assert broker.drain_audit_outbox() == 1
+    assert broker.audit.entries[-1]["action"] == "resume"
+
+
+def test_kill_outbox_failure_restores_switch_and_working_order(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    from akhand_arth.audit_outbox import AuditOutboxError
+
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.drain_audit_outbox()
+
+    def fail_kill(event, **_kwargs):
+        if event["action"] == "kill":
+            raise AuditOutboxError("simulated kill audit failure")
+        return original_enqueue(event, **_kwargs)
+
+    original_enqueue = outbox.enqueue_in_transaction
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_kill)
+    with pytest.raises(GateError, match="durable kill audit transaction failed"):
+        broker.kill("owner", "operator request")
+
+    assert not broker.killed
+    assert order.state is OrderState.OPEN
+    saved = store.load()
+    assert saved["killed"] is False
+    assert saved["orders"][order.key][2] == OrderState.OPEN.value
+    assert outbox.pending_count() == 0
+
+
+def test_reconciliation_mismatch_durably_records_protective_kill(
+    tmp_path, costs, clock, make
+):
+    broker, store, outbox = _outbox_broker(tmp_path, costs, clock)
+    proposal, approval = make()
+    order = broker.submit(proposal, approval, GOOD)
+    broker.drain_audit_outbox()
+    broker.on_quote("X", 99.9, 100, 100)
+    broker.drain_audit_outbox()
+
+    assert broker.reconcile({"X": 200}) == ["X"]
+    assert broker.killed
+    assert store.load()["killed"] is True
+    assert outbox.pending_count() == 2
+    assert broker.drain_audit_outbox() == 2
+    assert [entry["action"] for entry in broker.audit.entries[-2:]] == [
+        "kill", "reconciled"
+    ]
+    assert order.state is OrderState.FILLED
