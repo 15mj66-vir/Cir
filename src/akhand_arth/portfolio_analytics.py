@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 class PriceObservation:
     timestamp: datetime
     close: float
+    dataset_batch_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class PortfolioAnalytics:
     annualized_volatility: float
     iterations: int
     converged: bool
+    dataset_lineage: Mapping[str, tuple[str, ...]]
 
 
 def _normalize_series(
@@ -176,6 +178,14 @@ def analyze_portfolio(
         assets=assets,
         observations=sample_count,
         returns=returns,
+        dataset_lineage={
+            asset: tuple(sorted({
+                item.dataset_batch_id
+                for item in prices[asset]
+                if item.dataset_batch_id is not None
+            }))
+            for asset in assets
+        },
         covariance={
             left: {right: covariance_matrix[i][j] for j, right in enumerate(assets)}
             for i, left in enumerate(assets)
