@@ -132,6 +132,22 @@ class PaperBroker:
         if self._store:
             self._store.save(self._state_payload())
 
+    def _persist_lifecycle_event(
+        self, action: str, entity: str, actor: str = "system", **detail: object
+    ) -> None:
+        """Persist a paper-state mutation and its audit intent in one SQLite commit."""
+        event = {"action": action, "entity": entity, "actor": actor, "detail": detail}
+        if self._store is not None and self._audit_outbox is not None:
+            try:
+                with self._store.transaction():
+                    self._store.save_in_transaction(self._state_payload())
+                    self._audit_outbox.enqueue_in_transaction(event, created_at=self._clock())
+            except Exception as exc:
+                raise GateError(f"durable {action} audit transaction failed: {exc}") from exc
+            return
+        self._save()
+        self.audit.record(action, entity, actor, **detail)
+
     def _restore(self, saved: dict) -> None:
         for key, (proposal, units, state, filled, average) in saved["orders"].items():
             parsed = TradeProposal.model_validate(proposal)
@@ -347,22 +363,41 @@ class PaperBroker:
             size -= size % p.lot_size
             if size <= 0:
                 continue
+            previous_filled, previous_average, previous_state = (
+                order.filled, order.average, order.state
+            )
+            previous_position = self.positions.get(order.key)
             available -= size
             order.average = (order.average * order.filled + price * size) / (order.filled + size)
             order.filled += size
             order.state = OrderState.FILLED if order.filled >= order.units else OrderState.PARTIAL
-            old = self.positions.get(order.key)
-            stop = old.stop if old else p.stop_price
+            stop = previous_position.stop if previous_position else p.stop_price
             self.positions[order.key] = Position(p, order.filled, order.average, stop)
-            self._save()
-            self.audit.record("fill", order.key, price=price, units=size, state=order.state)
+            try:
+                self._persist_lifecycle_event(
+                    "fill", order.key, price=price, units=size, state=order.state.value
+                )
+            except Exception:
+                order.filled, order.average, order.state = (
+                    previous_filled, previous_average, previous_state
+                )
+                if previous_position is None:
+                    self.positions.pop(order.key, None)
+                else:
+                    self.positions[order.key] = previous_position
+                available += size
+                raise
 
     def cancel(self, key: str, actor: str) -> None:
         order = self.orders[key]
         if order.state in WORKING:
+            previous_state = order.state
             order.state = OrderState.CANCELLED
-            self._save()
-            self.audit.record("cancelled", key, actor, filled=order.filled)
+            try:
+                self._persist_lifecycle_event("cancelled", key, actor, filled=order.filled)
+            except Exception:
+                order.state = previous_state
+                raise
 
     # --- exit -------------------------------------------------------------
     def trail_stop(self, key: str, close: float, atr_value: float, multiple: float) -> float:
@@ -375,9 +410,13 @@ class PaperBroker:
         else:
             new = min(pos.stop, close + multiple * atr_value)
         if new != pos.stop:
-            self.audit.record("stop_moved", key, old=pos.stop, new=new)
+            previous_stop = pos.stop
             pos.stop = new
-            self._save()
+            try:
+                self._persist_lifecycle_event("stop_moved", key, old=previous_stop, new=new)
+            except Exception:
+                pos.stop = previous_stop
+                raise
         return new
 
     def close(self, key: str, price: float, actor: str) -> float:
@@ -393,9 +432,16 @@ class PaperBroker:
         buy, sell = (pos.average, price) if long else (price, pos.average)
         fees = self.costs.fees_per_unit(buy, sell) * pos.units + self.costs.fixed_round_trip
         net = (sell - buy) * pos.units - fees
+        previous_realised = self.realised_today
         self.realised_today += net
-        self._save()
-        self.audit.record("closed", key, actor, reason=reason, price=price, net_pnl=net)
+        try:
+            self._persist_lifecycle_event(
+                "closed", key, actor, reason=reason, price=price, net_pnl=net
+            )
+        except Exception:
+            self.positions[key] = pos
+            self.realised_today = previous_realised
+            raise
         return net
 
     def reconcile(self, external_units: dict[str, float]) -> list[str]:
