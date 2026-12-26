@@ -21,6 +21,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field
 
 from .audit import AuditLog
+from .certification_evidence_registry import CertificationEvidenceRegistry
 from .contracts import (
     ApprovalDecision,
     ApprovalRecord,
@@ -128,6 +129,7 @@ def create_app(
     proposals: dict[str, TradeProposal] = {}
     quotes: dict[str, QuoteEvent] = {}
     age = timedelta(seconds=settings.quote_max_age_seconds)
+    evidence_registry = CertificationEvidenceRegistry(folder / "historical_evidence.db")
 
     def authorised(
         sent: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
@@ -263,6 +265,21 @@ def create_app(
         with lock:
             broker.resume(settings.owner)
         return {"killed": False}
+
+    @app.get("/v1/research/historical-data/evidence", dependencies=secure)
+    def historical_data_evidence(limit: int = 20) -> dict[str, Any]:
+        """Read-only research certification dashboard; no ingestion or trading side effects."""
+        if not 1 <= limit <= 500:
+            raise HTTPException(422, "limit must be between 1 and 500")
+        snapshot = evidence_registry.dashboard_snapshot(limit=limit)
+        chain = evidence_registry.verify_chain()
+        return {
+            "dashboard": snapshot,
+            "audit_chain": chain,
+            "data_scope": "historical_research_certification",
+            "live_trading_enabled": False,
+            "broker_orders_enabled": False,
+        }
 
     @app.get("/v1/paper/state", dependencies=secure)
     def state() -> dict[str, Any]:
