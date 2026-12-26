@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -9,6 +10,10 @@ from akhand_arth.paper_trade_approval import (
     ApprovalDecision,
     PaperTradeApprovalRequest,
     PaperTradeApprovalReceipt,
+)
+from akhand_arth.paper_performance import (
+    EquityObservation,
+    calculate_paper_performance,
 )
 
 
@@ -212,3 +217,22 @@ def test_guarded_proposal_audit_rejects_mismatched_request(tmp_path):
     )
     with pytest.raises(ValueError, match="does not match guarded allocation"):
         audit.record_guarded_proposal(proposal, request)
+
+
+def test_audit_records_portfolio_risk_adjusted_performance(tmp_path):
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    report = calculate_paper_performance(
+        initial_equity=100_000,
+        equity_curve=(
+            EquityObservation(start, 100_000),
+            EquityObservation(start + timedelta(days=1), 101_000),
+            EquityObservation(start + timedelta(days=2), 99_000),
+            EquityObservation(start + timedelta(days=3), 103_000),
+        ),
+        closed_trade_pnls=(500, -200, 300),
+    )
+    audit = PaperAuditTrail(tmp_path / "audit.sqlite")
+    audit.record_performance_report(report_id="perf-1", report=report)
+    verification = audit.verify()
+    assert verification.valid
+    assert verification.event_count == 1
