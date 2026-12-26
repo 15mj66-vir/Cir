@@ -449,8 +449,8 @@ def test_dhan_client_rejects_reversed_date_range_and_unknown_registry_symbol(tmp
         source.fetch_daily(instrument(), date(2025, 1, 3), date(2025, 1, 2))
     path = tmp_path / "instruments.csv"
     path.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\\n",
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\n",
         encoding="utf-8",
     )
     registry = DhanHistoricalInstrumentRegistry.from_csv(path)
@@ -461,20 +461,20 @@ def test_dhan_client_rejects_reversed_date_range_and_unknown_registry_symbol(tmp
 def test_dhan_registry_rejects_empty_bad_schema_and_mixed_source_dates(tmp_path):
     empty = tmp_path / "empty.csv"
     empty.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\\n",
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="empty"):
         DhanHistoricalInstrumentRegistry.from_csv(empty)
     bad = tmp_path / "bad.csv"
-    bad.write_text("symbol,security_id\\nNIFTY,13\\n", encoding="utf-8")
+    bad.write_text("symbol,security_id\nNIFTY,13\n", encoding="utf-8")
     with pytest.raises(ValueError, match="mapping columns"):
         DhanHistoricalInstrumentRegistry.from_csv(bad)
     mixed = tmp_path / "mixed.csv"
     mixed.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\\n"
-        "BANKNIFTY,25,IDX_I,INDEX,INR,0,2026-12-25\\n",
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\n"
+        "BANKNIFTY,25,IDX_I,INDEX,INR,0,2026-12-25\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="share one source_as_of"):
@@ -484,8 +484,8 @@ def test_dhan_registry_rejects_empty_bad_schema_and_mixed_source_dates(tmp_path)
 def test_registry_fetch_rejects_future_to_date(tmp_path):
     path = tmp_path / "instruments.csv"
     path.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\\n",
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\n",
         encoding="utf-8",
     )
     registry = DhanHistoricalInstrumentRegistry.from_csv(path)
@@ -509,9 +509,9 @@ def test_urllib_transport_rejects_non_allowlisted_endpoint():
 def test_exchange_calendar_loader_rejects_duplicate_stale_and_missing_venue(tmp_path):
     duplicate = tmp_path / "duplicate.csv"
     duplicate.write_text(
-        "venue,session_date,source,source_as_of,entitlement_verified\\n"
-        "NSE,2026-12-24,NSE_FILE,2026-12-26,true\\n"
-        "NSE,2026-12-24,NSE_FILE,2026-12-26,true\\n",
+        "venue,session_date,source,source_as_of,entitlement_verified\n"
+        "NSE,2026-12-24,NSE_FILE,2026-12-26,true\n"
+        "NSE,2026-12-24,NSE_FILE,2026-12-26,true\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="duplicate calendar session"):
@@ -521,8 +521,8 @@ def test_exchange_calendar_loader_rejects_duplicate_stale_and_missing_venue(tmp_
         )
     valid = tmp_path / "valid.csv"
     valid.write_text(
-        "venue,session_date,source,source_as_of,entitlement_verified\\n"
-        "NSE,2026-12-24,NSE_FILE,2024-12-26,true\\n",
+        "venue,session_date,source,source_as_of,entitlement_verified\n"
+        "NSE,2026-12-24,NSE_FILE,2024-12-26,true\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="stale"):
@@ -540,8 +540,8 @@ def test_exchange_calendar_loader_rejects_duplicate_stale_and_missing_venue(tmp_
 def test_exchange_calendar_loader_rejects_future_session_and_mixed_source_dates(tmp_path):
     path = tmp_path / "calendar.csv"
     path.write_text(
-        "venue,session_date,source,source_as_of,entitlement_verified\\n"
-        "NSE,2026-12-27,NSE_FILE,2026-12-26,true\\n",
+        "venue,session_date,source,source_as_of,entitlement_verified\n"
+        "NSE,2026-12-27,NSE_FILE,2026-12-26,true\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="future session"):
@@ -550,9 +550,9 @@ def test_exchange_calendar_loader_rejects_future_session_and_mixed_source_dates(
             as_of=date(2026, 12, 26),
         )
     path.write_text(
-        "venue,session_date,source,source_as_of,entitlement_verified\\n"
-        "NSE,2026-12-24,NSE_FILE,2026-12-26,true\\n"
-        "MCX,2026-12-24,MCX_FILE,2026-12-25,true\\n",
+        "venue,session_date,source,source_as_of,entitlement_verified\n"
+        "NSE,2026-12-24,NSE_FILE,2026-12-26,true\n"
+        "MCX,2026-12-24,MCX_FILE,2026-12-25,true\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="share one source_as_of"):
