@@ -227,7 +227,7 @@ class School:
         import omom as O
         if (self.s.get("omom") or {}).get("ver") == O.VER or not self.dhan_ok: return
         def busy(i, of, a): self.busy = dict(i=i, of=of, at=time.time(), s=f"NIFTY CALL/PUT {a}", lab="omom")
-        g = O.study(self.E.dn, last, os.path.join(self.d, "near"), lambda: D.nse_open() or self.stop or self.off(), busy)
+        g = O.study(self.E.dn, last, os.path.join(self.d, "near"), lambda: D.nse_open() or self.stop or self.off(), busy, lambda R: self.s.set("omom_probe", plain(R)), lambda g: self.s.set("omom_part", plain(g)))
         if g: self.s.set("omom", plain(g)); self.s.log("system", "ऑप्शन Momentum की पढ़ाई पूरी")
     def blast(self, last):
         """Expiry-day option buying on minute prices (gamma.py)."""

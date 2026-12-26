@@ -53,13 +53,14 @@ class Dhan:
         if r.status_code in (401, 403) or str(j.get("errorCode", "")) in ("DH-901", "DH-902"):
             self.err = "token पुराना हो गया या गलत है" if r.status_code == 401 or j.get("errorCode") == "DH-901" else "Data API plan चालू नहीं है"; self.stop = time.time() + 300; raise Bad(self.err)
         if r.status_code == 429: self.stop = time.time() + 20; self.err = "Dhan की सीमा पार, 20 सेकंड रुका"; raise Bad(self.err)
+        if "rolling" in path and not j.get("data"): self.odd = f"{r.status_code} {r.text[:240]}"
         if path.startswith("charts") and (r.status_code == 400 or r.status_code == 200 and not (j.get("data") if "rolling" in path else j.get("timestamp"))): return {}          # no candles in this period
         if r.status_code != 200 or j.get("status") == "failure": self.err = f"Dhan से जवाब ठीक नहीं ({r.status_code})"; raise Bad(self.err)
         self.ok_at = time.time(); self.n += 1; self.err = None; return j
     def call(self, path, body=None):
         if path not in READ: raise Bad("यह ऐप Dhan पर सिर्फ़ data पढ़ सकता है")
         if not self.k.get("tok"): raise Bad("Dhan नहीं जुड़ा")
-        self._wait("c" if path.startswith("charts") else "oc" if path.startswith("option") else "q" if path.startswith("market") else "p", .25 if "rolling" in path else .5 if path.startswith("charts") else 3.1 if path.startswith("option") else 1.1); return self._send("GET" if body is None else "POST", path, body)
+        self._wait("c" if path.startswith("charts") else "oc" if path.startswith("option") else "q" if path.startswith("market") else "p", .21 if "rolling" in path else .5 if path.startswith("charts") else 3.1 if path.startswith("option") else 1.1); return self._send("GET" if body is None else "POST", path, body)
     def profile(self): return self.call("profile")
     def renew(self):
         """A token lives a day. From twelve hours before its end it is exchanged for a fresh one, at most once an hour."""

@@ -11,7 +11,7 @@ OFF = {-2: "100 पॉइंट अंदर का (ITM)", 0: "ATM", 2: "100 �
 WHY = dict(turn="चाल वहीं रुकी या पलट गई", decay="चाल सही थी, पर premium नहीं बढ़ा", cost="फ़ायदा था, खर्च खा गया")
 IND = dict(vwap="VWAP: भाव औसत के किस तरफ़", rsi="RSI: ताकत किस तरफ़, थकान है या नहीं", ema="EMA 9 और 21: छोटा ट्रेंड", oi="OI में बदलाव: PUT में ज़्यादा बना या CALL में", iv="IV: premium फूल रहा है या पिचक रहा है")
 # ---------- prices ----------
-def fetch(dn, a, b, folder, sleep=time.sleep):
+def fetch(dn, a, b, folder, sleep=time.sleep, more=True):
     """Every session from a to b (at most 28 days) as fixed strikes: [(day, K, cp, C, S, V, O, I)], C the last price of each contract by minute, V the contracts traded in all of them, O the open interest of each, I the volatility at the money. Kept on the disk."""
     f = os.path.join(folder, f"neari_{a}_{b}.npz")
     if os.path.exists(f):
@@ -20,18 +20,32 @@ def fetch(dn, a, b, folder, sleep=time.sleep):
     for cp in (1, -1):
         for k in range(-NEAR, NEAR + 1):
             for t in range(6):
-                try: x = dn.past("NIFTY", k, cp, a, b, True); break
+                try: x = dn.past("NIFTY", k, cp, a, b, more); break
                 except Exception:
                     if t == 5: raise
                     sleep(12 * (t + 1))
-            if not x: continue
-            for T, o, h, l, c, v, K, u, oi, iv in zip(*x):
+            if not x:
+                if k == -NEAR and cp > 0 and a == b and not dn.past("NIFTY", 0, 1, a, b, more): return []          # a holiday
+                continue
+            for T, o, h, l, c, v, K, u, oi, iv in zip(*x, *([[0.] * len(x[0])] * 2 if len(x) == 8 else [])):
                 z = dt.datetime.fromtimestamp(T, ist); i = z.hour * 60 + z.minute - 555
                 if not 0 <= i < W or c <= 0 or K <= 0 or u <= 0: continue
                 d = z.date().isoformat(); A.setdefault(d, {}).setdefault((K, cp), np.full(W, np.nan, np.float32))[i] = c; O.setdefault(d, {}).setdefault((K, cp), np.full(W, np.nan, np.float32))[i] = oi if oi > 0 else np.nan; V.setdefault(d, np.zeros(W, np.float32))[i] += v; S.setdefault(d, np.full(W, np.nan, np.float32))[i] = u
                 if k == 0 and iv > 0: I.setdefault(d, np.full((2, W), np.nan, np.float32))[0 if cp > 0 else 1, i] = iv
     R = [(d, np.array([q[0] for q in sorted(A[d])], np.float32), np.array([q[1] for q in sorted(A[d])], np.int8), np.stack([A[d][q] for q in sorted(A[d])]), S[d], V[d], np.stack([O[d][q] for q in sorted(A[d])]), np.nan_to_num(I[d][0], nan=0) / 2 + np.nan_to_num(I[d][1], nan=0) / 2 if d in I else np.zeros(W, np.float32)) for d in sorted(A) if np.isfinite(S[d]).sum() > 300]
+    if not R: return R
     np.savez_compressed(f + ".tmp.npz", days=np.array([r[0] for r in R]), **{n + str(i): r[j] for i, r in enumerate(R) for j, n in ((1, "K"), (2, "c"), (3, "C"), (4, "S"), (5, "V"), (6, "O"), (7, "I"))}); os.replace(f + ".tmp.npz", f); return R
+def probe(dn, last):
+    """How many days Dhan gives in one call, and with which columns: asked once before the long reading. (days, with interest and volatility, what each try said)."""
+    R = []; e = last - dt.timedelta(40)
+    while e.weekday(): e -= dt.timedelta(1)
+    for n, more in ((27, True), (27, False), (13, True), (6, True), (4, True), (1, True), (0, True), (6, False), (0, False)):
+        dn.odd = None
+        try: x = dn.past("NIFTY", 0, 1, e, e + dt.timedelta(n), more)
+        except Exception as q: x = None; dn.odd = f"{type(q).__name__}: {q}"
+        k = len({int(t // 86400) for t in x[0]}) if x else 0; R.append([n, more, k, len(x[0]) if x else 0, getattr(dn, "odd", None)])
+        if k >= max(1, n * 5 // 10): return n, more, R
+    return None, None, R
 def carry(X):
     X = np.array(X, float); i = np.where(np.isfinite(X), np.arange(X.shape[-1]), 0); np.maximum.accumulate(i, -1, out=i); return np.take_along_axis(X, i, -1)
 def filled(K, cp, C, S):
@@ -156,20 +170,25 @@ def report(R, L):
         v = [x for x in f(best) if not best["side"] or x[1] == best["side"]]; out["bestwhy"] = why(v); Y = {}; [Y.setdefault(x[0][:4], []).append(x) for x in v]; out["years"] = {y: st(z) for y, z in sorted(Y.items())}
     return out
 def prepare(d, K, cp, C, S, V, O, I): C, S = filled(K, cp, C, S); g = gauges(S, V, positions(cp, O), I); return (d, K, cp, C, S, V, {s: votes(S, g, s) for s in (1, -1)}), g
-def study(dn, last, folder, stop, busy):
+def study(dn, last, folder, stop, busy, say=lambda R: None, part=lambda g: None):
     """All of it, a month at a time, so that the machine's memory stays small. None when it was interrupted; the months read so far are on the disk."""
-    os.makedirs(folder, exist_ok=True); R, H, days = {}, {k: [] for k in ("r3_5", "r5_5")}, []; a = dt.date(last.year - YEARS, last.month, 1); X = []
-    while a <= last: X.append((a, min(a + dt.timedelta(27), last))); a += dt.timedelta(28)
+    os.makedirs(folder, exist_ok=True); R, H, days = {}, {k: [] for k in ("r3_5", "r5_5")}, []; a = last - dt.timedelta(365 * YEARS - 5); X = []; n, more, tried = probe(dn, last); say(tried)
+    if n is None: raise ValueError("Dhan ने पुराने ऑप्शन भाव नहीं दिए")
+    while a <= last: b = min(a + dt.timedelta(n), last); X += [(a, b)] if n or a.weekday() < 5 else []; a = b + dt.timedelta(1)
     prem = []; import plays; PR, PF, PT, mem = {}, {}, {}, (None, None)
     for i, (a, b) in enumerate(X):
         if stop(): return None
-        busy(i, len(X), a); Z = [prepare(*x) for x in fetch(dn, a, b, folder)]; L = [x for x, _ in Z]
+        busy(i, len(X), a); Z = [prepare(*x) for x in fetch(dn, a, b, folder, more=more)]; L = [x for x, _ in Z]
         for x, y in Z: mem = plays.collect((*x[:6], y), PR, PF, PT, mem)
         for k, v in trades(L).items(): R.setdefault(k, []).extend(v)
+        if not L: continue
         for k in H: H[k].append(whole(L, k))
         days += [(x[0],) for x in L]; prem += [float(C[q][60]) for d, K, cp, C, S, V, G in L for q in [pick(K, cp, S[60], 1, 0)] if q is not None and np.isfinite(C[q][60])]
+        if len(days) % 120 == 0 and len(days) < 1100: part(result(R, H, days, prem, PR, PF, PT))
     if len(days) < 200: raise ValueError(f"सिर्फ़ {len(days)} दिन आए")
-    g = report(R, days); g["whole"] = {}; g["prem"] = round(float(np.median(prem)), 1)
+    return result(R, H, days, prem, PR, PF, PT)
+def result(R, H, days, prem, PR, PF, PT):
+    import plays; g = report(R, days); g["whole"] = {}; g["prem"] = round(float(np.median(prem)), 1)
     for k, v in H.items(): v = [x for x in v if x["n"]]; n = sum(x["n"] for x in v); g["whole"][k] = dict(n=n, **{q: round(sum(x[q] * x["n"] for x in v) / n, 1) for q in ("win", "avg", "before", "after", "kept", "ended")})
     g["plays"] = plays.report(PR, PF, PT); return g
 # ---------- the team ----------
