@@ -142,7 +142,9 @@ def test_expired_lease_fences_stale_acknowledgement_and_release(tmp_path):
             "evt", stale["lease_token"], "late worker", now=now + timedelta(seconds=7)
         )
     assert queue.pending_count() == 1
-    queue.acknowledge("evt", lease_token=current["lease_token"])
+    queue.acknowledge(
+        "evt", lease_token=current["lease_token"], now=now + timedelta(seconds=7)
+    )
     assert queue.pending_count() == 0
     db.close()
 
