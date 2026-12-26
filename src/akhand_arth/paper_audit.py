@@ -13,7 +13,8 @@ from pathlib import Path
 
 from .paper_accounting import PaperAccountingLedger
 from .paper_execution import PaperSimulatedFill
-from .paper_trade_approval import PaperTradeApprovalReceipt
+from .paper_trade_approval import PaperTradeApprovalReceipt, PaperTradeApprovalRequest
+from .portfolio_allocation_gate import GatedCapitalAllocation
 
 
 @dataclass(frozen=True)
@@ -88,10 +89,77 @@ class PaperAuditTrail:
                 raise ValueError("duplicate audit event ID or hash") from exc
         return event_hash
 
+    def record_guarded_proposal(
+        self,
+        proposal: GatedCapitalAllocation,
+        request: PaperTradeApprovalRequest,
+    ) -> str:
+        """Record full source, reconciliation and Guardian lineage before approval."""
+        if (
+            proposal.execution_mode != "paper_only"
+            or not proposal.approval_required
+            or not proposal.allocation.allowed
+            or not proposal.risk_guardian_passed
+            or proposal.risk_guardian_report is None
+            or not proposal.risk_guardian_report.allowed
+        ):
+            raise ValueError("only fully cleared guarded paper proposals are auditable")
+        if request.asset not in proposal.allocation.allocations:
+            raise ValueError("approval request asset is absent from guarded proposal")
+        item = proposal.allocation.allocations[request.asset]
+        if (
+            request.allocation_amount != item.allocation_amount
+            or request.planned_risk_amount != item.planned_risk_amount
+        ):
+            raise ValueError("approval request does not match guarded allocation")
+        guardian = proposal.risk_guardian_report
+        payload = {
+            "request_id": request.request_id,
+            "proposal_fingerprint": request.proposal_fingerprint,
+            "asset": request.asset,
+            "allocation_amount": request.allocation_amount,
+            "planned_risk_amount": request.planned_risk_amount,
+            "capital": proposal.allocation.capital,
+            "reconciliation_report_ids": dict(
+                sorted(proposal.reconciliation_report_ids.items())
+            ),
+            "dataset_batch_ids": {
+                key: list(value)
+                for key, value in sorted(proposal.dataset_batch_ids.items())
+            },
+            "guardian": {
+                "allowed": guardian.allowed,
+                "vetoes": list(guardian.vetoes),
+                "warnings": list(guardian.warnings),
+                "scaling_factors": dict(sorted(guardian.scaling_factors.items())),
+                "sector_weights": dict(sorted(guardian.sector_weights.items())),
+                "correlated_clusters": [list(item) for item in guardian.correlated_clusters],
+            },
+        }
+        return self.append(
+            f"proposal:{request.request_id}", "GUARDED_PROPOSAL", payload
+        )
+
     def record_approval(self, receipt: PaperTradeApprovalReceipt) -> str:
-        """Record a user's YES/NO receipt without implying execution."""
+        """Record a user's YES/NO receipt against a prior guarded proposal."""
         if receipt.execution_mode != "paper_only" or receipt.executed:
             raise ValueError("only non-executed paper approval receipts are auditable")
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT payload_json FROM paper_audit_events
+                WHERE event_id = ? AND event_type = 'GUARDED_PROPOSAL'""",
+                (f"proposal:{receipt.request_id}",),
+            ).fetchone()
+        if row is None:
+            raise ValueError("approval has no prior guarded proposal audit")
+        proposal = json.loads(row["payload_json"])
+        if (
+            proposal.get("proposal_fingerprint") != receipt.proposal_fingerprint
+            or proposal.get("asset") != receipt.asset
+            or proposal.get("allocation_amount") != receipt.allocation_amount
+            or proposal.get("planned_risk_amount") != receipt.planned_risk_amount
+        ):
+            raise ValueError("approval receipt does not match guarded proposal")
         return self.append(
             f"approval:{receipt.request_id}",
             "APPROVAL",
@@ -113,12 +181,23 @@ class PaperAuditTrail:
         if row is None:
             raise ValueError("paper fill has no prior audited approval")
         approval = json.loads(row["payload_json"])
+        with self._connect() as db:
+            proposal_row = db.execute(
+                """SELECT payload_json FROM paper_audit_events
+                WHERE event_id = ? AND event_type = 'GUARDED_PROPOSAL'""",
+                (f"proposal:{fill.approval_request_id}",),
+            ).fetchone()
+        if proposal_row is None:
+            raise ValueError("paper fill has no prior guarded proposal lineage")
+        proposal = json.loads(proposal_row["payload_json"])
         if (
             approval.get("decision") != "YES"
             or not approval.get("authorized")
             or approval.get("executed")
             or approval.get("proposal_fingerprint") != fill.proposal_fingerprint
             or approval.get("asset") != fill.asset
+            or proposal.get("proposal_fingerprint") != fill.proposal_fingerprint
+            or proposal.get("asset") != fill.asset
         ):
             raise ValueError("paper fill does not match an audited YES approval")
         return self.append(f"fill:{fill.fill_id}", "PAPER_FILL", asdict(fill))
