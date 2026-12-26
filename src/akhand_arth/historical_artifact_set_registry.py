@@ -367,3 +367,209 @@ def load_verified_artifact_set(
         "live_trading_enabled": False,
         "broker_orders_enabled": False,
     }
+
+
+def run_verified_artifact_set_portfolio_research(
+    set_registry: HistoricalArtifactSetRegistry,
+    evidence_registry: Any,
+    *,
+    artifact_root: str | Path,
+    set_id: str,
+    now: datetime,
+    minimum_return_observations: int = 60,
+    max_weight: float = 0.50,
+    allow_test_data: bool = False,
+) -> dict[str, Any]:
+    """Build aligned DailyBar history from a verified set and run paper-only analytics.
+
+    Every source session must carry explicit currency, point-in-time FX,
+    entitlement, adjustment, symbol and timezone provenance. Incomplete candles,
+    duplicate timestamps, missing sessions and optimizer validation errors block
+    the entire snapshot. This function never places broker orders.
+    """
+    from akhand_arth.portfolio import DailyBar, PortfolioEngineConfig
+    from akhand_arth.portfolio.engine import run_daily_portfolio_research
+
+    loaded = load_verified_artifact_set(
+        set_registry,
+        evidence_registry,
+        artifact_root=artifact_root,
+        set_id=set_id,
+        now=now,
+    )
+    if not loaded.get("authorized"):
+        return {
+            "authorized": False,
+            "status": "blocked",
+            "reasons": loaded.get("reasons", ["artifact set authorization failed"]),
+            "portfolio_snapshot": None,
+            "live_trading_enabled": False,
+            "broker_orders_enabled": False,
+        }
+    if (
+        isinstance(minimum_return_observations, bool)
+        or not isinstance(minimum_return_observations, int)
+        or minimum_return_observations < 2
+    ):
+        return {
+            "authorized": False,
+            "status": "blocked",
+            "reasons": ["minimum_return_observations must be an integer >= 2"],
+            "portfolio_snapshot": None,
+            "live_trading_enabled": False,
+            "broker_orders_enabled": False,
+        }
+
+    expected_raw = loaded["expected_sessions"]
+    try:
+        expected_sessions = {
+            symbol.upper(): tuple(date.fromisoformat(day) for day in days)
+            for symbol, days in expected_raw.items()
+        }
+    except (AttributeError, TypeError, ValueError):
+        return {
+            "authorized": False,
+            "status": "blocked",
+            "reasons": ["verified artifact set has malformed session dates"],
+            "portfolio_snapshot": None,
+            "live_trading_enabled": False,
+            "broker_orders_enabled": False,
+        }
+
+    symbols = tuple(sorted(expected_sessions))
+    if len(symbols) < 2:
+        return {
+            "authorized": False,
+            "status": "blocked",
+            "reasons": ["at least two portfolio symbols are required"],
+            "portfolio_snapshot": None,
+            "live_trading_enabled": False,
+            "broker_orders_enabled": False,
+        }
+
+    bars: list[DailyBar] = []
+    for day_text, daily_sources in sorted(loaded["sessions"].items()):
+        day = date.fromisoformat(day_text)
+        for symbol, source in sorted(daily_sources.items()):
+            manifest = source["manifest"]
+            required = (
+                "currency",
+                "fx_to_inr",
+                "entitlement_verified",
+                "adjusted",
+                "portfolio_symbol",
+                "session_timezone",
+            )
+            if any(key not in manifest for key in required):
+                return {
+                    "authorized": False,
+                    "status": "blocked",
+                    "reasons": [
+                        f"{symbol} {day} manifest lacks required portfolio provenance"
+                    ],
+                    "portfolio_snapshot": None,
+                    "live_trading_enabled": False,
+                    "broker_orders_enabled": False,
+                }
+            currency = manifest["currency"]
+            fx_to_inr = manifest["fx_to_inr"]
+            if (
+                str(manifest["portfolio_symbol"]).upper() != symbol
+                or not isinstance(currency, str)
+                or not currency.strip()
+                or isinstance(fx_to_inr, bool)
+                or not isinstance(fx_to_inr, (int, float))
+                or not math.isfinite(fx_to_inr)
+                or fx_to_inr <= 0
+                or manifest["entitlement_verified"] is not True
+                or manifest["adjusted"] is not True
+            ):
+                return {
+                    "authorized": False,
+                    "status": "blocked",
+                    "reasons": [f"{symbol} {day} has invalid portfolio provenance"],
+                    "portfolio_snapshot": None,
+                    "live_trading_enabled": False,
+                    "broker_orders_enabled": False,
+                }
+            candles = source["bars"]
+            if not candles or any(row.get("is_complete") is not True for row in candles):
+                return {
+                    "authorized": False,
+                    "status": "blocked",
+                    "reasons": [f"{symbol} {day} contains incomplete candles"],
+                    "portfolio_snapshot": None,
+                    "live_trading_enabled": False,
+                    "broker_orders_enabled": False,
+                }
+            try:
+                stamps = [
+                    datetime.fromisoformat(row["timestamp"].replace("Z", "+00:00"))
+                    for row in candles
+                ]
+                if any(stamp.tzinfo is None or stamp.utcoffset() is None for stamp in stamps):
+                    raise ValueError("timezone missing")
+                if stamps != sorted(stamps) or len(stamps) != len(set(stamps)):
+                    raise ValueError("candle timestamps are duplicated or out of order")
+                zone = ZoneInfo(str(manifest["session_timezone"]))
+                if any(stamp.astimezone(zone).date() != day for stamp in stamps):
+                    raise ValueError("candle timestamp does not match its session date")
+                bar = DailyBar(
+                    session_date=day,
+                    symbol=symbol,
+                    open=float(candles[0]["open"]),
+                    high=max(float(row["high"]) for row in candles),
+                    low=min(float(row["low"]) for row in candles),
+                    close=float(candles[-1]["close"]),
+                    volume=float(sum(row["volume"] for row in candles)),
+                    currency=currency.upper(),
+                    fx_to_inr=float(fx_to_inr),
+                    source=str(source["source_id"]),
+                    entitlement_verified=True,
+                    adjusted=True,
+                )
+            except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError) as exc:
+                return {
+                    "authorized": False,
+                    "status": "blocked",
+                    "reasons": [f"{symbol} {day} daily bar construction failed: {exc}"],
+                    "portfolio_snapshot": None,
+                    "live_trading_enabled": False,
+                    "broker_orders_enabled": False,
+                }
+            bars.append(bar)
+
+    try:
+        config = PortfolioEngineConfig(
+            minimum_observations=minimum_return_observations,
+            execution_mode="paper",
+            approval_required=True,
+        )
+        snapshot = run_daily_portfolio_research(
+            bars,
+            symbols,
+            config=config,
+            max_weight=max_weight,
+            allow_test_data=allow_test_data,
+            expected_sessions=expected_sessions,
+        )
+    except (TypeError, ValueError) as exc:
+        return {
+            "authorized": False,
+            "status": "blocked",
+            "reasons": [f"portfolio validation or optimization blocked: {exc}"],
+            "portfolio_snapshot": None,
+            "live_trading_enabled": False,
+            "broker_orders_enabled": False,
+        }
+    return {
+        "authorized": True,
+        "status": "research_snapshot_ready",
+        "set_id": set_id,
+        "dataset_set_sha256": loaded["dataset_set_sha256"],
+        "portfolio_snapshot": snapshot,
+        "execution_scope": "paper_or_research_only",
+        "live_trading_enabled": False,
+        "broker_orders_enabled": False,
+        "trade_approval_required": True,
+    }
