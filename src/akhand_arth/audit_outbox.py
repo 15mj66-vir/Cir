@@ -98,8 +98,10 @@ class SqliteAuditOutbox:
 
     def record_delivery_attempt(self, event_id: str, error: str | None = None) -> None:
         """Record an attempt; leave the event pending until mark_delivered succeeds."""
-        if not isinstance(event_id, str) or not event_id:
+        if not isinstance(event_id, str) or not event_id.strip():
             raise AuditOutboxError("event_id is required")
+        if error is not None and not isinstance(error, str):
+            raise AuditOutboxError("delivery error must be text or None")
         safe_error = error[:500] if error is not None else None
         cursor = self._db.execute(
             """UPDATE audit_outbox
@@ -111,7 +113,11 @@ class SqliteAuditOutbox:
             raise AuditOutboxError("pending outbox event was not found")
 
     def mark_delivered(self, event_id: str, *, delivered_at: datetime | None = None) -> None:
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise AuditOutboxError("event_id is required")
         stamp = delivered_at or datetime.now(UTC)
+        if not isinstance(stamp, datetime):
+            raise AuditOutboxError("delivery timestamp must be a datetime")
         if stamp.tzinfo is None or stamp.utcoffset() is None:
             raise AuditOutboxError("delivery timestamp must be timezone-aware")
         cursor = self._db.execute(
