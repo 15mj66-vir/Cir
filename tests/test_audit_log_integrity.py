@@ -178,3 +178,48 @@ def test_concurrent_workers_append_same_event_id_only_once(tmp_path):
     reopened = AuditLog(path)
     assert reopened.verify()
     assert len(reopened.entries) == 1
+
+
+def test_verify_rejects_sequence_and_previous_hash_mismatch():
+    log = AuditLog()
+    log.record("one", "paper")
+    original = dict(log.entries[0])
+
+    log.entries[0]["seq"] = 2
+    assert not log.verify()
+    log.entries[0] = original
+
+    log.entries[0]["prev"] = "f" * 64
+    assert not log.verify()
+    log.entries[0] = original
+
+    log.entries[0]["hash"] = None
+    assert not log.verify()
+
+
+def test_inspector_handles_empty_and_blank_line_files(tmp_path):
+    path = tmp_path / "empty.jsonl"
+    path.write_bytes(b"")
+    assert AuditLog.inspect_path(path)["status"] == "valid"
+
+    path.write_bytes(b"\\n")
+    result = AuditLog.inspect_path(path)
+    assert result["status"] == "valid"
+    assert result["valid_records"] == 0
+
+
+@pytest.mark.parametrize("raw", [b"\\xff\\n", b"[]\\n", b"{broken}\\n"])
+def test_inspector_rejects_invalid_complete_records(tmp_path, raw):
+    path = tmp_path / "bad.jsonl"
+    path.write_bytes(raw)
+    result = AuditLog.inspect_path(path)
+    assert result["status"] == "corrupt"
+    assert result["valid_records"] == 0
+
+
+def test_record_once_requires_nonblank_event_id():
+    log = AuditLog()
+    for event_id in ("", "   ", None):
+        with pytest.raises(ValueError, match="event_id is required"):
+            log.record_once(event_id, "filled", "paper-order")
+    assert log.entries == []
