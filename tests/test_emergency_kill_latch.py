@@ -24,12 +24,14 @@ def test_missing_latch_row_fails_closed(tmp_path):
     path = tmp_path / "missing.sqlite3"
     latch = EmergencyKillLatch(path)
     latch._db.execute("DELETE FROM emergency_kill_latch WHERE id=1")
+    latch.close()
+    reopened = EmergencyKillLatch(path)
     try:
         try:
-            _ = latch.tripped
+            _ = reopened.tripped
         except RuntimeError as exc:
             assert "record is missing" in str(exc)
         else:
             raise AssertionError("missing latch record must fail closed")
     finally:
-        latch.close()
+        reopened.close()
