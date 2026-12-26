@@ -74,13 +74,6 @@ def evaluate_portfolio_risk(
     ):
         if not 0 < value <= 1:
             raise ValueError("risk limits must be within (0, 1]")
-    if not positions:
-        return PortfolioRiskReport(
-            True, 0.0, 0.0, 0.0, 0.0,
-            max(0.0, (peak_equity - current_equity) / peak_equity),
-            {}, (),
-        )
-
     violations: list[str] = []
     totals: dict[str, float] = {}
     gross = 0.0
