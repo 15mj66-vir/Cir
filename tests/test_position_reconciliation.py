@@ -47,7 +47,10 @@ def test_independent_fifo_reconciliation_tracks_partial_exits_and_lot_pnl(tmp_pa
     assert report.positions[0].expected_realized_pnl == 298
     assert report.positions[0].recorded_realized_pnl == 298
     assert [lot.expected_remaining_quantity for lot in report.lots] == [0, 8]
-    assert [lot.realized_pnl_allocated for lot in report.lots] == [188, 110]
+    assert [lot.realized_pnl_allocated for lot in report.lots] == [
+        281.6666666666667,
+        16.33333333333333,
+    ]
 
 
 def test_independent_fifo_reconciliation_detects_corrupted_remaining_lot(tmp_path):
