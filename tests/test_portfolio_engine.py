@@ -14,6 +14,7 @@ from akhand_arth.portfolio import (
     load_daily_csv,
     minimum_variance_weights,
     returns_panel,
+    run_daily_portfolio_research,
 )
 
 
@@ -160,3 +161,28 @@ def test_minimum_variance_rejects_infeasible_weight_cap_and_bad_matrix():
         minimum_variance_weights(["A", "B"], [[1, 0.1], [0.2, 1]])
     with pytest.raises(ValueError, match="positive semidefinite"):
         minimum_variance_weights(["A", "B"], [[1, 2], [2, 1]])
+
+
+
+def test_integrated_daily_pipeline_produces_approved_paper_snapshot():
+    bars = make_bars(80)
+    snapshot = run_daily_portfolio_research(
+        bars,
+        ("NIFTY", "GOLD"),
+        max_weight=0.8,
+    )
+    assert snapshot.config.capital_inr == 2_000_000
+    assert snapshot.config.execution_mode == "paper"
+    assert snapshot.config.approval_required is True
+    assert snapshot.bar_count == len(bars)
+    assert set(snapshot.allocation.weights) == {"NIFTY", "GOLD"}
+    assert sum(snapshot.allocation.weights.values()) == pytest.approx(1.0)
+    assert len(snapshot.correlation.observation_dates) == 79
+
+
+def test_integrated_pipeline_fails_closed_for_insufficient_history():
+    with pytest.raises(ValueError, match="common daily observations"):
+        run_daily_portfolio_research(
+            make_bars(10),
+            ("NIFTY", "GOLD"),
+        )
