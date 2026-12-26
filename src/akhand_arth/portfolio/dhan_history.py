@@ -107,6 +107,12 @@ class HistoricalCandle:
             source=source,
             entitlement_verified=entitlement_verified,
             adjusted=corporate_action_adjusted,
+            open=self.open,
+            high=self.high,
+            low=self.low,
+            volume=self.volume,
+            open_interest=self.open_interest,
+            source_timestamp=self.source_timestamp,
         )
 
 
