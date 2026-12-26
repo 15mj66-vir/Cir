@@ -52,6 +52,8 @@ def inputs(*, stress_var=5_000):
     stress = SimpleNamespace(
         parametric_var=stress_var,
         parametric_expected_shortfall=stress_var * 1.2,
+        monte_carlo_var=stress_var,
+        monte_carlo_expected_shortfall=stress_var * 1.2,
         simulation_count=2_000,
         confidence=0.95,
     )
