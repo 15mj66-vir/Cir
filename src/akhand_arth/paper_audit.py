@@ -288,8 +288,21 @@ class PaperAuditTrail:
         self, *, report_id: str, report: PaperPerformanceReport
     ) -> str:
         """Persist portfolio-level return, drawdown and risk-adjusted metrics."""
+        if not report_id.strip():
+            raise ValueError("performance report ID cannot be blank")
         if report.observation_count < 0 or report.closed_trade_count < 0:
             raise ValueError("performance report counts cannot be negative")
+        optional_metrics = (
+            report.win_rate_fraction,
+            report.profit_factor,
+            report.average_win,
+            report.average_loss,
+            report.sharpe_ratio,
+            report.sortino_ratio,
+            report.calmar_ratio,
+            report.benchmark_return_fraction,
+            report.excess_return_fraction,
+        )
         numeric_values = (
             report.initial_equity,
             report.ending_equity,
@@ -297,8 +310,14 @@ class PaperAuditTrail:
             report.max_drawdown_fraction,
             report.gross_profit,
             report.gross_loss,
+            *report.daily_returns,
+            *report.weekly_returns,
+            *report.monthly_returns,
         )
-        if any(not math.isfinite(value) for value in numeric_values):
+        if any(not math.isfinite(value) for value in numeric_values) or any(
+            value is not None and not math.isfinite(value)
+            for value in optional_metrics
+        ):
             raise ValueError("performance report contains non-finite values")
         return self.append(
             f"performance:{report_id}",
