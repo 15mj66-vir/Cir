@@ -1,7 +1,6 @@
 import sqlite3
-from types import SimpleNamespace
-
 from akhand_arth.paper_accounting import PaperAccountingLedger
+from akhand_arth.paper_continuous_monitor import PaperMonitorReport
 from akhand_arth.paper_audit import PaperAuditTrail
 from akhand_arth.paper_kill_switch import PaperKillSwitchController
 from akhand_arth.paper_recovery import inspect_paper_recovery
@@ -88,7 +87,21 @@ def test_tampered_audit_chain_blocks_restart(tmp_path):
 def test_latched_kill_switch_requires_explicit_recovery(tmp_path):
     accounting, kill_switch, audit = setup_recovery(tmp_path)
     kill_switch.evaluate(
-        SimpleNamespace(execution_mode="paper_only", status="BLOCKED", monitor_id="m1"),
+        PaperMonitorReport(
+            monitor_id="m1",
+            observed_at_utc="2026-12-26T10:00:00+00:00",
+            status="BLOCKED",
+            previous_status=None,
+            transition="INITIAL",
+            alerts=("restart recovery test",),
+            total_equity=20_000.0,
+            cash_fraction=1.0,
+            capital_utilization_fraction=0.0,
+            current_drawdown_fraction=0.02,
+            risk_allowed=False,
+            guardian_allowed=False,
+            accounting_reconciled=True,
+        ),
         event_id="breach",
     )
     report = inspect_paper_recovery(
