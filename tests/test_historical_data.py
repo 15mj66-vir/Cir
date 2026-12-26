@@ -128,3 +128,75 @@ def test_max_rows_limit_is_enforced(tmp_path):
     assert result.report.invalid_rows
     assert "row limit exceeded" in result.report.invalid_rows[-1][1]
     assert not result.report.eligible_for_research
+
+
+def test_provenance_rejects_invalid_source_and_intervals():
+    with pytest.raises(ValueError, match="source_name and instrument_id"):
+        HistoricalDataProvenance(
+            source_name="",
+            source_kind="licensed_vendor",
+            entitled=True,
+            timezone_name="Asia/Kolkata",
+            instrument_id="NIFTY",
+            interval=timedelta(minutes=1),
+        )
+    with pytest.raises(ValueError, match="unsupported historical source_kind"):
+        HistoricalDataProvenance(
+            source_name="vendor",
+            source_kind="unknown",
+            entitled=True,
+            timezone_name="Asia/Kolkata",
+            instrument_id="NIFTY",
+            interval=timedelta(minutes=1),
+        )
+    with pytest.raises(ValueError, match="interval must be positive"):
+        HistoricalDataProvenance(
+            source_name="vendor",
+            source_kind="licensed_vendor",
+            entitled=True,
+            timezone_name="Asia/Kolkata",
+            instrument_id="NIFTY",
+            interval=timedelta(0),
+        )
+    with pytest.raises(ValueError, match="expected_interval must be positive"):
+        HistoricalDataProvenance(
+            source_name="vendor",
+            source_kind="licensed_vendor",
+            entitled=True,
+            timezone_name="Asia/Kolkata",
+            instrument_id="NIFTY",
+            interval=timedelta(minutes=1),
+            expected_interval=timedelta(0),
+        )
+
+
+def test_loader_rejects_invalid_limits_and_non_utf8_file(tmp_path):
+    path = write_csv(tmp_path, "time,open,high,low,close,volume\\n")
+    with pytest.raises(ValueError, match="max_rows must be positive"):
+        load_historical_csv(path, provenance=provenance(), max_rows=0)
+    path.write_bytes(b"\\xff")
+    result = load_historical_csv(path, provenance=provenance())
+    assert not result.report.eligible_for_research
+    assert result.report.invalid_rows[0][1] == "file is not valid UTF-8"
+
+
+def test_user_file_source_is_warned_and_empty_csv_is_rejected(tmp_path):
+    user_file = HistoricalDataProvenance(
+        source_name="uploaded",
+        source_kind="user_file",
+        entitled=True,
+        timezone_name="Asia/Kolkata",
+        instrument_id="NIFTY-TEST",
+        interval=timedelta(minutes=1),
+    )
+    path = write_csv(
+        tmp_path,
+        "time,open,high,low,close,volume\\n"
+        "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n",
+    )
+    result = load_historical_csv(path, provenance=user_file)
+    assert any("user-supplied file" in warning for warning in result.report.warnings)
+    empty = write_csv(tmp_path, "time,open,high,low,close,volume\\n")
+    empty_result = load_historical_csv(empty, provenance=provenance())
+    assert not empty_result.report.eligible_for_research
+    assert "CSV contains no data rows" in empty_result.report.invalid_rows[0][1]
