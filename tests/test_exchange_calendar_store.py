@@ -42,8 +42,8 @@ def test_import_and_load_verified_exchange_sessions(tmp_path):
     assert report.closed_sessions == 1
     sessions = store.load_sessions(
         report.dataset_sha256,
-        start_date=datetime.datetime.datetime.date(2026, 12, 28),
-        end_date=datetime.datetime.datetime.date(2026, 12, 30),
+        start_date=datetime.date(2026, 12, 28),
+        end_date=datetime.date(2026, 12, 30),
     )
     assert len(sessions) == 2
     assert sessions[0].start.isoformat() == "2026-12-28T09:15:00+05:30"
@@ -61,14 +61,14 @@ def test_unverified_calendar_cannot_authorize_signal_coverage(tmp_path):
     with pytest.raises(ValueError, match="unverified calendar"):
         store.load_sessions(
             report.dataset_sha256,
-            start_date=datetime.datetime.datetime.date(2026, 12, 28),
-            end_date=datetime.datetime.datetime.date(2026, 12, 30),
+            start_date=datetime.date(2026, 12, 28),
+            end_date=datetime.date(2026, 12, 30),
         )
     assert len(
         store.load_sessions(
             report.dataset_sha256,
-            start_date=datetime.datetime.datetime.date(2026, 12, 28),
-            end_date=datetime.datetime.datetime.date(2026, 12, 30),
+            start_date=datetime.date(2026, 12, 28),
+            end_date=datetime.date(2026, 12, 30),
             require_verified=False,
         )
     ) == 2
@@ -82,8 +82,8 @@ def test_duplicate_import_and_unknown_fingerprint_are_rejected(tmp_path):
     with pytest.raises(ValueError, match="unknown calendar"):
         store.load_sessions(
             "0" * 64,
-            start_date=datetime.datetime.datetime.date(2026, 12, 28),
-            end_date=datetime.datetime.datetime.date(2026, 12, 30),
+            start_date=datetime.date(2026, 12, 28),
+            end_date=datetime.date(2026, 12, 30),
         )
     assert len(report.dataset_sha256) == 64
 
@@ -150,8 +150,8 @@ def test_load_rejects_reversed_date_range(tmp_path):
     with pytest.raises(ValueError, match="must not be after"):
         store.load_sessions(
             report.dataset_sha256,
-            start_date=datetime.datetime.datetime.date(2026, 12, 31),
-            end_date=datetime.datetime.datetime.date(2026, 12, 28),
+            start_date=datetime.date(2026, 12, 31),
+            end_date=datetime.date(2026, 12, 28),
         )
 
 
@@ -165,16 +165,14 @@ def test_calendar_supports_explicit_overnight_commodity_session(tmp_path):
     report = store.import_csv(source, provenance=verified_provenance())
     sessions = store.load_sessions(
         report.dataset_sha256,
-        start_date=datetime.datetime.datetime.date(2026, 12, 28),
-        end_date=datetime.datetime.datetime.date(2026, 12, 28),
+        start_date=datetime.date(2026, 12, 28),
+        end_date=datetime.date(2026, 12, 28),
     )
     assert len(sessions) == 1
-    assert sessions[0].end.date() == datetime.datetime.datetime.date(2026, 12, 29)
+    assert sessions[0].end.date() == datetime.date(2026, 12, 29)
 
 
 def test_loaded_exchange_calendar_sessions_feed_coverage_validator(tmp_path):
-    from datetime import timedelta
-
     from akhand_arth.historical_session_validator import validate_session_coverage
 
     store = exchange_calendar_store.ExchangeCalendarStore(tmp_path / "calendar.sqlite")
@@ -186,8 +184,8 @@ def test_loaded_exchange_calendar_sessions_feed_coverage_validator(tmp_path):
     report = store.import_csv(source, provenance=verified_provenance())
     sessions = store.load_sessions(
         report.dataset_sha256,
-        start_date=datetime.datetime.datetime.date(2026, 12, 28),
-        end_date=datetime.datetime.datetime.date(2026, 12, 28),
+        start_date=datetime.date(2026, 12, 28),
+        end_date=datetime.date(2026, 12, 28),
     )
     session_timezone = datetime.datetime.fromisoformat(
         "2026-12-28T09:15:00+05:30"
