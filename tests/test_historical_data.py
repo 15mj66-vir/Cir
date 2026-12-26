@@ -171,10 +171,10 @@ def test_provenance_rejects_invalid_source_and_intervals():
 
 
 def test_loader_rejects_invalid_limits_and_non_utf8_file(tmp_path):
-    path = write_csv(tmp_path, "time,open,high,low,close,volume\\n")
+    path = write_csv(tmp_path, "time,open,high,low,close,volume\n")
     with pytest.raises(ValueError, match="max_rows must be positive"):
         load_historical_csv(path, provenance=provenance(), max_rows=0)
-    path.write_bytes(b"\\xff")
+    path.write_bytes(b"\xff")
     result = load_historical_csv(path, provenance=provenance())
     assert not result.report.eligible_for_research
     assert result.report.invalid_rows[0][1] == "file is not valid UTF-8"
@@ -191,12 +191,12 @@ def test_user_file_source_is_warned_and_empty_csv_is_rejected(tmp_path):
     )
     path = write_csv(
         tmp_path,
-        "time,open,high,low,close,volume\\n"
-        "2026-12-01T09:15:00+05:30,100,102,99,101,10\\n",
+        "time,open,high,low,close,volume\n"
+        "2026-12-01T09:15:00+05:30,100,102,99,101,10\n",
     )
     result = load_historical_csv(path, provenance=user_file)
     assert any("user-supplied file" in warning for warning in result.report.warnings)
-    empty = write_csv(tmp_path, "time,open,high,low,close,volume\\n")
+    empty = write_csv(tmp_path, "time,open,high,low,close,volume\n")
     empty_result = load_historical_csv(empty, provenance=provenance())
     assert not empty_result.report.eligible_for_research
     assert "CSV contains no data rows" in empty_result.report.invalid_rows[0][1]
