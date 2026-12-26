@@ -169,3 +169,43 @@ def test_fill_requires_matching_prior_yes_receipt(tmp_path):
     object.__setattr__(mismatched, "proposal_fingerprint", "stale-fingerprint")
     with pytest.raises(ValueError, match="does not match"):
         audit.record_fill(mismatched)
+
+
+def test_guarded_proposal_audit_rejects_mismatched_request(tmp_path):
+    audit = PaperAuditTrail(tmp_path / "audit.sqlite")
+    item = receipt()
+    allocation_item = SimpleNamespace(
+        allocation_amount=item.allocation_amount + 1,
+        planned_risk_amount=item.planned_risk_amount,
+    )
+    guardian = SimpleNamespace(
+        allowed=True,
+        vetoes=(),
+        warnings=(),
+        scaling_factors={"NIFTY": 1.0},
+        sector_weights={"Index": 0.5},
+        correlated_clusters=(),
+    )
+    proposal = SimpleNamespace(
+        execution_mode="paper_only",
+        approval_required=True,
+        allocation=SimpleNamespace(
+            allowed=True,
+            capital=100_000,
+            allocations={"NIFTY": allocation_item},
+        ),
+        risk_guardian_passed=True,
+        risk_guardian_report=guardian,
+        reconciliation_report_ids={"NIFTY": "report-1"},
+        dataset_batch_ids={"NIFTY": ("batch-1",)},
+        reconciliation_lineage={"NIFTY": {"matched_timestamps_sha256": "abc"}},
+    )
+    request = PaperTradeApprovalRequest(
+        proposal_fingerprint=item.proposal_fingerprint,
+        asset=item.asset,
+        allocation_amount=item.allocation_amount,
+        planned_risk_amount=item.planned_risk_amount,
+        request_id=item.request_id,
+    )
+    with pytest.raises(ValueError, match="does not match guarded allocation"):
+        audit.record_guarded_proposal(proposal, request)
