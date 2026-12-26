@@ -187,3 +187,44 @@ def test_expired_lease_cannot_acknowledge_or_release_before_reclaim(tmp_path):
     )
     assert queue.pending_count() == 0
     db.close()
+
+
+@pytest.mark.parametrize("bad_event", [[], None, "text", 7])
+def test_enqueue_rejects_non_object_events(tmp_path, bad_event):
+    db = sqlite3.connect(tmp_path / "bad-event.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    with pytest.raises(AuditOutboxError, match="JSON object"):
+        queue.enqueue_in_transaction(bad_event)
+    db.execute("ROLLBACK")
+    assert queue.pending_count() == 0
+    db.close()
+
+
+@pytest.mark.parametrize("bad_limit", [0, -1, 1001, True, 1.5, "2"])
+def test_claim_rejects_invalid_limits(tmp_path, bad_limit):
+    db = sqlite3.connect(tmp_path / "bad-limit.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    with pytest.raises(AuditOutboxError, match="limit"):
+        queue.claim(limit=bad_limit)
+    db.close()
+
+
+def test_incompatible_outbox_schema_fails_closed(tmp_path):
+    db = sqlite3.connect(tmp_path / "corrupt-schema.db", isolation_level=None)
+    db.execute("CREATE TABLE audit_outbox (event_id TEXT PRIMARY KEY, lease_token TEXT)")
+    with pytest.raises(AuditOutboxError, match="schema is incompatible"):
+        SqliteAuditOutbox(db)
+    db.close()
+
+
+def test_release_rejects_non_text_error(tmp_path):
+    db = sqlite3.connect(tmp_path / "bad-release.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "x"}, event_id="evt")
+    db.execute("COMMIT")
+    claimed = queue.claim()[0]
+    with pytest.raises(AuditOutboxError, match="error must be text"):
+        queue.release("evt", claimed["lease_token"], 42)
+    db.close()
