@@ -184,7 +184,6 @@ class StrategyRegistry:
         if status not in self._STATUSES:
             raise ValueError("strategy status must be DRAFT, ACTIVE or RETIRED")
         timestamp = self._timestamp(occurred_at)
-        unchanged = False
         with self._connect() as db:
             row = db.execute(
                 """SELECT status FROM strategy_versions
@@ -196,9 +195,7 @@ class StrategyRegistry:
             previous = str(row["status"])
             if previous == "RETIRED" and status != "RETIRED":
                 raise ValueError("retired strategy versions cannot be reactivated")
-            if previous == status:
-                unchanged = True
-            else:
+            if previous != status:
                 if status == "ACTIVE":
                     active_rows = db.execute(
                         """SELECT version FROM strategy_versions
@@ -217,11 +214,11 @@ class StrategyRegistry:
                             VALUES (?, ?, ?, 'STATUS_ACTIVE_TO_RETIRED',
                             'ACTIVE', 'RETIRED', ?)""",
                             (
-                                (
-                                    f"{strategy_id}:{old_version}:"
-                                    f"STATUS_ACTIVE_TO_RETIRED:{timestamp}"
-                                ),
-                                strategy_id, old_version, timestamp,
+                                f"{strategy_id}:{old_version}:"
+                                f"STATUS_ACTIVE_TO_RETIRED:{timestamp}",
+                                strategy_id,
+                                old_version,
+                                timestamp,
                             ),
                         )
                 db.execute(
