@@ -6,7 +6,7 @@ paper-trade approval in a separate execution workflow.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from .capital_allocation import (
     AllocationCandidate,
@@ -40,6 +40,7 @@ class GatedCapitalAllocation:
     analytics_converged: bool
     reconciliation_report_ids: Mapping[str, str]
     dataset_batch_ids: Mapping[str, tuple[str, ...]]
+    reconciliation_lineage: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
     execution_mode: str = "paper_only"
     approval_required: bool = True
     risk_guardian_passed: bool = False
@@ -83,6 +84,7 @@ def build_reconciled_capital_allocation(
     readiness_by_asset = {item.asset: item for item in readiness.assets}
     report_ids: dict[str, str] = {}
     batches: dict[str, tuple[str, ...]] = {}
+    reconciliation_lineage: dict[str, Mapping[str, object]] = {}
     candidates: list[AllocationCandidate] = []
     for asset in analytics.assets:
         asset_readiness = readiness_by_asset[asset]
@@ -109,6 +111,7 @@ def build_reconciled_capital_allocation(
             raise ValueError(f"{asset}: stored dataset batch lineage is missing")
         report_ids[asset] = report.report_id
         batches[asset] = batch_ids
+        reconciliation_lineage[asset] = dict(lineage)
         candidates.append(
             AllocationCandidate(
                 asset=asset,
@@ -131,6 +134,7 @@ def build_reconciled_capital_allocation(
         analytics_converged=True,
         reconciliation_report_ids=report_ids,
         dataset_batch_ids=batches,
+        reconciliation_lineage=reconciliation_lineage,
     )
 
 
