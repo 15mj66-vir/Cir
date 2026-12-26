@@ -176,6 +176,7 @@ def build_guarded_reconciled_capital_allocation(
         asset_to_sector=asset_to_sector,
         limits=guardian_limits or RiskGuardianLimits(),
         scenario_results=scenario_results,
+        existing_positions=existing_positions,
     )
     if not guardian.allowed:
         blocked = replace(
