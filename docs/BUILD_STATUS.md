@@ -174,3 +174,8 @@ Paper-only; ₹20,00,000 simulated capital; 0.5% planned per-trade risk ceiling 
 - Exact-head Push run `52010626638` on `2417eda821f7c59069180f5693ab2d22cda587d9` is in progress at checkpoint; no pass claimed.
 - PR #156 remains Draft and stacked on PR #155's provenance branch. No automatic merge.
 
+## PR #156 latest regression checkpoint — 2026-12-27 02:50 IST
+- PR #156 latest metadata head `f71b915d4886c40236f5cfdc9418bc41188966e4` adds `test_malformed_numeric_value_is_reported_and_blocks_match`, proving NaN input cannot produce a matched reconciliation.
+- Exact-head Push run `52010692121` is still in progress: Python 3.11, Python 3.13 and CrewAI jobs all in progress at last check. PR-event run not returned.
+- Prior head `2417eda821f7c59069180f5693ab2d22cda587d9` Push run `52010626638` completed successfully across all three jobs, but does not cover the later NaN regression commit.
+
