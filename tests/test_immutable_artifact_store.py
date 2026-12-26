@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import json
 
 import pytest
@@ -10,7 +11,8 @@ from akhand_arth.immutable_artifact_store import ImmutableArtifactStore
 
 def test_put_and_verify_content_addressed_artifact(tmp_path) -> None:
     store = ImmutableArtifactStore(tmp_path / "artifacts")
-    payload = b"canonical historical bars\n"
+    payload = b"canonical historical bars
+"
     result = store.put(payload, metadata={"provider": "licensed-vendor", "schema": 1})
     assert result["sha256"] == hashlib.sha256(payload).hexdigest()
     assert result["byte_size"] == len(payload)
@@ -42,7 +44,8 @@ def test_artifact_tampering_is_detected(tmp_path) -> None:
     store = ImmutableArtifactStore(tmp_path)
     result = store.put(b"original", metadata={"source": "A"})
     path = result["artifact_path"]
-    import os\n\n    os.chmod(path, 0o644)\n    with open(path, "wb") as stream:
+    os.chmod(path, 0o644)
+    with open(path, "wb") as stream:
         stream.write(b"tampered")
     assert store.verify(result["sha256"]) == {
         "status": "mismatch",
@@ -53,7 +56,10 @@ def test_artifact_tampering_is_detected(tmp_path) -> None:
 def test_manifest_tampering_is_detected(tmp_path) -> None:
     store = ImmutableArtifactStore(tmp_path)
     result = store.put(b"original", metadata={"source": "A"})
-    import os\n\n    os.chmod(result["manifest_path"], 0o644)\n    with open(result["manifest_path"], "wb") as stream:
+    import os
+
+    os.chmod(result["manifest_path"], 0o644)
+    with open(result["manifest_path"], "wb") as stream:
         stream.write(json.dumps({"sha256": result["sha256"]}).encode())
     assert store.verify(result["sha256"]) == {
         "status": "mismatch",
