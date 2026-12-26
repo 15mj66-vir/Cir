@@ -2,6 +2,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
+
+from akhand_arth.certification_evidence_registry import CertificationEvidenceRegistry
 from fastapi.testclient import TestClient
 
 from akhand_arth.api import Settings, create_app
@@ -186,3 +188,33 @@ def test_historical_evidence_dashboard_rejects_invalid_limit(client):
     assert client.get(
         "/v1/research/historical-data/evidence?limit=0"
     ).status_code == 422
+
+
+def test_portfolio_authorization_api_is_authenticated_and_fail_closed(start, tmp_path):
+    client = start()
+    payload = {"evidence_id": "not-registered", "dataset_sha256": "a" * 64}
+    assert client.post(
+        "/v1/research/portfolio/authorize-data",
+        json=payload,
+        headers={"Authorization": "Bearer wrong"},
+    ).status_code == 401
+    assert client.post(
+        "/v1/research/portfolio/authorize-data",
+        json=payload | {"dataset_sha256": "bad"},
+    ).status_code == 422
+
+    registry = CertificationEvidenceRegistry(tmp_path / "historical_evidence.db")
+    registry.record({
+        "certification_id": "blocked-cert",
+        "status": "blocked",
+        "reason": "test blocked",
+        "research_only": True,
+        "live_trading_enabled": False,
+    })
+    response = client.post(
+        "/v1/research/portfolio/authorize-data",
+        json=payload | {"evidence_id": "blocked-cert"},
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["authorized"] is False
+    assert response.json()["detail"]["broker_orders_enabled"] is False
