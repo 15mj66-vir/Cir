@@ -130,3 +130,22 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 2. Add a restart/reopen test proving an expired outbox lease can be reclaimed and only the new token can acknowledge it.
 3. Extend PaperBroker lifecycle mutations with same-transaction audit intent and failure-injection tests.
 4. Continue strategy evidence-universe provenance and leakage-aware validation; no catalogue count ceiling.
+
+## 2026-12-26 — PaperBroker lifecycle outbox expansion
+
+- PR #118 exact head before this increment: `ef32dddebadfa958a7e2aea59f731a01040e7b86`.
+- Exact-head Push run `51937551868` failed on Python 3.11 and 3.13. Ruff passed; pytest failed in `test_fill_partial_fill_cancel_and_close_enqueue_durable_lifecycle_events`.
+- Root causes: the test incorrectly expected no positions after closing a second order even though the first order had a still-open partial-fill position; additionally, outbox events created at the same frozen timestamp were ordered by random event ID rather than enqueue order.
+- Commit `0b8c8f59b46b8c9d104f753e0404640dbd4c9013` changes the claim tie-breaker to SQLite `rowid`, preserving enqueue order for equal timestamps.
+- Commit `da8e3197c46f665d5193aee62412bb82d024ed59` corrects the lifecycle test to retain the first partial position and assert that only the second closed position is absent.
+- Commit `b677f6e540911ec9c6de9ea3a186a1debd9e3527` adds a multi-event persistence helper and integrates kill/resume/reconciliation audit intents. Kill state, working-order cancellation and their intents are persisted in one SQLite transaction; failed persistence restores the in-memory switch and order states. Reconciliation mismatches persist the protective kill before the mismatch event.
+- Commit `b12f017a15f60cc932d7fca658bc59de081a2961` adds regression tests for ordered kill/cancel/resume events, kill-outbox failure rollback and durable reconciliation mismatch kill.
+- Commit `c5fa559a1a599a3a7694b8b66a098b7540b92ce0` updates `docs/PAPER_AUDIT_OUTBOX.md` with the expanded lifecycle scope.
+- Exact-head CI for the new branch head must be checked before any test pass claim. The prior failing run `51937551868` is not a pass.
+- Paper-only; no live broker order path, credential, production deployment or PR merge. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 simulated capital and 0.5% planned per-trade risk including estimated costs. Planned risk is not a realized-loss guarantee.
+
+### Next tasks
+1. Verify exact-head Push and PR CI; inspect all failed jobs and repair them.
+2. Add restart/reopen recovery tests for pending kill/resume/reconciliation outbox events.
+3. Test that partial fill + cancel retains the filled position and cannot refill the cancelled remainder after restart.
+4. Continue JSONL partial-write recovery and strategy provenance / leakage-aware walk-forward validation.
