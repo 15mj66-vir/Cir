@@ -81,7 +81,10 @@ def test_emergency_drawdown_blocks_new_allocation():
     report = build(current=1_970_000)
     assert not report.allowed
     assert not report.allocations
-    assert "existing portfolio: emergency drawdown threshold reached; block new risk" in report.violations
+    assert (
+        "existing portfolio: emergency drawdown threshold reached; block new risk"
+        in report.violations
+    )
 
 
 def test_duplicate_assets_and_invalid_inputs_are_rejected():
