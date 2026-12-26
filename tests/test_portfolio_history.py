@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -161,7 +161,7 @@ def expected_sessions_for(bars):
 def make_bars(symbol, offset=0, source="dhanhq-historical-daily"):
     return [
         DailyBar(
-            date(2025, 1, index + 1), symbol, 100 + index + offset,
+            date(2025, 1, 1) + timedelta(days=index), symbol, 100 + index + offset,
             "INR", 1, source, True, True
         )
         for index in range(65)
@@ -212,7 +212,7 @@ def test_validator_rejects_duplicate_sessions_and_insufficient_history():
 
 def test_validator_checks_supplied_exchange_calendar():
     bars = make_bars("NIFTY") + make_bars("BANKNIFTY", 10)
-    expected = [date(2025, 1, index + 1) for index in range(66)]
+    expected = [date(2025, 1, 1) + timedelta(days=index) for index in range(66)]
     report = DailyDataValidator().validate(
         bars,
         symbols=("NIFTY", "BANKNIFTY"),
@@ -236,8 +236,8 @@ def test_unadjusted_dhan_candles_do_not_claim_adjustment():
 def test_instrument_registry_hashes_dated_file_and_rejects_duplicate_symbols(tmp_path):
     path = tmp_path / "instruments.csv"
     path.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\\n",
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\n",
         encoding="utf-8",
     )
     registry = DhanHistoricalInstrumentRegistry.from_csv(path)
@@ -247,7 +247,7 @@ def test_instrument_registry_hashes_dated_file_and_rejects_duplicate_symbols(tmp
     registry.require_current(date(2026, 12, 26), max_age_days=1)
     path.write_text(
         path.read_text(encoding="utf-8")
-        + "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\\n",
+        + "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="unique symbols"):
@@ -283,8 +283,8 @@ def test_requested_open_interest_must_be_returned():
 def test_instrument_registry_rejects_stale_snapshot(tmp_path):
     path = tmp_path / "instruments.csv"
     path.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-20\\n",
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-20\n",
         encoding="utf-8",
     )
     registry = DhanHistoricalInstrumentRegistry.from_csv(path)
@@ -311,8 +311,8 @@ def test_dhan_history_rejects_out_of_order_timestamps():
 def test_registry_based_fetch_requires_fresh_mapping(tmp_path):
     path = tmp_path / "instruments.csv"
     path.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\\n",
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n"
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\n",
         encoding="utf-8",
     )
     registry = DhanHistoricalInstrumentRegistry.from_csv(path)
@@ -362,11 +362,11 @@ def test_validator_fails_closed_when_no_dated_calendar_is_supplied():
 def test_exchange_calendar_csv_loader_checks_source_and_maps_venues(tmp_path):
     path = tmp_path / "calendar.csv"
     path.write_text(
-        "venue,session_date,source,source_as_of,entitlement_verified\\n"
-        "NSE,2026-12-24,NSE_HOLIDAY_FILE,2026-12-26,true\\n"
-        "NSE,2026-12-26,NSE_HOLIDAY_FILE,2026-12-26,true\\n"
-        "MCX,2026-12-24,MCX_HOLIDAY_FILE,2026-12-26,true\\n"
-        "MCX,2026-12-26,MCX_HOLIDAY_FILE,2026-12-26,true\\n",
+        "venue,session_date,source,source_as_of,entitlement_verified\n"
+        "NSE,2026-12-24,NSE_HOLIDAY_FILE,2026-12-26,true\n"
+        "NSE,2026-12-26,NSE_HOLIDAY_FILE,2026-12-26,true\n"
+        "MCX,2026-12-24,MCX_HOLIDAY_FILE,2026-12-26,true\n"
+        "MCX,2026-12-26,MCX_HOLIDAY_FILE,2026-12-26,true\n",
         encoding="utf-8",
     )
     sessions = load_exchange_sessions_csv(
@@ -381,8 +381,8 @@ def test_exchange_calendar_csv_loader_checks_source_and_maps_venues(tmp_path):
 def test_exchange_calendar_loader_rejects_unverified_source(tmp_path):
     path = tmp_path / "calendar.csv"
     path.write_text(
-        "venue,session_date,source,source_as_of,entitlement_verified\\n"
-        "NSE,2026-12-24,NSE_FILE,2026-12-26,false\\n",
+        "venue,session_date,source,source_as_of,entitlement_verified\n"
+        "NSE,2026-12-24,NSE_FILE,2026-12-26,false\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="not verified"):
@@ -408,9 +408,9 @@ def test_dhan_candle_conversion_preserves_full_ohlcv_and_source_timestamp():
 def test_csv_loader_preserves_input_order_for_validator(tmp_path):
     path = tmp_path / "out_of_order.csv"
     path.write_text(
-        "date,symbol,close,currency,fx_to_inr,source,entitlement_verified,adjusted\\n"
-        "2025-01-03,NIFTY,103,INR,1,vendor,true,true\\n"
-        "2025-01-02,NIFTY,102,INR,1,vendor,true,true\\n",
+        "date,symbol,close,currency,fx_to_inr,source,entitlement_verified,adjusted\n"
+        "2025-01-03,NIFTY,103,INR,1,vendor,true,true\n"
+        "2025-01-02,NIFTY,102,INR,1,vendor,true,true\n",
         encoding="utf-8",
     )
     bars = load_daily_csv(path)
