@@ -18,6 +18,14 @@ from akhand_arth.portfolio import (
 )
 
 
+def expected_sessions_for(bars):
+    symbols = {bar.symbol for bar in bars}
+    return {
+        symbol: sorted({bar.session_date for bar in bars if bar.symbol == symbol})
+        for symbol in symbols
+    }
+
+
 def make_bars(count: int = 80) -> list[DailyBar]:
     start = date(2025, 1, 1)
     bars = []
@@ -171,6 +179,7 @@ def test_integrated_daily_pipeline_produces_approved_paper_snapshot():
         ("NIFTY", "GOLD"),
         max_weight=0.8,
         allow_test_data=True,
+        expected_sessions=expected_sessions_for(bars),
     )
     assert snapshot.config.capital_inr == 2_000_000
     assert snapshot.config.execution_mode == "paper"
@@ -208,6 +217,7 @@ def test_integrated_pipeline_fails_closed_for_insufficient_history():
             make_bars(10),
             ("NIFTY", "GOLD"),
             allow_test_data=True,
+            expected_sessions=expected_sessions_for(make_bars(10)),
         )
 
 def test_production_research_rejects_synthetic_fixture_data_by_default():
@@ -236,4 +246,5 @@ def test_research_revalidates_existing_rows_in_persistent_store():
             production_bars,
             ("NIFTY", "GOLD"),
             store=store,
+            expected_sessions=expected_sessions_for(production_bars),
         )
