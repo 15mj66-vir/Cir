@@ -86,7 +86,11 @@ def simulate_approved_paper_fill(
         or receipt.executed
     ):
         raise ValueError("a valid, unused YES paper approval is required")
-    if not receipt.request_id or not receipt.proposal_fingerprint or not receipt.asset.strip():
+    if (
+        not receipt.request_id
+        or not receipt.proposal_fingerprint
+        or not receipt.asset.strip()
+    ):
         raise ValueError("approval receipt identity is incomplete")
     if (
         not math.isfinite(reference_price)
