@@ -22,7 +22,7 @@ def test_buy_and_hold_equity_curve_and_drifted_weights():
     )
     assert result.equity_curve == pytest.approx((1_000_000, 1_050_000, 1_105_000))
     assert result.portfolio_return == pytest.approx(0.105)
-    assert result.timestamps.__len__() == 3
+    assert len(result.timestamps) == 3
     assert result.sharpe_ratio is None
     assert result.benchmark_return is None
 
@@ -40,12 +40,14 @@ def test_benchmark_and_sharpe_only_when_explicitly_supplied():
 
 
 def test_missing_timestamps_are_intersected_without_forward_fill():
+    a = series([100, 101, 102, 103])
+    b = [a[0], a[2], a[3]]
     result = backtest_buy_and_hold(
-        {"A": series([100, 101, 102]), "B": series([100, 102, 104])[1:]},
+        {"A": a, "B": [PriceObservation(item.timestamp, price) for item, price in zip(b, (100, 102, 104), strict=True)]},
         {"A": 0.5, "B": 0.5},
         initial_capital=100_000,
     )
-    assert len(result.timestamps) == 2
+    assert len(result.timestamps) == 3
 
 
 def test_insufficient_common_timestamps_rejected():
