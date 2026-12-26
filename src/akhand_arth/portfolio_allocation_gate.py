@@ -149,7 +149,7 @@ def build_guarded_reconciled_capital_allocation(
     stress: CovarianceStressReport,
     asset_to_sector: Mapping[str, str],
     scenario_results: tuple[ScenarioStressResult, ...] = (),
-    guardian_limits: RiskGuardianLimits = RiskGuardianLimits(),
+    guardian_limits: RiskGuardianLimits | None = None,
     existing_positions: tuple[PortfolioPosition, ...] = (),
     current_equity: float,
     peak_equity: float,
@@ -173,7 +173,7 @@ def build_guarded_reconciled_capital_allocation(
         analytics,
         stress,
         asset_to_sector=asset_to_sector,
-        limits=guardian_limits,
+        limits=guardian_limits or RiskGuardianLimits(),
         scenario_results=scenario_results,
     )
     if not guardian.allowed:
