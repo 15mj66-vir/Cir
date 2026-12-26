@@ -112,6 +112,7 @@ def reconcile_historical_sources(
             indexed[timestamp] = values
         normalized[source_id] = indexed
 
+    source_ids.sort()
     all_timestamps = sorted({
         timestamp
         for indexed in normalized.values()
@@ -163,8 +164,16 @@ def reconcile_historical_sources(
         "absolute_tolerance": float(absolute_tolerance),
         "status": status,
     }
+    canonical_result = {
+        **summary,
+        "missing_records": missing_records,
+        "conflicts": conflicts,
+        "issues": issues,
+    }
     reconciliation_id = hashlib.sha256(
-        json.dumps(summary, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        json.dumps(
+            canonical_result, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
     ).hexdigest()
     return {
         "reconciliation_id": reconciliation_id,
