@@ -32,7 +32,7 @@ class ExchangeCalendarProvenance:
     source_reference: str
     verification_status: str
     verified_by: str | None = None
-    verified_at: datetime.datetime.datetime | None = None
+    verified_at: datetime.datetime | None = None
 
     def __post_init__(self) -> None:
         if not self.source_name.strip() or not self.source_reference.strip():
@@ -102,7 +102,7 @@ class ExchangeCalendarStore:
         return db
 
     @staticmethod
-    def _parse_timestamp(value: str, field: str, row_number: int) -> datetime:
+    def _parse_timestamp(value: str, field: str, row_number: int) -> datetime.datetime
         try:
             parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
         except ValueError as exc:
@@ -235,7 +235,7 @@ class ExchangeCalendarStore:
         start_date: date,
         end_date: date,
         require_verified: bool = True,
-    ) -> tuple[TradingSession, ...]:
+    ) -> tuple[historical_session_validator.TradingSession, ...]:
         if start_date > end_date:
             raise ValueError("start_date must not be after end_date")
         with self._connect() as db:
