@@ -154,7 +154,9 @@ def evaluate_risk_guardian(
         proposed = sum(adjusted.get(asset, 0.0) for asset in members)
         weight = (held + proposed) / allocation.capital
         sector_weights[sector] = weight
-        if weight > limits.max_sector_weight + 1e-9 and proposed > 0:
+        if held / allocation.capital > limits.max_sector_weight + 1e-9:
+            vetoes.append(f"{sector}: existing sector exposure exceeds concentration ceiling")
+        elif weight > limits.max_sector_weight + 1e-9 and proposed > 0:
             available = max(0.0, limits.max_sector_weight * allocation.capital - held)
             factor = min(1.0, available / proposed)
             for asset in members:
@@ -163,8 +165,6 @@ def evaluate_risk_guardian(
             warnings.append(
                 f"{sector}: new allocation scaled against existing sector exposure"
             )
-        elif weight > limits.max_sector_weight + 1e-9:
-            vetoes.append(f"{sector}: existing sector exposure exceeds concentration ceiling")
 
     parent = {asset: asset for asset in assets}
 
@@ -198,7 +198,12 @@ def evaluate_risk_guardian(
         held = sum(existing_exposure.get(asset, 0.0) for asset in cluster)
         proposed = sum(adjusted.get(asset, 0.0) for asset in cluster)
         weight = (held + proposed) / allocation.capital
-        if weight > limits.max_correlated_cluster_weight + 1e-9 and proposed > 0:
+        if held / allocation.capital > limits.max_correlated_cluster_weight + 1e-9:
+            vetoes.append(
+                "existing high-correlation cluster " + ", ".join(cluster)
+                + " exceeds concentration ceiling"
+            )
+        elif weight > limits.max_correlated_cluster_weight + 1e-9 and proposed > 0:
             available = max(
                 0.0,
                 limits.max_correlated_cluster_weight * allocation.capital - held,
@@ -210,11 +215,6 @@ def evaluate_risk_guardian(
             warnings.append(
                 "high-correlation cluster " + ", ".join(cluster)
                 + ": new allocation scaled against existing exposure"
-            )
-        elif weight > limits.max_correlated_cluster_weight + 1e-9:
-            vetoes.append(
-                "existing high-correlation cluster " + ", ".join(cluster)
-                + " exceeds concentration ceiling"
             )
 
     if stress.parametric_var / allocation.capital > limits.max_var_fraction:
