@@ -17,7 +17,6 @@ from .strategy_validation import (
     build_strategy_validation_evidence,
 )
 
-
 ValidationPhase = Literal["BACKTEST", "FORWARD_TEST", "PAPER_TEST"]
 
 
