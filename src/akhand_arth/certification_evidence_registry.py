@@ -107,6 +107,7 @@ class CertificationEvidenceRegistry:
             "signature_reports": report.get("signature_reports"),
             "ingestion_issues": report.get("ingestion_issues"),
             "source_diagnostics": report.get("source_diagnostics"),
+        "reconciliation_diagnostics": report.get("reconciliation_diagnostics"),
         }
         _canonical_json(payload)
         return payload
@@ -247,10 +248,34 @@ def build_source_diagnostics(result: Mapping[str, Any]) -> dict[str, dict[str, A
         raise ValueError("pipeline result must be a mapping")
     storage = result.get("storage_reports") or {}
     signatures = result.get("signature_reports") or {}
-    issues = result.get("ingestion_issues") or {}
-    if not all(isinstance(value, Mapping) for value in (storage, signatures, issues)):
+    issues = result.get("ingestion_issues") or result.get("signature_issues") or {}
+    certification = result.get("certification")
+    nested_certification = (
+        certification.get("certification")
+        if isinstance(certification, Mapping) else None
+    )
+    source_reports = (
+        nested_certification.get("source_reports")
+        if isinstance(nested_certification, Mapping) else {}
+    ) or {}
+    reconciliation = (
+        nested_certification.get("reconciliation")
+        if isinstance(nested_certification, Mapping) else None
+    )
+    if not all(isinstance(value, Mapping) for value in (
+        storage, signatures, issues, source_reports
+    )):
         raise ValueError("pipeline evidence sections must be mappings")
-    source_ids = set(storage) | set(signatures) | set(issues)
+    source_ids = set(storage) | set(signatures) | set(issues) | set(source_reports)
+    missing_counts: dict[str, int] = {}
+    conflict_counts: dict[str, int] = {}
+    if isinstance(reconciliation, Mapping):
+        for item in reconciliation.get("missing_records", []):
+            for source_id in item.get("missing_sources", []):
+                missing_counts[source_id] = missing_counts.get(source_id, 0) + 1
+        for item in reconciliation.get("conflicts", []):
+            for source_id in item.get("source_values", {}):
+                conflict_counts[source_id] = conflict_counts.get(source_id, 0) + 1
     diagnostics: dict[str, dict[str, Any]] = {}
     for source_id in sorted(source_ids):
         if not isinstance(source_id, str) or not source_id:
@@ -266,13 +291,62 @@ def build_source_diagnostics(result: Mapping[str, Any]) -> dict[str, dict[str, A
             signature_report.get("status")
             if isinstance(signature_report, Mapping) else "not_available"
         )
+        source_report = source_reports.get(source_id)
+        quality = (
+            source_report.get("quality")
+            if isinstance(source_report, Mapping) else None
+        )
+        session = (
+            source_report.get("session_integrity")
+            if isinstance(source_report, Mapping) else None
+        )
+        provenance = (
+            source_report.get("provenance")
+            if isinstance(source_report, Mapping) else None
+        )
+        quality_issues = quality.get("issues", []) if isinstance(quality, Mapping) else []
+        session_issues = session.get("issues", []) if isinstance(session, Mapping) else []
+        source_stage_status = (
+            source_report.get("status")
+            if isinstance(source_report, Mapping) else "not_available"
+        )
         source_status = (
-            "blocked" if issue or storage_status != "verified"
+            "blocked" if issue or storage_status not in {"verified", "not_available"}
+            or source_stage_status == "failed"
             else "verified" if signature_status == "verified"
+            and source_stage_status == "passed"
             else "pending"
         )
         diagnostics[source_id] = {
             "status": source_status,
+            "structural_quality_status": (
+                quality.get("status") if isinstance(quality, Mapping) else "not_available"
+            ),
+            "structural_issue_count": (
+                quality.get("issue_count") if isinstance(quality, Mapping) else None
+            ),
+            "structural_issue_counts_by_code": {
+                code: sum(1 for item in quality_issues if item.get("code") == code)
+                for code in sorted({item.get("code") for item in quality_issues})
+                if code is not None
+            },
+            "session_integrity_status": (
+                session.get("status") if isinstance(session, Mapping) else "not_available"
+            ),
+            "session_issue_count": (
+                session.get("issue_count") if isinstance(session, Mapping) else None
+            ),
+            "session_issue_counts_by_code": {
+                code: sum(1 for item in session_issues if item.get("code") == code)
+                for code in sorted({item.get("code") for item in session_issues})
+                if code is not None
+            },
+            "provenance_status": (
+                provenance.get("status")
+                if isinstance(provenance, Mapping) else "not_available"
+            ),
+            "missing_record_count": missing_counts.get(source_id, 0),
+            "reconciliation_conflict_count": conflict_counts.get(source_id, 0),
             "storage_status": storage_status,
             "sha256": (
                 storage_report.get("sha256")
@@ -346,5 +420,9 @@ def record_ingestion_result(
         "signature_reports": signature_reports,
         "ingestion_issues": result.get("ingestion_issues") or {},
         "source_diagnostics": diagnostics,
+        "reconciliation_diagnostics": (
+            nested_certification.get("reconciliation")
+            if isinstance(nested_certification, Mapping) else None
+        ),
     }
     return registry.record(certification_payload)
