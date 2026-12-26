@@ -26,3 +26,17 @@ sessions are embedded or inferred. A trusted, versioned official calendar
 source and independent authenticity controls remain required.
 
 Research-only. No broker access, orders, signals, or live execution.
+
+
+## Certification integration
+`certify_historical_artifacts_with_calendars` accepts the same artifact inputs
+as `certify_historical_artifacts`, plus a `calendar` manifest for each source.
+It validates and normalizes each manifest, then passes those normalized session
+windows and only parser-derived bars into the certification gates. The returned
+certification ID is bound to each calendar content digest and version metadata.
+An invalid calendar blocks certification before the other gates run.
+
+The integration still sets `authority_authenticated=false`: supplying a
+provider name, publication ID, and deterministic digest does not authenticate
+the publisher. Official source retrieval, signature/key verification, licensing
+checks, and exchange-specific calendar coverage remain separate work.
