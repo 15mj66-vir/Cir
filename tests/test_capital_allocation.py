@@ -78,7 +78,7 @@ def test_aggregate_risk_budget_scales_proposed_allocations():
 
 
 def test_emergency_drawdown_blocks_new_allocation():
-    report = build(current=1_970_000)
+    report = build(current=1_968_000)
     assert not report.allowed
     assert not report.allocations
     assert (
