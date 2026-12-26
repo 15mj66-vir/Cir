@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -89,7 +89,7 @@ def test_backfill_planner_groups_missing_windows_without_filling(tmp_path):
     windows = store.plan_backfill(
         "NIFTY-TEST",
         timedelta(minutes=1),
-        start=__import__("datetime").datetime.fromisoformat("2026-12-01T09:15:00+05:30"),
+        start=datetime.fromisoformat("2026-12-01T09:15:00+05:30"),
         end=__import__("datetime").datetime.fromisoformat("2026-12-01T09:18:00+05:30"),
     )
     assert windows == [
@@ -106,7 +106,7 @@ def test_backfill_requires_aware_dates_and_bounds(tmp_path):
     with pytest.raises(ValueError, match="start must be timezone-aware"):
         store.plan_backfill(
             "NIFTY-TEST", timedelta(minutes=1),
-            start=__import__("datetime").datetime(2026, 12, 1, 9, 15),
+            start=datetime(2026, 12, 1, 9, 15),
             end=__import__("datetime").datetime.fromisoformat("2026-12-01T09:20:00+05:30"),
         )
     store.close()
