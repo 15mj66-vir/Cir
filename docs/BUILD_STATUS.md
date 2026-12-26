@@ -168,3 +168,9 @@ Paper-only; ₹20,00,000 simulated capital; 0.5% planned per-trade risk ceiling 
 - PR #153 Push `52009802283`, #154 Push `52009922803` and `52009916543`, #155 Push `52010267058` successful. These are synthetic/contract tests, not exchange data certification; PR-event runs not returned for #155.
 - PR #143 documentation branch's previous head `98ae53d3636748b9301c9f61a769d5b02e280611` Push run `52010563845` was in progress at inspection.
 
+## PR #156 latest concurrent Ruff correction — 2026-12-27 02:50 IST
+- Superseded head `c53a4f383fec62b545e9ebcf9af813c036f586c0` still failed Ruff I001 because the datetime names remained ordered `datetime, UTC`; run `52010606598` confirms this on Python 3.11 and 3.13, with pytest skipped.
+- Commit `2417eda821f7c59069180f5693ab2d22cda587d9` changes the import to Ruff's required `UTC, datetime`; exact source fetch at that commit confirms blob `649b3b2e93a7c011893a23469b8921ac1c5ca763`.
+- Exact-head Push run `52010626638` on `2417eda821f7c59069180f5693ab2d22cda587d9` is in progress at checkpoint; no pass claimed.
+- PR #156 remains Draft and stacked on PR #155's provenance branch. No automatic merge.
+
