@@ -217,6 +217,16 @@ def evaluate_risk_guardian(
                 + ": new allocation scaled against existing exposure"
             )
 
+    # Report final sector weights after all Guardian scaling, including
+    # pre-existing holdings that cannot be resized by this proposal.
+    sector_weights = {
+        sector: (
+            sum(existing_exposure.get(asset, 0.0) + adjusted.get(asset, 0.0) for asset in members)
+            / allocation.capital
+        )
+        for sector, members in sectors.items()
+    }
+
     if stress.parametric_var / allocation.capital > limits.max_var_fraction:
         vetoes.append("parametric VaR exceeds Risk Guardian limit")
     if stress.parametric_expected_shortfall / allocation.capital > limits.max_stress_loss_fraction:
