@@ -129,3 +129,33 @@ Safety unchanged: ₹20,00,000 simulated paper capital; 0.5% planned per-trade r
 - Public GitHub issue #104 remains open and explicitly requires an open-ended strategy catalogue, provenance, blocked/failed/inconclusive visibility, point-in-time data and leakage-aware OOS evidence. Issue #3 remains open for the full P0–P12 scope.
 - Next: inspect PR #113 exact-head CI `52002861268` / `52002865715`; fix any lint/test failures. Then review PR #118's full 16-file diff and compare its stacked base with main before any selective lifecycle-outbox port. Preserve Draft/open and no merge without owner approval.
 - Safety: paper only; ₹20,00,000 simulated capital; 0.5% planned per-trade risk ceiling including estimated costs; mandatory human YES/NO; independent Risk Guardian veto and kill switch. No live orders, credentials, production deployment or risk-policy changes.
+
+## Scheduled engineering run — 2026-12-27 02:50 IST
+
+### Strategy Registry PR #113
+- Current PR metadata head: `a6616de998a49c3d6faa2320effe64da492aa1d6`, base `main`; remains Draft/open.
+- An earlier run on `eb87cf555f1aa54ec6c8b7dbb7c2e828a156163f` failed Ruff in both Python jobs; that head is superseded.
+- Corrected head exact Push runs `52006471187`, `52006671275`, `52006740933` all completed successfully; exact PR-event run `52006675748` also completed successfully. All returned workflow conclusions are success.
+- This closes the latest known CI repair for PR #113; strategy seeds remain NOT_TESTED and no market edge is inferred.
+
+### Risk Guardian / PaperBroker PR #118
+- Current metadata head `d239f5e4a0c656561d22745955f4c68fab94870f`; Push run `51999371073` successful, PR-event run not returned.
+- Compare `main...d239f5e` reports diverged: 113 commits ahead, 17 behind; merge base `ba649b9df7b6ab7612a4c4b7c6557fc9f5ce05da`.
+- Changed-file review shows 16 files spanning PaperBroker, AuditLog, outbox, reconciliation, emergency latch and tests. Do not retarget or transplant wholesale. Selective mainline port requires a dependency-by-dependency review.
+
+### Historical data reconciliation PR #156
+- Existing stacked branch `chatgpt/historical-data-reconciliation`, base `chatgpt/historical-source-provenance`; latest head `1941f32f699a011b3f1ee57ac7db3edb236de9e6`.
+- Commits `966d389`, `149185c`, `bc76ab3` enforce canonical non-empty source IDs and tests.
+- Commits `a58d3ed`, `42e8323`, `1941f32` handle numeric overflow during finite checks, add oversized-integer regression tests and document the representable numeric contract.
+- Latest exact-head Push workflow `52010527225` is queued. No test pass is claimed yet; no PR-event run returned.
+- Reconciliation remains research-only and cannot authenticate source data or certify completeness.
+
+### Open priorities
+1. Recheck PR #156 run `52010527225` and repair any Ruff/pytest failure on its exact head.
+2. Review and selectively port PR #118's shared-transaction lifecycle outbox to a fresh main-based branch only after isolating minimal dependencies.
+3. Continue historical data chain with source authenticity/completeness gates; synthetic agreement is not market-data certification.
+4. Continue strategy evidence and leakage-aware OOS validation; no fixed strategy count ceiling.
+
+### Safety invariants
+Paper-only; ₹20,00,000 simulated capital; 0.5% planned per-trade risk ceiling inclusive of estimated costs; mandatory human YES/NO; independent Risk Guardian veto and kill switch. No live orders, credentials, deployment, risk-policy change or merge.
+
