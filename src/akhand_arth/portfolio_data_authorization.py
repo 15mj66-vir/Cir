@@ -76,7 +76,11 @@ def authorize_portfolio_dataset(
         reasons.append("source diagnostics are missing")
     else:
         for source_id, report in sources.items():
-            if not isinstance(source_id, str) or not source_id.strip() or not isinstance(report, Mapping):
+            if (
+                not isinstance(source_id, str)
+                or not source_id.strip()
+                or not isinstance(report, Mapping)
+            ):
                 reasons.append("source diagnostics contain an invalid entry")
                 continue
             if report.get("status") != "verified":
