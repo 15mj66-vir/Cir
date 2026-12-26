@@ -1,4 +1,4 @@
-"""Append-only, hash-chained audit log. Tampering is detectable, not impossible."""
+""""Append-only, hash-chained audit log. Tampering is detectable, not impossible."""
 from __future__ import annotations
 
 import hashlib
@@ -18,7 +18,7 @@ class AuditLog:
         self.entries: list[dict[str, Any]] = []
         if self._path and self._path.exists():
             raw = self._path.read_bytes()
-            if raw and not raw.endswith(b"\n"):
+            if raw and not raw.endswith(b"\\n"):
                 raise ValueError(
                     "audit log has an incomplete final record; manual recovery required"
                 )
@@ -52,7 +52,7 @@ class AuditLog:
             entry["hash"] = self._hash(entry)
             if self._path:
                 with self._path.open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(entry) + "\n")
+                    handle.write(json.dumps(entry) + "\\n")
                     handle.flush()
                     os.fsync(handle.fileno())
             self.entries.append(entry)
@@ -78,11 +78,26 @@ class AuditLog:
         self, event_id: str, action: str, entity: str, actor: str = "system",
         **detail: Any,
     ) -> bool:
-        """Append an outbox event once, even if a worker crashes before acknowledgement."""
-        if not event_id.strip():
+        """Append once; retries must bind the event ID to the identical payload."""
+        if not isinstance(event_id, str) or not event_id.strip():
             raise ValueError("audit event_id is required")
+        normalized_detail = json.loads(json.dumps(detail, default=str))
         with self._lock:
-            if any(entry.get("event_id") == event_id for entry in self.entries):
+            existing = next(
+                (entry for entry in self.entries if entry.get("event_id") == event_id),
+                None,
+            )
+            if existing is not None:
+                same_payload = (
+                    existing.get("action") == action
+                    and existing.get("entity") == entity
+                    and existing.get("actor", "system") == actor
+                    and existing.get("detail", {}) == normalized_detail
+                )
+                if not same_payload:
+                    raise ValueError(
+                        "audit event_id is already bound to a different payload"
+                    )
                 return False
             entry: dict[str, Any] = {
                 "seq": len(self.entries),
@@ -90,14 +105,14 @@ class AuditLog:
                 "actor": actor,
                 "action": action,
                 "entity": entity,
-                "detail": json.loads(json.dumps(detail, default=str)),
+                "detail": normalized_detail,
                 "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
                 "event_id": event_id,
             }
             entry["hash"] = self._hash(entry)
             if self._path:
                 with self._path.open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(entry) + "\n")
+                    handle.write(json.dumps(entry) + "\\n")
                     handle.flush()
                     os.fsync(handle.fileno())
             self.entries.append(entry)
