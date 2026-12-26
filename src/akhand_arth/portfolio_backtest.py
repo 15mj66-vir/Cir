@@ -7,8 +7,9 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+from .historical_store import HistoricalBarStore
 from .portfolio_analytics import PriceObservation
 
 
@@ -42,6 +43,35 @@ def _normalize(
             raise ValueError(f"{name} contains duplicate timestamps")
         normalized[key] = price
     return normalized
+
+
+def load_price_observations_from_store(
+    store: HistoricalBarStore,
+    instrument_id: str,
+    interval: timedelta,
+    *,
+    source_name: str,
+    start: datetime | None = None,
+    end: datetime | None = None,
+) -> tuple[PriceObservation, ...]:
+    """Adapt signal-eligible stored closes into backtest observations.
+
+    The selected source must have research- and signal-eligible provenance for
+    every returned bar. This does not itself prove independent multi-source
+    reconciliation; callers must separately require a passing reconciliation
+    report when their policy mandates multiple independent sources.
+    """
+    rows = store.load_signal_eligible(
+        instrument_id,
+        interval,
+        source_name=source_name,
+        start=start,
+        end=end,
+    )
+    return tuple(
+        PriceObservation(datetime.fromisoformat(str(row["time"])), float(row["close"]))
+        for row in rows
+    )
 
 
 def backtest_buy_and_hold(
