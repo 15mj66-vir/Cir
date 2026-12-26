@@ -21,9 +21,7 @@ def _policy(**overrides) -> DownloadPolicy:
 def _response(
     request: httpx.Request,
     *,
-    body: bytes = b"open,close
-100,101
-",
+    body: bytes = b"open,close\n100,101\n",
     status: int = 200,
     headers: dict[str, str] | None = None,
 ) -> httpx.Response:
@@ -47,9 +45,7 @@ def test_streaming_download_returns_body_and_digest_metadata() -> None:
         _policy(),
         _transport=httpx.MockTransport(handler),
     )
-    assert body == b"open,close
-100,101
-"
+    assert body == b"open,close\n100,101\n"
     assert metadata["byte_size"] == len(body)
     assert metadata["sha256"]
     assert metadata["streaming_byte_limit_enforced"] is True
