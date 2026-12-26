@@ -166,9 +166,9 @@ class ExchangeCalendarStore:
                     )
                 start = cls._parse_timestamp(start_value, "session_start", row_number)
                 end = cls._parse_timestamp(end_value, "session_end", row_number)
-                if start.date() != day or end.date() != day or start >= end:
+                if start >= end:
                     raise ValueError(
-                        f"row {row_number}: session times must be same-day and ordered"
+                        f"row {row_number}: session end must be later than start"
                     )
                 rows.append(
                     (day.isoformat(), status, start.isoformat(), end.isoformat())
