@@ -36,8 +36,16 @@ class SqliteAuditOutbox:
             """
         )
         columns = {row[1] for row in self._db.execute("PRAGMA table_info(audit_outbox)")}
-        if "lease_token" not in columns:
+        required = {
+            "event_id", "payload", "created_at", "attempts", "lease_until",
+            "lease_token", "delivered_at", "last_error",
+        }
+        legacy = required - {"lease_token"}
+        if columns == legacy:
             self._db.execute("ALTER TABLE audit_outbox ADD COLUMN lease_token TEXT")
+            columns.add("lease_token")
+        if columns != required:
+            raise AuditOutboxError("audit outbox schema is incompatible or corrupt")
 
     @property
     def connection(self) -> sqlite3.Connection:
@@ -51,12 +59,14 @@ class SqliteAuditOutbox:
         """Persist an event without committing the caller's transaction."""
         if not self._db.in_transaction:
             raise AuditOutboxError("an active caller-owned transaction is required")
-        identifier = event_id or str(uuid4())
-        if not identifier.strip():
+        if not isinstance(event, dict):
+            raise AuditOutboxError("audit event must be a JSON object")
+        identifier = event_id if event_id is not None else str(uuid4())
+        if not isinstance(identifier, str) or not identifier.strip():
             raise AuditOutboxError("event_id is required")
-        stamp = created_at or datetime.now(UTC)
-        if stamp.tzinfo is None or stamp.utcoffset() is None:
-            raise AuditOutboxError("created_at must be timezone-aware")
+        stamp = created_at if created_at is not None else datetime.now(UTC)
+        if not isinstance(stamp, datetime) or stamp.tzinfo is None or stamp.utcoffset() is None:
+            raise AuditOutboxError("created_at must be a timezone-aware datetime")
         try:
             payload = json.dumps(event, sort_keys=True, separators=(",", ":"), allow_nan=False)
         except (TypeError, ValueError) as exc:
@@ -73,11 +83,13 @@ class SqliteAuditOutbox:
     def claim(self, *, limit: int = 100, now: datetime | None = None,
               lease: timedelta = timedelta(seconds=30)) -> list[dict[str, Any]]:
         """Lease undelivered events with a fresh fencing token for each claim."""
-        if limit < 1 or lease <= timedelta(0):
-            raise AuditOutboxError("limit and lease must be positive")
-        stamp = now or datetime.now(UTC)
-        if stamp.tzinfo is None or stamp.utcoffset() is None:
-            raise AuditOutboxError("claim time must be timezone-aware")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise AuditOutboxError("limit must be an integer between 1 and 1000")
+        if not isinstance(lease, timedelta) or lease <= timedelta(0):
+            raise AuditOutboxError("lease must be a positive timedelta")
+        stamp = now if now is not None else datetime.now(UTC)
+        if not isinstance(stamp, datetime) or stamp.tzinfo is None or stamp.utcoffset() is None:
+            raise AuditOutboxError("claim time must be a timezone-aware datetime")
         until = (stamp + lease).isoformat()
         if self._db.in_transaction:
             raise AuditOutboxError("claim cannot run inside another transaction")
@@ -122,12 +134,16 @@ class SqliteAuditOutbox:
         self, event_id: str, *, lease_token: str,
         delivered_at: datetime | None = None, now: datetime | None = None,
     ) -> None:
-        stamp = delivered_at or datetime.now(UTC)
-        checked_at = now or datetime.now(UTC)
-        if stamp.tzinfo is None or stamp.utcoffset() is None:
-            raise AuditOutboxError("delivered_at must be timezone-aware")
-        if checked_at.tzinfo is None or checked_at.utcoffset() is None:
-            raise AuditOutboxError("acknowledgement time must be timezone-aware")
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise AuditOutboxError("event_id is required")
+        if not isinstance(lease_token, str) or not lease_token.strip():
+            raise AuditOutboxError("lease_token is required")
+        stamp = delivered_at if delivered_at is not None else datetime.now(UTC)
+        checked_at = now if now is not None else datetime.now(UTC)
+        if not isinstance(stamp, datetime) or stamp.tzinfo is None or stamp.utcoffset() is None:
+            raise AuditOutboxError("delivered_at must be a timezone-aware datetime")
+        if not isinstance(checked_at, datetime) or checked_at.tzinfo is None or checked_at.utcoffset() is None:
+            raise AuditOutboxError("acknowledgement time must be a timezone-aware datetime")
         cursor = self._db.execute(
             "UPDATE audit_outbox SET delivered_at=?, lease_until=NULL, lease_token=NULL, "
             "last_error=NULL WHERE event_id=? AND delivered_at IS NULL AND lease_token=? "
@@ -145,9 +161,15 @@ class SqliteAuditOutbox:
         now: datetime | None = None,
     ) -> None:
         """Release only an unexpired current lease; stale workers cannot release newer leases."""
-        checked_at = now or datetime.now(UTC)
-        if checked_at.tzinfo is None or checked_at.utcoffset() is None:
-            raise AuditOutboxError("release time must be timezone-aware")
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise AuditOutboxError("event_id is required")
+        if not isinstance(lease_token, str) or not lease_token.strip():
+            raise AuditOutboxError("lease_token is required")
+        if not isinstance(error, str):
+            raise AuditOutboxError("release error must be text")
+        checked_at = now if now is not None else datetime.now(UTC)
+        if not isinstance(checked_at, datetime) or checked_at.tzinfo is None or checked_at.utcoffset() is None:
+            raise AuditOutboxError("release time must be a timezone-aware datetime")
         cursor = self._db.execute(
             "UPDATE audit_outbox SET lease_until=NULL,lease_token=NULL,last_error=? "
             "WHERE event_id=? AND delivered_at IS NULL AND lease_token=? AND lease_until>?",
