@@ -116,10 +116,17 @@ def test_armed_entry_posts_fill_and_reconciles(tmp_path, monkeypatch):
         current_equity=10_000,
         peak_equity=10_000,
         filled_at=datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
+        strategy_id="nifty-orb-v1",
+        strategy_family="opening-range-breakout",
+        setup_tag="ORB_BREAKOUT",
     )
     assert result.accounting_reconciled
     assert result.open_positions == {"NIFTY": 10}
     assert result.cash_balance == 9_100
+    metadata = ledger.strategy_metadata()
+    assert metadata[0]["strategy_id"] == "nifty-orb-v1"
+    assert metadata[0]["strategy_family"] == "opening-range-breakout"
+    assert metadata[0]["planned_risk_amount"] == pytest.approx(5.0)
 
 
 def test_exit_requires_yes_and_updates_fifo_accounting(tmp_path):
