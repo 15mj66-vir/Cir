@@ -10,9 +10,9 @@ def held(E):
     for b in TEAM:
         for p in E.s.pos(b, "OPEN") + (E.s.pos(b, "OPENING") if b == "MAIN" else []): R.append((E.arena.R[p["agent"]]["n"] if b == "ARENA" and p.get("agent") in E.arena.R else TEAM[b], p["sym"], side(b, p)))
     return R
-def why(E, sym, d):
-    """The reason against a new trade, or None: a colleague holds the opposite side of the same name."""
-    t = next((t for t, s, x in held(E) if s == sym and x * d < 0), None); return f"{t} इसी में {'गिरावट' if d > 0 else 'तेज़ी'} का सौदा रखे है; टीमें एक-दूसरे के ख़िलाफ़ नहीं जातीं" if t else None
+def why(E, sym, d, k=None, who=""):
+    """The reason against a new trade, or None: a colleague holds the opposite side of the same name, or the chart room, which reads this very chart first, said no."""
+    t = next((t for t, s, x in held(E) if s == sym and x * d < 0), None); return f"{t} इसी में {'गिरावट' if d > 0 else 'तेज़ी'} का सौदा रखे है; टीमें एक-दूसरे के ख़िलाफ़ नहीं जातीं" if t else E.room.why(sym, d, k, who) if getattr(E, "room", None) else None
 def view(E):
     H = held(E); up, dn = {}, {}
     for t, s, x in H: (up if x > 0 else dn if x < 0 else {}).setdefault(s, set()).add(t)

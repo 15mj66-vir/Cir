@@ -80,7 +80,7 @@ class Arena:
         if not no and tr and not dry: no = tr.may(k, mkt); scale = scale * tr.scale(k)
         if not no and not dry: no = self.E.killed()
         if not no and mkt == "EQ": no = self.E.tight(sym) or self.E.halted()
-        if not no and not dry: no = CO.why(self.E, sym, 1)
+        if not no and not dry: no = CO.why(self.E, sym, 1, k, self.R[k]["n"])
         if no: return no
         t = None if dry else PN.vote(self.E); scale = min(scale, 1.) * PN.size(t, 1)
         if b["day"] <= -DAY * START: return "आज की 1.5% नुकसान सीमा पूरी"
@@ -343,7 +343,7 @@ class Arena:
         """A debit spread: the largest loss is known at the start and within 0.5%; the largest gain is at least twice that."""
         LOT = (self.fo.get("L") or {}).get(sym) or (65 if sym == "NIFTY" else 0)
         if not LOT: return "लॉट की जानकारी नहीं"
-        cx = getattr(self.E, "cx", None); no = self.E.killed() or (cx.may(k, "paper_buy", "OPT", sym) if cx else None); tr = self.E.train; no = no or tr.may(k, "OPT", di) or CO.why(self.E, sym, di)
+        cx = getattr(self.E, "cx", None); no = self.E.killed() or (cx.may(k, "paper_buy", "OPT", sym) if cx else None); tr = self.E.train; no = no or tr.may(k, "OPT", di) or CO.why(self.E, sym, di, None, self.R[k]["n"])
         if no: return no
         if not tr.rule(k)["cbh" if di > 0 else "pbh"]: return "आपका नियम: ऑप्शन ख़रीद बंद"
         if k == "fno" and not tr.rule(k)["trial"] and train.grade("ऊपर टूटा" if di > 0 else "नीचे टूटा", "CE" if di > 0 else "PE", self.E.both.strong) != "g": return "इस हालत की strategy पुराने असली भावों की जाँच में नहीं टिकी"

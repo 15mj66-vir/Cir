@@ -4,7 +4,7 @@ import numpy as np
 import agents as AG, orders as OD, arena as AR, desk as DK, data as D, intel as IC, microlab as ML, quant as Q, rank, risk as RK
 from broker import Paper, charges
 from store import Store
-import premarket, school, council, angel, dhan, real, opt, voice, broker, lists, both, assess, cortex, train, shield, deal, ten, trio, wave, chartx, hlink, pfguard, dates as DT
+import premarket, school, council, angel, dhan, real, opt, voice, broker, lists, both, assess, cortex, train, shield, deal, ten, trio, wave, chartx, room, hlink, pfguard, dates as DT
 START = 2_000_000.0; M = rank.M; CFG = threading.RLock()
 SECT = json.load(open(__file__.rsplit("/", 1)[0] + "/sector.json")) if "/" in __file__ else json.load(open("sector.json"))
 XW = {0: "stop loss लगा", 1: "ट्रेंड टूटा, stop के नीचे बंद", 2: "25 दिन में आगे नहीं बढ़ा", 3: "समय पूरा", 5: "आपातकालीन बंदी", 6: "आपने बंद किया"}
@@ -14,7 +14,7 @@ def greeks(S, K, T, v, cp):
 
 class Engine:
     def __init__(self, folder, notify=lambda t, b: None, live=True):
-        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.an = angel.Angel(folder, self.s.log); self.dn = dhan.Dhan(folder, self.s.log); self.dh = self.Q.dh = self.O.dh = angel.Live(self.an, self.dn); self.real = real.Real(self, folder); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.train = train.Train(self); self.shield = shield.Shield(self); self.pfg = pfguard.Guard(self); self.deal = deal.Deal(self); self.ten = ten.Ten(self); self.trio = trio.Trio(self); self.wave = wave.Wave(self); self.chartx = chartx.Chart(self); self.school = school.School(self, folder); self.pm = premarket.Premarket(self); self.hedge = hlink.make(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
+        self.s = Store(folder); self.H = D.History(folder); self.Q = D.Quotes(); self.B = Paper(self.s); self.O = D.Options(); self.an = angel.Angel(folder, self.s.log); self.dn = dhan.Dhan(folder, self.s.log); self.dh = self.Q.dh = self.O.dh = angel.Live(self.an, self.dn); self.real = real.Real(self, folder); self.opt = opt.Desk(self); self.voice = voice.Voice(self); self.lists = lists.Lists(self); self.both = both.Both(self); self.train = train.Train(self); self.shield = shield.Shield(self); self.pfg = pfguard.Guard(self); self.deal = deal.Deal(self); self.ten = ten.Ten(self); self.trio = trio.Trio(self); self.wave = wave.Wave(self); self.chartx = chartx.Chart(self); self.room = room.Room(self); self.s.room = self.room.stamp; self.school = school.School(self, folder); self.pm = premarket.Premarket(self); self.hedge = hlink.make(self); self.pre = assess.Pre(self); self.asks = {}; self.optv = None; self.note = notify; self.S = None; self.ev = {}; self.evok = False; self.ctx = None; self.nf = None; self.vix = 0.0; self.comf = {}
         self.err = {}; self.beat = time.time(); self.busy = None; self.tried = {}; self.lock = threading.RLock(); self.t = {}; self.mis = 0
         self.arena = AR.Arena(self, M, rank.score); self.desk = DK.Desk(self, folder); self.ml = ML.Lab(self); self.ic = IC.Center(self); self.cx = cortex.Cortex(self, folder); self.tape = IC.FR.Tape(folder); self.obo = OD.Watch(self.s)
         if self.s.get("launch") is None: self.s.set("launch", D.last_done().isoformat()); self.s.log("system", "ऐप शुरू: ₹20,00,000 की नकली पूँजी, Paper Mode")
@@ -23,6 +23,8 @@ class Engine:
             self.s.set("auto1226", 1); [self.s.set(k, False) for k in ("arena_off", "train_off", "ten_off", "hedge_off", "school_off")]; self.setc(ask_first=False); d = D.now().date()
             if not self.s.get("train_plan") or self.s.get("train_plan")["b"] < d.isoformat(): self.s.set("train_plan", dict(a=d.isoformat(), b=(d + dt.timedelta(60)).isoformat(), days=60, eq=self.train.total()))
             self.s.log("owner", "Paper में सब टीमें और ट्रेनिंग अपने आप चालू")
+        if not self.s.get("paper1227"):          # the owner, 27 Dec 2026: start paper trading, the momentum team too
+            self.s.set("paper1227", 1); self.s.set("wave_off", False); self.s.log("owner", "Momentum टीम की Paper trading चालू")
         if live: threading.Thread(target=self.run, daemon=True, name="engine").start(); self.obo.start(); threading.Thread(target=self.real.run, daemon=True, name="real").start(); threading.Thread(target=self.arena.run, daemon=True, name="arena").start(); threading.Thread(target=self.sides, daemon=True, name="sides").start(); threading.Thread(target=self.ten.run, daemon=True, name="ten").start(); threading.Thread(target=self.trio.run, daemon=True, name="trio").start(); threading.Thread(target=self.wave.run, daemon=True, name="wave").start(); threading.Thread(target=self.school.run, daemon=True, name="school").start(); threading.Thread(target=self.pm.run, daemon=True, name="premarket").start(); threading.Thread(target=self.school.nights, daemon=True, name="schooln").start(); threading.Thread(target=self.hedge.run, args=(100,), daemon=True, name="hedge").start(); threading.Thread(target=self.desk.run, daemon=True, name="desk").start(); threading.Thread(target=self.ml.run, daemon=True, name="books").start(); threading.Thread(target=self.ml.runslow, daemon=True, name="micro").start(); threading.Thread(target=self.ic.run, daemon=True, name="intel").start(); threading.Thread(target=self.cx.run, daemon=True, name="cortex").start(); threading.Thread(target=self.train.loop, daemon=True, name="train").start()
     # ---------- account ----------
     def cfg(self): return {**dict(paused=False, emergency=False, reviewed=False, ask_first=False, est_ok=False, pop=50), **(self.s.get("cfg") or {})}
@@ -236,7 +238,7 @@ class Engine:
         if self.killed(): return self.killed()
         q = self.both.quote("NIFTY") or {}; return "NIFTY आज 10% या ज़्यादा गिरा है, नया सौदा बंद" if q.get("prev") and q["p"] <= .9 * q["prev"] else None
     def submit(self, key, t, sym, strat, sname, score, ag, atr, label=None):
-        w = t["mkt"] == "EQ" and (self.tight(sym) or self.halted() or strat != "owner" and council.why(self, sym, 1))
+        w = t["mkt"] == "EQ" and (self.tight(sym) or self.halted()) or strat != "owner" and council.why(self, sym, 1, strat, "मुख्य खाता")
         if w: self.decide(key, sym, "VETO", w, ag=ag, label=label or sym); return False
         A = self.account(); qty, C = RK.review(t, A, self.open()); qty = round(qty, 6); label = label or sym; no = [c for c in C if not c["ok"]]
         if not qty: self.decide(key, sym, "VETO", "Risk Guardian: " + "; ".join(f"{c['n']}: {c['w']}" for c in no[:2]), ag=ag, checks=C, label=label); return False

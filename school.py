@@ -350,7 +350,7 @@ class School:
     def enter(self, n, s, k, sd, st, sc, c):
         with self.lock:
             A = self.P() + self.P("CLOSED"); today = n.date().isoformat(); T = [p for p in A if p["day"] == today]
-            if self.off() or self.E.killed() or self.E.halted() or self.E.tight(s) or s in (self.s.get("kill_syms") or []) or len(T) >= 2 or any(p["sym"] == s for p in T) or self.E.event(s) or CO.why(self.E, s, sd): return
+            if self.off() or self.E.killed() or self.E.halted() or self.E.tight(s) or s in (self.s.get("kill_syms") or []) or len(T) >= 2 or any(p["sym"] == s for p in T) or self.E.event(s) or CO.why(self.E, s, sd, "day", "दिन वाली टीम"): return
             q = self.E.arena.q.get(s)
             if not q or time.time() - q["at"] > 120: return
             e = q["p"] * (1 + sd * SLIP); r = (e - st) * sd / e

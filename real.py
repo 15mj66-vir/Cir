@@ -200,8 +200,9 @@ class Real:
         else:
             c("पैसा", 0 < need <= free, f"चाहिए ₹{need:,.0f}, खाते में ₹{free:,.0f}")
             if k in ("FUT", "COM"): c("Lot का मिलान", .02 <= need / val <= 1.2, f"margin सौदे की क़ीमत का {need / val * 100:.0f}%")
+        dr = side * (-1 if k == "OPT" and " PUT" in x["find"] else 1); m = self.E.room.meet(x["und"] or x["sym"], dr, "day", "आप"); c("चार्ट रिपोर्ट", m, f"{m['f']} एजेंट साथ, {m['g']} ख़िलाफ़" if m else "इसका चार्ट पढ़ा नहीं जा सका; रिपोर्ट के बिना order नहीं")
         jump = tick(d / 2, t, True) if j.get("trail", True) else 0.
-        return dict(x=x, side=side, lots=lots, qty=qty, price=px, stop=st, target=tg, jump=jump, val=val, need=need, free=free, loss=round(loss), full=round(val) if k == "OPT" else None, gain=round(gain), fee=round(fee), be=tick(px + side * fee / u, t, side > 0), ltp=q["p"], checks=C, ok=all(z["ok"] for z in C))
+        return dict(x=x, side=side, lots=lots, qty=qty, price=px, stop=st, target=tg, jump=jump, val=val, need=need, free=free, loss=round(loss), full=round(val) if k == "OPT" else None, gain=round(gain), fee=round(fee), be=tick(px + side * fee / u, t, side > 0), ltp=q["p"], room=m and dict(ok=m["ok"], f=m["f"], g=m["g"], why=m["why"], kn=m["kn"], at=m["at"], talk=m["talk"][1:]), checks=C, ok=all(z["ok"] for z in C))
     def ticket(self, j):
         v = self.check(j)
         if v["ok"]: t = secrets.token_urlsafe(18); self.tk = {k: z for k, z in self.tk.items() if z["till"] > time.time()}; self.tk[t] = dict(till=time.time() + ASK, j=dict(seg=v["x"]["seg"], id=v["x"]["id"], side=v["side"], lots=v["lots"], price=v["price"], stop=v["stop"], target=v["target"], trail=v["jump"] > 0)); v = {**v, "t": t, "sec": ASK}
@@ -213,7 +214,7 @@ class Real:
             if not a or a["till"] < time.time(): raise ValueError("यह order पुराना हो गया, कुछ नहीं भेजा। दोबारा जाँचें")
             v = self.check(a["j"]); bad = next((c for c in v["checks"] if not c["ok"]), None)
             if bad: raise ValueError(f"नहीं भेजा। {bad['n']}: {bad['w']}")
-            x = v["x"]; p = dict(sym=x["sym"], label=x["lab"], sec=x["id"], seg=x["seg"], kind=x["kind"], side=v["side"], lots=v["lots"], qty=v["qty"], mult=x["mult"], tick=x["tick"], price=v["price"], stop=v["stop"], stop0=v["stop"], target=v["target"], jump=v["jump"], loss=v["loss"], need=v["need"], have=0, entry=None, ltp=v["ltp"], oid=None, cor="IT" + secrets.token_hex(8), day=D.now().date().isoformat(), at=time.time(), say="भेज रहे हैं", log=[], miss=0)
+            x = v["x"]; p = dict(sym=x["sym"], label=x["lab"], sec=x["id"], seg=x["seg"], kind=x["kind"], side=v["side"], lots=v["lots"], qty=v["qty"], mult=x["mult"], tick=x["tick"], price=v["price"], stop=v["stop"], stop0=v["stop"], target=v["target"], jump=v["jump"], loss=v["loss"], need=v["need"], room=v["room"], have=0, entry=None, ltp=v["ltp"], oid=None, cor="IT" + secrets.token_hex(8), day=D.now().date().isoformat(), at=time.time(), say="भेज रहे हैं", log=[], miss=0)
             p["id"] = self.s.addpos(p, "REAL", "OPENING"); p["status"] = "OPENING"; w = f"{'ख़रीद' if p['side'] > 0 else 'बिक्री'}: {p['label']}, {p['qty']} @ ₹{p['price']:,.2f}, stop ₹{p['stop']:,.2f}, target ₹{p['target']:,.2f}"; self.s.log("owner", "असली order की हाँ: " + w)
             try: r = self._send("POST", "super/orders", dict(correlationId=p["cor"], transactionType="BUY" if p["side"] > 0 else "SELL", exchangeSegment=p["seg"], productType="INTRADAY", orderType="LIMIT", securityId=str(p["sec"]), quantity=p["qty"], price=p["price"], targetPrice=p["target"], stopLossPrice=p["stop"], trailingJump=p["jump"]))
             except No as e: self.end_(p, "CANCELLED", str(e)); raise ValueError(f"Order नहीं लगा। {e}")

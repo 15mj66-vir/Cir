@@ -27,4 +27,12 @@ class Link:
             except Exception: continue
             L = [H.leg(q, cp, k, 0. if not cp else (z["C"].get((cp, float(k))) or {}).get("m") or 0., z["T"], d.vol(z, k) if cp else .15) for q, cp, k in p["legs"]]; L = [dict(l, p=l["p"] or z["F"]) if not l["cp"] else l for l in L]; out.append(dict(n=s, L=L, S=z["S"], lot=p.get("q") or 65, q=z["q"]))
         return out
-def make(E): return hdesk.Desk(Link(E))
+def make(E):
+    """The department's own trades pass the chart room too: a directional one needs its yes, every one needs a chart that could be read."""
+    d = hdesk.Desk(Link(E)); take = d.take
+    def door(s, code, auto=False):
+        w = None
+        if getattr(E, "room", None): v = next((x["view"] for x in ((d.V.get(s) or {}).get("X") or []) if x["code"] == code), None); w = E.room.why(s, dict(up=1, down=-1).get(v, 0), None, "हेजिंग विभाग")
+        if w and (auto or "रिपोर्ट के बिना" in w): return False, w
+        return take(s, code, auto)
+    d.take = door; return d

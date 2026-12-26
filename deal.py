@@ -101,7 +101,7 @@ class Deal:
         r = next((x for x in [m["r"]] + m["alt"] if legs and [[float(y) for y in l] for l in x["legs"]] == [[float(y) for y in l] for l in legs]), None if legs else m["r"])
         if not r: return False, "भाव बदल गया। सौदा दोबारा देखकर लें"
         if r["plan"] > m["cap"]: return False, f"इसमें नुकसान ₹{r['plan']:,} तक जा सकता है, आपकी सीमा ₹{m['cap']:,} है। नहीं लिया"
-        bad = E.shield.assess(r, m["rec"])
+        bad = E.shield.assess(r, m["rec"]); w = E.room.why(s, di or 0, None, "आप"); bad += [w] if w else []
         if bad and not sure: return False, "जोखिम की चेतावनी, आपकी हाँ के बिना नहीं लिया: " + "; ".join(bad)          # his decision, 25 Dec 2026: the app warns, he decides
         if any(p["sym"] == s for p in E.shield.P): return False, "इस नाम में सौदा पहले से खुला है"
         no = E.train.may("both", "OPT", di, True) or E.shield.gate(s, di, r["plan"], r["mgn"], E.both.book())

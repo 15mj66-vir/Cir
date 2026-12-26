@@ -8,7 +8,7 @@ from starlette.background import BackgroundTask
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization as sz
 from engine import Engine, M
-import council, real as RL, catalog as CT, free as FR, move as MV, voice as VO
+import council, room, real as RL, catalog as CT, free as FR, move as MV, voice as VO
 from guests import AUDIT, V as VERDICT
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.environ.get("IAT_DATA", "/data"); SETUP = os.environ.get("IAT_SETUP", "")
 def notify(t, b): threading.Thread(target=_push, args=(t, b), daemon=True).start()
@@ -142,6 +142,10 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
         try: return out(dict(r=E.chartx.get(r.query_params.get("s", "NIFTY"), r.query_params.get("tf", "D")), names=E.H.names))
         except ValueError as e: raise HTTPException(400, str(e))
         except Exception: raise HTTPException(503, "इस चार्ट के भाव अभी नहीं मिले। थोड़ी देर में दोबारा करें।")
+    if k == "room":
+        s = r.query_params.get("s", "NIFTY").strip().upper(); d = {"-1": -1, "0": 0}.get(r.query_params.get("d"), 1)
+        if s not in E.H.names and s not in room.IDX: raise HTTPException(400, "यह नाम नहीं मिला")
+        return out(E.room.view(s, d, r.query_params.get("k")))
     if k == "train": return out(E.train.view())
     if k == "catalog": return out(CT.view(E.ml.R))
     raise HTTPException(404, "नहीं मिला")

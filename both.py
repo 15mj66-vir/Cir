@@ -184,7 +184,7 @@ class Both:
         if any(p["sym"] == s for p in O): return None, "इसमें सौदा पहले से खुला है"
         if len(O) >= OPENMAX: return None, f"{OPENMAX} सौदे खुले हैं, जगह नहीं"
         if not self.E.cfg()["est_ok"] and (r["kind"] == "M" and not self.E.Q.real(s) or s in BSE and not self.E.dh.on()): return None, "इसका असली भाव ऐप को नहीं मिलता, और अनुमान पर सौदा बंद है"
-        no = self.E.killed() or self.E.train.may("both", "COM" if r["kind"] == "M" else "OPT", di) or CO.why(self.E, s, di)
+        no = self.E.killed() or self.E.train.may("both", "COM" if r["kind"] == "M" else "OPT", di) or CO.why(self.E, s, di, None, "दोनों तरफ़ एजेंट")
         if no: return None, no
         if r["kind"] == "M": return self.future(r, c, bud, b, why)
         try: p, bad = dict(sell=self.plan_sell, itm=self.plan_itm).get(c.get("form"), self.plan)(s, di, bud)
