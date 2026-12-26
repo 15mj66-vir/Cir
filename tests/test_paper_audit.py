@@ -71,6 +71,14 @@ def record_guarded_approval(audit, item):
         risk_guardian_report=guardian,
         reconciliation_report_ids={item.asset: "report-1"},
         dataset_batch_ids={item.asset: ("batch-1",)},
+        reconciliation_lineage={
+            item.asset: {
+                "report_id": "report-1",
+                "instrument_id": "NIFTY-ID",
+                "interval_seconds": 60,
+                "matched_timestamps_sha256": "timestamp-hash",
+            }
+        },
     )
     request = PaperTradeApprovalRequest(
         proposal_fingerprint=item.proposal_fingerprint,
@@ -87,6 +95,15 @@ def test_audit_trail_records_approval_fill_and_accounting_reconciliation(tmp_pat
     audit = PaperAuditTrail(tmp_path / "audit.sqlite")
     ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=100_000)
     record_guarded_approval(audit, receipt())
+    with audit._connect() as db:
+        proposal_event = db.execute(
+            "SELECT payload_json FROM paper_audit_events WHERE event_type = 'GUARDED_PROPOSAL'"
+        ).fetchone()
+    import json
+
+    assert json.loads(proposal_event["payload_json"])["reconciliation_lineage"]["NIFTY"][
+        "matched_timestamps_sha256"
+    ] == "timestamp-hash"
     audit.record_fill(fill())
     ledger.record_buy(fill())
     audit.record_accounting_reconciliation(
