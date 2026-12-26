@@ -20,6 +20,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from .market_data import DepthLevel, DepthSnapshot, EventMetadata, MarketEvent, Venue
 
 DHAN_QUOTE_URL = "https://api.dhan.co/v2/marketfeed/quote"
+DHAN_HISTORICAL_URL = "https://api.dhan.co/v2/charts/historical"
+DHAN_INTRADAY_URL = "https://api.dhan.co/v2/charts/intraday"
 
 _SEGMENT_VENUES = {
     "IDX_I": Venue.NSE,
@@ -78,7 +80,7 @@ class UrllibDhanTransport:
         payload: Mapping[str, object],
         timeout_seconds: float,
     ) -> Mapping[str, object]:
-        if url != DHAN_QUOTE_URL:
+        if url not in {DHAN_QUOTE_URL, DHAN_HISTORICAL_URL, DHAN_INTRADAY_URL}:
             raise DhanFeedError("Dhan endpoint is not allowlisted")
         request = Request(
             url,
