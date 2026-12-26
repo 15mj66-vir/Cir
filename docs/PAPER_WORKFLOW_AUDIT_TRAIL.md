@@ -1,0 +1,36 @@
+# Paper workflow audit trail
+
+`PaperAuditTrail` provides a durable SQLite evidence journal for the paper
+approval, simulated fill and accounting-reconciliation stages.
+
+## Recorded evidence
+
+- **APPROVAL**: explicit YES/NO receipt, request ID, proposal fingerprint,
+  asset, amount, risk amount and decision timestamp. The receipt must be
+  paper-only and not executed.
+- **PAPER_FILL**: simulated fill ID, approval request ID, proposal fingerprint,
+  asset, quantity, reference/fill prices, notional, costs, planned risk and
+  timestamp. A fill is accepted only if a prior audited YES receipt matches
+  its request ID, fingerprint and asset.
+- **ACCOUNTING_RECONCILIATION**: successful reconciliation totals and event
+  count from the independent cash/FIFO accounting ledger. Failed
+  reconciliation is rejected and cannot be recorded as a clean checkpoint.
+
+## Tamper evidence
+
+Each event is canonicalized as JSON and hashed with SHA-256 together with its
+event ID, type and preceding event hash. The next event therefore commits to
+the previous event. `verify()` checks sequence continuity, canonical payloads,
+previous-hash links and event hashes.
+
+This is tamper-evident, not cryptographically signed or externally anchored.
+An operator with full database control could rewrite the entire chain. For
+stronger production assurance, export periodic chain-head hashes to an
+independent write-once store and add access controls and key-backed signing.
+
+## Safety and scope
+
+The audit trail does not submit orders, generate broker credentials or enable
+live trading. It records evidence only. Accounting reconciliation is an
+independent check and does not prove that caller-supplied prices or marks are
+market-correct.
