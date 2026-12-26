@@ -276,3 +276,40 @@ def test_duplicate_exit_event_is_rejected_without_second_accounting_post(tmp_pat
         service.exit(proposal, approval, **kwargs)
     assert ledger.snapshot().positions == {}
     assert ledger.reconcile().reconciled
+
+
+def test_lifecycle_audit_chain_records_entry_and_verifies(tmp_path, monkeypatch):
+    import akhand_arth.paper_trade_lifecycle as lifecycle_module
+    from akhand_arth.paper_audit import PaperAuditTrail
+
+    controller = PaperKillSwitchController(tmp_path / "kill.sqlite")
+    ledger = PaperAccountingLedger(tmp_path / "account.sqlite", initial_cash=10_000)
+    audit = PaperAuditTrail(tmp_path / "audit.sqlite")
+    service = PaperTradeLifecycle(
+        kill_switch=controller,
+        accounting=ledger,
+        audit_trail=audit,
+    )
+    monkeypatch.setattr(
+        lifecycle_module,
+        "simulate_approved_paper_fill",
+        lambda *args, **kwargs: PaperFillResult(
+            make_fill(), SimpleNamespace(allowed=True, violations=())
+        ),
+    )
+    service.enter(
+        receipt(),
+        reference_price=90,
+        lot_size=1,
+        slippage_bps=0,
+        brokerage=0,
+        other_costs=0,
+        existing_positions=(),
+        risk_limits=None,
+        current_equity=10_000,
+        peak_equity=10_000,
+        filled_at=datetime(2026, 12, 26, 9, 0, tzinfo=UTC),
+    )
+    verification = audit.verify()
+    assert verification.valid
+    assert verification.event_count == 1
