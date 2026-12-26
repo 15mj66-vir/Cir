@@ -5,14 +5,13 @@ and it does not infer that a token proves an active Data API subscription.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-import math
 from zoneinfo import ZoneInfo
 
 from .bars import Bar
 from .dhan_feed import (
-    DHAN_QUOTE_URL,
     DhanFeedError,
     DhanJsonTransport,
     DhanInstrumentRef,
@@ -58,7 +57,7 @@ class DhanHistoricalCandle:
 class DhanHistoricalBatch:
     instrument_id: str
     source_id: str
-    venue: str
+    venue: Venue
     interval_minutes: int | None
     entitlement_verified: bool
     candles: tuple[DhanHistoricalCandle, ...]
