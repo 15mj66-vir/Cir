@@ -45,6 +45,10 @@ class FakeHistoricalTransport:
         return self.response
 
 
+def write_csv(path, *rows):
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
 def instrument():
     return DhanHistoricalInstrument(
         symbol="NIFTY",
@@ -448,54 +452,51 @@ def test_dhan_client_rejects_reversed_date_range_and_unknown_registry_symbol(tmp
     with pytest.raises(ValueError, match="from_date"):
         source.fetch_daily(instrument(), date(2025, 1, 3), date(2025, 1, 2))
     path = tmp_path / "instruments.csv"
-    path.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\n",
-        encoding="utf-8",
+    write_csv(
+        path,
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of",
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26",
     )
     registry = DhanHistoricalInstrumentRegistry.from_csv(path)
     with pytest.raises(DhanHistoricalError, match="not present"):
         registry.get("BANKNIFTY")
-
-
 def test_dhan_registry_rejects_empty_bad_schema_and_mixed_source_dates(tmp_path):
     empty = tmp_path / "empty.csv"
-    empty.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n",
-        encoding="utf-8",
+    write_csv(
+        empty,
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of",
     )
     with pytest.raises(ValueError, match="empty"):
         DhanHistoricalInstrumentRegistry.from_csv(empty)
     bad = tmp_path / "bad.csv"
-    bad.write_text("symbol,security_id\nNIFTY,13\n", encoding="utf-8")
+    write_csv(bad, "symbol,security_id", "NIFTY,13")
     with pytest.raises(ValueError, match="mapping columns"):
         DhanHistoricalInstrumentRegistry.from_csv(bad)
     mixed = tmp_path / "mixed.csv"
-    mixed.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\n"
-        "BANKNIFTY,25,IDX_I,INDEX,INR,0,2026-12-25\n",
-        encoding="utf-8",
+    write_csv(
+        mixed,
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of",
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26",
+        "BANKNIFTY,25,IDX_I,INDEX,INR,0,2026-12-25",
     )
     with pytest.raises(ValueError, match="share one source_as_of"):
         DhanHistoricalInstrumentRegistry.from_csv(mixed)
-
-
 def test_registry_fetch_rejects_future_to_date(tmp_path):
     path = tmp_path / "instruments.csv"
-    path.write_text(
-        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of\n"
-        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26\n",
-        encoding="utf-8",
+    write_csv(
+        path,
+        "symbol,security_id,exchange_segment,instrument,currency,expiry_code,source_as_of",
+        "NIFTY,13,IDX_I,INDEX,INR,0,2026-12-26",
     )
     registry = DhanHistoricalInstrumentRegistry.from_csv(path)
     with pytest.raises(ValueError, match="after the requested as_of"):
         client(FakeHistoricalTransport()).fetch_symbol_daily(
-            registry, "NIFTY", date(2026, 12, 25), date(2026, 12, 27),
+            registry,
+            "NIFTY",
+            date(2026, 12, 25),
+            date(2026, 12, 27),
             as_of=date(2026, 12, 26),
         )
-
-
 def test_urllib_transport_rejects_non_allowlisted_endpoint():
     with pytest.raises(DhanHistoricalError, match="not allowlisted"):
         UrllibDhanHistoricalTransport().post(
@@ -508,55 +509,59 @@ def test_urllib_transport_rejects_non_allowlisted_endpoint():
 
 def test_exchange_calendar_loader_rejects_duplicate_stale_and_missing_venue(tmp_path):
     duplicate = tmp_path / "duplicate.csv"
-    duplicate.write_text(
-        "venue,session_date,source,source_as_of,entitlement_verified\n"
-        "NSE,2026-12-24,NSE_FILE,2026-12-26,true\n"
-        "NSE,2026-12-24,NSE_FILE,2026-12-26,true\n",
-        encoding="utf-8",
+    write_csv(
+        duplicate,
+        "venue,session_date,source,source_as_of,entitlement_verified",
+        "NSE,2026-12-24,NSE_FILE,2026-12-26,true",
+        "NSE,2026-12-24,NSE_FILE,2026-12-26,true",
     )
     with pytest.raises(ValueError, match="duplicate calendar session"):
         load_exchange_sessions_csv(
-            duplicate, symbols_to_venues={"NIFTY": "NSE"},
+            duplicate,
+            symbols_to_venues={"NIFTY": "NSE"},
             as_of=date(2026, 12, 26),
         )
     valid = tmp_path / "valid.csv"
-    valid.write_text(
-        "venue,session_date,source,source_as_of,entitlement_verified\n"
-        "NSE,2026-12-24,NSE_FILE,2024-12-26,true\n",
-        encoding="utf-8",
+    write_csv(
+        valid,
+        "venue,session_date,source,source_as_of,entitlement_verified",
+        "NSE,2026-12-24,NSE_FILE,2024-12-26,true",
     )
     with pytest.raises(ValueError, match="stale"):
         load_exchange_sessions_csv(
-            valid, symbols_to_venues={"NIFTY": "NSE"},
-            as_of=date(2026, 12, 26), max_calendar_age_days=1,
+            valid,
+            symbols_to_venues={"NIFTY": "NSE"},
+            as_of=date(2026, 12, 26),
+            max_calendar_age_days=1,
         )
     with pytest.raises(ValueError, match="no sessions for venue"):
         load_exchange_sessions_csv(
-            valid, symbols_to_venues={"GOLD": "MCX"},
+            valid,
+            symbols_to_venues={"GOLD": "MCX"},
             as_of=date(2026, 12, 26),
         )
-
-
 def test_exchange_calendar_loader_rejects_future_session_and_mixed_source_dates(tmp_path):
     path = tmp_path / "calendar.csv"
-    path.write_text(
-        "venue,session_date,source,source_as_of,entitlement_verified\n"
-        "NSE,2026-12-27,NSE_FILE,2026-12-26,true\n",
-        encoding="utf-8",
+    write_csv(
+        path,
+        "venue,session_date,source,source_as_of,entitlement_verified",
+        "NSE,2026-12-27,NSE_FILE,2026-12-26,true",
     )
     with pytest.raises(ValueError, match="future session"):
         load_exchange_sessions_csv(
-            path, symbols_to_venues={"NIFTY": "NSE"},
+            path,
+            symbols_to_venues={"NIFTY": "NSE"},
             as_of=date(2026, 12, 26),
         )
-    path.write_text(
-        "venue,session_date,source,source_as_of,entitlement_verified\n"
-        "NSE,2026-12-24,NSE_FILE,2026-12-26,true\n"
-        "MCX,2026-12-24,MCX_FILE,2026-12-25,true\n",
-        encoding="utf-8",
+    write_csv(
+        path,
+        "venue,session_date,source,source_as_of,entitlement_verified",
+        "NSE,2026-12-24,NSE_FILE,2026-12-26,true",
+        "MCX,2026-12-24,MCX_FILE,2026-12-25,true",
     )
     with pytest.raises(ValueError, match="share one source_as_of"):
         load_exchange_sessions_csv(
-            path, symbols_to_venues={"NIFTY": "NSE"},
+            path,
+            symbols_to_venues={"NIFTY": "NSE"},
             as_of=date(2026, 12, 26),
         )
