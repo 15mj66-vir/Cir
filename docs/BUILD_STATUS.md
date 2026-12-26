@@ -187,3 +187,5 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Added an API restart regression: kill, recreate the app, verify kill remains active and denies proposal approval, explicitly resume, then recreate and verify the latch remains cleared.
 - This makes the current paper API use the latch by default. Durable volume provisioning and operational backup/access controls remain deployment responsibilities; no live broker adapter is connected.
 - Exact-head CI for API wiring is pending.
+
+- Exact-head CI run 51940653755 for `32376f4b473fea8e391d116ac2416735c86a33fa` passed Python 3.11, Python 3.13 and CrewAI after API latch wiring and restart regression tests.
