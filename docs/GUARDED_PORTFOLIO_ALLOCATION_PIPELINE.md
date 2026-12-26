@@ -52,3 +52,17 @@ The final covariance report is distinct from the pre-scaling Guardian input:
 its weights represent the adjusted allocation plus existing positions, with
 uninvested capital retained as cash. A final covariance breach blocks the
 allocation even if the earlier Guardian stage passed.
+
+## Composite stress controls
+
+The covariance stress builder also supports explicit volatility and correlation
+shocks. The volatility multiplier scales asset standard deviations; the
+correlation stress fraction moves every pairwise correlation toward +1 while
+preserving the original marginal volatilities before applying the multiplier.
+The resulting matrix must still pass the positive-semidefinite check.
+
+Deterministic gap scenarios can include per-asset liquidity haircuts. These
+haircuts are added as conservative unwind-loss amounts based on absolute
+position exposure; they are not market-impact estimates unless calibrated with
+validated liquidity data. Scenario inputs remain explicit rather than being
+invented by the gate.
