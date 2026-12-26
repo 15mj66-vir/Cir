@@ -192,10 +192,11 @@ def test_loaded_exchange_calendar_sessions_feed_coverage_validator(tmp_path):
         start_date=date(2026, 12, 28),
         end_date=date(2026, 12, 28),
     )
+    session_timezone = datetime.fromisoformat(
+        "2026-12-28T09:15:00+05:30"
+    ).tzinfo
     observed = tuple(
-        datetime(2026, 12, 28, 9, minute, tzinfo=UTC).replace(
-            tzinfo=datetime.fromisoformat("2026-12-28T09:15:00+05:30").tzinfo
-        )
+        datetime(2026, 12, 28, 9, minute, tzinfo=session_timezone)
         for minute in (15, 16, 17)
     )
     validation = validate_session_coverage(
