@@ -36,6 +36,7 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import check_events
+from .emergency_kill_latch import EmergencyKillLatch
 from .guardian_nonce_ledger import GuardianNonceLedger
 from .guardian_verifier import GuardianVerdictVerifier
 from .instruments import InstrumentMaster
@@ -128,6 +129,7 @@ def create_app(
     folder = Path(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
     store = SqliteStore(folder / "paper.db")
+    emergency_kill_latch = EmergencyKillLatch(folder / "emergency-kill.sqlite3")
     guardian_verifier = (
         GuardianVerdictVerifier(guardian_keys, clock=clock) if guardian_keys else None
     )
@@ -144,6 +146,7 @@ def create_app(
         instruments=instruments,
         guardian_verifier=guardian_verifier,
         guardian_nonce_ledger=guardian_ledger,
+        emergency_kill_latch=emergency_kill_latch,
     )
     lock = Lock()  # FastAPI runs these handlers in threads; the broker is single-threaded
     proposals: dict[str, TradeProposal] = {}
@@ -162,6 +165,11 @@ def create_app(
 
     app = FastAPI(title="Akhand Arth engine", docs_url=None, redoc_url=None, openapi_url=None)
     secure = [Depends(authorised)]
+
+    @app.on_event("shutdown")
+    def close_storage() -> None:
+        emergency_kill_latch.close()
+        store.close()
 
     @app.exception_handler(GateError)
     def denied(_: Request, exc: GateError) -> JSONResponse:
