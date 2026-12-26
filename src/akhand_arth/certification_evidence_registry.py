@@ -250,10 +250,12 @@ def build_source_diagnostics(result: Mapping[str, Any]) -> dict[str, dict[str, A
     signatures = result.get("signature_reports") or {}
     issues = result.get("ingestion_issues") or result.get("signature_issues") or {}
     certification = result.get("certification")
-    nested_certification = (
-        certification.get("certification")
-        if isinstance(certification, Mapping) else None
-    )
+    nested_certification = certification
+    while (
+        isinstance(nested_certification, Mapping)
+        and isinstance(nested_certification.get("certification"), Mapping)
+    ):
+        nested_certification = nested_certification["certification"]
     source_reports = (
         nested_certification.get("source_reports")
         if isinstance(nested_certification, Mapping) else {}
