@@ -15,7 +15,6 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-
 _REQUIRED_COLUMNS = (
     "timestamp",
     "instrument",
