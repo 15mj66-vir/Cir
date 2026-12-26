@@ -104,7 +104,22 @@ def test_strategy_performance_joins_fifo_segments_to_persisted_buy_lineage(tmp_p
     from types import SimpleNamespace
 
     from akhand_arth.paper_accounting import PaperAccountingLedger
-    from akhand_arth.strategy_registry import StrategyRegistry
+    from akhand_arth.strategy_registry import StrategyPromotionEvidence, StrategyRegistry
+
+
+def promote(registry, strategy_id, version, approval_id):
+    return registry.promote_to_active(
+        strategy_id=strategy_id,
+        version=version,
+        evidence=StrategyPromotionEvidence(
+            validation_passed=True,
+            sample_count=60,
+            minimum_sample_count=30,
+            approval_id=approval_id,
+            approved_by="test-reviewer",
+            evidence_sha256="a" * 64,
+        ),
+    )
 
     registry = StrategyRegistry(tmp_path / "registry.sqlite")
     registry.create_strategy(
@@ -113,7 +128,7 @@ def test_strategy_performance_joins_fifo_segments_to_persisted_buy_lineage(tmp_p
         name="ORB V1",
         definition={"window": 15},
     )
-    registry.set_status(strategy_id="orb-v1", version=1, status="ACTIVE")
+    promote(registry, "orb-v1", 1, "approval-orb-v1")
     ledger = PaperAccountingLedger(
         tmp_path / "account.sqlite",
         initial_cash=50_000,
@@ -195,9 +210,7 @@ def test_strategy_performance_surfaces_registry_family_mismatch(tmp_path):
         name="Mean Reversion",
         definition={"lookback": 20},
     )
-    registry.set_status(
-        strategy_id="mean-revert", version=1, status="ACTIVE"
-    )
+    promote(registry, "mean-revert", 1, "approval-mean-revert")
     ledger = PaperAccountingLedger(
         tmp_path / "account.sqlite",
         initial_cash=20_000,
