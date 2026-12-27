@@ -65,3 +65,11 @@ Date: 2026-12-25 (Asia/Kolkata)
 - Exact-head CI for the new head is not yet evidenced; no pass is claimed. Existing green CI at the prior head does not validate these commits.
 - Limitation remains unchanged: local receive ordinals do not prove Dhan upstream packet continuity; no live entitlement or feed test was performed.
 - Next: verify exact-head CI and review reconnect/sequence behavior without claiming provider-side continuity.
+
+
+## Public Dhan entitlement/depth recheck — 2026-12-27
+- Dhan Support currently lists Data APIs at ₹499 + GST/month and a Pro Traders tier at ₹999 + GST/month; the latter lists 200-level market depth among its features: https://dhan.co/support/platforms/dhanhq-api/what-are-the-available-api-subscription-plans-and-how-can-i-subscribe-to-them/
+- Dhan's July 14, 2026 product article separately describes 20-depth WebSocket data (20 bid/ask levels) for Equity and F&O, with up to 50 instruments: https://dhan.co/blog/feature-updates/introducing-20-depth-market-data-on-dhanhq-data-apis/
+- These plan/product descriptions are not proof that this account has either entitlement. No subscription, account debit, token generation or live session was performed.
+- This adapter's current 162-byte full-packet parser models the standard five-level depth packet. It does not claim 20-level or 200-level support; those require a separately documented packet contract, entitlement gate and fixtures before implementation.
+- Dhan Support's market-feed FAQ says WebSocket data is not tick-by-tick and describes second-by-second event snapshots, while a publicly mirrored developer guide describes tick-by-tick event-based packets. The feed-granularity contradiction remains unresolved; do not claim exchange tick-by-tick or provider-side sequence continuity.
