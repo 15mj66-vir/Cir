@@ -168,3 +168,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - This is caller-configured label-horizon purging for the historical training window, not automatic inference of every strategy's maximum holding period. Caller must supply a horizon consistent with label construction. It does not address future-side training samples (this expanding-window implementation only trains on prior data), external feature/factory leakage, survivorship bias or data licensing.
 - Exact-head CI for the new commits is pending; no pass is claimed. No profitability or real-market performance claim.
 - Next: verify CI, then add a fold-level assertion that no training label interval overlaps the test start under the declared horizon; inspect the current Risk Guardian/outbox exact-head CI and mainline dependency status.
+
+
+## Walk-forward minimum dataset contract — 2026-12-27 21:48 IST
+
+- Extended existing main-based Draft PR #174; no duplicate branch or PR.
+- Added a fail-fast check requiring enough bars for at least one complete training/test fold after declared embargo and label-horizon gaps. Previously insufficient input could silently return an empty fold list.
+- Added regression cases for inputs ending before the first eligible test window and the minimum boundary.
+- Source commit: a9c2e03201fd0734bf09a7a9e37c5f932e14d715; blob: dd4601cb872c90395ddea45f3356fde01834a5ff.
+- Test commit: dfce3dba99e9f4209d2838fccf23c33e6e3389ae; blob: f00b42ccbc7c973be8189649ac254395c8346be9.
+- Previous exact-head b7ce1041f66ef4092f4c6d26f2c207821b3d8793 Push run 52128537624 and PR run 52128541712 completed successfully across Python 3.11, Python 3.13 and CrewAI. New commits require fresh exact-head CI; no pass claimed.
+- Limitation: this guard proves only that a fold can be formed; it does not establish statistical adequacy, profitability, automatic holding-period inference or external-feature leakage control.
+- Next: verify exact-head CI; inspect PR #118/#125 dependencies and only then make a fresh-main dependency-complete audit outbox/kill-latch integration.
