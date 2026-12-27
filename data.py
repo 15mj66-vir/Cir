@@ -172,6 +172,13 @@ class Options:
         if len(C) < 20: raise RuntimeError("option chain ख़ाली")
         at = dt.datetime.strptime(j["timestamp"], "%d-%b-%Y %H:%M:%S").replace(tzinfo=IST).timestamp(); self.c = {k: v for k, v in self.c.items() if k >= now().date()}; self.c[e] = dict(C=C, S=float(j["underlyingValue"]), at=at, got=time.time()); return self.c[e]
 
+def fresh_chain(j, sec=600):
+    """The owner's rule: Paper trades only on real, running prices. NSE's chain carries its own time; while the market is open one that stands still is not used."""
+    try: at = dt.datetime.strptime(j["timestamp"], "%d-%b-%Y %H:%M:%S").replace(tzinfo=IST)
+    except (KeyError, TypeError, ValueError): at = None          # no time on it: the bid and ask checks have the word
+    if at and nse_open() and (now() - at).total_seconds() > sec: raise ValueError(f"NSE का option भाव {at:%d-%m %H:%M} का है, पुराना है")
+    return j
+
 def candles():
     """Closed 5-minute NIFTY candles of about 35 sessions, oldest first: (time, open, high, low, close)."""
     j = chart("^NSEI", "60d", "5m"); q = j["indicators"]["quote"][0]; n = now().timestamp(); R = []

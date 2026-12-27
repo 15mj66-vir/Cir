@@ -1,5 +1,8 @@
 __pycache__/
 *.npz
+!/algo_hist.npz
+!/ivh.npz
+!/train.npz
 *.db
 .pytest_cache/
 

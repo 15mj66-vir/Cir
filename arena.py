@@ -328,7 +328,7 @@ class Arena:
                 if sym in ("SENSEX", "BANKEX"): raise ValueError(f"BSE का option भाव नहीं आया ({type(x).__name__})")
         X = [dt.datetime.strptime(x, "%d-%b-%Y").date() for x in D.nse("option-chain-contract-info", symbol=sym)["expiryDates"]]; d = e or next((x for x in X if lo <= (x - D.now().date()).days <= 40), None)
         if not d: raise ValueError("expiry नहीं")
-        j = D.nse("option-chain-v3", type="Indices" if "NIFTY" in sym else "Equity", symbol=sym, expiry=f"{d:%d-%b-%Y}")["records"]; C = {}
+        j = D.fresh_chain(D.nse("option-chain-v3", type="Indices" if "NIFTY" in sym else "Equity", symbol=sym, expiry=f"{d:%d-%b-%Y}")["records"]); C = {}
         for r in j["data"]:
             for t, cp in (("CE", 1), ("PE", -1)):
                 y = r.get(t)

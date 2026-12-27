@@ -1,4 +1,4 @@
-import datetime as dt, json, os, sys
+import datetime as dt, json, os, sys, time
 import numpy as np, pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(__file__))
 import chartx as X, data as D
@@ -79,3 +79,9 @@ def test_tick_and_one_second_charts(tmp_path, E, monkeypatch):
     t0 = dt.datetime(2026, 12, 28, 10, 0, tzinfo=D.IST).timestamp(); s = E.secs = SC.Secs(E, str(tmp_path)); g = np.random.default_rng(3); P = 24000 + np.cumsum(g.normal(0, .6, 6000)); [s.add("^NSEI", round(float(p), 2), t0 + .4 * i) for i, p in enumerate(P)]; monkeypatch.setattr(D, "nse_open", lambda n=None: True)
     r = E.chartx.get("NIFTY", "T"); b = r["bars"]; assert len(b) == 700 and all(y[0] > x[0] for x, y in zip(b, b[1:])) and b[-1][4] == round(float(P[-1]), 2); r = E.chartx.get("NIFTY", "1s")["bars"]; assert r[1][0] - r[0][0] == 1 and r[1][1] == r[0][4]
     [s.add("^BSESN", 80000., t0 + i) for i in range(200)]; json.dumps(E.chartx.get("SENSEX", "T"), allow_nan=False)          # a price that does not move
+
+def test_a_chart_opens_while_the_market_is_closed(E, monkeypatch):
+    """From iat-59 to iat-63 no chart opened outside market hours unless it had been read before (a condition without its brackets); every test had the market open."""
+    n = [0]; g = np.random.default_rng(1); c = 25000 + np.cumsum(g.normal(0, 90, 400)); d = [dt.date(2025, 6, 2) + dt.timedelta(i) for i in range(400)]; o = np.r_[c[0], c[:-1]]
+    monkeypatch.setattr(D, "nse_open", lambda n=None: False); monkeypatch.setattr(D, "daily", lambda *a: n.__setitem__(0, n[0] + 1) or (d, o, np.maximum(o, c) + 20, np.minimum(o, c) - 20, c, np.full(400, 1e6), {})); E.chartx.c.clear()
+    r = E.chartx.get("NIFTY", "D"); assert len(r["bars"]) == 400 and E.chartx.get("NIFTY", "D") is r and n[0] == 1; E.chartx.c[("NIFTY", "D")] = (time.time() - 1000, r); assert E.chartx.get("NIFTY", "D") is not r and n[0] == 2
