@@ -258,3 +258,35 @@ def test_sqlite_budget_closes_schema_bootstrap_connection(tmp_path, monkeypatch)
     assert len(opened) == 1
     with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
         opened[0].execute("SELECT 1")
+
+
+def test_sqlite_budget_closes_bootstrap_connection_when_schema_creation_fails(
+    tmp_path, monkeypatch
+):
+    import sqlite3
+
+    database = str(tmp_path / "bootstrap-failure.sqlite3")
+    original_connect = sqlite3.connect
+    setup = original_connect(database)
+    setup.execute("CREATE VIEW usage_reservations AS SELECT 1 AS reservation_id")
+    setup.commit()
+    setup.close()
+
+    opened = []
+
+    def tracked_connect(*args, **kwargs):
+        connection = original_connect(*args, **kwargs)
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(sqlite3, "connect", tracked_connect)
+    with pytest.raises(sqlite3.OperationalError, match="already exists"):
+        SQLiteUsageBudget(
+            database,
+            prices={(ProviderName.OPENAI, "test-model"): PRICE},
+            daily_total_cap_usd=dec("1.00"),
+        )
+
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        opened[0].execute("SELECT 1")
