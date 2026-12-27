@@ -245,3 +245,56 @@ def test_shared_transaction_rejects_wrong_runtime_types(
     assert db.execute("SELECT COUNT(*) FROM guardian_nonce").fetchone()[0] == 0
     ledger.close()
     db.close()
+
+
+@pytest.mark.parametrize(
+    "column_definition",
+    [
+        "proposal_hash TEXT",
+        "consumed_at TEXT",
+    ],
+)
+def test_existing_ledger_with_nullable_required_column_fails_closed(
+    tmp_path, column_definition
+):
+    import sqlite3
+
+    path = tmp_path / "nullable-guardian.db"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            f"""
+            CREATE TABLE guardian_nonce (
+                guardian_id TEXT NOT NULL,
+                nonce TEXT NOT NULL,
+                proposal_hash {column_definition},
+                consumed_at TEXT NOT NULL,
+                PRIMARY KEY (guardian_id, nonce)
+            )
+            """
+        )
+        db.execute("PRAGMA user_version=1")
+
+    with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
+        GuardianNonceLedger(path)
+
+
+def test_existing_ledger_with_reversed_composite_primary_key_fails_closed(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "reversed-primary-key-guardian.db"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """
+            CREATE TABLE guardian_nonce (
+                guardian_id TEXT NOT NULL,
+                nonce TEXT NOT NULL,
+                proposal_hash TEXT NOT NULL,
+                consumed_at TEXT NOT NULL,
+                PRIMARY KEY (nonce, guardian_id)
+            )
+            """
+        )
+        db.execute("PRAGMA user_version=1")
+
+    with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
+        GuardianNonceLedger(path)
