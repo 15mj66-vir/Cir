@@ -132,8 +132,10 @@ class DhanStreamPump:
         on_dispatch: Callable[[DispatchResult], None] | None = None,
     ) -> int:
         """Pump until cancelled or bounded; never accumulate an unbounded result list."""
-        if max_messages is not None and max_messages < 1:
-            raise ValueError("max_messages must be positive when provided")
+        if max_messages is not None and (
+            not isinstance(max_messages, int) or isinstance(max_messages, bool) or max_messages < 1
+        ):
+            raise ValueError("max_messages must be a positive integer when provided")
         count = 0
         await self._client.connect()
         try:
