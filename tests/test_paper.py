@@ -400,6 +400,21 @@ def test_close_persistence_failure_preserves_in_memory_position_and_pnl(
 
     assert proposal.proposal_id in broker.positions
     assert broker.realised_today == before_pnl
+    # The partial-entry cancellation is durable even though the exit snapshot failed.
+    assert broker.orders[proposal.proposal_id].state is OrderState.CANCELLED
+    assert not any(
+        entry["action"] == "closed" and entry["entity"] == proposal.proposal_id
+        for entry in broker.audit.entries
+    )
+    # A later quote must not refill the cancelled entry while the position remains open.
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 0.2,
+        proposal.entry_price - 0.1,
+        proposal.lots * proposal.lot_size,
+    )
+    assert broker.orders[proposal.proposal_id].state is OrderState.CANCELLED
+    assert broker.positions[proposal.proposal_id].units > 0
 
 
 def test_fill_persistence_failure_restores_order_and_position(
