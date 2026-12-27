@@ -113,7 +113,7 @@ class Chart:
         raise ValueError("यह नाम नहीं मिला")
     def get(self, s, tf):
         s = self.name(s); tf = tf if tf in TF else "D"; k = (s, tf); old = self.c.get(k)
-        if old and time.time() - old[0] < (1 if tf in ("T", "1s") else 3 if tf in SEC else 20 if tf in ("1", "2") else 60 if tf not in LONG else 900) if D.nse_open() else (60 if tf in SEC else 900): return old[1]
+        if old and time.time() - old[0] < ((1 if tf in ("T", "1s") else 3 if tf in SEC else 20 if tf in ("1", "2") else 60 if tf not in LONG else 900) if D.nse_open() else 60 if tf in SEC else 900): return old[1]
         with self.lock:
             y = IDX.get(s) or s + ".NS"
             if tf in SEC:

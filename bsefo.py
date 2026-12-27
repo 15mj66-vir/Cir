@@ -18,7 +18,7 @@ def read(text, day):
     for r in csv.DictReader(io.StringIO(text)):
         if r["FinInstrmTp"] not in ("IDO", "IDF"): continue
         z = Z.setdefault(r["TckrSymb"].strip(), dict(S=f(r["UndrlygPric"]), exp={}, F={})); e = r["XpryDt"]
-        if r["FinInstrmTp"] == "IDF": z["F"][e] = (f(r["ClsPric"]), f(r["OpnIntrst"]), f(r["TtlTradgVol"])); continue
+        if r["FinInstrmTp"] == "IDF": z["F"][e] = (f(r["ClsPric"]), f(r["OpnIntrst"]), f(r["TtlTradgVol"]), f(r["ChngInOpnIntrst"])); continue
         q = z["exp"].setdefault(e, dict(lot=int(f(r["NewBrdLotQty"])), C={})); q["C"][f(r["StrkPric"]), 1 if r["OptnTp"] == "CE" else -1] = (f(r["ClsPric"]), f(r["OpnIntrst"]), f(r["ChngInOpnIntrst"]), f(r["TtlTradgVol"]))
     for z in Z.values():
         for e, q in z["exp"].items():
