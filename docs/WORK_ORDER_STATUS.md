@@ -88,3 +88,12 @@
 - Branch: `chatgpt/strategy-registry-ci-repair`; PR #113 remains the existing draft.
 - Exact source/test/ledger commit is recorded by the next GitHub commit; exact-head CI must be checked before any pass claim.
 - Next: reconcile PR #118/#125 dependency chain with main; preserve the shared SQLite transaction boundary and fail-closed kill behavior.
+
+
+## 2026-12-28 — PR #113 exact-head CI repair
+- Push run 52173304735 and PR run 52173309749 failed on the same two stale test regexes; Ruff and CrewAI jobs passed, Python 3.11/3.13 pytest each reported 2 failed, 319 passed, 1 skipped, coverage 90.45%.
+- Failure cause: implementation intentionally tightened the page-size error to “limit must be an integer between 1 and 1000”; two older assertions still expected “limit must be between 1 and 1000”. This was a test-contract mismatch, not a runtime pagination failure.
+- Commit 921997937c1dc9cd41004e3c9bffb821302f128c updates both assertions to the exact strict contract.
+- Verified file blob: 8f1a5f0c0cc56e66e093b66e4815a9b1d11ad2f6; both matching assertions re-fetched from that commit.
+- Exact-head CI for 921997937c1dc9cd41004e3c9bffb821302f128c is pending lookup; do not claim pass until both push and PR workflows complete.
+- Additional warning observed in Python 3.13: ResourceWarning for unclosed SQLite connections in tests/test_provider_gateway.py::test_gateway_concurrency_limit_is_bounded. Track as follow-up after pagination CI is repaired; do not suppress the warning.
