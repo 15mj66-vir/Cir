@@ -409,3 +409,29 @@ def test_fill_persistence_failure_restores_order_and_position(
     assert order.state is before_state
     assert order.average == before_average
     assert proposal.proposal_id not in broker.positions
+
+
+def test_trail_stop_persistence_failure_restores_previous_stop(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 1,
+        proposal.entry_price - 0.9,
+        proposal.lots * proposal.lot_size,
+    )
+    previous_stop = broker.positions[proposal.proposal_id].stop
+
+    def fail_save(_state):
+        raise RuntimeError("simulated trailing-stop persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="trailing-stop persistence failure"):
+        broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2)
+
+    assert broker.positions[proposal.proposal_id].stop == previous_stop
