@@ -71,6 +71,29 @@ def test_walk_forward_trades_only_unseen_bars(costs):
     assert len(result.trades) == sum(f["trades"] for f in folds)
 
 
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"train": True}, "train must be a positive integer"),
+        ({"train": 0}, "train must be a positive integer"),
+        ({"test": False}, "test must be a positive integer"),
+        ({"test": 0}, "test must be a positive integer"),
+        ({"min_trades": True}, "min_trades must be a positive integer"),
+        ({"min_trades": 0}, "min_trades must be a positive integer"),
+        ({"grid": "not-a-grid"}, "grid must be a non-empty sequence"),
+        ({"grid": [{}, None]}, "each grid entry must be a parameter mapping"),
+    ],
+)
+def test_walk_forward_rejects_invalid_window_and_grid_inputs(costs, overrides, message):
+    bars = synthetic.bars(100, 7)
+    kwargs = {"train": 60, "test": 20, "min_trades": 5, "grid": [{"atr_mult": 2.0}]}
+    kwargs.update(overrides)
+    with pytest.raises(ValueError, match=message):
+        walk_forward(bars, library()["liquidity-sweep"], kwargs["grid"],
+                     BacktestConfig(capital=2e6, costs=costs),
+                     kwargs["train"], kwargs["test"], kwargs["min_trades"])
+
+
 def test_regimes():
     assert classify_regime(synthetic.bars(60, 1, 0.02, 0.005)) is Regime.UP
     assert classify_regime(synthetic.bars(60, 1, -0.02, 0.005)) is Regime.DOWN
