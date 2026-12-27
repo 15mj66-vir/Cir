@@ -158,6 +158,8 @@ def walk_forward(
         raise ValueError("grid must be a non-empty sequence of parameter mappings")
     if any(not isinstance(params, dict) for params in grid):
         raise ValueError("each grid entry must be a parameter mapping")
+    if any(not isinstance(key, str) or not key for params in grid for key in params):
+        raise ValueError("parameter names must be non-empty strings")
     combined, folds = Result([]), []
     begin = train
     while begin + 1 < len(bars):
