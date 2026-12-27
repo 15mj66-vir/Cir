@@ -152,3 +152,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `e3089a2e466c66d143842ee1a71f4145db0f6d2e`; test blob: `0e6b64876986f5f02f5541749ec2e2f068c10dde`.
 - Prior head `fcb834df3b37348569e5f3d0d69b3a271daa3753`: Push run `52115156324` and PR run `52115159025` both completed successfully; Python 3.11, Python 3.13 and CrewAI jobs passed. The new regression requires fresh exact-head CI; no pass claimed.
 - Next: verify new CI, then implement/validate holding-period-aware purge semantics with explicit label horizon; keep strategy results research-only until untouched OOS and paper-forward evidence.
+
+- Follow-up test-boundary review: the first isolation fixture initially altered bars from index 900, which overlapped the first test fold ending at index 919. Corrected the mutation boundary to index 920 so only later folds are changed. This avoids a false claim that the altered data is outside the first fold.
+- Boundary correction commit: `7e193e0fcefcdc115cea767d3b79f844d3b185c4`; test blob `d52bf3d5531cd08db9afe2633cddc2846c5e1767`.
+- Exact-head CI for `bb57916d00f9b3fdbb1dcb311798c0859af2efd2` had not appeared at the time of inspection; correction head also requires fresh CI. No pass claimed.
