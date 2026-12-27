@@ -117,7 +117,7 @@ def test_walk_forward_rejects_invalid_embargo(costs, embargo):
 
 @pytest.mark.parametrize(
     ("size", "embargo", "label_horizon"),
-    [(91, 20, 10), (90, 20, 10), (61, 0, 0)],
+    [(91, 20, 10), (90, 20, 10), (61, 0, 0), (109, 20, 10)],
 )
 def test_walk_forward_rejects_dataset_without_complete_fold(
     costs, size, embargo, label_horizon
@@ -135,6 +135,23 @@ def test_walk_forward_rejects_dataset_without_complete_fold(
             embargo=embargo,
             label_horizon=label_horizon,
         )
+
+
+
+def test_walk_forward_accepts_exact_complete_first_test_window(costs):
+    bars = synthetic.bars(110, 7)
+    _, folds = walk_forward(
+        bars,
+        library()["liquidity-sweep"],
+        [{"atr_mult": 2.0}],
+        BacktestConfig(capital=2e6, costs=costs),
+        60,
+        20,
+        min_trades=5,
+    )
+    assert len(folds) == 1
+    assert folds[0]["test_start"] == bars[90].time
+    assert folds[0]["test_end"] == bars[109].time
 
 
 def test_walk_forward_embargo_excludes_immediately_pre_test_bars(costs):
