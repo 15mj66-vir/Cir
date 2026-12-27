@@ -1,0 +1,112 @@
+{
+"gamma": {
+"form": "strangle2",
+"t": 120,
+"exp": 1,
+"prem": "dear",
+"lim": 0.57,
+"mk": "any",
+"ex": "s30t60",
+"a": {
+"n": 44,
+"win": 50,
+"avg": 942
+},
+"b": {
+"n": 22,
+"win": 36,
+"avg": 122
+},
+"tried": 498,
+"ok": 86,
+"both": 6
+},
+"vega_buy": {
+"form": "straddle",
+"t": 270,
+"exp": 0,
+"prem": "cheap",
+"lim": 0.855,
+"mk": "tight",
+"ex": "trail",
+"a": {
+"n": 88,
+"win": 41,
+"avg": 225
+},
+"b": {
+"n": 74,
+"win": 41,
+"avg": 68
+},
+"tried": 300,
+"ok": 9,
+"both": 4
+},
+"vega_sell": {
+"form": "fly4",
+"t": 90,
+"exp": 0,
+"prem": "dear",
+"lim": 1.576,
+"mk": "big",
+"ex": "end",
+"a": {
+"n": 40,
+"win": 20,
+"avg": -18
+},
+"b": {
+"n": 30,
+"win": 17,
+"avg": -138
+},
+"tried": 495,
+"ok": 0,
+"both": 0
+},
+"theta_side": {
+"form": "condor2_4",
+"t": 60,
+"exp": 1,
+"prem": "any",
+"lim": null,
+"mk": "small",
+"ex": "s30",
+"a": {
+"n": 65,
+"win": 46,
+"avg": 186
+},
+"b": {
+"n": 64,
+"win": 41,
+"avg": -70
+},
+"tried": 60,
+"ok": 5,
+"both": 1
+},
+"theta": {
+"form": "credit",
+"t": 0,
+"exp": 1,
+"prem": "any",
+"lim": null,
+"mk": "any",
+"ex": "end",
+"a": {
+"n": 101,
+"win": 67,
+"avg": 187
+},
+"b": {
+"n": 73,
+"win": 68,
+"avg": 286
+},
+"fall": 27009,
+"worst": -5158,
+"tried": 39417
+}
+}

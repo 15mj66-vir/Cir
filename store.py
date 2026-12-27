@@ -24,6 +24,6 @@ class Store:
             if not r or r["text"] != text: self.x("INSERT INTO audit(at,kind,text) VALUES(?,?,?)", time.time(), kind, text)
     def pos(self, book="MAIN", status="OPEN"): return [dict(json.loads(r["j"]), id=r["id"], status=r["status"]) for r in self.q("SELECT * FROM pos WHERE book=? AND status=? ORDER BY id", book, status)]
     def addpos(self, p, book="MAIN", status="OPENING"):
-        if getattr(self, "room", None): p = self.room(p, book)          # no trade without a chart report (room.py)
+        if getattr(self, "room", None) and not p.get("watch"): p = self.room(p, book)          # no trade without a chart report (room.py); what is only watched is no trade
         return self.x("INSERT INTO pos(book,status,sym,j) VALUES(?,?,?,?)", book, status, p["sym"], json.dumps(p, ensure_ascii=False))
     def put(self, p): self.x("UPDATE pos SET status=?,j=? WHERE id=?", p["status"], json.dumps({k: v for k, v in p.items() if k not in ("id", "status")}, ensure_ascii=False), p["id"])

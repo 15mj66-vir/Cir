@@ -51,7 +51,7 @@ def lab_results(): return JSONResponse(dict(ride=S.get("ride"), gamma=S.get("gam
 @app.get("/health")
 def health():
     if GONE: return dict(ok=True, moved=True)
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), dec=E.dec.health(), dec5=E.dec5.health(), plays=E.plays.health(), idx50=E.i50.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), obook=E.ob.health(), dept=E.g200.health(), foot=E.foot.health(), secs=E.secs.health(), only=E.cfg()["only"], envir=E.env.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), dec=E.dec.health(), dec5=E.dec5.health(), greek=E.greek.health(), plays=E.plays.health(), idx50=E.i50.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), obook=E.ob.health(), dept=E.g200.health(), foot=E.foot.health(), secs=E.secs.health(), only=E.cfg()["only"], envir=E.env.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -141,6 +141,7 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     if k == "hedge": return out(E.hedge.view())
     if k == "pm": return out(E.pm.view())
     if k == "envir": return out(E.env.view())
+    if k == "greek50": return out(E.greek.view())
     if k == "idx50": return out(E.i50.view())
     if k == "idx50t":
         try: return out(E.i50.trades(r.query_params.get("i"), r.query_params.get("live")))
@@ -189,6 +190,11 @@ async def agents_do(r: Request):
     elif a == "wave_off": S.set("wave_off", not j.get("v")); S.log("owner", "Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "idx50_off": S.set("idx50_off", not j.get("v")); S.log("owner", "NIFTY-SENSEX इंजन: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "idx50_close": return dict(ok=True, say=await run_in_threadpool(E.i50.close, j.get("id")))
+    elif a == "greek_on":
+        try: E.greek.turn(str(j.get("k")), bool(j.get("v")))
+        except ValueError as e: raise HTTPException(400, str(e))
+    elif a == "greek_off": S.set("greek_off", not j.get("v")); S.log("owner", "Greeks की algo टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "greek_close": return dict(ok=True, say=await run_in_threadpool(E.greek.close, j.get("id")))
     elif a == "play_off": S.set("play_off", not j.get("v")); S.log("owner", "रणनीति टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "dec5_off": S.set("dec5_off", not j.get("v")); S.log("owner", "डिसीजन कैंडल टीम, 5 मिनट: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "dec5_close": return dict(ok=True, say=await run_in_threadpool(E.dec5.close, j.get("id")))
