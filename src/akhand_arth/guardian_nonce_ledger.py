@@ -59,9 +59,20 @@ class GuardianNonceLedger:
             elif version != self.SCHEMA_VERSION:
                 raise GuardianNonceLedgerError("unsupported Guardian nonce ledger schema version")
             columns = self._db.execute("PRAGMA table_info(guardian_nonce)").fetchall()
-            names = {row[1] for row in columns}
-            if names != {"guardian_id", "nonce", "proposal_hash", "consumed_at"}:
-                raise GuardianNonceLedgerError("Guardian nonce ledger schema is corrupt")
+            expected = {
+                "guardian_id": ("TEXT", 1, 1),
+                "nonce": ("TEXT", 1, 2),
+                "proposal_hash": ("TEXT", 1, 0),
+                "consumed_at": ("TEXT", 1, 0),
+            }
+            actual = {
+                row[1]: (row[2].upper(), row[3], row[5])
+                for row in columns
+            }
+            if actual != expected:
+                raise GuardianNonceLedgerError(
+                    "Guardian nonce ledger schema is corrupt"
+                )
             self._db.execute("COMMIT")
         except Exception:
             if self._db.in_transaction:
