@@ -235,3 +235,26 @@ def test_unknown_usage_is_charged_at_the_full_reservation(tmp_path):
         )
         charge = ledger.settle("x", input_tokens=None, output_tokens=None)
         assert charge.charged_usd == held.reserved_usd
+
+
+def test_sqlite_budget_closes_schema_bootstrap_connection(tmp_path, monkeypatch):
+    import sqlite3
+
+    original_connect = sqlite3.connect
+    opened = []
+
+    def tracked_connect(*args, **kwargs):
+        connection = original_connect(*args, **kwargs)
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(sqlite3, "connect", tracked_connect)
+    SQLiteUsageBudget(
+        str(tmp_path / "bootstrap-close.sqlite3"),
+        prices={(ProviderName.OPENAI, "test-model"): PRICE},
+        daily_total_cap_usd=dec("1.00"),
+    )
+
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        opened[0].execute("SELECT 1")
