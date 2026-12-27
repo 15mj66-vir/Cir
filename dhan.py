@@ -68,11 +68,14 @@ class Dhan:
         with self.lock:
             self.k["try"] = time.time()
             try:
-                j = self._send("GET", "RenewToken", None, dict(dhanClientId=self.k["cid"])); t = j.get("accessToken")
-                if not t: raise Bad("नया token नहीं मिला")
+                j = self._send("GET", "RenewToken", None, dict(dhanClientId=self.k["cid"])); d = j.get("data"); d = d if isinstance(d, dict) else {}; t = next((v for q in (j, d) for v in (q.get("token"), q.get("accessToken")) if isinstance(v, str) and len(v) > 40), None)          # Dhan answers with "token" here and "accessToken" elsewhere; read under one name only, the fresh key was thrown away while the old one had already been ended
+                if not t: raise Bad("नया token नहीं मिला, जवाब में: " + ", ".join(sorted(j)[:8]))
                 self.k.update(tok=t, exp=time.time() + 82800, at=time.time()); self.stop = 0; self.log("system", "Dhan का token अगले 24 घंटे के लिए नया हुआ")
-            except (Bad, requests.RequestException) as e: self.log("system", f"Dhan का token नया नहीं हुआ: {type(e).__name__}")
+            except (Bad, requests.RequestException) as e: self.log("system", f"Dhan का token नया नहीं हुआ: {e if isinstance(e, Bad) else type(e).__name__}")
             self.keep()
+    def dead(self):
+        """The key is refused: only the owner can put a new one."""
+        return bool(self.k.get("tok")) and "token" in (self.err or "")
     # ---------- names ----------
     def master(self):
         """Dhan's own list of names, once a day: {share: id} and the nearest MCX future with at least four days left."""

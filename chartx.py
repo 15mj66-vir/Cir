@@ -1,4 +1,4 @@
-"""Chart analyzer (27 Dec 2026, on the owner's order): reads the whole structure of a chart from its candles alone, for NIFTY, the other indices and every share, on 1 minute to 12 months, and for the four indices on every tick and 1, 5, 15 and 30 seconds (secs.py).
+"""Chart analyzer (27 Dec 2026, on the owner's order): reads the whole structure of a chart from its candles alone, for NIFTY, the other indices and every share, on every tick and 1, 5, 15 and 30 seconds (secs.py) and on 1 minute to 12 months.
 Swings and their order (HH, HL, LH, LL), break of structure and change of character, support and resistance, demand and supply zones, trend lines and the shape they make, tops and bottoms, compression with its box and what followed each time, the phase, momentum. Everything is a description of what is on the chart; it opens no trade."""
 import datetime as dt, threading, time
 import numpy as np
@@ -117,9 +117,8 @@ class Chart:
         with self.lock:
             y = IDX.get(s) or s + ".NS"
             if tf in SEC:
-                if y not in SC.NAMES: raise ValueError("टिक और सेकंड वाले चार्ट सिर्फ़ NIFTY, BANKNIFTY, SENSEX और FINNIFTY के बनते हैं")
                 T, o, h, l, c, v = self.E.secs.ticks(y) if tf == "T" else self.E.secs.bars(y, int(tf[:-1])); src = "Dhan के live भाव से इसी ऐप में बना"
-                if len(c) < FEW[tf]: raise ValueError("टिक और सेकंड वाले चार्ट live भाव से बनते हैं, पुराने कोई नहीं देता। बाज़ार खुलने के कुछ मिनट बाद देखें" if self.E.dn.on() else "टिक और सेकंड वाले चार्ट के लिए Dhan जुड़ा होना ज़रूरी है")
+                if len(c) < FEW[tf]: raise ValueError("टिक और सेकंड वाले चार्ट के लिए Dhan जुड़ा होना ज़रूरी है" if not self.E.dn.on() else f"{s} में अभी इतने सौदे नहीं आए कि यह चार्ट बने। थोड़ी देर में देखें, या 1 मिनट वाला चार्ट खोलें" if len(c) else "टिक और सेकंड वाले चार्ट live भाव से बनते हैं, पुराने कोई नहीं देता। बाज़ार खुलने के कुछ मिनट बाद देखें")
             elif tf in LONG: ds, o, h, l, c, v, _ = D.daily(y, "max" if tf in ("3M", "6M", "12M") else "10y"); T = [d.isoformat() for d in ds]; src = "Yahoo और NSE"; T, o, h, l, c, v = grow(T, o, h, l, c, v, tf) if tf != "D" else (T, o, h, l, c, v)
             else:
                 n = D.now().date(); m = {2: 1, 30: 15}.get(int(tf), min(int(tf), 60)); src = "Dhan"; q = None

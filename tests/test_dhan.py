@@ -37,6 +37,10 @@ def test_quotes_carry_their_own_time(H):
     H.put("1100000000", TOK); q = H.quotes(["SBIN.NS", "GC=F", "^BSESN", "UNKNOWN.NS"]); assert set(q) >= {"SBIN.NS", "GC=F"} and "UNKNOWN.NS" not in q and q["SBIN.NS"]["p"] == 101 and q["SBIN.NS"]["prev"] == 100 and q["GC=F"]["rs"] and not q["SBIN.NS"]["rs"] and abs(q["SBIN.NS"]["at"] - H.h.now().timestamp()) < 2
 def test_token_is_renewed_before_it_ends(H):
     H.put("1100000000", TOK); H.renew(); assert H.k["tok"] == TOK; H.k["exp"] = time.time() + 3600; H.renew(); assert H.k["tok"] == "n" * 200 and H.k["exp"] > time.time() + 80000
+def test_the_fresh_key_is_found_under_every_name(H, monkeypatch):
+    for J in (dict(token="m" * 200, expiryTime="x"), dict(data=dict(token="m" * 200)), dict(accessToken="m" * 200)):
+        H.put("1100000000", TOK); H.k["exp"] = time.time() + 3600; f = H._send; monkeypatch.setattr(H, "_send", lambda *a, **k: J); H.renew(); assert H.k["tok"] == "m" * 200; monkeypatch.setattr(H, "_send", f)
+    said = []; H.log = lambda k, t: said.append(t); H.put("1100000000", TOK); H.k["exp"] = time.time() + 3600; monkeypatch.setattr(H, "_send", lambda *a, **k: dict(status="x")); H.renew(); assert H.k["tok"] == TOK and "status" in said[-1]
 def test_a_failed_answer_falls_back(H, monkeypatch):
     H.put("1100000000", TOK); Q = D.Quotes(); Q.dh = H; got = []; monkeypatch.setattr(Q, "_one", got.append); Q.pull(["SBIN.NS", "XYZ.NS"]); assert got == ["XYZ.NS"]; H.h.bad = (dict(), 500); got.clear(); Q.pull(["SBIN.NS"]); assert got == ["SBIN.NS"] and "live भाव" in Q.err
 def test_mcx_rupee_price_is_not_converted_again():
