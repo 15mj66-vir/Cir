@@ -144,3 +144,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for the correction is pending; no pass claim.
 - Python 3.13 also reports pre-existing ResourceWarnings in `test_provider_timeout_is_bounded` for unclosed SQLite connections. Track separately under Issue #100; this did not cause this run's failure.
 - Next: verify correction CI, then design trade-horizon-aware purge semantics.
+
+## Walk-forward fold isolation regression — 2026-12-27 19:42 IST
+- Extended existing main-based Draft PR #174; no duplicate branch or PR.
+- Added a deterministic regression proving that changing market bars after the first test fold does not alter that first fold's selected parameters, training score, trade count or test score.
+- This is a point-in-time fold-isolation check for later data; it does not prove that a caller-supplied strategy factory or external features are themselves leakage-free.
+- Test commit: `e3089a2e466c66d143842ee1a71f4145db0f6d2e`; test blob: `0e6b64876986f5f02f5541749ec2e2f068c10dde`.
+- Prior head `fcb834df3b37348569e5f3d0d69b3a271daa3753`: Push run `52115156324` and PR run `52115159025` both completed successfully; Python 3.11, Python 3.13 and CrewAI jobs passed. The new regression requires fresh exact-head CI; no pass claimed.
+- Next: verify new CI, then implement/validate holding-period-aware purge semantics with explicit label horizon; keep strategy results research-only until untouched OOS and paper-forward evidence.
