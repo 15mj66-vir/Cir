@@ -209,8 +209,14 @@ class StrategyRegistry:
         metrics: dict[str, Any] | None = None,
         note: str = "",
     ) -> None:
+        if not isinstance(entity_id, str) or not entity_id.strip():
+            raise ValueError("entity_id is required")
         if not isinstance(run_id, str) or not run_id.strip():
             raise ValueError("run_id is required")
+        if not isinstance(stage, EvidenceStage):
+            raise ValueError("stage must be an EvidenceStage")
+        if not isinstance(outcome, TestStatus):
+            raise ValueError("outcome must be a TestStatus")
         if metrics is not None and not isinstance(metrics, dict):
             raise ValueError("metrics must be a JSON object")
         if not isinstance(note, str):
