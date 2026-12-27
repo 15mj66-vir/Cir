@@ -106,3 +106,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Walk-forward input contract hardening — 2026-12-27 16:45 IST
+
+- Fresh main-based branch: `chatgpt/walk-forward-input-validation-2026-12-27`, parent `c3be25191128c9ba0010236bf3401f06fdd0c7f2`.
+- Hardened `walk_forward()` to reject booleans/non-integers/non-positive values for train, test and min_trades; reject empty/string grids and non-mapping grid entries before model selection.
+- Added parameterized regression coverage for each invalid input class.
+- This is input-contract validation only; it does not establish strategy profitability or cure data leakage in external datasets.
+- Local test execution was not available through the GitHub connector. Exact-head Push/PR CI is required before claiming test success.
+- Safety: no order execution changes; paper-only invariants unchanged. Next: exact-head CI, then review fold boundary and embargo semantics for overlapping holding periods.
