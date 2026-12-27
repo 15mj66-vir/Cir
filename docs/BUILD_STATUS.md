@@ -191,3 +191,7 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for the new head is pending/not yet checked; no pass is claimed.
 - Limitation: a complete first fold does not guarantee every final fold is full-sized; the final fold may still be shorter when remaining bars are fewer than `test`. Caller-supplied label horizon remains an assumption and this does not establish profitability or remove external feature leakage.
 - Next: verify exact-head CI, then assess whether partial final folds should be explicitly flagged or excluded.
+
+- CI diagnosis on head `084bce31b8674e3e130f8ba3dfbe0e068d64c151`: Push `52143610754` and PR `52143619852` failed only because the new exact-boundary fixture omitted its intended `embargo=20, label_horizon=10` arguments; it therefore correctly produced three folds instead of the fixture's expected one. Ruff and CrewAI passed; pytest reported 1 failed, 334 passed, 1 skipped and 90.24% coverage on both Python versions.
+- Corrected the fixture arguments only; source guard unchanged. Test commit: `d867de9ad6ed8fde0e854ff3187ce4059090e9e6`; test blob verified: `e442424dd3a12a2dd54dfaa08162ee42a7818e23`.
+- New exact-head CI required; no pass claim.
