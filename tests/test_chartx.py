@@ -37,3 +37,28 @@ def test_new_minute_and_long_frames(E, monkeypatch):
     def ch(y, rng="5d", itv="1d"): m = int(itv[:-1]); asked.append(m); n = 375 // m; T = [t0 - 86400 * d + 60 * m * i for d in (6, 3, 2, 1, 0) for i in range(n)]; c = list(100. + np.sin(np.arange(len(T)) / 9)); return dict(timestamp=T, indicators=dict(quote=[dict(open=c, high=[x + .1 for x in c], low=[x - .1 for x in c], close=c, volume=[1] * len(T))]))
     monkeypatch.setattr(D, "chart", ch); g = lambda tf: E.chartx.get("NIFTY", tf)["bars"]; a, b, c = g("1"), g("2"), g("30"); assert asked == [1, 1, 15] and b[1][0] - b[0][0] == 120 and c[1][0] - c[0][0] == 1800 and len(c) == 65
     monkeypatch.setattr(D, "daily", lambda y, r="2y": ([dt.date(2008, 1, 1) + dt.timedelta(i) for i in range(6900)], *[100 + np.arange(6900.)] * 4, np.ones(6900), {})); r = E.chartx.get("NIFTY", "12M"); assert len(r["bars"]) == 19 and "19 candle" in r["words"][0][1] and len(g("6M")) == 38 and len(g("3M")) == 76
+import struct, types
+def pk(i, p, s=0): return struct.pack("<BHBIfI", 2, 16, s, i, p, 1)
+class Wire:
+    """Dhan's feed as its own library describes it."""
+    def __init__(self, M): self.M = list(M); self.sent = []
+    def __call__(self, url, **k): self.url = url; return self
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def send(self, x): self.sent.append(json.loads(x))
+    def recv(self, timeout=None):
+        if not self.M: raise TimeoutError
+        return self.M.pop(0)
+def test_the_live_feed_gives_every_tick(tmp_path, monkeypatch):
+    monkeypatch.setattr(D, "nse_open", lambda n=None: True); E = types.SimpleNamespace(dn=types.SimpleNamespace(k=dict(tok="a+b", cid="1"), on=lambda: True)); s = SC.Secs(E, str(tmp_path))
+    w = Wire([pk(13, 24000.35), "x", pk(13, 24001.1) + pk(51, 80000.5), pk(13, 5., 1), struct.pack("<BHBIfI", 6, 16, 0, 13, 23000., 0), pk(13, 24000.9), b"\x02"])
+    with pytest.raises(TimeoutError): s.feed(w)
+    assert [p for _, p in s.t["^NSEI"]] == [24000.35, 24001.1, 24000.9] and [p for _, p in s.t["^BSESN"]] == [80000.5] and w.sent[0]["RequestCode"] == 15 and {x["SecurityId"] for x in w.sent[0]["InstrumentList"]} == {"13", "51", "25", "27"} and "a%2Bb" in w.url
+    s.asked("^NSEI", 1.); assert len(s.t["^NSEI"]) == 3; s.live = 0; __import__("time").sleep(.02); s.asked("^NSEI", 24002.); assert len(s.t["^NSEI"]) == 4          # asked prices only while the feed is silent
+    T, o, h, l, c, v = s.ticks("^NSEI"); assert len(set(T)) == 4 and list(c) == [24000.35, 24001.1, 24000.9, 24002.] and list(o[1:]) == list(c[:-1])
+    with pytest.raises(ConnectionError, match="token"): s.feed(Wire([struct.pack("<BHBIH", 50, 10, 0, 0, 807)]))
+    assert "a+b" not in json.dumps(s.health())
+def test_tick_and_one_second_charts(tmp_path, E, monkeypatch):
+    t0 = dt.datetime(2026, 12, 28, 10, 0, tzinfo=D.IST).timestamp(); s = E.secs = SC.Secs(E, str(tmp_path)); g = np.random.default_rng(3); P = 24000 + np.cumsum(g.normal(0, .6, 6000)); [s.add("^NSEI", round(float(p), 2), t0 + .4 * i) for i, p in enumerate(P)]; monkeypatch.setattr(D, "nse_open", lambda n=None: True)
+    r = E.chartx.get("NIFTY", "T"); b = r["bars"]; assert len(b) == 700 and all(y[0] > x[0] for x, y in zip(b, b[1:])) and b[-1][4] == round(float(P[-1]), 2); r = E.chartx.get("NIFTY", "1s")["bars"]; assert r[1][0] - r[0][0] == 1 and r[1][1] == r[0][4]
+    s.t["^BSESN"].extend((t0 + i, 80000.) for i in range(200)); json.dumps(E.chartx.get("SENSEX", "T"), allow_nan=False)          # a price that does not move
