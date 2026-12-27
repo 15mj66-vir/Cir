@@ -166,8 +166,10 @@ def walk_forward(
         raise ValueError("each grid entry must be a parameter mapping")
     if any(not isinstance(key, str) or not key for params in grid for key in params):
         raise ValueError("parameter names must be non-empty strings")
-    combined, folds = Result([]), []
     begin = train + embargo + label_horizon
+    if len(bars) < begin + 2:
+        raise ValueError("bars must contain at least one complete training and test window")
+    combined, folds = Result([]), []
     while begin + 1 < len(bars):
         end = min(begin + test, len(bars))
         train_end = begin - embargo - label_horizon
