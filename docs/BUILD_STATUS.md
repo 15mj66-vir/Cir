@@ -126,3 +126,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Earlier head `6b863caaed51be67d4e4379bb6c074fa67e8706b` passed Push run 52100484844 and PR run 52100496003 (Python 3.11, Python 3.13, CrewAI all successful). New commits require fresh exact-head CI; no pass claimed.
 - Limitation: parameter contract validation does not establish strategy edge, remove all temporal leakage, or validate real-market performance.
 - Next: verify fresh CI; add explicit fold boundary invariants and purge/embargo support only with tests that model holding-period overlap.
+
+
+## Walk-forward embargo gap — 2026-12-27 18:51 IST
+- Extended existing main-based PR #174; no duplicate branch or PR.
+- Added optional non-negative integer `embargo` (default 0). Each fold ends its training slice `embargo` bars before test start and records train/test boundaries plus embargo count.
+- Added negative, boolean and fractional embargo rejection tests, plus a 20-bar boundary regression.
+- This configurable temporal gap is not automatic purge of overlapping trade labels. The caller must select an embargo at least as large as the maximum label/holding horizon; no claim of complete leakage elimination.
+- Prior exact-head CI on `22e1c01af9db60b81c50089d377035100c51a838`: Push `52106947584` and PR `52106953340` both successful across Python 3.11, Python 3.13 and CrewAI. New commit requires fresh exact-head CI.
+- Next: verify new CI and design trade-horizon-aware purge semantics.
