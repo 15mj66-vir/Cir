@@ -115,3 +115,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Local tests were not run through the GitHub connector. Exact-head Push/PR CI is required; no pass is claimed.
 - This validates input contracts only; it does not establish profitability or cure external-data leakage. No execution or risk policy changed.
 - Next: exact-head CI, then inspect fold-boundary/embargo semantics for overlapping holding periods.
+
+
+## Walk-forward parameter-name contract — 2026-12-27 17:44 IST
+- Extended the existing main-based PR #174 branch; no duplicate branch/PR created.
+- `walk_forward()` now rejects empty or non-string parameter names before calling the strategy factory, avoiding late `**kwargs` TypeErrors and malformed candidate definitions.
+- Added two parameterized regression cases: integer key and empty-string key.
+- Source commit: `fc6eee82eb2b95c9e239d45f87019fdab50dfb7f`; source blob: `1098021e7513c174bd127dd811ad1f270d453dcb`.
+- Test commit: `88e8901c7dd272dee75768784703e42d8813f428`; test blob: `f7b88657a48d857c76258444cc1f1c5e4a6e03e5`.
+- Earlier head `6b863caaed51be67d4e4379bb6c074fa67e8706b` passed Push run 52100484844 and PR run 52100496003 (Python 3.11, Python 3.13, CrewAI all successful). New commits require fresh exact-head CI; no pass claimed.
+- Limitation: parameter contract validation does not establish strategy edge, remove all temporal leakage, or validate real-market performance.
+- Next: verify fresh CI; add explicit fold boundary invariants and purge/embargo support only with tests that model holding-period overlap.
