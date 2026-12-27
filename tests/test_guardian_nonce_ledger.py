@@ -197,3 +197,24 @@ def test_existing_ledger_with_wrong_primary_key_fails_closed(tmp_path):
     with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
         GuardianNonceLedger(path)
 
+def test_existing_ledger_with_missing_declared_type_fails_closed(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "missing-type-guardian.db"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """
+            CREATE TABLE guardian_nonce (
+                guardian_id NOT NULL,
+                nonce TEXT NOT NULL,
+                proposal_hash TEXT NOT NULL,
+                consumed_at TEXT NOT NULL,
+                PRIMARY KEY (guardian_id, nonce)
+            )
+            """
+        )
+        db.execute("PRAGMA user_version=1")
+
+    with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
+        GuardianNonceLedger(path)
+
