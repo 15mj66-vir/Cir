@@ -97,6 +97,21 @@ def test_kill_switch(broker, make):
     assert broker.submit(*make("p3"), GOOD)
 
 
+def test_resume_persistence_failure_keeps_kill_switch_active(broker, monkeypatch):
+    broker._killed = True
+    before = list(broker.audit.entries)
+
+    def fail_save():
+        raise OSError("simulated durable state failure")
+
+    monkeypatch.setattr(broker, "_save", fail_save)
+    with pytest.raises(OSError, match="simulated durable state failure"):
+        broker.resume("owner")
+
+    assert broker.killed is True
+    assert broker.audit.entries == before
+
+
 def test_order_never_refills_after_exit(broker, make):
     order = broker.submit(*make(), GOOD)
     broker.on_quote("X", 99.9, 100, 100)

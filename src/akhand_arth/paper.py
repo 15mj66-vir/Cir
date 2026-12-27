@@ -151,8 +151,14 @@ class PaperBroker:
         return cancelled
 
     def resume(self, actor: str) -> None:
+        """Clear the kill switch only when the cleared state is durably saved."""
+        previous_killed = self._killed
         self._killed = False
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            self._killed = previous_killed
+            raise
         self.audit.record("resume", "global", actor)
 
     def _today(self) -> date:

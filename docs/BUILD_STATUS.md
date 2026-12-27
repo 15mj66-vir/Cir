@@ -157,3 +157,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI is pending; no local test or pass is claimed.
 - Remaining boundary: snapshot persistence and JSONL audit append are not one atomic transaction. Durable lifecycle outbox integration remains required.
 - Next: inspect exact-head Push/PR CI; then extend rollback coverage to other non-outbox lifecycle mutations without duplicating the existing PR #118 implementation.
+
+
+## Resume fail-closed persistence — 2026-12-27
+
+- Found that PaperBroker.resume cleared the in-memory kill flag before saving; a failed durable write could leave the running process accepting new entries despite the prior kill state.
+- Changed resume to restore the previous kill flag and re-raise on persistence failure. The resume audit event is emitted only after successful save.
+- Added regression test `test_resume_persistence_failure_keeps_kill_switch_active`, asserting the switch remains active and no resume audit entry is appended when persistence fails.
+- Branch: `chatgpt/paper-trail-stop-save-rollback-2026-12-27`; base: main. Existing Draft PR #172 reused; no duplicate PR created.
+- Exact parent: `e1ab501662fed91705242b0f3994f65a9ec6b770`. New exact-head CI must be checked after commit; no test pass is claimed from local execution.
+- Next: verify exact-head CI, then test durable emergency-latch resume and restart recovery on a dependency-complete main-based branch.
