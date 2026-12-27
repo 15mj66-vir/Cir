@@ -135,3 +135,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - This configurable temporal gap is not automatic purge of overlapping trade labels. The caller must select an embargo at least as large as the maximum label/holding horizon; no claim of complete leakage elimination.
 - Prior exact-head CI on `22e1c01af9db60b81c50089d377035100c51a838`: Push `52106947584` and PR `52106953340` both successful across Python 3.11, Python 3.13 and CrewAI. New commit requires fresh exact-head CI.
 - Next: verify new CI and design trade-horizon-aware purge semantics.
+
+
+## Walk-forward embargo CI repair — 2026-12-27 18:51 IST
+- Exact head `7f690c2189478eec1ec104b9aef3663d1e31c3a3` failed Push `52115005695` and PR `52115011675` in the new boundary test on Python 3.11/3.13. Ruff and CrewAI passed.
+- Log diagnosis: with train=600 and embargo=20, first fold begins at bar 620, training ends at bar 599, and the 600-bar training slice correctly starts at bar 0. The test incorrectly expected bar 20.
+- Corrected only the assertion to `bars[0].time`; implementation boundary remains train_start=begin-embargo-train.
+- Exact-head CI for the correction is pending; no pass claim.
+- Python 3.13 also reports pre-existing ResourceWarnings in `test_provider_timeout_is_bounded` for unclosed SQLite connections. Track separately under Issue #100; this did not cause this run's failure.
+- Next: verify correction CI, then design trade-horizon-aware purge semantics.
