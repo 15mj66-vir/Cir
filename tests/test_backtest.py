@@ -96,6 +96,29 @@ def test_walk_forward_rejects_invalid_window_and_grid_inputs(costs, overrides, m
                      kwargs["train"], kwargs["test"], kwargs["min_trades"])
 
 
+@pytest.mark.parametrize("embargo", [-1, True, 1.5])
+def test_walk_forward_rejects_invalid_embargo(costs, embargo):
+    with pytest.raises(ValueError, match="embargo must be a non-negative integer"):
+        walk_forward(
+            synthetic.bars(100, 7), library()["liquidity-sweep"], [{"atr_mult": 2.0}],
+            BacktestConfig(capital=2e6, costs=costs), 60, 20, embargo=embargo,
+        )
+
+
+def test_walk_forward_embargo_excludes_immediately_pre_test_bars(costs):
+    bars = synthetic.bars(1500, 2)
+    grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
+    config = BacktestConfig(capital=2e6, costs=costs)
+    _, folds = walk_forward(
+        bars, library()["liquidity-sweep"], grid, config, 600, 300, embargo=20
+    )
+    assert folds[0]["train_start"] == bars[20].time
+    assert folds[0]["train_end"] == bars[599].time
+    assert folds[0]["test_start"] == bars[620].time
+    assert folds[0]["embargo_bars"] == 20
+    assert all(f["train_end"] < f["test_start"] for f in folds)
+
+
 def test_regimes():
     assert classify_regime(synthetic.bars(60, 1, 0.02, 0.005)) is Regime.UP
     assert classify_regime(synthetic.bars(60, 1, -0.02, 0.005)) is Regime.DOWN
