@@ -96,9 +96,9 @@ class GuardianNonceLedger:
         Duplicate use is rejected even after process restart. A reused nonce
         with a different proposal is also rejected, not rebound.
         """
-        if not guardian_id or not guardian_id.strip():
+        if not isinstance(guardian_id, str) or not guardian_id.strip():
             raise GuardianNonceLedgerError("Guardian identity is required")
-        if not nonce or len(nonce) < 16:
+        if not isinstance(nonce, str) or len(nonce) < 16:
             raise GuardianNonceLedgerError("Guardian nonce is invalid")
         if (
             not isinstance(proposal_hash, str)
@@ -106,6 +106,8 @@ class GuardianNonceLedger:
             or any(c not in "0123456789abcdef" for c in proposal_hash)
         ):
             raise GuardianNonceLedgerError("proposal hash must be a lowercase SHA-256 digest")
+        if consumed_at is not None and not isinstance(consumed_at, datetime):
+            raise GuardianNonceLedgerError("nonce consumption time must be a datetime")
         stamp = consumed_at or datetime.now(UTC)
         if stamp.tzinfo is None or stamp.utcoffset() is None:
             raise GuardianNonceLedgerError("nonce consumption time must be timezone-aware")
@@ -136,9 +138,9 @@ class GuardianNonceLedger:
         """
         if not self._db.in_transaction:
             raise GuardianNonceLedgerError("an active caller-owned SQLite transaction is required")
-        if not guardian_id or not guardian_id.strip():
+        if not isinstance(guardian_id, str) or not guardian_id.strip():
             raise GuardianNonceLedgerError("Guardian identity is required")
-        if not nonce or len(nonce) < 16:
+        if not isinstance(nonce, str) or len(nonce) < 16:
             raise GuardianNonceLedgerError("Guardian nonce is invalid")
         if (
             not isinstance(proposal_hash, str)
@@ -146,6 +148,8 @@ class GuardianNonceLedger:
             or any(c not in "0123456789abcdef" for c in proposal_hash)
         ):
             raise GuardianNonceLedgerError("proposal hash must be a lowercase SHA-256 digest")
+        if consumed_at is not None and not isinstance(consumed_at, datetime):
+            raise GuardianNonceLedgerError("nonce consumption time must be a datetime")
         stamp = consumed_at or datetime.now(UTC)
         if stamp.tzinfo is None or stamp.utcoffset() is None:
             raise GuardianNonceLedgerError("nonce consumption time must be timezone-aware")
