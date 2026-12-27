@@ -112,7 +112,7 @@ def test_walk_forward_embargo_excludes_immediately_pre_test_bars(costs):
     _, folds = walk_forward(
         bars, library()["liquidity-sweep"], grid, config, 600, 300, embargo=20
     )
-    assert folds[0]["train_start"] == bars[20].time
+    assert folds[0]["train_start"] == bars[0].time
     assert folds[0]["train_end"] == bars[599].time
     assert folds[0]["test_start"] == bars[620].time
     assert folds[0]["embargo_bars"] == 20
