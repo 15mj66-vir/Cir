@@ -66,7 +66,11 @@ class GuardianNonceLedger:
                 "consumed_at": ("TEXT", 1, 0),
             }
             actual = {
-                row[1]: (row[2].upper(), row[3], row[5])
+                row[1]: (
+                    row[2].upper() if isinstance(row[2], str) else "",
+                    row[3],
+                    row[5],
+                )
                 for row in columns
             }
             if actual != expected:
