@@ -195,3 +195,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - CI diagnosis on head `084bce31b8674e3e130f8ba3dfbe0e068d64c151`: Push `52143610754` and PR `52143619852` failed only because the new exact-boundary fixture omitted its intended `embargo=20, label_horizon=10` arguments; it therefore correctly produced three folds instead of the fixture's expected one. Ruff and CrewAI passed; pytest reported 1 failed, 334 passed, 1 skipped and 90.24% coverage on both Python versions.
 - Corrected the fixture arguments only; source guard unchanged. Test commit: `d867de9ad6ed8fde0e854ff3187ce4059090e9e6`; test blob verified: `e442424dd3a12a2dd54dfaa08162ee42a7818e23`.
 - New exact-head CI required; no pass claim.
+
+
+## 2026-12-27 23:46 IST — scheduled engineering checkpoint
+
+- Walk-forward branch head before this checkpoint: `253d0e0fddbee5432d316043c321d461f21c1944`.
+- Added explicit per-fold `test_bars` and `test_window_complete` metadata so a trailing partial out-of-sample window cannot be mistaken for a full configured test window.
+- Added `test_walk_forward_marks_partial_final_test_window` covering 20/20/20/5 bars and complete/partial flags.
+- Source commit: `29726edac093156008a4be865bcbdea52b811f22`.
+- Regression-test commit: `66b1d6eb3c39aa7d5dadb4f8759cea3dfc5ae899`.
+- Exact-head CI for the new commits is pending/not yet observed; no pass is claimed. Recheck push and pull_request runs for the final ledger commit.
+- Prior exact-head CI: #113 head `a6616de998a49c3d6faa2320effe64da492aa1d6` push `52006740933` and PR `52006675748` successful; #114 head `39ddd636dcbdd98b8eac356092f32630e317931a` push `52143838594` and PR `52143843026` successful; #174 prior head `253d0e0fddbee5432d316043c321d461f21c1944` push `52143744602` and PR `52143750557` successful.
+- Next: verify this checkpoint's exact-head CI, then inspect the full #118/#125 dependency closure and selectively port required audit/kill-latch changes onto a fresh current-main branch. Do not merge or enable live execution.
