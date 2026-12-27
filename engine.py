@@ -370,7 +370,9 @@ class Engine:
             if not on or any(p["strat"] == k for p in P) or self.s.get(f"lab:{k}:{n.date()}"): continue
             E = [e for e in self.O.expiries() if a <= (e - n.date()).days <= b]
             if not E: continue
-            ch = self.O.chain(E[0]); S = ch["S"]; sg = self.vix / 100 * math.sqrt((E[0] - n.date()).days / 365) * S; L = [(q, cp, float(round((S + z * sg) / 100) * 100)) for q, cp, z in legs]; X = [ch["C"].get((K, cp)) for _, cp, K in L]
+            ch = self.O.chain(E[0]); S = ch["S"]
+            if time.time() - ch["at"] > 240: continue          # old prices: no trade on them
+            sg = self.vix / 100 * math.sqrt((E[0] - n.date()).days / 365) * S; L = [(q, cp, float(round((S + z * sg) / 100) * 100)) for q, cp, z in legs]; X = [ch["C"].get((K, cp)) for _, cp, K in L]
             if any(not x or not x["bid"] or not x["ask"] for x in X): continue
             ent = sum(q * (x["ask"] if q > 0 else x["bid"]) for (q, _, _), x in zip(L, X)); ks = [0] + [K for _, _, K in L] + [1e5]; ml = -min(sum(q * max(0, (s - K) * cp) for q, cp, K in L) - ent for s in ks) * LOT; fee = 47.2 * len(L) + .0015 * LOT * sum(x["bid"] for (q, _, _), x in zip(L, X) if q < 0) * 2
             self.s.set(f"lab:{k}:{n.date()}", 1); nm = {"bear_put": "Bear Put Spread", "condor_side": "Iron Condor"}[k]; self.s.addpos(dict(sym="NIFTY", label=f"NIFTY {nm} {E[0]:%d-%m}", strat=k, legs=L, exp=E[0].isoformat(), ent=ent, val=ent, ml=ml + fee, fees=fee, pnl=-fee, opened=time.time(), S=S, greeks={}), "LAB", "OPEN"); self.s.log("lab", f"लैब: NIFTY {nm} शुरू (नकली, 1 लॉट, पूँजी से अलग)")

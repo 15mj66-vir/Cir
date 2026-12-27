@@ -6,6 +6,7 @@ import datetime as dt, json, math, os, threading, time, traceback
 import numpy as np
 import data as D, bsefo as BF, algog as G, algor as AR, algom as M, council as CO
 HERE = os.path.dirname(os.path.abspath(__file__)); EV = json.load(open(os.path.join(HERE, "algo_ev.json"))); IXN = dict(NIFTY="NIFTY 50", SENSEX="SENSEX", BANKNIFTY="BANK NIFTY", FINNIFTY="FIN NIFTY", MIDCPNIFTY="MIDCAP NIFTY"); LOT = dict(NIFTY=65, BANKNIFTY=30, FINNIFTY=60, MIDCPNIFTY=120, SENSEX=20)
+STK = "RELIANCE HDFCBANK ICICIBANK INFY TCS SBIN AXISBANK KOTAKBANK LT ITC BHARTIARTL BAJFINANCE HINDUNILVR MARUTI SUNPHARMA TATASTEEL HCLTECH M&M NTPC TITAN ASIANPAINT ULTRACEMCO WIPRO ADANIENT JSWSTEEL HINDALCO POWERGRID ONGC COALINDIA TECHM".split()          # the names of the test
 RUN = ("NIFTY", "SENSEX"); START, CAP, DAY = 1e6, 5000., .015; YS = dict(NIFTY="^NSEI", SENSEX="^BSESN", BANKNIFTY="^NSEBANK"); MCX = dict(zip(("GC=F", "SI=F", "CL=F", "NG=F"), ("Gold", "Silver", "Crude Oil", "Natural Gas")))
 rs = lambda x: f"₹{abs(x):,.0f}"; sgn = lambda x: 1 if x > 0 else -1 if x < 0 else 0
 def clean(x):
@@ -54,7 +55,10 @@ class Algo:
         al = sorted(e for e in C if e > d); mo = [e for e in al if C[e].mon]; m = next((e for e in mo if (e - d).days >= 12), mo[-1] if mo else None); return next((e for e in al if (e - d).days >= 3), None), m, next((e for e in mo if m and e > m), None), next((e for e in al if 4 <= (e - d).days <= 9), None)
     def evening(self):
         """Days that are missing are measured one by one; the last file stays in memory for the screen and tomorrow's decisions."""
-        end = D.last_done(); last = dt.date.fromordinal(int(self.H["NIFTY"][0][-1])); W = [last + dt.timedelta(i) for i in range(1, (end - last).days + 1)]; W = [d for d in W if D.tday(d)][-25:] or ([end] if not self.C else [])
+        end = D.last_done(); new = "NIFTY" not in self.H          # the stored history is missing: it is built again from the exchanges' own files instead of the department standing still
+        if new:
+            for s in [*IXN, *STK]: self.H.setdefault(s, (np.zeros(0, np.int32), np.zeros((len(G.KEYS), 0), np.float32)))
+        last = end - dt.timedelta(450) if new else dt.date.fromordinal(int(self.H["NIFTY"][0][-1])); W = [last + dt.timedelta(i) for i in range(1, (end - last).days + 1)]; W = [d for d in W if D.tday(d)][-320 if new else -25:] or ([end] if not self.C else [])
         for d in W:
             x = self.read(d)
             if not x: continue
@@ -64,9 +68,10 @@ class Algo:
                 n, m, f, _ = self.exps(c, d); a = c.get(m) or c.get(n)
                 if not a: continue
                 self.day[s] = d; dd, X = self.H[s]; o = d.toordinal()
-                if o > dd[-1]: self.H[s] = (np.r_[dd, o][-320:], np.c_[X, np.array(G.measure(c.get(n), a, c.get(f)), np.float32)][:, -320:])
+                if not len(dd) or o > dd[-1]: self.H[s] = (np.r_[dd, o][-320:], np.c_[X, np.array(G.measure(c.get(n), a, c.get(f)), np.float32)][:, -320:])
             self.C, self.raw, self.lots = C, (Z, F, S, d), L; self.st_ = {}; self.vc = {}
-        if W and self.f: t = self.f + ".tmp.npz"; np.savez_compressed(t, **{k: v for s, (a, b) in self.H.items() for k, v in (("d_" + s, a), ("x_" + s, b))}); os.replace(t, self.f)
+        self.H = {s: v for s, v in self.H.items() if len(v[0])}
+        if W and self.f and self.H: t = self.f + ".tmp.npz"; np.savez_compressed(t, **{k: v for s, (a, b) in self.H.items() for k, v in (("d_" + s, a), ("x_" + s, b))}); os.replace(t, self.f)
         self.markets(); self.at = time.time()
     def chain0(self, s):
         """Yesterday's chains of any F&O name, also one without a measured history."""
@@ -97,7 +102,7 @@ class Algo:
         if self.E.dh.on(): S, C = self.E.dh.fullchain(s, e)
         else:
             if s == "SENSEX": raise ValueError("SENSEX का live option भाव Dhan जुड़ने पर ही मिलता है")
-            j = D.nse("option-chain-v3", type="Indices" if s in IXN else "Equity", symbol=s, expiry=f"{e:%d-%b-%Y}")["records"]; S = float(j["underlyingValue"]); C = {(float(y["strikePrice"]), cp): dict(p=float(y["lastPrice"] or 0), bid=float(y.get("buyPrice1") or 0), ask=float(y.get("sellPrice1") or 0), oi=float(y["openInterest"] or 0), v=float(y["totalTradedVolume"] or 0)) for r in j["data"] for t, cp in (("CE", 1), ("PE", -1)) for y in [r.get(t)] if y and y.get("strikePrice")}
+            j = D.fresh_chain(D.nse("option-chain-v3", type="Indices" if s in IXN else "Equity", symbol=s, expiry=f"{e:%d-%b-%Y}")["records"]); S = float(j["underlyingValue"]); C = {(float(y["strikePrice"]), cp): dict(p=float(y["lastPrice"] or 0), bid=float(y.get("buyPrice1") or 0), ask=float(y.get("sellPrice1") or 0), oi=float(y["openInterest"] or 0), v=float(y["totalTradedVolume"] or 0)) for r in j["data"] for t, cp in (("CE", 1), ("PE", -1)) for y in [r.get(t)] if y and y.get("strikePrice")}
         n = D.now().replace(tzinfo=None); T = max((dt.datetime.combine(e, dt.time(15, 30)) - n).total_seconds() / 86400 / 365, 1e-4); K = sorted(C); mid = lambda x: (x["bid"] + x["ask"]) / 2 if x["bid"] > 0 and x["ask"] > 0 and x["ask"] < 1.4 * x["bid"] + 3 else 0
         c = G.Chain(S, T, [k[0] for k in K], [k[1] for k in K], [mid(C[k]) or C[k]["p"] for k in K], [C[k].get("oi", 0) for k in K], [max(C[k].get("v", 0), 1 if mid(C[k]) else 0) for k in K])
         if not c.ok: raise ValueError("option के भाव अधूरे हैं")
@@ -227,7 +232,9 @@ class Algo:
                         if (self.on(no) or no in pick) and (no, False) not in have: self.w[no, s] = self.enter(s, no, w, Q, n, False)
                     self.done[s] = n.date()
                 self.err.pop(f"algo {s}", None)
-            except Exception as e: self.err[f"algo {s}"] = f"{type(e).__name__}: {e}"[:120]; traceback.print_exc()
+            except Exception as e:
+                self.err[f"algo {s}"] = f"{type(e).__name__}: {e}"[:120]
+                if not isinstance(e, ValueError): traceback.print_exc()          # a price that is missing or old is said on the screen; only a real fault goes to the log
         self.vc = {}
     # ---------- the Master Selector: which algo now ----------
     def best(self, s, W=None):

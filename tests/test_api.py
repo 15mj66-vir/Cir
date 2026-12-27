@@ -14,3 +14,6 @@ def test_agent_feed(monkeypatch):
     F = {"x-feed": "f" * 32}
     for k in ("arena", "desk", "lib", "find?q=trading", "check"): assert c.get("/api/agents/" + k, headers=F).status_code == 200, k
     assert c.get("/api/state", headers=F).status_code == 401 and c.post("/api/agents", json=dict(a="arena", v=False), headers={**H, **F}).status_code == 401
+
+def test_every_page_of_the_menu_has_an_address():
+    import re, os; t = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "app.js")).read(); f = lambda x: set(re.findall(r'"(\w+)"', x)); PG = f(re.search(r"PG=\[(.*?)\]", t)[1]); SUB = f(re.search(r"SUB=\[(.*?)\]", t)[1]); assert SUB <= PG and {"home", "intel", "agents", "trade", "more"} <= PG

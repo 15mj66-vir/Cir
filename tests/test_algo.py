@@ -45,3 +45,19 @@ def test_market_part(E, monkeypatch):
 def test_it_can_send_no_order(): t = open(AL.__file__).read(); assert "import real" not in t and ".place(" not in t.replace("G.place(", "")
 def test_strip_above_every_page(E): E.gift = dict(p=25400., ch=.4, at=1.); p = E.state()["px"]; assert p["GIFT Nifty"]["p"] == 25400 and "India VIX" in p
 def test_the_seed_is_in_the_image(): import subprocess, os; r = os.path.dirname(AL.__file__); assert {"algo_hist.npz", "algo_ev.json"} <= set(subprocess.run(["git", "ls-files"], cwd=r, capture_output=True, text=True).stdout.split())
+
+def test_every_data_file_the_code_reads_goes_with_the_code():
+    """iat-63 went out without algo_hist.npz, because git was told to pass over every .npz; the department stood still on the server."""
+    import os, subprocess
+    R = os.path.dirname(AL.__file__); G_ = subprocess.run(["git", "ls-files"], cwd=R, capture_output=True, text=True).stdout.split("\n")
+    if len(G_) > 9: assert {"algo_hist.npz", "ivh.npz", "train.npz"} <= set(G_)
+def test_history_is_built_again_when_it_is_missing(E, monkeypatch, tmp_path):
+    A = E.algo; A.H = {}; A.C = {}; A.f = str(tmp_path / "h.npz"); monkeypatch.setattr(D, "last_done", lambda *a: NOW); monkeypatch.setattr(A, "markets", lambda: None); seen = []
+    monkeypatch.setattr(A, "read", lambda d: seen.append(d) or (dict(NIFTY=1), {}, {}, {})); monkeypatch.setattr(A, "chains", lambda s, d, *a: {e: chain(25000., e) for e in (WK, MO, FA)}); A.evening()
+    assert len(seen) > 280 and list(A.H) == ["NIFTY"] and len(A.H["NIFTY"][0]) == len(seen) and A.day["NIFTY"] == NOW and not A.err
+
+def test_no_option_trade_on_prices_that_stand_still(monkeypatch):
+    n = dt.datetime(2026, 12, 28, 15, 6, tzinfo=D.IST); monkeypatch.setattr(D, "now", lambda: n); j = lambda t: dict(timestamp=t)
+    with pytest.raises(ValueError): D.fresh_chain(j("24-Dec-2026 15:30:00"))
+    with pytest.raises(ValueError): D.fresh_chain(j("28-Dec-2026 14:50:00"))
+    assert D.fresh_chain(j("28-Dec-2026 15:04:10")) and D.fresh_chain({}) == {}; monkeypatch.setattr(D, "now", lambda: n.replace(hour=20)); assert D.fresh_chain(j("28-Dec-2026 15:30:00"))

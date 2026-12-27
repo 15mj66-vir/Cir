@@ -277,7 +277,7 @@ class Both:
         g = p["pnl"] if "pnl" in p else self.A.pnl(p); m = p.get("gap0"); return dict(fee=round(-p["fee"]), gap=None if m is None else round(-m), move=round(g + p["fee"] + (m or 0)), cut=round(-p["ml"] * self.E.train.rule(p["agent"])["cut"] / 100))
     def view(self):
         P = [p for p in self.E.s.pos("ARENA", "OPEN") if p["agent"] == "both"]; C = [p for p in self.E.s.pos("ARENA", "CLOSED") if p["agent"] == "both"][::-1]; f = lambda p: dict(id=p["id"], n=p["label"], d=p.get("side") or p.get("dir"), pnl=round(p["pnl"] if "pnl" in p else self.A.pnl(p)), why=p["why"], day=p["day"], xw=p.get("xw"), R=p.get("R"), ml=p.get("ml") or p["r0"], est=p.get("est"), cause=self.cause(p) if p.get("mkt") == "OPT" else None, pre=p.get("pre"), S0=p.get("S0"), stop=round(p["lvl"] - p["dir"] * p["a0"], 1) if p.get("lvl") and p.get("a0") else None, tgt=round(.85 * p["mg"]) if p.get("mg") else None, flag=bool(p.get("flag")), fw=p.get("flag")); b = self.book()
-        return dict(at=self.at, rows=self.X, strong=getattr(self, "strong", None), open=[f(p) for p in P], done=[f(p) for p in C[:20]], eq=b["eq"], ask=bool(self.E.cfg().get("ask_first")), pend=self.E.pending(), ev=[dict(k=k, **{x: v[x] for x in ("n", "win", "avg", "pf", "parts")}) for k, v in EV["opt"].items()], span=EV["span"], off=self.A.off())
+        return dict(at=self.at, rows=self.X, strong=getattr(self, "strong", None), open=[f(p) for p in P], done=[f(p) for p in C[:20]], eq=b["eq"], ask=bool(self.E.cfg().get("ask_first")), pend=self.E.pending(), ev=[dict(k=k, **{x: v[x] for x in ("n", "win", "avg", "pf", "parts")}) for k, v in EV["opt"].items()], span=EV["span"], off=self.A.off(), dh=self.E.dh.on())
 def RK_():
     from arena import RISK
     return RISK
