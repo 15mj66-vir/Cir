@@ -277,6 +277,11 @@ class PaperBroker:
             long = pos.proposal.side is Side.BUY
             if (bid <= pos.stop) if long else (ask >= pos.stop):
                 self._close(key, bid if long else ask, "stop")
+        # A failed durable kill-state write may leave working orders in memory.
+        # Keep existing positions' stop checks above active, but never open or add
+        # exposure while the in-process kill latch is set.
+        if self._killed:
+            return
         for order in self.orders.values():
             p = order.proposal
             if p.instrument != instrument or order.state not in WORKING:
