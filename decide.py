@@ -134,7 +134,7 @@ class Decide(X.Index50):
             except Exception: traceback.print_exc()
             time.sleep(15 if D.nse_open(n) else 60)
     def view(self):
-        O, C = self.P(), self.P("CLOSED"); f = lambda p: dict(id=p["id"], n=p["label"], e=round(p["e"], 2), px=round(p["px"], 2), S=round(p["S"]), stop=round(p["stop"]), q=p["q"], d=p["day"], w=p.get("xw"), ml=round(p["r0"]), t=p.get("tired", 0), lv=[self.LV[q] for q in p["lv"]], seven=p.get("seven"), pnl=round(p.get("pnl", self.gain(p))))
+        O, C = self.P(), self.P("CLOSED"); f = lambda p: dict(id=p["id"], n=p["label"], e=round(p["e"], 2), px=round(p["px"], 2), S=round(p["S"]), stop=round(p["stop"]), q=p["q"], d=p["day"], w=p.get("xw"), ml=round(p["r0"]), t=p.get("tired", 0), lv=[self.LV[q] for q in p["lv"]], seven=p.get("seven"), htf=p.get("htf"), pnl=round(p.get("pnl", self.gain(p))))
         return dict(off=self.off(), eq=round(self.eq()), open=[f(p) for p in O], closed=[f(p) for p in C[::-1][:20]], nc=len(C), win=round(100 * sum(p["pnl"] > 0 for p in C) / len(C)) if C else None, look={X.IDX[s]["n"]: w for s, w in self.look.items()}, ev=self.EV)
     def health(self): return dict(off=self.off(), open=len(self.P()), closed=len(self.P("CLOSED")), eq=round(self.eq()), look=self.look)
 class Fast(Decide):
