@@ -233,3 +233,33 @@ def test_record_evidence_rejects_non_text_note_without_inserting(tmp_path):
                 EvidenceStatus.PASSED, note=None,
             )
         assert registry.list_evidence(entity_id) == []
+
+
+@pytest.mark.parametrize("stage", ["backtest", None, 7])
+def test_record_evidence_rejects_invalid_stage_without_inserting(tmp_path, stage):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        with pytest.raises(ValueError, match="stage must be an EvidenceStage"):
+            registry.record_evidence(
+                entity_id, "invalid-stage", stage, EvidenceStatus.PASSED
+            )
+        assert registry.list_evidence(entity_id) == []
+
+
+@pytest.mark.parametrize("outcome", ["passed", None, 7])
+def test_record_evidence_rejects_invalid_outcome_without_inserting(tmp_path, outcome):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        with pytest.raises(ValueError, match="outcome must be a TestStatus"):
+            registry.record_evidence(
+                entity_id, "invalid-outcome", EvidenceStage.BACKTEST, outcome
+            )
+        assert registry.list_evidence(entity_id) == []
+
+
+def test_record_evidence_rejects_blank_entity_id_without_inserting(tmp_path):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        with pytest.raises(ValueError, match="entity_id is required"):
+            registry.record_evidence(
+                " ", "valid-run", EvidenceStage.BACKTEST, EvidenceStatus.PASSED
+            )
