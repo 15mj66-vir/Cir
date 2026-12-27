@@ -96,6 +96,16 @@ def test_walk_forward_rejects_invalid_window_and_grid_inputs(costs, overrides, m
                      kwargs["train"], kwargs["test"], kwargs["min_trades"])
 
 
+@pytest.mark.parametrize("label_horizon", [-1, True, 1.5])
+def test_walk_forward_rejects_invalid_label_horizon(costs, label_horizon):
+    with pytest.raises(ValueError, match="label_horizon must be a non-negative integer"):
+        walk_forward(
+            synthetic.bars(100, 7), library()["liquidity-sweep"], [{"atr_mult": 2.0}],
+            BacktestConfig(capital=2e6, costs=costs), 60, 20,
+            label_horizon=label_horizon,
+        )
+
+
 @pytest.mark.parametrize("embargo", [-1, True, 1.5])
 def test_walk_forward_rejects_invalid_embargo(costs, embargo):
     with pytest.raises(ValueError, match="embargo must be a non-negative integer"):
@@ -110,12 +120,14 @@ def test_walk_forward_embargo_excludes_immediately_pre_test_bars(costs):
     grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
     config = BacktestConfig(capital=2e6, costs=costs)
     _, folds = walk_forward(
-        bars, library()["liquidity-sweep"], grid, config, 600, 300, embargo=20
+        bars, library()["liquidity-sweep"], grid, config, 600, 300,
+        embargo=20, label_horizon=10,
     )
     assert folds[0]["train_start"] == bars[0].time
     assert folds[0]["train_end"] == bars[599].time
-    assert folds[0]["test_start"] == bars[620].time
+    assert folds[0]["test_start"] == bars[630].time
     assert folds[0]["embargo_bars"] == 20
+    assert folds[0]["purged_label_bars"] == 10
     assert all(f["train_end"] < f["test_start"] for f in folds)
 
 
