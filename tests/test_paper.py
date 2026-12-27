@@ -445,3 +445,29 @@ def test_trail_stop_persistence_failure_restores_previous_stop(
         entry["action"] == "stop_moved"
         for entry in broker.audit.entries[previous_audit_entries:]
     )
+
+
+
+def test_cancel_persistence_failure_restores_working_order(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+
+    def fail_save(_state):
+        raise RuntimeError("simulated cancel persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="cancel persistence failure"):
+        broker.cancel(proposal.proposal_id, "owner")
+
+    assert order.state is OrderState.OPEN
+    assert order.filled == 0
+    assert proposal.proposal_id not in broker.positions
+    assert not any(
+        entry["action"] == "cancelled" and entry["entity"] == proposal.proposal_id
+        for entry in broker.audit.entries
+    )
