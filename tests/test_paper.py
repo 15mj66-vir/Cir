@@ -23,6 +23,10 @@ def test_happy_path_with_partial_fill_trail_and_stop(broker, make):
     broker.on_quote("X", 99.9, 100, 1000)
     assert (order.state, order.filled) == (OrderState.FILLED, 500)
     assert broker.trail_stop("p1", 110, 2, 2) == 106
+    assert any(
+        entry["action"] == "stop_moved" and entry["entity"] == "p1"
+        for entry in broker.audit.entries
+    )
     assert broker.trail_stop("p1", 100, 2, 2) == 106  # never moves back
     broker.on_quote("X", 105, 105.1, 1000)
     assert not broker.positions and broker.realised_today > 0 and broker.audit.verify()
