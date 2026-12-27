@@ -23,6 +23,10 @@ def test_happy_path_with_partial_fill_trail_and_stop(broker, make):
     broker.on_quote("X", 99.9, 100, 1000)
     assert (order.state, order.filled) == (OrderState.FILLED, 500)
     assert broker.trail_stop("p1", 110, 2, 2) == 106
+    assert any(
+        entry["action"] == "stop_moved" and entry["entity"] == "p1"
+        for entry in broker.audit.entries
+    )
     assert broker.trail_stop("p1", 100, 2, 2) == 106  # never moves back
     broker.on_quote("X", 105, 105.1, 1000)
     assert not broker.positions and broker.realised_today > 0 and broker.audit.verify()
@@ -91,6 +95,21 @@ def test_kill_switch(broker, make):
     assert not broker.positions
     broker.resume("owner")
     assert broker.submit(*make("p3"), GOOD)
+
+
+def test_resume_persistence_failure_keeps_kill_switch_active(broker, monkeypatch):
+    broker._killed = True
+    before = list(broker.audit.entries)
+
+    def fail_save():
+        raise OSError("simulated durable state failure")
+
+    monkeypatch.setattr(broker, "_save", fail_save)
+    with pytest.raises(OSError, match="simulated durable state failure"):
+        broker.resume("owner")
+
+    assert broker.killed is True
+    assert broker.audit.entries == before
 
 
 def test_order_never_refills_after_exit(broker, make):
@@ -367,20 +386,46 @@ def test_close_persistence_failure_preserves_in_memory_position_and_pnl(
         proposal.instrument,
         proposal.entry_price - 1,
         proposal.entry_price - 0.9,
-        proposal.lots * proposal.lot_size,
+        proposal.lot_size,
     )
+    assert broker.orders[proposal.proposal_id].state is OrderState.PARTIAL
     assert proposal.proposal_id in broker.positions
     before_pnl = broker.realised_today
 
-    def fail_save(_state):
-        raise RuntimeError("simulated close persistence failure")
+    original_save = broker._store.save
+    save_calls = 0
 
-    monkeypatch.setattr(broker._store, "save", fail_save)
+    def fail_close_save(state):
+        nonlocal save_calls
+        save_calls += 1
+        if save_calls == 2:
+            raise RuntimeError("simulated close persistence failure")
+        original_save(state)
+
+    # The first save durably cancels the partial entry. The second save,
+    # which would persist the exit snapshot, fails.
+    monkeypatch.setattr(broker._store, "save", fail_close_save)
     with pytest.raises(RuntimeError, match="close persistence failure"):
         broker.close(proposal.proposal_id, proposal.entry_price + 1, "owner")
+    assert save_calls == 2
 
     assert proposal.proposal_id in broker.positions
     assert broker.realised_today == before_pnl
+    # The partial-entry cancellation is durable even though the exit snapshot failed.
+    assert broker.orders[proposal.proposal_id].state is OrderState.CANCELLED
+    assert not any(
+        entry["action"] == "closed" and entry["entity"] == proposal.proposal_id
+        for entry in broker.audit.entries
+    )
+    # A later quote must not refill the cancelled entry while the position remains open.
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 0.2,
+        proposal.entry_price - 0.1,
+        proposal.lots * proposal.lot_size,
+    )
+    assert broker.orders[proposal.proposal_id].state is OrderState.CANCELLED
+    assert broker.positions[proposal.proposal_id].units > 0
 
 
 def test_fill_persistence_failure_restores_order_and_position(
@@ -409,3 +454,61 @@ def test_fill_persistence_failure_restores_order_and_position(
     assert order.state is before_state
     assert order.average == before_average
     assert proposal.proposal_id not in broker.positions
+
+
+def test_trail_stop_persistence_failure_restores_previous_stop(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 1,
+        proposal.entry_price - 0.9,
+        proposal.lots * proposal.lot_size,
+    )
+    previous_stop = broker.positions[proposal.proposal_id].stop
+    previous_audit_entries = len(broker.audit.entries)
+
+    def fail_save(_state):
+        raise RuntimeError("simulated trailing-stop persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="trailing-stop persistence failure"):
+        broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2)
+
+    assert broker.positions[proposal.proposal_id].stop == previous_stop
+    assert len(broker.audit.entries) == previous_audit_entries
+    assert not any(
+        entry["action"] == "stop_moved"
+        for entry in broker.audit.entries[previous_audit_entries:]
+    )
+
+
+
+def test_cancel_persistence_failure_restores_working_order(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+
+    def fail_save(_state):
+        raise RuntimeError("simulated cancel persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="cancel persistence failure"):
+        broker.cancel(proposal.proposal_id, "owner")
+
+    assert order.state is OrderState.OPEN
+    assert order.filled == 0
+    assert proposal.proposal_id not in broker.positions
+    assert not any(
+        entry["action"] == "cancelled" and entry["entity"] == proposal.proposal_id
+        for entry in broker.audit.entries
+    )

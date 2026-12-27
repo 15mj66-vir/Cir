@@ -151,8 +151,14 @@ class PaperBroker:
         return cancelled
 
     def resume(self, actor: str) -> None:
+        """Clear the kill switch only when the cleared state is durably saved."""
+        previous_killed = self._killed
         self._killed = False
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            self._killed = previous_killed
+            raise
         self.audit.record("resume", "global", actor)
 
     def _today(self) -> date:
@@ -322,8 +328,14 @@ class PaperBroker:
     def cancel(self, key: str, actor: str) -> None:
         order = self.orders[key]
         if order.state in WORKING:
+            previous_state = order.state
             order.state = OrderState.CANCELLED
-            self._save()
+            try:
+                self._save()
+            except Exception:
+                # A failed snapshot write must not make memory disagree with disk.
+                order.state = previous_state
+                raise
             self.audit.record("cancelled", key, actor, filled=order.filled)
 
     # --- exit -------------------------------------------------------------
@@ -337,9 +349,15 @@ class PaperBroker:
         else:
             new = min(pos.stop, close + multiple * atr_value)
         if new != pos.stop:
-            self.audit.record("stop_moved", key, old=pos.stop, new=new)
+            previous_stop = pos.stop
             pos.stop = new
-            self._save()
+            try:
+                self._save()
+            except Exception:
+                # Keep the in-memory protective level aligned with durable state.
+                pos.stop = previous_stop
+                raise
+            self.audit.record("stop_moved", key, old=previous_stop, new=new)
         return new
 
     def close(self, key: str, price: float, actor: str) -> float:

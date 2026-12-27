@@ -106,3 +106,94 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Trailing-stop persistence rollback — 2026-12-27
+
+- Fresh main-based branch: `chatgpt/paper-trail-stop-save-rollback-2026-12-27`.
+- `PaperBroker.trail_stop` previously changed the in-memory protective stop before calling `_save()`; if persistence failed, the method raised while leaving memory at a stop that was not durable.
+- The mutation now restores the previous stop on any save exception and re-raises. A regression test injects a failed save and asserts the previous stop remains active in memory.
+- Source commit: `97605db74860f718f8d8a82c24e462ae5f6d516a`; blob: `3b434663ca070e6182e6d13fdb8997183d328531`.
+- Test commit: `4c707b0e1b2b111bd9d9a479bef84ffba76b2319`; blob: `a0cc2927e41a427ad70819792b2c6ba8bc03c83f`.
+- Exact-head CI pending; no local test execution or pass is claimed.
+- Next: inspect kill-latch durable restart implementation in PR #118 and selectively port only after complete dependency and ancestry review.
+
+
+## Trailing-stop audit consistency — 2026-12-27
+
+- Follow-up on PR #172: PaperBroker.trail_stop previously appended a stop_moved audit event before the durable snapshot write. When _save() failed, the stop was restored but the append-only audit still falsely recorded a move.
+- Moved the audit append after successful persistence. A failed save now restores the prior stop and emits no stop-moved event.
+- Added a regression assertion that the audit entry count and stop-move events remain unchanged after simulated persistence failure.
+- Source commit: 76e7531db72ec94061eec76b4c74f3d921a5be2c; source blob: c03aa367b499a04b4694a96082eacb7a2568ba2f.
+- Test commit: 2e64eeb1094548dd97bdb2880b6a2d376f493b60; test blob: 49778979c732772b981023fcf0ae900ea47d5fe0.
+- CI for the updated head is pending; do not claim pass until both Push and PR workflows finish on the exact latest head.
+- Next: inspect durable kill-latch implementation and dependency graph before any selective main-based port.
+
+
+## Run 11 CI recheck — 2026-12-27
+
+- On head 535e63e94f10363343cb244b471ad35e8f2d162a, Push workflow 52062096194 completed successfully.
+- PR-event workflow 52062097778 remained in progress at the recheck; no PR-event success is claimed.
+- The follow-up change ensures stop_moved audit events are appended only after a successful durable state save. Source/test/ledger blobs at that head were fetched and verified.
+- PR #113 exact head fa0937c5b92356c4e5bd8eb8237657d4fb03e715 has successful Push 51959747349 and PR 51959749380 workflows.
+- PR #118 remains 113 commits ahead and 17 behind main; PR #125 is stacked on PR #118. Both include overlapping emergency-latch work, so do not create a duplicate latch port until those dependencies are reconciled.
+- Current PR #172 follow-up next step: verify PR-event CI on the new documentation head, then review PR #125's exact diff and determine the smallest safe integration unit.
+
+
+## Trailing-stop audit success-path regression — 2026-12-27
+
+- Added an explicit assertion to the existing successful trailing-stop path: after a successful durable stop update, the hash-chained audit contains a stop_moved event for the position.
+- This complements the failure-path assertion that failed persistence emits no stop_moved event.
+- Test commit: 5e3cbc0de3c4d0721223b1ba9d038ad04203e7e9; test blob: 52aa3d4826f501b885f84b96ce2978f30c14db19.
+- New exact-head CI is pending; prior-head success does not certify this commit.
+
+
+## Cancel persistence rollback — 2026-12-27
+- Found a second PaperBroker snapshot consistency gap in `cancel()`: it changed an OPEN/PARTIAL order to CANCELLED before `_save()`; a failed save left in-memory order state different from the durable snapshot.
+- Restored the prior order state on any save exception and re-raised. The cancellation audit event is emitted only after persistence succeeds.
+- Source commit: `6eda465942508553e32bd81cfb29244824502e9b`; source blob: `785e083a980728c0ca0962b051c4f9657a6c5bf5`.
+- Regression test commit: `fc9a9c2dccc5d7a015e55c41797862e0eac0b2e2`; test blob: `f41b0b2cd09226537b9eb384f7b59dca8a0b1c26`.
+- Test injects a failed snapshot save and asserts the order remains OPEN, no position is created, and no false cancelled audit event is appended.
+- Exact-head CI is pending; no local test or pass is claimed.
+- Remaining boundary: snapshot persistence and JSONL audit append are not one atomic transaction. Durable lifecycle outbox integration remains required.
+- Next: inspect exact-head Push/PR CI; then extend rollback coverage to other non-outbox lifecycle mutations without duplicating the existing PR #118 implementation.
+
+
+## Resume fail-closed persistence — 2026-12-27
+
+- Found that PaperBroker.resume cleared the in-memory kill flag before saving; a failed durable write could leave the running process accepting new entries despite the prior kill state.
+- Changed resume to restore the previous kill flag and re-raise on persistence failure. The resume audit event is emitted only after successful save.
+- Added regression test `test_resume_persistence_failure_keeps_kill_switch_active`, asserting the switch remains active and no resume audit entry is appended when persistence fails.
+- Branch: `chatgpt/paper-trail-stop-save-rollback-2026-12-27`; base: main. Existing Draft PR #172 reused; no duplicate PR created.
+- Exact parent: `e1ab501662fed91705242b0f3994f65a9ec6b770`. New exact-head CI must be checked after commit; no test pass is claimed from local execution.
+- Next: verify exact-head CI, then test durable emergency-latch resume and restart recovery on a dependency-complete main-based branch.
+
+
+## Close-failure recovery invariant — 2026-12-27
+
+- Added assertions to `test_close_persistence_failure_preserves_in_memory_position_and_pnl`.
+- If the close snapshot fails after the partial entry cancellation has been durably saved, the position remains open, realised P&L is unchanged, and the entry order remains CANCELLED.
+- A subsequent quote is exercised to prove the cancelled entry cannot refill while the position remains open; no false `closed` audit event is accepted.
+- Test commit: `71edfb627b4eed76f0424f5c5b15ffcd62d11c25`; test blob: `f97bbb746ceafa4d49cc2c30d360fb434dd402ee`.
+- Exact-head CI for this new commit is pending; no pass is claimed.
+- Next: verify current-head Push and PR workflows, then inspect the durable emergency-latch startup wiring before any integration.
+
+
+## Exact-head CI failure repair — 2026-12-27 14:47 IST
+
+- PR #172 head `966fb08908c90dd66a4a949a08f764db807c4ca4` Push run `52080391990` and PR run `52080398620` both failed in Python 3.11/3.13 pytest; Ruff and CrewAI jobs passed.
+- Logs identify one incorrect test setup, not a production-code failure: `test_close_persistence_failure_preserves_in_memory_position_and_pnl` supplied the entire order quantity to the initial quote, so the order became FILLED before the close attempt. The assertion expecting CANCELLED was therefore invalid.
+- Corrected the fixture to supply one lot and explicitly assert PARTIAL before close, then retain the intended invariant: cancellation persists, failed close preserves the position/P&L, and a later quote cannot refill the cancelled entry.
+- This is a regression-test setup correction only; no PaperBroker runtime behavior changed.
+- New exact-head CI must be checked after commit. No pass is claimed until Push and PR workflows complete.
+- Next: inspect PR #118 outbox/nonce integration dependency and determine a small fresh-main port only if all required shared-connection APIs can be moved cohesively.
+
+
+## Close-failure regression correction — 2026-12-27 15:43 IST
+
+- Latest preceding head `a6537bc01073a05633d3b7cb51f6d83da566f477` still failed exact-head Push `52086989857` and PR `52086992140`: both Python pytest jobs reported the entry order remained PARTIAL, not CANCELLED.
+- Root cause: the test monkeypatched every `_store.save` call to fail. `close()` first calls `cancel()`; that first persistence failure correctly rolls cancellation back to PARTIAL, so the test never reached the intended close-snapshot failure state.
+- Corrected test commit `0227c01e79763a17d9af8718122fede35dd84d0f` wraps the original save: first save persists partial-entry cancellation; second save (close snapshot) raises. It asserts exactly two save calls and retains checks for open position, unchanged P&L, CANCELLED entry, no false close audit, and no later refill.
+- Test blob verified from GitHub: `49f11bf117f5e7673a1e34502b31602df7798c27`.
+- This correction changes test failure injection only; no runtime code changed. Fresh exact-head Push and PR CI required; no pass claimed.
+- Next: verify this head's CI, then continue independent nonce/outbox integration inspection. Do not merge or enable live execution.
