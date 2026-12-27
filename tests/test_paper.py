@@ -409,3 +409,32 @@ def test_fill_persistence_failure_restores_order_and_position(
     assert order.state is before_state
     assert order.average == before_average
     assert proposal.proposal_id not in broker.positions
+
+
+def test_kill_persistence_failure_blocks_working_order_fill(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+
+    def fail_save(_state):
+        raise RuntimeError("simulated kill persistence failure")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="kill persistence failure"):
+        broker.kill("owner", "test persistence outage")
+
+    assert broker.killed
+    assert order.state is OrderState.OPEN
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 0.1,
+        proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+    assert order.filled == 0
+    assert order.state is OrderState.OPEN
+    assert proposal.proposal_id not in broker.positions
