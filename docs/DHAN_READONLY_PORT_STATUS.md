@@ -54,3 +54,14 @@ Date: 2026-12-25 (Asia/Kolkata)
   - `14c0aa2e5c5086ea12feb034f61b68f4a9adbd11` — local sequence semantics regression test.
   - `0c6a710fa1db6c40327b2e950d9981ce3b003e78` — port work log.
 - Exact-head Push workflow run `51784444203` was queued at the first status check; no green CI claim is made for this port yet.
+
+
+## Stream batch-limit contract hardening — 2026-12-27 22:45 IST
+- Found that `DhanStreamPump.run(max_messages=...)` accepted booleans, fractional values and strings despite using the value as a bounded message count.
+- The guard now accepts only positive integers and explicitly rejects booleans before connecting.
+- Added parameterized regression coverage for zero, boolean, fractional and string limits; the test verifies the client remains disconnected on invalid input.
+- Source commit: `e9374e681af81a785c104db4b07cf103d5351537`; source blob verified: `3f1814ecf27866d94c033a585721d722585ac232`.
+- Test commit: `f395a7c523271a4ee6866dcf8b88bdafb2019b05`; test blob verified: `d0a98c8a541211090aaf0e68b678f3cac95f1b34`.
+- Exact-head CI for the new head is not yet evidenced; no pass is claimed. Existing green CI at the prior head does not validate these commits.
+- Limitation remains unchanged: local receive ordinals do not prove Dhan upstream packet continuity; no live entitlement or feed test was performed.
+- Next: verify exact-head CI and review reconnect/sequence behavior without claiming provider-side continuity.
