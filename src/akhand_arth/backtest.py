@@ -146,6 +146,7 @@ def walk_forward(
     train: int,
     test: int,
     min_trades: int = 10,
+    embargo: int = 0,
 ) -> tuple[Result, list[dict[str, Any]]]:
     """Choose parameters on each training window, then score them on the unseen window."""
     if not isinstance(train, int) or isinstance(train, bool) or train <= 0:
@@ -154,6 +155,8 @@ def walk_forward(
         raise ValueError("test must be a positive integer")
     if not isinstance(min_trades, int) or isinstance(min_trades, bool) or min_trades <= 0:
         raise ValueError("min_trades must be a positive integer")
+    if not isinstance(embargo, int) or isinstance(embargo, bool) or embargo < 0:
+        raise ValueError("embargo must be a non-negative integer")
     if not isinstance(grid, Sequence) or isinstance(grid, (str, bytes)) or not grid:
         raise ValueError("grid must be a non-empty sequence of parameter mappings")
     if any(not isinstance(params, dict) for params in grid):
@@ -161,15 +164,25 @@ def walk_forward(
     if any(not isinstance(key, str) or not key for params in grid for key in params):
         raise ValueError("parameter names must be non-empty strings")
     combined, folds = Result([]), []
-    begin = train
+    begin = train + embargo
     while begin + 1 < len(bars):
         end = min(begin + test, len(bars))
+        train_end = begin - embargo
+        train_start = train_end - train
         scored = []
         for params in grid:
-            s = run_backtest(bars[begin - train : begin], factory(**params), config).summary()
+            s = run_backtest(bars[train_start:train_end], factory(**params), config).summary()
             if s["trades"] >= min_trades:
                 scored.append((s["expectancy_r"], params))
-        fold: dict[str, Any] = {"test_start": bars[begin].time, "params": None, "trades": 0}
+        fold: dict[str, Any] = {
+            "train_start": bars[train_start].time,
+            "train_end": bars[train_end - 1].time,
+            "embargo_bars": embargo,
+            "test_start": bars[begin].time,
+            "test_end": bars[end - 1].time,
+            "params": None,
+            "trades": 0,
+        }
         if scored:
             best, params = max(scored, key=lambda x: x[0])
             strategy = factory(**params)
