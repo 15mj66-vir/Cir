@@ -176,3 +176,24 @@ def test_store_save_in_transaction_requires_active_transaction(tmp_path):
     with pytest.raises(RuntimeError, match="active store transaction"):
         store.save_in_transaction(paper_state)
     store.close()
+
+def test_existing_ledger_with_wrong_primary_key_fails_closed(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "malformed-guardian.db"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """
+            CREATE TABLE guardian_nonce (
+                guardian_id TEXT NOT NULL,
+                nonce TEXT NOT NULL PRIMARY KEY,
+                proposal_hash TEXT NOT NULL,
+                consumed_at TEXT NOT NULL
+            )
+            """
+        )
+        db.execute("PRAGMA user_version=1")
+
+    with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
+        GuardianNonceLedger(path)
+
