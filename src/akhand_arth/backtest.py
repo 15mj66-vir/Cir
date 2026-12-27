@@ -148,8 +148,16 @@ def walk_forward(
     min_trades: int = 10,
 ) -> tuple[Result, list[dict[str, Any]]]:
     """Choose parameters on each training window, then score them on the unseen window."""
-    if not grid or train <= 0 or test <= 0:
-        raise ValueError("grid, train and test are required")
+    if not isinstance(train, int) or isinstance(train, bool) or train <= 0:
+        raise ValueError("train must be a positive integer")
+    if not isinstance(test, int) or isinstance(test, bool) or test <= 0:
+        raise ValueError("test must be a positive integer")
+    if not isinstance(min_trades, int) or isinstance(min_trades, bool) or min_trades <= 0:
+        raise ValueError("min_trades must be a positive integer")
+    if not isinstance(grid, Sequence) or isinstance(grid, (str, bytes)) or not grid:
+        raise ValueError("grid must be a non-empty sequence of parameter mappings")
+    if any(not isinstance(params, dict) for params in grid):
+        raise ValueError("each grid entry must be a parameter mapping")
     combined, folds = Result([]), []
     begin = train
     while begin + 1 < len(bars):
