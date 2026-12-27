@@ -147,6 +147,7 @@ def walk_forward(
     test: int,
     min_trades: int = 10,
     embargo: int = 0,
+    label_horizon: int = 0,
 ) -> tuple[Result, list[dict[str, Any]]]:
     """Choose parameters on each training window, then score them on the unseen window."""
     if not isinstance(train, int) or isinstance(train, bool) or train <= 0:
@@ -157,6 +158,8 @@ def walk_forward(
         raise ValueError("min_trades must be a positive integer")
     if not isinstance(embargo, int) or isinstance(embargo, bool) or embargo < 0:
         raise ValueError("embargo must be a non-negative integer")
+    if not isinstance(label_horizon, int) or isinstance(label_horizon, bool) or label_horizon < 0:
+        raise ValueError("label_horizon must be a non-negative integer")
     if not isinstance(grid, Sequence) or isinstance(grid, (str, bytes)) or not grid:
         raise ValueError("grid must be a non-empty sequence of parameter mappings")
     if any(not isinstance(params, dict) for params in grid):
@@ -164,10 +167,10 @@ def walk_forward(
     if any(not isinstance(key, str) or not key for params in grid for key in params):
         raise ValueError("parameter names must be non-empty strings")
     combined, folds = Result([]), []
-    begin = train + embargo
+    begin = train + embargo + label_horizon
     while begin + 1 < len(bars):
         end = min(begin + test, len(bars))
-        train_end = begin - embargo
+        train_end = begin - embargo - label_horizon
         train_start = train_end - train
         scored = []
         for params in grid:
@@ -178,6 +181,7 @@ def walk_forward(
             "train_start": bars[train_start].time,
             "train_end": bars[train_end - 1].time,
             "embargo_bars": embargo,
+            "purged_label_bars": label_horizon,
             "test_start": bars[begin].time,
             "test_end": bars[end - 1].time,
             "params": None,
