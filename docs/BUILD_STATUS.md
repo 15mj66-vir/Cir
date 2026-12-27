@@ -180,3 +180,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Previous exact-head b7ce1041f66ef4092f4c6d26f2c207821b3d8793 Push run 52128537624 and PR run 52128541712 completed successfully across Python 3.11, Python 3.13 and CrewAI. New commits require fresh exact-head CI; no pass claimed.
 - Limitation: this guard proves only that a fold can be formed; it does not establish statistical adequacy, profitability, automatic holding-period inference or external-feature leakage control.
 - Next: verify exact-head CI; inspect PR #118/#125 dependencies and only then make a fresh-main dependency-complete audit outbox/kill-latch integration.
+
+
+## Walk-forward complete first-test-window guard — 2026-12-27 22:45 IST
+- Found a boundary mismatch: the minimum-data guard required only two bars after the first test start, although its error and contract said a complete test window was required.
+- Tightened the guard to require `train + embargo + label_horizon + test` bars for the first full test window.
+- Added a 109-bar rejection and exact 110-bar acceptance regression for train=60, embargo=20, label_horizon=10, test=20.
+- Source commit: `a27984b1213f2f33d5d42f4a210fa782240643b6`; source blob verified: `9c9ef37718d7cbaccddc9925f9d04343d527ffc6`.
+- Test commit: `346cf3e4eca3a55f793de759fecc8f0a174ddf61`; test blob verified: `c954bf82aa029f1e6a4e52fd9d61a23424e0fc21`.
+- Exact-head CI for the new head is pending/not yet checked; no pass is claimed.
+- Limitation: a complete first fold does not guarantee every final fold is full-sized; the final fold may still be shorter when remaining bars are fewer than `test`. Caller-supplied label horizon remains an assumption and this does not establish profitability or remove external feature leakage.
+- Next: verify exact-head CI, then assess whether partial final folds should be explicitly flagged or excluded.
