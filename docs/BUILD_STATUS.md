@@ -187,3 +187,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - This is a regression-test setup correction only; no PaperBroker runtime behavior changed.
 - New exact-head CI must be checked after commit. No pass is claimed until Push and PR workflows complete.
 - Next: inspect PR #118 outbox/nonce integration dependency and determine a small fresh-main port only if all required shared-connection APIs can be moved cohesively.
+
+
+## Close-failure regression correction — 2026-12-27 15:43 IST
+
+- Latest preceding head `a6537bc01073a05633d3b7cb51f6d83da566f477` still failed exact-head Push `52086989857` and PR `52086992140`: both Python pytest jobs reported the entry order remained PARTIAL, not CANCELLED.
+- Root cause: the test monkeypatched every `_store.save` call to fail. `close()` first calls `cancel()`; that first persistence failure correctly rolls cancellation back to PARTIAL, so the test never reached the intended close-snapshot failure state.
+- Corrected test commit `0227c01e79763a17d9af8718122fede35dd84d0f` wraps the original save: first save persists partial-entry cancellation; second save (close snapshot) raises. It asserts exactly two save calls and retains checks for open position, unchanged P&L, CANCELLED entry, no false close audit, and no later refill.
+- Test blob verified from GitHub: `49f11bf117f5e7673a1e34502b31602df7798c27`.
+- This correction changes test failure injection only; no runtime code changed. Fresh exact-head Push and PR CI required; no pass claimed.
+- Next: verify this head's CI, then continue independent nonce/outbox integration inspection. Do not merge or enable live execution.
