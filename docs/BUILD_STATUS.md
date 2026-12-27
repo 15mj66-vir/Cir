@@ -138,3 +138,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - PR #113 exact head fa0937c5b92356c4e5bd8eb8237657d4fb03e715 has successful Push 51959747349 and PR 51959749380 workflows.
 - PR #118 remains 113 commits ahead and 17 behind main; PR #125 is stacked on PR #118. Both include overlapping emergency-latch work, so do not create a duplicate latch port until those dependencies are reconciled.
 - Current PR #172 follow-up next step: verify PR-event CI on the new documentation head, then review PR #125's exact diff and determine the smallest safe integration unit.
+
+
+## Trailing-stop audit success-path regression — 2026-12-27
+
+- Added an explicit assertion to the existing successful trailing-stop path: after a successful durable stop update, the hash-chained audit contains a stop_moved event for the position.
+- This complements the failure-path assertion that failed persistence emits no stop_moved event.
+- Test commit: 5e3cbc0de3c4d0721223b1ba9d038ad04203e7e9; test blob: 52aa3d4826f501b885f84b96ce2978f30c14db19.
+- New exact-head CI is pending; prior-head success does not certify this commit.
