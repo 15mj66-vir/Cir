@@ -177,3 +177,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `71edfb627b4eed76f0424f5c5b15ffcd62d11c25`; test blob: `f97bbb746ceafa4d49cc2c30d360fb434dd402ee`.
 - Exact-head CI for this new commit is pending; no pass is claimed.
 - Next: verify current-head Push and PR workflows, then inspect the durable emergency-latch startup wiring before any integration.
+
+
+## Exact-head CI failure repair — 2026-12-27 14:47 IST
+
+- PR #172 head `966fb08908c90dd66a4a949a08f764db807c4ca4` Push run `52080391990` and PR run `52080398620` both failed in Python 3.11/3.13 pytest; Ruff and CrewAI jobs passed.
+- Logs identify one incorrect test setup, not a production-code failure: `test_close_persistence_failure_preserves_in_memory_position_and_pnl` supplied the entire order quantity to the initial quote, so the order became FILLED before the close attempt. The assertion expecting CANCELLED was therefore invalid.
+- Corrected the fixture to supply one lot and explicitly assert PARTIAL before close, then retain the intended invariant: cancellation persists, failed close preserves the position/P&L, and a later quote cannot refill the cancelled entry.
+- This is a regression-test setup correction only; no PaperBroker runtime behavior changed.
+- New exact-head CI must be checked after commit. No pass is claimed until Push and PR workflows complete.
+- Next: inspect PR #118 outbox/nonce integration dependency and determine a small fresh-main port only if all required shared-connection APIs can be moved cohesively.
