@@ -338,7 +338,6 @@ class PaperBroker:
             new = min(pos.stop, close + multiple * atr_value)
         if new != pos.stop:
             previous_stop = pos.stop
-            self.audit.record("stop_moved", key, old=previous_stop, new=new)
             pos.stop = new
             try:
                 self._save()
@@ -346,6 +345,7 @@ class PaperBroker:
                 # Keep the in-memory protective level aligned with durable state.
                 pos.stop = previous_stop
                 raise
+            self.audit.record("stop_moved", key, old=previous_stop, new=new)
         return new
 
     def close(self, key: str, price: float, actor: str) -> float:
