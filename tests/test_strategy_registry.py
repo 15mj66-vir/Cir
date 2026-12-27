@@ -263,3 +263,46 @@ def test_record_evidence_rejects_blank_entity_id_without_inserting(tmp_path):
             registry.record_evidence(
                 " ", "valid-run", EvidenceStage.BACKTEST, EvidenceStatus.PASSED
             )
+
+
+
+@pytest.mark.parametrize("limit", [True, False, 1.5, "10", None])
+def test_list_evidence_rejects_non_integer_page_size(tmp_path, limit):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        with pytest.raises(ValueError, match="limit must be an integer"):
+            registry.list_evidence(entity_id, limit=limit)
+
+
+@pytest.mark.parametrize("stage,outcome", [("backtest", None), (None, "passed")])
+def test_list_evidence_rejects_invalid_filters(tmp_path, stage, outcome):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        with pytest.raises(ValueError):
+            registry.list_evidence(entity_id, stage=stage, outcome=outcome)
+
+
+@pytest.mark.parametrize("cursor", [("time",), ("", "run"), (1, "run"), ["time", "run"]])
+def test_list_evidence_rejects_malformed_cursor(tmp_path, cursor):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        with pytest.raises(ValueError, match="evidence cursor requires"):
+            registry.list_evidence(entity_id, after=cursor)
+
+
+@pytest.mark.parametrize("limit", [True, False, 1.5, "10", None])
+def test_list_entities_rejects_non_integer_page_size(tmp_path, limit):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        with pytest.raises(ValueError, match="limit must be an integer"):
+            registry.list_entities(limit=limit)
+
+
+def test_list_entities_rejects_invalid_kind_and_cursor(tmp_path):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        with pytest.raises(ValueError, match="kind must be an EntityKind"):
+            registry.list_entities(kind="strategy")
+        for cursor in (1, "", None):
+            if cursor is None:
+                continue
+            with pytest.raises(ValueError, match="after_id must be"):
+                registry.list_entities(after_id=cursor)

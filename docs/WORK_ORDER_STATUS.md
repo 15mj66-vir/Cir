@@ -80,3 +80,11 @@
 - Branch: `chatgpt/strategy-registry-ci-repair`; PR #113 is the existing draft (no duplicate PR created).
 - Exact-head CI has not yet been observed for this new head; no test-pass claim is made. Re-fetch branch head and inspect both push and pull_request workflows.
 - Next: inspect PR #118/#125 dependency closure and port only the atomic lifecycle/audit subset to a fresh main-based branch after obtaining the current main SHA and changed-file evidence.
+
+
+## 2026-12-28 — Strategy Registry pagination contract hardening
+- Hardened evidence/entity pagination inputs: reject bool, float, string and null page sizes; reject invalid enum filters and malformed keyset cursors before SQL execution.
+- Added parameterized regression tests for invalid page sizes, filters and cursor shapes.
+- Branch: `chatgpt/strategy-registry-ci-repair`; PR #113 remains the existing draft.
+- Exact source/test/ledger commit is recorded by the next GitHub commit; exact-head CI must be checked before any pass claim.
+- Next: reconcile PR #118/#125 dependency chain with main; preserve the shared SQLite transaction boundary and fail-closed kill behavior.

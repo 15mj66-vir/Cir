@@ -244,8 +244,18 @@ class StrategyRegistry:
         The exclusive cursor is (created_at, run_id), matching the stable SQL
         ordering. Filters are applied before the cursor and page limit.
         """
-        if not 1 <= limit <= 1000:
-            raise ValueError("limit must be between 1 and 1000")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("limit must be an integer between 1 and 1000")
+        if stage is not None and not isinstance(stage, EvidenceStage):
+            raise ValueError("stage must be an EvidenceStage")
+        if outcome is not None and not isinstance(outcome, TestStatus):
+            raise ValueError("outcome must be a TestStatus")
+        if after is not None and (
+            not isinstance(after, tuple)
+            or len(after) != 2
+            or any(not isinstance(value, str) or not value for value in after)
+        ):
+            raise ValueError("evidence cursor requires two non-empty strings")
         clauses = ["entity_id=?"]
         parameters: list[Any] = [entity_id]
         if stage is not None:
@@ -306,8 +316,14 @@ class StrategyRegistry:
         after_id is an exclusive keyset cursor. Callers can keep requesting pages
         until an empty page is returned; the page-size bound is not a total-result cap.
         """
-        if not 1 <= limit <= 1000:
-            raise ValueError("limit must be between 1 and 1000")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("limit must be an integer between 1 and 1000")
+        if kind is not None and not isinstance(kind, EntityKind):
+            raise ValueError("kind must be an EntityKind")
+        if after_id is not None and (
+            not isinstance(after_id, str) or not after_id
+        ):
+            raise ValueError("after_id must be a non-empty string")
         clauses: list[str] = []
         parameters: list[Any] = []
         if kind is not None:
