@@ -410,7 +410,7 @@ class Grand:
             if not c or time.time() - c[0] > 900:
                 r = self.report(s, d, True, m); c = (time.time(), r and dict(n=r["n"], a=r["a"], b=r["b"], F=[[f["n"], f["v"], f["a"], f["b"]] for f in r["F"] if f["m"]]))
                 with self.lock: self.c[k] = c; self.c = dict(list(self.c.items())[-300:])
-            return dict(p, dept=c[1]) if c[1] else p
+            a = getattr(self.E, "anl", None); a = a and a.small(s); return dict(p, dept=dict(c[1], anl=a) if a else c[1]) if c[1] else p
         except Exception as e: self.err = f"stamp: {type(e).__name__}: {e}"[:160]; return p
     def view(self, s, d=1): return dict(r=self.report(s, d), ev=EV)
     def health(self): return dict(err=self.err, macro={k: round((time.time() - v["at"]) / 3600, 1) for k, v in self.mac.v.items()}, miss=self.mac.err)

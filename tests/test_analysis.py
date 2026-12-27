@@ -48,3 +48,11 @@ def test_a_closed_market_chart_is_fetched_the_first_time(E, monkeypatch):
     assert not isinstance(e.value, TypeError)
 def test_old_test_is_told_as_it_was():
     e = A.EV; assert e and e["names"] >= 40 and e["n"] > 7000 and len(e["dep"]) == 30 and e["trade"]["all"]["n"] > 5000
+def test_a_stretch_without_volume_is_said_and_not_a_fault():
+    import analt1 as T
+    with pytest.raises(C.No): T.inva(None, None, "60 दिन")
+def test_a_trade_carries_the_last_opinion_and_never_waits_for_one(E, monkeypatch):
+    assert E.anl.small("UP") is None; r = E.anl.report("UP"); z = E.anl.small("UP"); assert z["d"] == r["S"]["d"] and z["n"] == r["n"] and set(r["g"]) == {"n", "a", "b"}
+    monkeypatch.setattr(E.anl, "report", lambda *a: 1 / 0); p = E.g200.stamp(dict(sym="UP", side=1)); assert p["dept"]["anl"]["yes"] == z["yes"]
+def test_the_team_list_names_the_department():
+    import council; assert "analysis" in council.LOOPS

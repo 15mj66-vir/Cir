@@ -349,7 +349,9 @@ dep(9,
 "60 दिन के दायरे में चढ़ते दिनों की मात्रा ज़्यादा।", lambda q: ad(q, 1), "60 दिन के दायरे में गिरते दिनों की मात्रा ज़्यादा।", lambda q: ad(q, -1), "टूटन पर मात्रा 1.5 गुना से ज़्यादा चाहिए।", lambda q: onb(q, 1), "वापसी में मात्रा घटे तो ट्रेंड बचा है।", pullv, "पलटने वाली candle पर बड़ी मात्रा।", revv, "नया मोड़ पर कम मात्रा।", vdiv, "टूटन और मात्रा एक साथ।", lambda q: q.g(100), "बड़ी मात्रा की चाल मिट जाए।", vfail, "मात्रा का सूखना: चाल से पहले की शांति।", lambda q: (0, f"5 दिन की मात्रा 50 दिन की {q.volume()[-5:].mean() / max(q.v[-50:].mean(), 1):.2f} गुना: " + ("सूखी हुई" if q.v[-5:].mean() < .6 * q.v[-50:].mean() else "सूखी नहीं")), "चढ़ती OBV: मात्रा भाव से पहले चल सकती है।", lambda q: q.g(99),
 "किस भाव पर सबसे ज़्यादा काम।", lambda q: (0, f"साल भर में {rs(q.pf['poc'])} पर"), "जहाँ काम जमा है वहाँ भाव रुकता है।", vclu, "आज के भाव से ऊपर कितने फँसे हैं।", vdist, "दिन, हफ़्ता, महीना: तीनों की मात्रा।", vmtf, "सुबह की मात्रा हमेशा बड़ी होती है, इसलिए उसी समय से तुलना।", rvt, "इसी नाम की पुरानी टूटन का रिकॉर्ड, मात्रा के हिसाब से।", lambda q: pbrk(q, 0), "कम मात्रा वाली टूटन कितनी बार झूठी निकली।", lambda q: pbrk(q, 1))
 # ---------- 10 profile ----------
-def inva(q, p, w): return (1 if q.px > p["vah"] else -1 if q.px < p["val"] else 0), f"{w}: POC {rs(p['poc'])}, value {z2(p['val'], p['vah'])}; भाव " + ("ऊपर" if q.px > p["vah"] else "नीचे" if q.px < p["val"] else "अंदर")
+def inva(q, p, w):
+    if not p: raise No("इस हिस्से में मात्रा दर्ज नहीं")
+    return (1 if q.px > p["vah"] else -1 if q.px < p["val"] else 0), f"{w}: POC {rs(p['poc'])}, value {z2(p['val'], p['vah'])}; भाव " + ("ऊपर" if q.px > p["vah"] else "नीचे" if q.px < p["val"] else "अंदर")
 def frng(q):
     if len(q.W4) < 1: raise No("बड़ा मोड़ नहीं")
     i = q.W4[-1][0] if q.n - q.W4[-1][0] > 10 else q.W4[-2][0] if len(q.W4) > 1 else q.n - 60; p = prof(q.h[i:], q.l[i:], q.v[i:] if q.vol else np.ones(q.n - i)); return inva(q, p, f"आख़िरी बड़े मोड़ ({q.ago(i)}) से")

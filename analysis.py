@@ -104,7 +104,7 @@ class Lab:
         S = {r[0]: (r[3], r[2], "ok" if r[4] else "na") for q in g["D"] for r in q["r"]}; k = G.chart(*B, days, x)[1]
         for i in range(11, 16):
             if S[i][2] == "ok": k["T"][i] = S[i][0]
-        return Ctx(s, days, B, x, S, k, E, d=d)
+        c = Ctx(s, days, B, x, S, k, E, d=d); c.g200 = dict(n=g["n"], a=g["a"], b=g["b"]); return c
     def report(self, s, old=None):
         """The whole reading of one name, kept for a few minutes."""
         k = self.c.get(s); age = old if old is not None else 240 if D.nse_open() else 1800
@@ -115,12 +115,17 @@ class Lab:
             t = time.time(); q = self.ctx(s); R, bad = read(q); A0 = chief(q, R)[1]; m = None
             try: m = self.E.room.meet(s, A0["dd"], None, "एनालिसिस विभाग")
             except Exception as e: self.err["meet"] = type(e).__name__
-            A, S, W = chief(q, R, m); r = dict(s=s, at=time.time(), day=q.D[-1].isoformat(), px=q.px, atr=q.at, A=A, S=S, why=m["why"] if m else "चार्ट की बैठक नहीं हो पाई", D=[dict(k=d, v=W[d][0], a=W[d][1], b=W[d][2], n=sum(z[2] for z in R[d]), r=[[z[0], z[1], z[2]] for z in R[d]]) for d in R], n=sum(z[2] for L in R.values() for z in L), of=N, bad=bad, sec=round(time.time() - t, 1))
+            A, S, W = chief(q, R, m); r = dict(s=s, g=q.g200, at=time.time(), day=q.D[-1].isoformat(), px=q.px, atr=q.at, A=A, S=S, why=m["why"] if m else "चार्ट की बैठक नहीं हो पाई", D=[dict(k=d, v=W[d][0], a=W[d][1], b=W[d][2], n=sum(z[2] for z in R[d]), r=[[z[0], z[1], z[2]] for z in R[d]]) for d in R], n=sum(z[2] for L in R.values() for z in L), of=N, bad=bad, sec=round(time.time() - t, 1))
             if bad: self.err["tools"] = f"{s}: {len(bad)}; {bad[0]}"
             else: self.err.pop("tools", None)
             self.note(r); self.c[s] = (time.time(), r)
             if len(self.c) > 24: self.c.pop(min(self.c, key=lambda z: self.c[z][0]))
             return r
+    def small(self, s):
+        """The last opinion on a name for the trade that is opened now; never made anew, so nothing waits for it."""
+        k = self.c.get(s)
+        if not k or time.time() - k[0] > 3600: return None
+        S = k[1]["S"]; return dict(d=S["d"], yes=S["yes"], no=S["no"], st=S["st"], n=k[1]["n"], at=int(k[0]))
     # ---------- the agents' own diary ----------
     def note(self, r):
         """A change of opinion is written down at once; one opinion a day a name is kept to be judged."""
