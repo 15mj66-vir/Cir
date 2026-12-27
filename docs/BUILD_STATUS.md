@@ -118,3 +118,9 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - CI has not yet been observed for the final head; no test pass is claimed.
 - Paper/research only. No credentials, broker orders, production deployment, risk-policy changes or merges.
 - Next: inspect exact-head CI; then add concurrency/restart tests against a deliberately malformed or altered schema and reconcile the Guardian/PaperBroker integration with current main.
+
+
+- Follow-up commit `42b20c0dc751eedfaa0b9b10ba78947cf95dfbe6` makes SQLite declared-type inspection robust when a malformed column has no declared type; invalid declarations normalize to a mismatch and fail with the ledger's controlled schema error.
+- Follow-up regression commit `9680b0f9afe6ba63d2ffd7e4ce6fb6c2c8dc8ff6` covers a version-1 table with a missing declared type.
+- Latest source blob: `d55aec51fe7e1c7c11b6103b100fd6d7c893a3d4`; latest test blob: `48a926c2d4d407cd5fa606e5df6d50b0da6257fb`.
+- Latest head CI must be checked for this exact commit; earlier queued workflow does not certify subsequent commits.
