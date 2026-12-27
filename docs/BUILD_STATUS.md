@@ -117,3 +117,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `4c707b0e1b2b111bd9d9a479bef84ffba76b2319`; blob: `a0cc2927e41a427ad70819792b2c6ba8bc03c83f`.
 - Exact-head CI pending; no local test execution or pass is claimed.
 - Next: inspect kill-latch durable restart implementation in PR #118 and selectively port only after complete dependency and ancestry review.
+
+
+## Trailing-stop audit consistency — 2026-12-27
+
+- Follow-up on PR #172: PaperBroker.trail_stop previously appended a stop_moved audit event before the durable snapshot write. When _save() failed, the stop was restored but the append-only audit still falsely recorded a move.
+- Moved the audit append after successful persistence. A failed save now restores the prior stop and emits no stop-moved event.
+- Added a regression assertion that the audit entry count and stop-move events remain unchanged after simulated persistence failure.
+- Source commit: 76e7531db72ec94061eec76b4c74f3d921a5be2c; source blob: c03aa367b499a04b4694a96082eacb7a2568ba2f.
+- Test commit: 2e64eeb1094548dd97bdb2880b6a2d376f493b60; test blob: 49778979c732772b981023fcf0ae900ea47d5fe0.
+- CI for the updated head is pending; do not claim pass until both Push and PR workflows finish on the exact latest head.
+- Next: inspect durable kill-latch implementation and dependency graph before any selective main-based port.
