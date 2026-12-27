@@ -8,7 +8,7 @@ def day(up, end=250):
     S = sessions(); y = S[-2]; mid, rg = (y.max() + y.min()) / 2, y.max() - y.min(); s = 1 if up else -1; t = np.full(375, mid + 1.2 * rg * s); t[:120] += 1.5 * np.sin(np.arange(120)); t[120:end] += s * 2.5 * np.arange(1, end - 119); t[end:] = t[end - 1]; S[-1] = t
     if up: S[-2] = S[-2] - 0; S[-1, 0] = S[-2, -1] + 1          # opens where yesterday closed, so a CALL is still allowed
     return S
-def team(monkeypatch, S, strad=.8):
+def team(monkeypatch, S, strad=.8, kind=Z.Decide):
     s = Store(); E = types.SimpleNamespace(s=s, err={}, note=lambda a, b: None, dh=types.SimpleNamespace(lot=lambda a, b: None), room=None, emergency=lambda: None, halted=lambda: None); e = dt.date(2026, 12, 29); c = Clock(0); I = types.SimpleNamespace(S={}, at={}, history=lambda a, d: X.bars(S[:-1])); E.i50 = I
     monkeypatch.setattr(D, "nse_open", lambda n=None: True); monkeypatch.setattr(D, "now", lambda: c.n)
     def chain(a, n, age=10):
@@ -17,7 +17,7 @@ def team(monkeypatch, S, strad=.8):
         for K in range(int(u // 50) * 50 - 1000, int(u // 50) * 50 + 1050, 50):
             for cp in (1, -1): p = max(0, (u - K) * cp) + strad / 200 * u * np.exp(-abs(u - K) / 300); q[(float(K), cp)] = dict(p=p, bid=round(p - .1, 2), ask=round(p + .1, 2), v=1, oi=1, iv=12)
         return u, q, e, time.time()
-    I.chain = chain; T = Z.Decide(E)
+    I.chain = chain; T = kind(E)
     def go(a, b):
         for m in range(a, b): c.n = Clock(m).n; I.S["NIFTY"] = S[-1][:m].copy(); I.at["NIFTY"] = m - 1; T.tick(c.n)
     return E, T, go
@@ -41,3 +41,9 @@ def test_nothing_reads_ahead():
             z = [q.copy() for q in a]
             for q in z: q[-1, b + 1:] = np.nan
             j = Z.Day(*z); assert j.b == b and [j.decision(i) for i in range(2, b + 1)] == [k.decision(i) for i in range(2, b + 1)] and j.stop(b, 1) == k.stop(b, 1) and j.tired(b, 1) == k.tired(b, 1)
+def test_fast_enters_at_the_close_trails_and_keeps_its_own_account(monkeypatch):
+    for up in (False, True):
+        S = day(up, 200); S[-1][200:] = S[-1][199] + (-3 if up else 3) * np.arange(1, 176); E, T, go = team(monkeypatch, S, kind=Z.Fast); go(100, 124); assert not T.P(); go(124, 132); p = T.P(); assert len(p) == 1, T.look; p = p[0]; first = p["stop"]; assert p["r0"] <= 2100 and p["side"] == (1 if up else -1) and p["book"] == "DEC5"
+        go(132, 195); assert (T.P()[0]["stop"] - first) * p["side"] > 0; go(195, 300); q = T.P("CLOSED")[0]; assert q["xw"] == "stop लगा" and q["pnl"] > 0 and not E.err and json.dumps(T.view()); assert not E.s.pos("DEC", "OPEN") + E.s.pos("DEC", "CLOSED")
+def test_fast_cuts_a_loss_beyond_the_plan(monkeypatch):
+    E, T, go = team(monkeypatch, day(False), kind=Z.Fast); assert T.lost(dict(e=100., px=80., per=15.)) and not T.lost(dict(e=100., px=82., per=15.))

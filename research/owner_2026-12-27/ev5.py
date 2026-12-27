@@ -1,0 +1,4 @@
+import json;from brk import *
+PP=[prep(ix,5) for ix in LOT];L=[go(P,7,1,1,6,0,4,2000.) for P in PP];R=np.concatenate(L);day=np.concatenate([P['day'][r[:,0].astype(int)] for P,r in zip(PP,L)]).astype(str);y=R[:,2];w=y>0
+def f(g):u,i=np.unique(day[g],return_inverse=True);z=np.cumsum(np.r_[0,np.bincount(i,y[g])]);return dict(n=int(g.sum()),win=round(100*float(w[g].mean())),avg=round(y[g].mean()),tot=round(y[g].sum()),dd=round(float((np.maximum.accumulate(z)-z).max())),worst=round(y[g].min()))
+e=dict(all=f(day>'0'),old=f(day<'2025'),new=f(day>='2025'),up=round(y[w].mean()),dn=round(y[~w].mean()),over=int((y<-5000).sum()),years={a:[int(np.char.startswith(day,a).sum()),round(y[np.char.startswith(day,a)].sum())] for a in('2022','2023','2024','2025','2026')});p='/home/claude/15mj66-vir/cir/decide.json';E=json.load(open(p));E['five']=e;json.dump(E,open(p,'w'),ensure_ascii=False);print(e)

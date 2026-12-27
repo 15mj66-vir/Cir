@@ -50,7 +50,7 @@ def lab_results(): return JSONResponse(dict(ride=S.get("ride"), gamma=S.get("gam
 @app.get("/health")
 def health():
     if GONE: return dict(ok=True, moved=True)
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), dec=E.dec.health(), plays=E.plays.health(), idx50=E.i50.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), dec=E.dec.health(), dec5=E.dec5.health(), plays=E.plays.health(), idx50=E.i50.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -173,6 +173,8 @@ async def agents_do(r: Request):
     elif a == "idx50_off": S.set("idx50_off", not j.get("v")); S.log("owner", "NIFTY-SENSEX इंजन: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "idx50_close": return dict(ok=True, say=await run_in_threadpool(E.i50.close, j.get("id")))
     elif a == "play_off": S.set("play_off", not j.get("v")); S.log("owner", "रणनीति टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "dec5_off": S.set("dec5_off", not j.get("v")); S.log("owner", "डिसीजन कैंडल टीम, 5 मिनट: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "dec5_close": return dict(ok=True, say=await run_in_threadpool(E.dec5.close, j.get("id")))
     elif a == "dec_off": S.set("dec_off", not j.get("v")); S.log("owner", "डिसीजन कैंडल टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "dec_close": return dict(ok=True, say=await run_in_threadpool(E.dec.close, j.get("id")))
     elif a == "omom_off": S.set("omom_off", not j.get("v")); S.log("owner", "ऑप्शन Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
