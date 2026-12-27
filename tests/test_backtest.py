@@ -82,6 +82,8 @@ def test_walk_forward_trades_only_unseen_bars(costs):
         ({"min_trades": 0}, "min_trades must be a positive integer"),
         ({"grid": "not-a-grid"}, "grid must be a non-empty sequence"),
         ({"grid": [{}, None]}, "each grid entry must be a parameter mapping"),
+        ({"grid": [{1: "bad"}]}, "parameter names must be non-empty strings"),
+        ({"grid": [{"": "bad"}]}, "parameter names must be non-empty strings"),
     ],
 )
 def test_walk_forward_rejects_invalid_window_and_grid_inputs(costs, overrides, message):
