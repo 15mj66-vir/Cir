@@ -186,6 +186,8 @@ def walk_forward(
             "purged_label_bars": label_horizon,
             "test_start": bars[begin].time,
             "test_end": bars[end - 1].time,
+            "test_bars": end - begin,
+            "test_window_complete": end - begin == test,
             "params": None,
             "trades": 0,
         }
