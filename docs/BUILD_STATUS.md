@@ -167,3 +167,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Branch: `chatgpt/paper-trail-stop-save-rollback-2026-12-27`; base: main. Existing Draft PR #172 reused; no duplicate PR created.
 - Exact parent: `e1ab501662fed91705242b0f3994f65a9ec6b770`. New exact-head CI must be checked after commit; no test pass is claimed from local execution.
 - Next: verify exact-head CI, then test durable emergency-latch resume and restart recovery on a dependency-complete main-based branch.
+
+
+## Close-failure recovery invariant — 2026-12-27
+
+- Added assertions to `test_close_persistence_failure_preserves_in_memory_position_and_pnl`.
+- If the close snapshot fails after the partial entry cancellation has been durably saved, the position remains open, realised P&L is unchanged, and the entry order remains CANCELLED.
+- A subsequent quote is exercised to prove the cancelled entry cannot refill while the position remains open; no false `closed` audit event is accepted.
+- Test commit: `71edfb627b4eed76f0424f5c5b15ffcd62d11c25`; test blob: `f97bbb746ceafa4d49cc2c30d360fb434dd402ee`.
+- Exact-head CI for this new commit is pending; no pass is claimed.
+- Next: verify current-head Push and PR workflows, then inspect the durable emergency-latch startup wiring before any integration.
