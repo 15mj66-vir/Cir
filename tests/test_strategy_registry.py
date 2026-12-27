@@ -168,7 +168,7 @@ def test_list_evidence_keyset_pages_preserve_all_rows_and_filters(tmp_path):
         )
         assert len(failed) == 25
         assert all(item["outcome"] == "failed" for item in failed)
-        with pytest.raises(ValueError, match="limit must be between 1 and 1000"):
+        with pytest.raises(ValueError, match="limit must be an integer between 1 and 1000"):
             registry.list_evidence(entity_id, limit=0)
         with pytest.raises(ValueError, match="evidence cursor requires"):
             registry.list_evidence(entity_id, after=("", "run-001"))
@@ -208,7 +208,7 @@ def test_list_entities_filters_kind_and_validates_page_size(tmp_path):
 
         page = registry.list_entities(kind=EntityKind.STRATEGY)
         assert [item["entity_id"] for item in page] == [strategy_id]
-        with pytest.raises(ValueError, match="limit must be between 1 and 1000"):
+        with pytest.raises(ValueError, match="limit must be an integer between 1 and 1000"):
             registry.list_entities(limit=0)
 
 
