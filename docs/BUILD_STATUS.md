@@ -156,3 +156,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Follow-up test-boundary review: the first isolation fixture initially altered bars from index 900, which overlapped the first test fold ending at index 919. Corrected the mutation boundary to index 920 so only later folds are changed. This avoids a false claim that the altered data is outside the first fold.
 - Boundary correction commit: `7e193e0fcefcdc115cea767d3b79f844d3b185c4`; test blob `d52bf3d5531cd08db9afe2633cddc2846c5e1767`.
 - Exact-head CI for `bb57916d00f9b3fdbb1dcb311798c0859af2efd2` had not appeared at the time of inspection; correction head also requires fresh CI. No pass claimed.
+
+
+## Walk-forward label-horizon purge — 2026-12-27 20:44 IST
+- Extended the existing main-based Draft PR #174; no duplicate branch or PR.
+- Added optional non-negative integer `label_horizon` (default 0). The final `label_horizon` bars before each test fold are excluded from parameter-selection training data, separately from the configured pre-test embargo gap.
+- Fold evidence records `purged_label_bars`; first-fold test now checks train bars 0–599, a 10-bar purged label horizon, a 20-bar embargo and test start at bar 630.
+- Added invalid horizon regression cases for negative, boolean and fractional values.
+- Source commit: `57d71665b016a322f503394a964bfa7da70f9f58`; source blob: `92b440303c426b2c9e099650a26c4b33ab82bbdb`.
+- Test commit: `f70df130257b890e49eaf41aecfd289f8f5d638a`; test blob: `3413cec29b892b832aa24c8797f31b8a23bc4b96`.
+- This is caller-configured label-horizon purging for the historical training window, not automatic inference of every strategy's maximum holding period. Caller must supply a horizon consistent with label construction. It does not address future-side training samples (this expanding-window implementation only trains on prior data), external feature/factory leakage, survivorship bias or data licensing.
+- Exact-head CI for the new commits is pending; no pass is claimed. No profitability or real-market performance claim.
+- Next: verify CI, then add a fold-level assertion that no training label interval overlaps the test start under the declared horizon; inspect the current Risk Guardian/outbox exact-head CI and mainline dependency status.
