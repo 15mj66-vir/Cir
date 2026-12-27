@@ -146,3 +146,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - This complements the failure-path assertion that failed persistence emits no stop_moved event.
 - Test commit: 5e3cbc0de3c4d0721223b1ba9d038ad04203e7e9; test blob: 52aa3d4826f501b885f84b96ce2978f30c14db19.
 - New exact-head CI is pending; prior-head success does not certify this commit.
+
+
+## Cancel persistence rollback — 2026-12-27
+- Found a second PaperBroker snapshot consistency gap in `cancel()`: it changed an OPEN/PARTIAL order to CANCELLED before `_save()`; a failed save left in-memory order state different from the durable snapshot.
+- Restored the prior order state on any save exception and re-raised. The cancellation audit event is emitted only after persistence succeeds.
+- Source commit: `6eda465942508553e32bd81cfb29244824502e9b`; source blob: `785e083a980728c0ca0962b051c4f9657a6c5bf5`.
+- Regression test commit: `fc9a9c2dccc5d7a015e55c41797862e0eac0b2e2`; test blob: `f41b0b2cd09226537b9eb384f7b59dca8a0b1c26`.
+- Test injects a failed snapshot save and asserts the order remains OPEN, no position is created, and no false cancelled audit event is appended.
+- Exact-head CI is pending; no local test or pass is claimed.
+- Remaining boundary: snapshot persistence and JSONL audit append are not one atomic transaction. Durable lifecycle outbox integration remains required.
+- Next: inspect exact-head Push/PR CI; then extend rollback coverage to other non-outbox lifecycle mutations without duplicating the existing PR #118 implementation.
