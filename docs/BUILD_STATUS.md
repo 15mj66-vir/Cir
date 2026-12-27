@@ -128,3 +128,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: 2e64eeb1094548dd97bdb2880b6a2d376f493b60; test blob: 49778979c732772b981023fcf0ae900ea47d5fe0.
 - CI for the updated head is pending; do not claim pass until both Push and PR workflows finish on the exact latest head.
 - Next: inspect durable kill-latch implementation and dependency graph before any selective main-based port.
+
+
+## Run 11 CI recheck — 2026-12-27
+
+- On head 535e63e94f10363343cb244b471ad35e8f2d162a, Push workflow 52062096194 completed successfully.
+- PR-event workflow 52062097778 remained in progress at the recheck; no PR-event success is claimed.
+- The follow-up change ensures stop_moved audit events are appended only after a successful durable state save. Source/test/ledger blobs at that head were fetched and verified.
+- PR #113 exact head fa0937c5b92356c4e5bd8eb8237657d4fb03e715 has successful Push 51959747349 and PR 51959749380 workflows.
+- PR #118 remains 113 commits ahead and 17 behind main; PR #125 is stacked on PR #118. Both include overlapping emergency-latch work, so do not create a duplicate latch port until those dependencies are reconciled.
+- Current PR #172 follow-up next step: verify PR-event CI on the new documentation head, then review PR #125's exact diff and determine the smallest safe integration unit.
