@@ -426,6 +426,7 @@ def test_trail_stop_persistence_failure_restores_previous_stop(
         proposal.lots * proposal.lot_size,
     )
     previous_stop = broker.positions[proposal.proposal_id].stop
+    previous_audit_entries = len(broker.audit.entries)
 
     def fail_save(_state):
         raise RuntimeError("simulated trailing-stop persistence failure")
@@ -435,3 +436,8 @@ def test_trail_stop_persistence_failure_restores_previous_stop(
         broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2)
 
     assert broker.positions[proposal.proposal_id].stop == previous_stop
+    assert len(broker.audit.entries) == previous_audit_entries
+    assert not any(
+        entry["action"] == "stop_moved"
+        for entry in broker.audit.entries[previous_audit_entries:]
+    )
