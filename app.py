@@ -43,14 +43,14 @@ def signin(res):
 async def head(r, nxt):
     if GONE and r.url.path != "/health": return Response(status_code=307, headers={"Location": GONE + r.url.path + (f"?{r.url.query}" if r.url.query else ""), "Cache-Control": "no-store"})
     x = await nxt(r); x.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https://s.tradingview.com https://www.tradingview-widget.com; frame-ancestors 'none'"})
-    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/hedge.js", "/control.js", "/real.js", "/pre.js", "/morn.js", "/chart.js", "/idx50.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
+    if r.url.path in ("/", "/app.js", "/agents.js", "/intel.js", "/voice.js", "/lists.js", "/both.js", "/hedge.js", "/control.js", "/real.js", "/pre.js", "/morn.js", "/envir.js", "/chart.js", "/idx50.js", "/app.css", "/sw.js"): x.headers["Cache-Control"] = "no-cache"
     return x
 @app.get("/lab.json")
 def lab_results(): return JSONResponse(dict(ride=S.get("ride"), gamma=S.get("gamma"), omom=S.get("omom"), probe=S.get("omom_probe"), part=S.get("omom_part")))          # results of the studies on public prices; nothing of the owner
 @app.get("/health")
 def health():
     if GONE: return dict(ok=True, moved=True)
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), dec=E.dec.health(), dec5=E.dec5.health(), plays=E.plays.health(), idx50=E.i50.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), obook=E.ob.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), dec=E.dec.health(), dec5=E.dec5.health(), plays=E.plays.health(), idx50=E.i50.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), obook=E.ob.health(), envir=E.env.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -138,6 +138,7 @@ def agents(k: str, r: Request, q: str = "", lib: str = "", dept: str = "", ok: i
     if k == "both": return out(E.both.view())
     if k == "hedge": return out(E.hedge.view())
     if k == "pm": return out(E.pm.view())
+    if k == "envir": return out(E.env.view())
     if k == "idx50": return out(E.i50.view())
     if k == "idx50t":
         try: return out(E.i50.trades(r.query_params.get("i"), r.query_params.get("live")))
@@ -167,6 +168,7 @@ async def agents_do(r: Request):
     if a == "arena": S.set("arena_off", not j.get("v")); S.log("owner", "एजेंट मुकाबला: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "lib": S.set("lib_off", not j.get("v")); S.log("owner", "एजेंट लाइब्रेरी " + ("चालू" if j.get("v") else "बंद"))
     elif a == "ask_first": E.setc(ask_first=bool(j.get("v"))); S.log("owner", "सौदे से पहले पूछना " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "envir_gate": S.set("envir_gate", bool(j.get("v"))); S.log("owner", "कमज़ोर तेज़ी या अनिश्चित वातावरण में शेयर की नई ख़रीद पर रोक " + ("चालू" if j.get("v") else "बंद"))
     elif a == "ten_off": S.set("ten_off", not j.get("v")); S.log("owner", "10 साल वाली टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "momo_off": S.set("momo_off", not j.get("v")); S.log("owner", "Compression और 5-10 दिन Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "wave_off": S.set("wave_off", not j.get("v")); S.log("owner", "Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
@@ -290,7 +292,7 @@ def move_done(r: Request, j: dict = Body(...)):
     try: MV.done(DATA, S, j.get("url"))
     except ValueError as e: raise HTTPException(400, str(e))
     threading.Timer(1.5, lambda: os._exit(1)).start(); return dict(ok=True)
-FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "pre.js": ("pre.js", "text/javascript"), "morn.js": ("morn.js", "text/javascript"), "chart.js": ("chart.js", "text/javascript"), "idx50.js": ("idx50.js", "text/javascript"), "lwc.js": ("lwc.js", "text/javascript"), "control.js": ("control.js", "text/javascript"), "both.js": ("both.js", "text/javascript"), "hedge.js": ("hedge.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "real.js": ("real.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+FILES = {"": ("index.html", "text/html; charset=utf-8"), "app.js": ("app.js", "text/javascript"), "agents.js": ("agents.js", "text/javascript"), "intel.js": ("intel.js", "text/javascript"), "pre.js": ("pre.js", "text/javascript"), "morn.js": ("morn.js", "text/javascript"), "envir.js": ("envir.js", "text/javascript"), "chart.js": ("chart.js", "text/javascript"), "idx50.js": ("idx50.js", "text/javascript"), "lwc.js": ("lwc.js", "text/javascript"), "control.js": ("control.js", "text/javascript"), "both.js": ("both.js", "text/javascript"), "hedge.js": ("hedge.js", "text/javascript"), "lists.js": ("lists.js", "text/javascript"), "real.js": ("real.js", "text/javascript"), "voice.js": ("voice.js", "text/javascript"), "app.css": ("app.css", "text/css"), **{f: (f, "image/png") for f in ("app-192.png", "app-512.png", "app-mask.png")}, **{f: (f, "font/woff2") for f in ("anek-deva.woff2", "anek-latin.woff2")}, "sw.js": ("sw.js", "text/javascript"), "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "icon-192.png": ("icon-192.png", "image/png"), "icon-512.png": ("icon-512.png", "image/png"), "apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
 @app.post("/mcp/{key}")
 async def mcp(key: str, r: Request):
     if not secrets.compare_digest(key.encode(), FR.door(S).encode()): raise HTTPException(404, "नहीं मिला")
