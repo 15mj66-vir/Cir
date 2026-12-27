@@ -22,3 +22,18 @@ def test_weeks_and_quarter_hours():
 def test_only_known_names(E):
     with pytest.raises(ValueError): E.chartx.get("../etc", "D")
     with pytest.raises(ValueError): E.chartx.get("NOSUCH", "D")
+import secs as SC
+def test_half_years_and_years():
+    T = ["2025-01-10", "2025-06-30", "2025-07-01", "2025-12-31", "2026-01-02"]; x = np.arange(5.) + 1; f = lambda k: X.grow(T, x, x + 1, x - 1, x, x, k); assert f("6M")[0] == [T[0], T[2], T[4]] and f("12M")[0] == [T[0], T[4]] and f("3M")[0] == [T[0], T[1], T[2], T[3], T[4]] and f("12M")[2][0] == 5 and f("12M")[4][0] == 4
+def test_seconds_are_built_from_live_prices_and_survive_a_restart(tmp_path, E, monkeypatch):
+    t0 = dt.datetime(2026, 12, 28, 10, 0, tzinfo=D.IST).timestamp(); s = SC.Secs(E, str(tmp_path)); [s.add("^NSEI", 100 + i % 7, t0 + 2 * i) for i in range(300)]
+    s.add("^NSEI", 5, t0); s.add("^NSEI", 5, t0 + 86400 * .5); s.add("AAA.NS", 5, t0 + 900); assert len(s.t["^NSEI"]) == 300          # old, outside the session, another name
+    T, o, h, l, c, v = s.bars("^NSEI", 15); assert len(T) == 40 and T[1] - T[0] == 15 and (h >= np.maximum(o, c)).all() and (l <= np.minimum(o, c)).all() and o[0] == 100
+    s.save(); assert SC.Secs(E, str(tmp_path)).bars("^NSEI", 5)[0] == s.bars("^NSEI", 5)[0]
+    E.secs = s; monkeypatch.setattr(D, "nse_open", lambda n=None: True); r = E.chartx.get("NIFTY", "5s"); json.dumps(r); assert r["tf"] == "5s" and len(r["bars"]) > 100
+    with pytest.raises(ValueError): E.chartx.get("SENSEX", "15s")
+def test_new_minute_and_long_frames(E, monkeypatch):
+    t0 = int(dt.datetime(2026, 12, 24, 9, 15, tzinfo=D.IST).timestamp()); asked = []
+    def ch(y, rng="5d", itv="1d"): m = int(itv[:-1]); asked.append(m); n = 375 // m; T = [t0 - 86400 * d + 60 * m * i for d in (6, 3, 2, 1, 0) for i in range(n)]; c = list(100. + np.sin(np.arange(len(T)) / 9)); return dict(timestamp=T, indicators=dict(quote=[dict(open=c, high=[x + .1 for x in c], low=[x - .1 for x in c], close=c, volume=[1] * len(T))]))
+    monkeypatch.setattr(D, "chart", ch); g = lambda tf: E.chartx.get("NIFTY", tf)["bars"]; a, b, c = g("1"), g("2"), g("30"); assert asked == [1, 1, 15] and b[1][0] - b[0][0] == 120 and c[1][0] - c[0][0] == 1800 and len(c) == 65
+    monkeypatch.setattr(D, "daily", lambda y, r="2y": ([dt.date(2008, 1, 1) + dt.timedelta(i) for i in range(6900)], *[100 + np.arange(6900.)] * 4, np.ones(6900), {})); r = E.chartx.get("NIFTY", "12M"); assert len(r["bars"]) == 19 and "19 candle" in r["words"][0][1] and len(g("6M")) == 38 and len(g("3M")) == 76

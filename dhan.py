@@ -14,7 +14,7 @@ class Dhan:
     name = "Dhan"; full = True
     def lot(self, s, e): return None
     def __init__(self, folder, log=lambda k, t: None, http=None):
-        self.p = os.path.join(folder, "dhan.json"); self.folder = folder; self.log = log; self.h = http or requests.Session(); self.lock = threading.RLock(); self.last = {}; self.k = {}; self.ids = {}; self.com = {}; self.day = None; self.ok_at = 0; self.err = None; self.n = 0; self.info = {}; self.stop = 0; self.fut = {}; self.tape = None          # tape: obook.Tape keeps the order book that comes with every quote
+        self.p = os.path.join(folder, "dhan.json"); self.folder = folder; self.log = log; self.h = http or requests.Session(); self.lock = threading.RLock(); self.last = {}; self.k = {}; self.ids = {}; self.com = {}; self.day = None; self.ok_at = 0; self.err = None; self.n = 0; self.info = {}; self.stop = 0; self.fut = {}; self.secs = None; self.tape = None          # tape: obook.Tape keeps the order book that comes with every quote
         try: self.k = json.load(open(self.p))
         except Exception: pass
     # ---------- the key ----------
@@ -119,6 +119,7 @@ class Dhan:
                     if self.tape is not None and s != "IDX_I":
                         try: self.tape.add(y, x)
                         except (TypeError, ValueError): pass          # a broken book never costs a price
+                    if s == "IDX_I" and self.secs is not None: self.secs.add(y, p)
                     if s == "IDX_I" and at is None: at = time.time() if D.nse_open() else 0
                     if not at or not .5 < prev / p < 2: continue
                     out[y] = dict(p=p, at=at, prev=prev, got=time.time(), o=float(o.get("open") or 0) or None, hi=float(o.get("high") or 0) or None, lo=float(o.get("low") or 0) or None, vol=float(x.get("volume") or 0), src="dhan", rs=s == "MCX_COMM")

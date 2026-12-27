@@ -1,9 +1,10 @@
-"""Chart analyzer (27 Dec 2026, on the owner's order): reads the whole structure of a chart from its candles alone, for NIFTY, the other indices and every share, on 5 minutes to a week.
+"""Chart analyzer (27 Dec 2026, on the owner's order): reads the whole structure of a chart from its candles alone, for NIFTY, the other indices and every share, on 1 minute to 12 months, and for the four indices on 5, 15 and 30 seconds (secs.py).
 Swings and their order (HH, HL, LH, LL), break of structure and change of character, support and resistance, demand and supply zones, trend lines and the shape they make, tops and bottoms, compression with its box and what followed each time, the phase, momentum. Everything is a description of what is on the chart; it opens no trade."""
 import datetime as dt, threading, time
 import numpy as np
-import data as D, quant as Q
-IDX = dict(NIFTY="^NSEI", BANKNIFTY="^NSEBANK", SENSEX="^BSESN", FINNIFTY="NIFTY_FIN_SERVICE.NS"); TF = {"5": ("5 मिनट", 25), "15": ("15 मिनट", 60), "60": ("1 घंटा", 88), "240": ("4 घंटे", 88), "D": ("दिन", 0), "W": ("हफ़्ता", 0), "M": ("महीना", 0)}
+import data as D, quant as Q, secs as SC
+IDX = dict(NIFTY="^NSEI", BANKNIFTY="^NSEBANK", SENSEX="^BSESN", FINNIFTY="NIFTY_FIN_SERVICE.NS"); TF = {"5s": ("5 सेकंड", 0), "15s": ("15 सेकंड", 0), "30s": ("30 सेकंड", 0), "1": ("1 मिनट", 5), "2": ("2 मिनट", 7), "5": ("5 मिनट", 25), "15": ("15 मिनट", 60), "30": ("30 मिनट", 80), "60": ("1 घंटा", 88), "240": ("4 घंटे", 88), "D": ("दिन", 0), "W": ("हफ़्ता", 0), "M": ("महीना", 0), "3M": ("3 महीने", 0), "6M": ("6 महीने", 0), "12M": ("12 महीने", 0)}
+LONG = ("D", "W", "M", "3M", "6M", "12M"); FEW = {"5s": 20, "15s": 20, "30s": 20, "M": 24, "3M": 12, "6M": 8, "12M": 6}          # the fewest candles a chart is shown with; 60 for the others
 PHASE = dict(comp="Compression: भाव सिकुड़ रहा है", exup="Exhaustion ऊपर: भाव औसत से बहुत दूर भागा", exdn="Exhaustion नीचे: बहुत तेज़ गिरावट", mom="Momentum ऊपर", dn="Markdown: गिरावट का ट्रेंड", acc="Accumulation: गिरावट के बाद दायरा, ख़रीद का volume ज़्यादा", dis="Distribution: ऊँचाई पर दायरा, बिक्री का volume ज़्यादा", rng="दायरा, कोई साफ़ फेज़ नहीं")
 def swings(h, l, a, k=2.):
     """Turning points: a high or low counts once the price has gone k ATR the other way. [bar, price, 1 high / -1 low, bar at which it was confirmed]"""
@@ -102,8 +103,8 @@ def read(T, o, h, l, c, v, tf, name):
         for e in X: y = str(T[e["a"]])[:4]; q = Y.setdefault(y, [0, 0, 0, 0]); q[0] += 1; q[1] += e["high"]; q[2] += e.get("s") == 1; q[3] += e.get("s") == -1
     return dict(s=name, tf=tf, px=px, atr=round(at, 2), bars=[[T[i] if isinstance(T[i], str) else int(T[i]), *(round(float(q[i]), 2) for q in (o, h, l, c)), int(v[i])] for i in range(z, n)], e20=[round(float(q), 2) for q in f["e20"][z:]], e50=[round(float(q), 2) for q in f["e50"][z:]], e200=[round(float(q), 2) for q in f["e200"][z:]], sw=keep(L), ev=keep([e for e in E[-14:]]), lo=lo, hi=hi, zones=[dict(q, i=max(0, q["i"] - z)) for q in Z], lines=[dict(q, a=[q["a"][0] - z, q["a"][1]], b=[q["b"][0] - z, q["b"][1]]) for q in G if q["a"][0] >= z], comp=[dict(e, da=T[e["a"]] if isinstance(T[e["a"]], str) else int(T[e["a"]]), db=T[e["b"]] if isinstance(T[e["b"]], str) else int(T[e["b"]]), dt=(T[e["t"]] if isinstance(T[e["t"]], str) else int(T[e["t"]])) if "t" in e else None, a=e["a"] - z, b=e["b"] - z) for e in X][-60:], years=Y, words=W, up=up, dn=dn, trend=tr, phase=ph, now=bool(m[-1]))
 def grow(T, o, h, l, c, v, k):
-    """Candles put together, k at a time within a day, by weeks (k = 'W') or by months (k = 'M')."""
-    g = [dt.date.fromisoformat(x).isocalendar()[:2] for x in T] if k == "W" else [x[:7] for x in T] if k == "M" else [(t + 19800) // 86400 * 1000 + (((t + 19800) % 86400) // 60 - 555) // k for t in T]; a = [0] + [i for i in range(1, len(g)) if g[i] != g[i - 1]]; b = a[1:] + [len(g)]; return [T[i] for i in a], *(np.array(q) for q in ([o[i] for i in a], [h[i:j].max() for i, j in zip(a, b)], [l[i:j].min() for i, j in zip(a, b)], [c[j - 1] for j in b], [v[i:j].sum() for i, j in zip(a, b)]))
+    """Candles put together, k at a time within a day, by weeks (k = 'W'), months ('M'), quarters ('3M'), half years ('6M') or years ('12M')."""
+    g = [dt.date.fromisoformat(x).isocalendar()[:2] for x in T] if k == "W" else [x[:7] for x in T] if k == "M" else [x[:4] + str((int(x[5:7]) - 1) // 3) for x in T] if k == "3M" else [x[:4] + str(int(x[5:7]) > 6) for x in T] if k == "6M" else [x[:4] for x in T] if k == "12M" else [(t + 19800) // 86400 * 1000 + (((t + 19800) % 86400) // 60 - 555) // k for t in T]; a = [0] + [i for i in range(1, len(g)) if g[i] != g[i - 1]]; b = a[1:] + [len(g)]; return [T[i] for i in a], *(np.array(q) for q in ([o[i] for i in a], [h[i:j].max() for i, j in zip(a, b)], [l[i:j].min() for i, j in zip(a, b)], [c[j - 1] for j in b], [v[i:j].sum() for i, j in zip(a, b)]))
 class Chart:
     def __init__(self, E): self.E = E; self.c = {}; self.lock = threading.Lock()
     def name(self, s):
@@ -112,18 +113,24 @@ class Chart:
         raise ValueError("यह नाम नहीं मिला")
     def get(self, s, tf):
         s = self.name(s); tf = tf if tf in TF else "D"; k = (s, tf); old = self.c.get(k)
-        if old and time.time() - old[0] < (60 if tf not in ("D", "W", "M") and D.nse_open() else 900): return old[1]
+        if old and time.time() - old[0] < (3 if tf[-1] == "s" else 20 if tf in ("1", "2") else 60 if tf not in LONG else 900) if D.nse_open() else (60 if tf[-1] == "s" else 900): return old[1]
         with self.lock:
             y = IDX.get(s) or s + ".NS"
-            if tf in ("D", "W", "M"): ds, o, h, l, c, v, _ = D.daily(y, "10y"); T = [d.isoformat() for d in ds]; src = "Yahoo और NSE"; T, o, h, l, c, v = grow(T, o, h, l, c, v, tf) if tf != "D" else (T, o, h, l, c, v)
+            if tf[-1] == "s":
+                if y not in SC.NAMES: raise ValueError("सेकंड वाले चार्ट सिर्फ़ NIFTY, BANKNIFTY, SENSEX और FINNIFTY के बनते हैं")
+                T, o, h, l, c, v = self.E.secs.bars(y, int(tf[:-1])); src = "Dhan के live भाव से इसी ऐप में बना"
+                if len(c) < FEW[tf]: raise ValueError("सेकंड वाले चार्ट live भाव से बनते हैं, पुराने कोई नहीं देता। बाज़ार खुलने के कुछ मिनट बाद देखें" if self.E.dn.on() else "सेकंड वाले चार्ट के लिए Dhan जुड़ा होना ज़रूरी है")
+            elif tf in LONG: ds, o, h, l, c, v, _ = D.daily(y, "max" if tf in ("3M", "6M", "12M") else "10y"); T = [d.isoformat() for d in ds]; src = "Yahoo और NSE"; T, o, h, l, c, v = grow(T, o, h, l, c, v, tf) if tf != "D" else (T, o, h, l, c, v)
             else:
-                n = D.now().date(); m = min(int(tf), 60); src = "Dhan"; q = None
+                n = D.now().date(); m = {2: 1, 30: 15}.get(int(tf), min(int(tf), 60)); src = "Dhan"; q = None
                 try: q = self.E.dn.candles(y, n - dt.timedelta(TF[tf][1]), n, m) if self.E.dn.on() else None
                 except Exception: q = None
                 if not q:
-                    j = D.chart(y, "60d" if m < 60 else "3mo", f"{m}m"); w = j["indicators"]["quote"][0]; i = [i for i, x in enumerate(w["close"]) if x and w["open"][i]]; q = [[j["timestamp"][b] for b in i]] + [[float(w[a][b] or 0) for b in i] for a in ("open", "high", "low", "close", "volume")]; src = "Yahoo"
-                T = [int(t) for t in q[0]]; o, h, l, c, v = (np.array(x, float) for x in q[1:]); T, o, h, l, c, v = grow(T, o, h, l, c, v, 240) if tf == "240" else (T, o, h, l, c, v)
-            if len(c) < 60: raise ValueError("इस चार्ट के लिए भाव कम हैं")
-            r = dict(read(T, o, h, l, c, v, tf, s), src=src, tfn=TF[tf][0], at=time.time()); self.c[k] = (time.time(), r)
+                    j = D.chart(y, "7d" if m == 1 else "60d" if m < 60 else "3mo", f"{m}m"); w = j["indicators"]["quote"][0]; i = [i for i, x in enumerate(w["close"]) if x and w["open"][i]]; q = [[j["timestamp"][b] for b in i]] + [[float(w[a][b] or 0) for b in i] for a in ("open", "high", "low", "close", "volume")]; src = "Yahoo"
+                T = [int(t) for t in q[0]]; o, h, l, c, v = (np.array(x, float) for x in q[1:]); T, o, h, l, c, v = grow(T, o, h, l, c, v, int(tf)) if int(tf) != m else (T, o, h, l, c, v)
+            if len(c) < FEW.get(tf, 60): raise ValueError("इस चार्ट के लिए भाव कम हैं")
+            r = read(T, o, h, l, c, v, tf, s)
+            if len(c) < 60: r["words"].insert(0, ["ध्यान दें", f"इस चार्ट में सिर्फ़ {len(c)} candle हैं, इसलिए ढाँचे और औसत की पढ़ाई पर कम भरोसा करें", 0])
+            r = dict(r, src=src, tfn=TF[tf][0], at=time.time()); self.c[k] = (time.time(), r)
             if len(self.c) > 60: self.c.pop(min(self.c, key=lambda x: self.c[x][0]))
             return r
