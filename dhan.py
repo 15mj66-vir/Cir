@@ -145,7 +145,7 @@ class Dhan:
         """One minute candles of an option that has expired, by its place against the index price (k = 0 is at the money): [time, open, high, low, close, volume, strike, index price] as columns, or None."""
         j = self.call("charts/rollingoption", dict(exchangeSegment="BSE_FNO" if s in ("SENSEX", "BANKEX") else "NSE_FNO", interval="1", securityId=str(UND[s]), instrument="OPTIDX", expiryFlag="WEEK", expiryCode=1, strike="ATM" + (f"{k:+d}" if k else ""), drvOptionType="CALL" if cp > 0 else "PUT", requiredData=["open", "high", "low", "close", "volume", "strike", "spot"] + (["oi", "iv"] if more else []), fromDate=d.isoformat(), toDate=((to or d) + dt.timedelta(1)).isoformat())); x = (j.get("data") or {}).get("ce" if cp > 0 else "pe") if j else None
         return [[float(v or 0) for v in x[n]] for n in ("timestamp", "open", "high", "low", "close", "volume", "strike", "spot") + (("oi", "iv") if more else ())] if x and x.get("timestamp") else None
-    def under(self, s): return (UND[s], "IDX_I") if s in UND else (self.ids[s], "NSE_EQ") if s in self.ids else None
+    def under(self, s): return (UND[s], "IDX_I") if s in UND else (self.ids[s], "NSE_EQ") if s in self.ids else (self.com[s][2], "MCX_COMM") if s in MCX and self.com.get(s) else None          # an MCX option stands on its future
     def expiries(self, s):
         self.master(); u = self.under(s)
         if not u: raise Bad("यह नाम Dhan में नहीं")

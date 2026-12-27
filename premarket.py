@@ -111,6 +111,14 @@ class Premarket:
         return R
     def gift(self):
         g = D.nse("marketStatus").get("giftnifty") or {}; at = dt.datetime.strptime(g["TIMESTMP"], "%d-%b-%Y %H:%M").replace(tzinfo=D.IST); return dict(p=float(g["LASTPRICE"]), ch=float(g["PERCHANGE"]), at=at.timestamp(), exp=dt.datetime.strptime(g["EXPIRYDATE"], "%d-%b-%Y").date().isoformat())
+    def flow(self):
+        """What foreign and home institutions bought and sold in cash shares on the last session, crores, from NSE."""
+        R = [dict(n="विदेशी (FII)" if "FII" in x["category"] else "देसी संस्थाएँ (DII)", d=dt.datetime.strptime(x["date"], "%d-%b-%Y").date().isoformat(), b=float(str(x["buyValue"]).replace(",", "")), s=float(str(x["sellValue"]).replace(",", "")), v=float(str(x["netValue"]).replace(",", ""))) for x in D.nse("fiidiiTradeReact")]
+        if not R: raise ValueError("ख़ाली")
+        return R
+    def fear(self):
+        """India VIX, its change, and its place among the past year's days."""
+        z = D.daily("^INDIAVIX", "1y"); c = z[4]; return dict(p=round(float(c[-1]), 2), d=z[0][-1].isoformat(), ch=round(100 * (float(c[-1]) / float(c[-2]) - 1), 2), rank=round(100 * float((c < c[-1]).mean())), day=round(float(c[-1]) / 252 ** .5, 2))
     def model(self, day):
         m = self.s.get("pm_gap")
         if not m or time.time() - m["at"] > 7 * 86400: m = Gap.fit(Gap.pull("10y")); self.s.set("pm_gap", m)
@@ -216,7 +224,7 @@ class Premarket:
             if not H.days: raise ValueError("NSE का इतिहास अभी आ रहा है")
             self.busy = True
             try:
-                t = self.take; r = dict(day=day.isoformat(), at=time.time(), final=stage == "final"); r["world"] = t("दुनिया के बाज़ार", self.world, old.get("world")); r["gift"] = t("GIFT Nifty", self.gift, old.get("gift")); r["model"] = t("खुलने का हिसाब", lambda: self.model(day), old.get("model")); r["past"] = t("पिछले दिन", lambda: self.past(day), old.get("past")); r["options"] = t("ऑप्शन", lambda: self.options(day), old.get("options")); r["futures"] = t("फ्यूचर", lambda: self.futures(day), old.get("futures")); r["equity"] = t("शेयर", lambda: self.equity(day), old.get("equity")); r["commodity"] = t("कमोडिटी", self.commodity, old.get("commodity")); r["events"] = t("आज की घटनाएँ", lambda: self.events(day)); r["auction"] = t("सुबह की auction", lambda: self.auction(day), old.get("auction"))
+                t = self.take; r = dict(day=day.isoformat(), at=time.time(), final=stage == "final"); r["world"] = t("दुनिया के बाज़ार", self.world, old.get("world")); r["gift"] = t("GIFT Nifty", self.gift, old.get("gift")); r["flow"] = t("FII और DII", self.flow, old.get("flow")); r["fear"] = t("India VIX", self.fear, old.get("fear")); r["model"] = t("खुलने का हिसाब", lambda: self.model(day), old.get("model")); r["past"] = t("पिछले दिन", lambda: self.past(day), old.get("past")); r["options"] = t("ऑप्शन", lambda: self.options(day), old.get("options")); r["futures"] = t("फ्यूचर", lambda: self.futures(day), old.get("futures")); r["equity"] = t("शेयर", lambda: self.equity(day), old.get("equity")); r["commodity"] = t("कमोडिटी", self.commodity, old.get("commodity")); r["events"] = t("आज की घटनाएँ", lambda: self.events(day)); r["auction"] = t("सुबह की auction", lambda: self.auction(day), old.get("auction"))
                 since = dt.datetime.combine(H.days[-1], dt.time(15, 30), D.IST).timestamp(); since = max(min(since, time.time() - 86400), time.time() - 5 * 86400)
                 if time.time() - self.nat > 780: x = t("ख़बरें", lambda: gather(since)); self.N, self.miss = x if x and x[0] else (self.N, self.miss); self.nat = time.time() if x and x[0] else 0
                 W = {x["y"]: x["ch"] for x in r["world"] or [] if not x["old"]}; key = [x for x in self.N if x["th"]]; pk = lambda w: [{k: x[k] for k in ("t", "src", "u", "at", "th")} for x in sorted((x for x in key if x["w"] == w), key=lambda x: (-len(x["th"]) - 2 * (x["src"] in ("RBI", "SEBI", "US Fed")), -x["at"]))[:10]]
