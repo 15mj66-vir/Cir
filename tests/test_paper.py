@@ -386,8 +386,9 @@ def test_close_persistence_failure_preserves_in_memory_position_and_pnl(
         proposal.instrument,
         proposal.entry_price - 1,
         proposal.entry_price - 0.9,
-        proposal.lots * proposal.lot_size,
+        proposal.lot_size,
     )
+    assert broker.orders[proposal.proposal_id].state is OrderState.PARTIAL
     assert proposal.proposal_id in broker.positions
     before_pnl = broker.realised_today
 
