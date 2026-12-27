@@ -392,12 +392,22 @@ def test_close_persistence_failure_preserves_in_memory_position_and_pnl(
     assert proposal.proposal_id in broker.positions
     before_pnl = broker.realised_today
 
-    def fail_save(_state):
-        raise RuntimeError("simulated close persistence failure")
+    original_save = broker._store.save
+    save_calls = 0
 
-    monkeypatch.setattr(broker._store, "save", fail_save)
+    def fail_close_save(state):
+        nonlocal save_calls
+        save_calls += 1
+        if save_calls == 2:
+            raise RuntimeError("simulated close persistence failure")
+        original_save(state)
+
+    # The first save durably cancels the partial entry. The second save,
+    # which would persist the exit snapshot, fails.
+    monkeypatch.setattr(broker._store, "save", fail_close_save)
     with pytest.raises(RuntimeError, match="close persistence failure"):
         broker.close(proposal.proposal_id, proposal.entry_price + 1, "owner")
+    assert save_calls == 2
 
     assert proposal.proposal_id in broker.positions
     assert broker.realised_today == before_pnl
