@@ -73,3 +73,12 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2026-12-28 — SQLite usage-budget bootstrap connection lifecycle
+- Main-based branch: `chatgpt/sqlite-usage-budget-init-close`, created from main `c3be25191128c9ba0010236bf3401f06fdd0c7f2`.
+- Source commit `e9e3bd5e49bf6560dc980d216e6cc4183bf77a0f`: SQLiteUsageBudget schema bootstrap now wraps the connection in `contextlib.closing` and retains the connection transaction context, because sqlite3.Connection's context manager commits/rolls back but does not close the handle.
+- Test commit `64dc20b2f9ee7c95af70a2b74c294a92793c4fd9`: tracks the bootstrap connection and asserts it is closed after construction.
+- Verified source blob `39683a897b36f074389c0310e4a46b430e9f5036`; test blob `94b94018ea1a364ec44f637aff2fc0f1ad6b7a09`; both re-fetched at the test commit.
+- No local test execution is claimed. Exact-head CI must verify Python 3.11, Python 3.13 and CrewAI.
+- Motivation: PR #113's Python 3.13 CI logs emitted ResourceWarning for unclosed SQLite connections; this source audit found SQLiteUsageBudget.__init__ used a connection context manager without explicit close. The warning attribution in pytest was indirect, so this fix addresses a confirmed lifecycle defect but does not yet prove it was the sole warning source.
+- Next: inspect exact-head CI and add close/rollback coverage for bootstrap exceptions if needed. No broker, trading, or risk behavior changed.
