@@ -126,3 +126,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Latest head CI must be checked for this exact commit; earlier queued workflow does not certify subsequent commits.
 
 - Final run checkpoint commit: `c9d635355ab9213427d7d29e21db410f7309cb43`. Exact latest branch head must be verified from PR #170 metadata before the next CI decision.
+
+
+## Guardian nonce runtime input validation — 2026-12-27
+
+- Extended fail-closed validation on the consume_in_transaction path: non-string Guardian IDs/nonces and non-datetime explicit timestamps now raise GuardianNonceLedgerError rather than leaking AttributeError/TypeError.
+- Added parameterized regression cases proving invalid runtime types leave the caller-owned transaction active and insert no nonce row; the caller retains transaction ownership and rolls back.
+- Source and test changes are committed on the existing PR #170 branch; exact commit/blob IDs and exact-head CI must be recorded after GitHub confirms the writes.
+- Next: inspect PR #170 CI for the preceding head, then verify the new head; continue PaperBroker lifecycle failure-recovery review. No live broker or credential use.
