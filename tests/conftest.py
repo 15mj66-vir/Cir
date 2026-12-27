@@ -5,6 +5,7 @@ def a_chart_for_every_name(request, monkeypatch):
     if request.module.__name__.endswith(("test_room", "test_seven")): return
     import room
     monkeypatch.setattr(room.Room, "meet", lambda self, s, d=1, k=None, who="": dict(s=s, d=d, k="move", kn="", ok=True, why="test", f=5, g=1, p=.1, A=[], talk=[["a", "b"]] * 2, x={}, who=who, at=time.time()))
+    monkeypatch.setattr(room.Room, "seven", lambda self, p: p)
 
 @pytest.fixture(autouse=True)
 def option_facts_for_every_name(request, monkeypatch):

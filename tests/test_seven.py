@@ -33,3 +33,11 @@ def test_the_room_holds_all_seven_and_refuses_a_short_way(tmp_path, monkeypatch)
     k = E.room.c[("UP", "D")]; k[2]["sv"]["rr"]["1"].update(to=k[2]["px"] * 1.02, r=1.1); assert "1.1 गुना" in council.why(E, "UP", 1, "momentum") and E.room.meet("UP", 1, "dip")["ok"]
 def test_the_rule_stands_on_what_the_record_says():
     a, b = V.EV["move"]["rr"]["1"], V.EV["move"]["rr"]["-1"]; assert all(x["avg"] > y["avg"] + .1 for x, y in zip(a, b))
+def test_index_engines_carry_the_seven_too(tmp_path, monkeypatch):
+    """They write their own report and so used to pass the last door without the seven checks (27 Dec 2026)."""
+    monkeypatch.setattr(TR, "rng", np.random.default_rng(5)); E = eng(tmp_path, {}); B = rise(); x = dict(R.facts(*B), src="x"); E.room.read = lambda s, tf="D": x
+    for b, d in (("DEC", 1), ("DEC5", -1), ("IDX50", 1)):
+        E.s.addpos(dict(sym="NIFTY", side=d, room=dict(ok=True, why="own")), b, "OPEN"); p = E.s.pos(b, "OPEN")[0]; assert [q[0] for q in p["seven"]["L"]] == [n for _, n in V.ROWS] and p["room"]["why"] == "own" and p["seven"]["a"] + p["seven"]["b"] <= 7
+    E.room.read = lambda s, tf="D": None
+    with pytest.raises(ValueError, match="7 जाँच"): E.s.addpos(dict(sym="SENSEX", side=1, room=dict(ok=True)), "DEC5", "OPEN")
+    assert len(E.s.pos("DEC5", "OPEN")) == 1

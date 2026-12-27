@@ -96,11 +96,19 @@ class Room:
         except Exception: pass
         return R
     # ---------- the meeting ----------
+    def inner(self, s, x):
+        """The larger chart of a trade inside the day is the daily one."""
+        y = self.read(s); return dict(x, big=1, wk=[y["px"], y["e20"], y["e50"]] if y else [x["px"]] * 3, sv=V7.day_levels(x["sv"], *y["hl"], x["atr"]) if y else x["sv"])
+    def seven(self, p):
+        """The index engines (decision candle, NIFTY-SENSEX) decide by their own five-year test and write their own report, so the meeting has no veto over them. His order of 27 Dec 2026, 14:59: the seven checks come before every entry, so here they are made for these too and go with the trade; a chart that cannot be read means no trade."""
+        s, d = p["sym"], p.get("side") or p.get("dir") or 0; x = self.read(s, "15")
+        if not x or not x.get("sv"): raise ValueError(f"{s}: एंट्री से पहले की 7 जाँच पूरी नहीं हुई, इसलिए सौदा नहीं बना")
+        x = self.inner(s, x); r = V7.report(x["sv"], votes(x), x, words(x), d, "x"); return dict(p, seven=dict(a=r["a"], b=r["b"], L=[[q["n"], q["w"], q["v"]] for q in r["L"]]))
     def meet(self, s, d=1, k=None, who=""):
         """Read, hear every agent, decide. None when the chart cannot be read."""
         kind = "day" if k == "day" else "flat" if not d else "fall" if d < 0 else "dip" if k in DIPS or k == "dip" else "move"; x = self.read(s, "15") if kind == "day" else None; x = x or (None if kind == "day" else self.read(s))
         if not x: return None
-        if kind == "day": y = self.read(s); x = dict(x, big=1, wk=[y["px"], y["e20"], y["e50"]] if y else [x["px"]] * 3, sv=V7.day_levels(x["sv"], *y["hl"], x["atr"]) if y else x["sv"])          # the larger chart of a trade inside the day is the daily one
+        if kind == "day": x = self.inner(s, x)
         com = s not in self.E.H.names and s not in X.IDX and not s.endswith(".BO"); m = None if com else market(self.E, s, self.fear())
         if not x or not com and not m: return None
         ok, why, A, p = judge(x, d, kind, m); rg = G.report(x["rg"], d, kind if s in self.E.H.names else "x") if x.get("rg") else None
@@ -121,7 +129,7 @@ class Room:
             self.s.set("room_log", ([dict(i=i, s=s, d=d, who=who, at=time.time(), ok=bool(m and m["ok"]), why=m["why"] if m else "चार्ट नहीं पढ़ा जा सका", f=m["f"] if m else 0, g=m["g"] if m else 0, kn=m["kn"] if m else "")] + L)[:60])
     def stamp(self, p, book):
         """The last door, in the store itself: a new trade without a chart report is not written down, whoever asks."""
-        if p.get("room"): return p
+        if p.get("room"): return self.seven(p)
         s = p["sym"]; d = p.get("side") or p.get("dir") or (0 if p.get("legs") else 1); m = self.m.get(s)
         if not m or m["d"] != d or time.time() - m["at"] > 900: m = self.meet(s, d, "day" if book in ("DAY", "REAL", "OPT", "OMOM", "PLAY") and d else None)
         if not m: raise ValueError(f"{s} का चार्ट पढ़ा नहीं जा सका, इसलिए सौदा नहीं बना")
