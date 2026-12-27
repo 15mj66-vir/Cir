@@ -134,3 +134,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Added parameterized regression cases proving invalid runtime types leave the caller-owned transaction active and insert no nonce row; the caller retains transaction ownership and rolls back.
 - Source and test changes are committed on the existing PR #170 branch; exact commit/blob IDs and exact-head CI must be recorded after GitHub confirms the writes.
 - Next: inspect PR #170 CI for the preceding head, then verify the new head; continue PaperBroker lifecycle failure-recovery review. No live broker or credential use.
+
+
+## Guardian nonce schema regression expansion — 2026-12-27
+
+- Added tests proving schema validation rejects nullable `proposal_hash` and `consumed_at` columns even when the column names/types and composite key otherwise appear valid.
+- Added a regression for reversed composite primary-key order; Guardian-scoped uniqueness must be exactly `(guardian_id, nonce)`.
+- Test commit: `e83364730edf5cdd6bb09cbb9189ef45daf014d2`; test blob: `24cd630badbe8c3ae7168477d60056fb97e0c25e`.
+- Exact-head CI for the new test commit is pending verification; previous successful CI does not certify this commit.
+- Next: fetch exact-head Push and PR workflow results, inspect any failures, then continue lifecycle failure-recovery work without merging.
