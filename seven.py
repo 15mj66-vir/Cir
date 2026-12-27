@@ -1,6 +1,6 @@
 """Seven checks before a trade (27 Dec 2026, on the owner's order, from the lesson he shared): the larger trend, swing structure, liquidity, break of structure, displacement, volume with order flow, reward against risk.
 Three of them were agents of the chart room already (the larger chart, the swings with their breaks, volume). Four are new here and enter nothing twice: a liquidity agent, a displacement agent, an order flow agent and a reward-to-risk agent. `report` puts all seven side by side for one trade.
-Everything is taken from finished candles; a turning point counts only from the candle that confirmed it. Order flow is worked out from where each candle closed in its range and its volume, an estimate; the live order book is told beside it where the app reads one. How far the checks can be trusted is in `seven.json` (research/seven_2026-12-27). Nothing here can send an order."""
+Everything is taken from finished candles; a turning point counts only from the candle that confirmed it. Order flow is worked out from where each candle closed in its range and its volume, an estimate; the live order book is obook.py's work. How far the checks can be trusted is in `seven.json` (research/seven_2026-12-27). Nothing here can send an order."""
 import json, os
 import numpy as np
 import chartx as X, quant as Q
@@ -53,18 +53,17 @@ def look(o, h, l, c, v):
     f = Q.features(o, h, l, c, np.maximum(v, 1)); a = f["atr"]; S = X.swings(h, l, a); up, dn = pools(S, h, l, c, float(a[-1]))
     return dict(up=up, dn=dn, sweep=sweep(S, h, l, c), dp=shove(o, h, l, c, a), of=flow(h, l, c, v), rr={"1": plan(f, S, up, dn, 1), "-1": plan(f, S, up, dn, -1)})
 def sg(x, a): return 1 if x > a else -1 if x < -a else 0
-def words4(z, d, m=None):
-    """The four new tools: {name: (word for the chart itself, what is seen)}. The word of reward to risk is for side d. m: the live order book's numbers, told only."""
+def words4(z, d):
+    """The four new tools: {name: (word for the chart itself, what is seen)}. The word of reward to risk is for side d."""
     p = lambda v: f"₹{v:,.2f}" if v < 1000 else f"₹{v:,.0f}"; ago = lambda n: "इसी candle में" if n == 0 else f"{n} candle पहले"; pl = lambda g: p(g[0]) + (f" ({g[1]} बराबर मोड़)" if g[1] > 1 else ""); w, q, r = z["sweep"], z["dp"], z["rr"]["1" if d >= 0 else "-1"]; o = z["of"]
     lq = (f"{ago(w['ago'])} {p(w['p'])} के {'नीचे' if w['s'] > 0 else 'ऊपर'} के stop उड़ाकर भाव वापस {'ऊपर' if w['s'] > 0 else 'नीचे'} आया" if w else "हाल में किसी तरफ़ के stop उड़ाकर भाव नहीं पलटा") + "; ऊपर जमा: " + (pl(z["up"][0]) if z["up"] else "कोई नहीं") + ", नीचे जमा: " + (pl(z["dn"][0]) if z["dn"] else "कोई नहीं")
     dp = f"{ago(q['ago'])} {'ऊपर' if q['s'] > 0 else 'नीचे'} की तेज़ candle, शरीर {q['b']} ATR" + (f"; ख़ाली जगह (FVG) {p(q['gap'][0])} से {p(q['gap'][1])}" if q["gap"] else "") if q else f"पिछली {NEAR} candle में कोई तेज़ एकतरफ़ा चाल नहीं"
     of = "इसमें मात्रा का डेटा नहीं आता" if o is None else f"20 candle में {'ख़रीदारों' if o > 0 else 'बेचने वालों'} का ज़ोर {100 * abs(o):.0f}% (candle कहाँ बंद हुई, उससे अनुमान)"
-    if m: of += f"; live order book: सौदों में {'ख़रीद' if m['delta'] > 0 else 'बिक्री'} {100 * abs(m['delta']):.0f}% ज़्यादा, सिर्फ़ सूचना"
     rr = f"Stop {p(r['st'])}; " + (f"पहली रुकावट {p(r['to'])}, यानी जोखिम का {r['r']} गुना" if r["to"] is not None else "सामने कोई रुकावट नहीं, रास्ता खुला")
     return dict(lq=(w["s"] if w else 0, lq), dp=(q["s"] if q else 0, dp), of=(0 if o is None else sg(o, .1), of), rr=(1 if r["r"] is None or r["r"] >= RR else -1, rr))
-def rows(z, v, x, d, m=None):
+def rows(z, v, x, d):
     """The seven checks for side d: [{k, n, v: 1 passed, -1 against, 0 not there}], and the four new tools' words. v, x: the chart room's own votes and values, read there once."""
-    F = words4(z, d, m); e = x["ev"]; s = d or 1; b = e["s"] if e and e["ago"] <= 20 else 0; vf = sg(v["vo"] + F["of"][0], 0)
+    F = words4(z, d); e = x["ev"]; s = d or 1; b = e["s"] if e and e["ago"] <= 20 else 0; vf = sg(v["vo"] + F["of"][0], 0)
     T = dict(ht=v["wk"], sw=v["st"], lq=F["lq"][0], bo=b, dp=F["dp"][0], vf=vf); return [dict(k=k, n=n, v=F["rr"][0] if k == "rr" else T[k] * s) for k, n in ROWS], F
 def day_levels(z, hi, lo, a):
     """For a trade inside the day: the last daily candle's high and low hold stops too. A new reading; the kept one is not touched."""
@@ -74,9 +73,9 @@ def day_levels(z, hi, lo, a):
         if (p - px) * s > .5 * a and (q["to"] is None or (q["to"] - p) * s > 0): q["to"] = p; q["r"] = round((p - px) * s / max((px - q["st"]) * s, 1e-9), 1)
     return z
 _F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seven.json"); EV = json.load(open(_F)) if os.path.exists(_F) else None
-def report(z, v, x, w, d, kind, m=None):
+def report(z, v, x, w, d, kind):
     """All seven for one trade. w: the chart room's sentences. May say no in one case only: the purchase of a share on a break or a rise with less than twice the risk in front of it. That is the owner's own rule (at least 1:2) and it held in both stretches of the test; for dips and the rest it did not, or was not tested, so there it only informs."""
-    L, F = rows(z, v, x, d, m); e = x["ev"]; T = dict(ht=w["wk"], sw=" → ".join(x["sw"]) or "मोड़ अभी नहीं बने", lq=F["lq"][1], bo=f"{e['n']} {'ऊपर' if e['s'] > 0 else 'नीचे'}, {e['ago']} candle पहले" + ("" if e["ago"] <= 20 else "; पुरानी हो गई, गिनी नहीं") if e else "अभी कोई टूटन नहीं", dp=F["dp"][1], vf=w["vo"] + "; " + F["of"][1], rr=F["rr"][1])
+    L, F = rows(z, v, x, d); e = x["ev"]; T = dict(ht=w["wk"], sw=" → ".join(x["sw"]) or "मोड़ अभी नहीं बने", lq=F["lq"][1], bo=f"{e['n']} {'ऊपर' if e['s'] > 0 else 'नीचे'}, {e['ago']} candle पहले" + ("" if e["ago"] <= 20 else "; पुरानी हो गई, गिनी नहीं") if e else "अभी कोई टूटन नहीं", dp=F["dp"][1], vf=w["vo"] + "; " + F["of"][1], rr=F["rr"][1])
     for r in L: r["w"] = T[r["k"]]; r["v"] = r["v"] if d else 0
     a, b = sum(r["v"] > 0 for r in L), sum(r["v"] < 0 for r in L); hard = kind == "move" and d > 0; ok = not hard or L[-1]["v"] > 0
     return dict(ok=ok, hard=hard, a=a, b=b, L=L, why=f"7 में से {a} जाँच साथ, {b} ख़िलाफ़" if ok else f"आगे की जगह जोखिम के {RR:.0f} गुना से कम ({z['rr']['1']['r']} गुना)", new=[[TOOLS[k][0], F[k][1], (F[k][0] if k == "rr" else F[k][0] * (d or 1)) if d else 0] for k in TOOLS])

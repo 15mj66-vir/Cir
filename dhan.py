@@ -14,7 +14,7 @@ class Dhan:
     name = "Dhan"; full = True
     def lot(self, s, e): return None
     def __init__(self, folder, log=lambda k, t: None, http=None):
-        self.p = os.path.join(folder, "dhan.json"); self.folder = folder; self.log = log; self.h = http or requests.Session(); self.lock = threading.RLock(); self.last = {}; self.k = {}; self.ids = {}; self.com = {}; self.day = None; self.ok_at = 0; self.err = None; self.n = 0; self.info = {}; self.stop = 0
+        self.p = os.path.join(folder, "dhan.json"); self.folder = folder; self.log = log; self.h = http or requests.Session(); self.lock = threading.RLock(); self.last = {}; self.k = {}; self.ids = {}; self.com = {}; self.day = None; self.ok_at = 0; self.err = None; self.n = 0; self.info = {}; self.stop = 0; self.fut = {}; self.tape = None          # tape: obook.Tape keeps the order book that comes with every quote
         try: self.k = json.load(open(self.p))
         except Exception: pass
     # ---------- the key ----------
@@ -78,19 +78,23 @@ class Dhan:
         """Dhan's own list of names, once a day: {share: id} and the nearest MCX future with at least four days left."""
         d = D.now().date()
         if self.day == d: return
-        r = requests.get(MASTER, headers=D.H, timeout=60, stream=True); r.raise_for_status(); r.encoding = "utf-8"; E, C = {}, {}; want = {n for v in MCX.values() for n in v}
+        r = requests.get(MASTER, headers=D.H, timeout=60, stream=True); r.raise_for_status(); r.encoding = "utf-8"; E, C, F = {}, {}, {}; want = {n for v in MCX.values() for n in v}
         for x in csv.DictReader(l for l in r.iter_lines(decode_unicode=True) if l):
             ex, sg = x["SEM_EXM_EXCH_ID"], x["SEM_SEGMENT"]
             if ex == "NSE" and sg == "E" and x["SEM_SERIES"] in ("EQ", "BE"): E[x["SEM_TRADING_SYMBOL"]] = int(x["SEM_SMST_SECURITY_ID"])
             elif ex == "MCX" and x["SEM_INSTRUMENT_NAME"] == "FUTCOM" and x["SM_SYMBOL_NAME"] in want:
                 e = dt.date.fromisoformat(x["SEM_EXPIRY_DATE"][:10])
                 if (e - d).days >= 4: C[x["SM_SYMBOL_NAME"]] = min(C.get(x["SM_SYMBOL_NAME"], (dt.date.max, 0)), (e, int(x["SEM_SMST_SECURITY_ID"])))
+            elif x["SEM_INSTRUMENT_NAME"] == "FUTIDX" and x["SEM_TRADING_SYMBOL"].split("-")[0] in {"NSE": ("NIFTY", "BANKNIFTY", "FINNIFTY"), "BSE": ("SENSEX",)}.get(ex, ()):
+                n = "FUT:" + x["SEM_TRADING_SYMBOL"].split("-")[0]; e = dt.date.fromisoformat(x["SEM_EXPIRY_DATE"][:10])
+                if e >= d: F[n] = min(F.get(n, (dt.date.max, 0, "")), (e, int(x["SEM_SMST_SECURITY_ID"]), ex + "_FNO"))
         if len(E) < 1000: raise RuntimeError("Dhan की नामों की सूची अधूरी")
-        self.ids = E; self.com = {y: next(((n, *C[n]) for n in v if n in C), None) for y, v in MCX.items()}; self.day = d
+        self.ids = E; self.fut = F; self.com = {y: next(((n, *C[n]) for n in v if n in C), None) for y, v in MCX.items()}; self.day = d
     def key(self, y):
         """(segment, id) of a name written as the app writes it, or None."""
         if y in IDX: return "IDX_I", IDX[y]
         if y in MCX: c = self.com.get(y); return ("MCX_COMM", c[2]) if c else None
+        if y in self.fut: return self.fut[y][2], self.fut[y][1]          # read for its order book: an index has none
         if y.endswith(".NS") and y[:-3] in self.ids: return "NSE_EQ", self.ids[y[:-3]]
     # ---------- prices ----------
     @staticmethod
@@ -112,6 +116,9 @@ class Dhan:
                 for n, x in (m or {}).items():
                     y = K.get((s, int(n))); p = float(x.get("last_price") or 0); o = x.get("ohlc") or {}; at = self.when(x.get("last_trade_time")); prev = p - float(x.get("net_change") or 0)
                     if not y or p <= 0: continue
+                    if self.tape is not None and s != "IDX_I":
+                        try: self.tape.add(y, x)
+                        except (TypeError, ValueError): pass          # a broken book never costs a price
                     if s == "IDX_I" and at is None: at = time.time() if D.nse_open() else 0
                     if not at or not .5 < prev / p < 2: continue
                     out[y] = dict(p=p, at=at, prev=prev, got=time.time(), o=float(o.get("open") or 0) or None, hi=float(o.get("high") or 0) or None, lo=float(o.get("low") or 0) or None, vol=float(x.get("volume") or 0), src="dhan", rs=s == "MCX_COMM")

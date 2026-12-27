@@ -103,7 +103,7 @@ class Room:
         """The index engines (decision candle, NIFTY-SENSEX) decide by their own five-year test and write their own report, so the meeting has no veto over them. His order of 27 Dec 2026, 14:59: the seven checks come before every entry, so here they are made for these too and go with the trade; a chart that cannot be read means no trade."""
         s, d = p["sym"], p.get("side") or p.get("dir") or 0; x = self.read(s, "15")
         if not x or not x.get("sv"): raise ValueError(f"{s}: एंट्री से पहले की 7 जाँच पूरी नहीं हुई, इसलिए सौदा नहीं बना")
-        x = self.inner(s, x); r = V7.report(x["sv"], votes(x), x, words(x), d, "x"); return dict(p, seven=dict(a=r["a"], b=r["b"], L=[[q["n"], q["w"], q["v"]] for q in r["L"]]))
+        x = self.inner(s, x); r = V7.report(x["sv"], votes(x), x, words(x), d, "x"); return dict(p, seven=dict(a=r["a"], b=r["b"], L=[[q["n"], q["w"], q["v"]] for q in r["L"]] + ([["Order Book (live)", o["w"], o["v"]]] if (o := self.E.ob.report(s, d, False) if getattr(self.E, "ob", None) else None) else []), ob=o and o["sc"]))
     def meet(self, s, d=1, k=None, who=""):
         """Read, hear every agent, decide. None when the chart cannot be read."""
         kind = "day" if k == "day" else "flat" if not d else "fall" if d < 0 else "dip" if k in DIPS or k == "dip" else "move"; x = self.read(s, "15") if kind == "day" else None; x = x or (None if kind == "day" else self.read(s))
@@ -113,10 +113,12 @@ class Room:
         if not x or not com and not m: return None
         ok, why, A, p = judge(x, d, kind, m); rg = G.report(x["rg"], d, kind if s in self.E.H.names else "x") if x.get("rg") else None
         if rg: ok, why = ok and rg["ok"], why + "; " + rg["why"]          # his list of 27 Dec 2026: the regime is read before any trade
-        w = {**(mwords(m) if m else {}), **words(x)}; sv = V7.report(x["sv"], votes(x), x, w, d, kind if s in self.E.H.names else "x", (getattr(getattr(self.E, "ml", None), "F", None) or {}).get(s)); ok, why = ok and sv["ok"], why + "; " + sv["why"]          # his seven checks of 27 Dec 2026
+        w = {**(mwords(m) if m else {}), **words(x)}; sv = V7.report(x["sv"], votes(x), x, w, d, kind if s in self.E.H.names else "x"); ok, why = ok and sv["ok"], why + "; " + sv["why"]          # his seven checks of 27 Dec 2026
+        ob = self.E.ob.report(s, d, s in self.E.H.names) if getattr(self.E, "ob", None) else None
+        if ob and not ob["ok"]: ok, why = False, why + "; " + ob["why"]          # his order of 27 Dec, 16:44: the order book too, where there is one
         NM = {**MG, **AG}; f, g = [NM[a[0]][0] for a in A if a[1] > 0], [NM[a[0]][0] for a in A if a[1] < 0]; side = "ख़रीद" if d > 0 else "गिरावट" if d < 0 else "बिना दिशा"
-        T = [[who or "खोजी", f"{s} में {side} का सौदा सोच रहे हैं। पहले पूरा बाज़ार पढ़ें, फिर इसका चार्ट और price action।"]] + [[NM[a[0]][0], w[a[0]] + (". मेरी राय: " + ("हाँ" if a[1] > 0 else "ना" if a[1] < 0 else "इस पर चुप") if d else "")] for a in A] + ([[z["n"], z["w"] + (". मेरी राय: " + ("हाँ" if z["v"] > 0 else "ना" if z["v"] < 0 else "इस पर चुप") if d else "")] for z in rg["L"]] if rg else []) + [[n, q + (". मेरी राय: " + ("हाँ" if y > 0 else "ना" if y < 0 else "इस पर चुप") if d else "")] for n, q, y in sv["new"]] + self.extra(s, kind) + ([["आपसी बात", (f"{', '.join(f)} साथ हैं" if f else "कोई साथ नहीं") + "; " + (f"{', '.join(g)} ख़िलाफ़ हैं" if g else "कोई ख़िलाफ़ नहीं")]] if d else []) + [["मुख्य एजेंट", ("हाँ, सौदा ले सकते हैं। " if ok else "ना, यह सौदा नहीं लेंगे। ") + why]]
-        return dict(s=s, d=d, k=kind, kn=LONG[kind], ok=bool(ok), why=why, f=len(f), g=len(g), p=p, A=[dict(k=a[0], n=NM[a[0]][0], j=NM[a[0]][1], v=a[1], see=a[2], w=w[a[0]], wt=a[3], mk=a[0] in MG) for a in A], talk=T, x=x, M=m, rg=rg, sv=sv, who=who, at=time.time())
+        T = [[who or "खोजी", f"{s} में {side} का सौदा सोच रहे हैं। पहले पूरा बाज़ार पढ़ें, फिर इसका चार्ट और price action।"]] + [[NM[a[0]][0], w[a[0]] + (". मेरी राय: " + ("हाँ" if a[1] > 0 else "ना" if a[1] < 0 else "इस पर चुप") if d else "")] for a in A] + ([[z["n"], z["w"] + (". मेरी राय: " + ("हाँ" if z["v"] > 0 else "ना" if z["v"] < 0 else "इस पर चुप") if d else "")] for z in rg["L"]] if rg else []) + [[n, q + (". मेरी राय: " + ("हाँ" if y > 0 else "ना" if y < 0 else "इस पर चुप") if d else "")] for n, q, y in sv["new"]] + ([[ob["n"], ob["w"] + (". मेरी राय: " + ("हाँ" if ob["v"] > 0 else "ना" if ob["v"] < 0 else "इस पर चुप") if d else "")]] if ob else []) + self.extra(s, kind) + ([["आपसी बात", (f"{', '.join(f)} साथ हैं" if f else "कोई साथ नहीं") + "; " + (f"{', '.join(g)} ख़िलाफ़ हैं" if g else "कोई ख़िलाफ़ नहीं")]] if d else []) + [["मुख्य एजेंट", ("हाँ, सौदा ले सकते हैं। " if ok else "ना, यह सौदा नहीं लेंगे। ") + why]]
+        return dict(s=s, d=d, k=kind, kn=LONG[kind], ok=bool(ok), why=why, f=len(f), g=len(g), p=p, A=[dict(k=a[0], n=NM[a[0]][0], j=NM[a[0]][1], v=a[1], see=a[2], w=w[a[0]], wt=a[3], mk=a[0] in MG) for a in A], talk=T, x=x, M=m, rg=rg, sv=sv, ob=ob, who=who, at=time.time())
     def why(self, s, d, k=None, who=""):
         """The door every paper team passes before a trade: None is yes, otherwise the reason. The report is kept, so the trade carries it."""
         m = self.meet(s, d, k, who); self.m[s] = m; self.keep(s, d, m, who)
@@ -133,7 +135,7 @@ class Room:
         s = p["sym"]; d = p.get("side") or p.get("dir") or (0 if p.get("legs") else 1); m = self.m.get(s)
         if not m or m["d"] != d or time.time() - m["at"] > 900: m = self.meet(s, d, "day" if book in ("DAY", "REAL", "OPT", "OMOM", "PLAY") and d else None)
         if not m: raise ValueError(f"{s} का चार्ट पढ़ा नहीं जा सका, इसलिए सौदा नहीं बना")
-        p = dict(p, room=dict(rg=(m.get("rg") or {}).get("g"), sv=[m["sv"]["a"], m["sv"]["b"]] if m.get("sv") else None, ok=m["ok"], f=m["f"], g=m["g"], why=m["why"], kn=m["kn"], at=m["at"], talk=m["talk"][1:])); self.tell(p, book, m); return p
+        p = dict(p, room=dict(rg=(m.get("rg") or {}).get("g"), sv=[m["sv"]["a"], m["sv"]["b"]] if m.get("sv") else None, ob=[m["ob"]["v"], m["ob"]["sc"], m["ob"]["st"]] if m.get("ob") else None, ok=m["ok"], f=m["f"], g=m["g"], why=m["why"], kn=m["kn"], at=m["at"], talk=m["talk"][1:])); self.tell(p, book, m); return p
     def tell(self, p, book, m):
         """A word to the owner for a new paper trade: once a name a day, fifteen a day at most."""
         t = D.now().date().isoformat(); q = self.told.setdefault(t, set())
@@ -142,4 +144,4 @@ class Room:
         try: self.E.note(f"Paper सौदा: {p.get('label') or p['sym']}", w + " " + m["why"])
         except Exception: pass
     def view(self, s=None, d=1, k=None):
-        return dict(m=self.meet(s, d, k, "आपका सवाल") if s else None, log=(self.s.get("room_log") or [])[:25], ev={**{k: EV[k] for k in ("move", "dip", "years")}, "rg": {"years": G.EV["years"], **{k: {a: G.EV[k][a] for a in ("grade", "before", "after")} for k in ("move", "dip")}}, "sv": {"years": V7.EV["years"], "rr": V7.EV["move"]["rr"]}, "by": dict(n=len(EV["by"]), bad=sum(v[0]["avg"] < 0 for v in EV["by"].values()))})
+        return dict(m=self.meet(s, d, k, "आपका सवाल") if s else None, log=(self.s.get("room_log") or [])[:25], ev={**{k: EV[k] for k in ("move", "dip", "years")}, "rg": {"years": G.EV["years"], **{k: {a: G.EV[k][a] for a in ("grade", "before", "after")} for k in ("move", "dip")}}, "sv": {"years": V7.EV["years"], "rr": V7.EV["move"]["rr"]}, "ob": self.E.ob.record() if getattr(self.E, "ob", None) else None, "by": dict(n=len(EV["by"]), bad=sum(v[0]["avg"] < 0 for v in EV["by"].values()))})
