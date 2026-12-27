@@ -130,6 +130,13 @@ class Dhan:
         j = self.call("charts/intraday", dict(securityId=str(k[1]), exchangeSegment=k[0], instrument="INDEX" if k[0] == "IDX_I" else "EQUITY", interval=str(minutes), oi=False, fromDate=a.isoformat(), toDate=(b + dt.timedelta(1)).isoformat()))
         if not j: return None
         return [[float(x or 0) for x in j[n]] for n in ("timestamp", "open", "high", "low", "close", "volume")]
+    def futbars(self, y, a, b, minutes=5):
+        """Candles of the nearest index future with its open interest, from day a to day b: [time, open, high, low, close, volume, open interest] as columns, or None. Dhan keeps them for running contracts only."""
+        self.master(); k = self.fut.get(y)
+        if not k: return None
+        j = self.call("charts/intraday", dict(securityId=str(k[1]), exchangeSegment=k[2], instrument="FUTIDX", interval=str(minutes), oi=True, fromDate=a.isoformat(), toDate=(b + dt.timedelta(1)).isoformat()))
+        if not j: return None
+        n = len(j["timestamp"]); o = j.get("open_interest") or []; return [[float(x or 0) for x in j[q]] for q in ("timestamp", "open", "high", "low", "close", "volume")] + [[float(x or 0) for x in o] if len(o) == n else [0.] * n]
     def past(self, s, k, cp, d, to=None, more=False):
         """One minute candles of an option that has expired, by its place against the index price (k = 0 is at the money): [time, open, high, low, close, volume, strike, index price] as columns, or None."""
         j = self.call("charts/rollingoption", dict(exchangeSegment="BSE_FNO" if s in ("SENSEX", "BANKEX") else "NSE_FNO", interval="1", securityId=str(UND[s]), instrument="OPTIDX", expiryFlag="WEEK", expiryCode=1, strike="ATM" + (f"{k:+d}" if k else ""), drvOptionType="CALL" if cp > 0 else "PUT", requiredData=["open", "high", "low", "close", "volume", "strike", "spot"] + (["oi", "iv"] if more else []), fromDate=d.isoformat(), toDate=((to or d) + dt.timedelta(1)).isoformat())); x = (j.get("data") or {}).get("ce" if cp > 0 else "pe") if j else None

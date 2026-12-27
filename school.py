@@ -199,11 +199,25 @@ class School:
         C = np.array(C, float); C = C if X is None else np.c_[X[:, X[0] < C[0, 0]], C]; C = C[:, C[0] >= C[0, -1] - 366 * YEARS * 86400]; p = np.round(C[1:5] * 100).astype(np.int64); t = f + ".tmp.npz"; np.savez_compressed(t, t=C[0].astype(np.int64), p=np.diff(p, axis=1, prepend=0).astype(np.int32), v=C[5].astype(np.uint32)); os.replace(t, f); return C
     def lab(self, last):
         """The studies that need the owner's candles, one after another; each is done once and kept."""
-        for f in (self.known, self.momentum, self.runs, self.blast):
+        for f in (self.known, self.feet, self.momentum, self.runs, self.blast):
             if D.nse_open() or self.stop or self.off(): return
             try: f(last); self.E.err.pop("रिसर्च " + f.__name__, None)
             except Exception as e: self.E.err["रिसर्च " + f.__name__] = f"{type(e).__name__}: {e}"[:120]
             self.busy = None
+    def feet(self, last):
+        """Breaks of the 5-minute structure with volume against the same minutes and the larger structure (foot.py), five years of the owner's candles; up to 2024 one stretch, from 2025 the other."""
+        import foot as F
+        g = self.s.get("foot") or {}
+        if g.get("ver") == F.VER or not self.dhan_ok: return
+        N_ = self.names(); NF = nifty_moves(self.old("^NSEI", last)); X = []; miss = []
+        for i, s in enumerate(N_):
+            if D.nse_open() or self.stop or self.off(): return
+            self.busy = dict(i=i, of=len(N_), at=time.time(), s=s, lab="foot")
+            try: X.append(F.cases(self.old(s + ".NS", last), NF))
+            except Exception as e: miss.append(f"{s}: {type(e).__name__}")
+            time.sleep(.05)
+        if len(X) < .8 * len(N_): raise ValueError(f"सिर्फ़ {len(X)} शेयर आए")
+        self.s.set("foot", plain(dict(F.judge(np.concatenate(X), dt.date(2025, 1, 1).toordinal()), names=len(X), miss=miss[:5], at=time.time()))); self.s.log("system", "Live Footprint की 5 साल की जाँच पूरी")
     def momentum(self, last):
         """Momentum of every length on one-minute prices of the indices (ride.py)."""
         import ride as R
