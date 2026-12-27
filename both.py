@@ -218,7 +218,7 @@ class Both:
         if self.A.off() or self.E.killed() or not (eq and dt.time(9, 30) <= n.time() < dt.time(15, 10) or mc and dt.time(9, 15) <= n.time() < dt.time(22, 30)): return
         d = n.date().isoformat(); done = self.E.s.get("both_done") or {}; done = done if done.get("d") == d else dict(d=d, x=[], g=0, t={}, seen={}, last=0); W = []; rule = self.E.train.rule("both"); now = time.time(); known = done.setdefault("seen", {}); gap = now - done.get("last", 0) > 300 and n.time() > dt.time(9, 35); done["last"] = now
         for r in self.X:
-            if r.get("no") or not r["live"] or r["ev"] or r["kind"] == "M" or r["s"] in BSE: continue
+            if r.get("no") or not r["live"] or r["ev"] or r["kind"] == "M" or r["s"] in BSE or self.E.outside(r["s"]): continue
             for c in self.wants(r, rule):
                 if not c.get("form") and n.time() >= dt.time(14, 45): continue
                 i = f"{r['s']}:{c['d']}:{c['k']}"; known.setdefault(i, 0 if gap else now)          # a setup already there when the app starts looking is late: its move is behind it

@@ -51,7 +51,7 @@ def lab_results(): return JSONResponse(dict(ride=S.get("ride"), gamma=S.get("gam
 @app.get("/health")
 def health():
     if GONE: return dict(ok=True, moved=True)
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), dec=E.dec.health(), dec5=E.dec5.health(), plays=E.plays.health(), idx50=E.i50.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), obook=E.ob.health(), dept=E.g200.health(), foot=E.foot.health(), envir=E.env.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), dec=E.dec.health(), dec5=E.dec5.health(), plays=E.plays.health(), idx50=E.i50.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), obook=E.ob.health(), dept=E.g200.health(), foot=E.foot.health(), only=E.cfg()["only"], envir=E.env.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -94,6 +94,7 @@ async def do(r: Request):
     same(r); user(r); j = await r.json(); a = j.get("a"); v = j.get("v")
     if a == "pause": E.setc(paused=bool(v)); S.log("owner", "Kill Switch 1: नई एंट्री " + ("रोकी" if v else "फिर चालू"))
     elif a == "emergency": E.setc(emergency=bool(v), **(dict(paused=True) if v else {})); S.log("owner", "Kill Switch 2: " + ("सब पोज़ीशन बंद करने का आदेश" if v else "हटाया गया"))
+    elif a == "only": E.setc(only=["NIFTY", "SENSEX"] if v else None); S.log("owner", "नए सौदे " + ("सिर्फ़ NIFTY 50 और SENSEX में" if v else "सब बाज़ारों में: शेयर, index, MCX"))
     elif a == "review": E.setc(reviewed=bool(v)); S.log("owner", "Drawdown की समीक्षा की")
     elif a == "close": await run_in_threadpool(shut, v)
     else: raise HTTPException(400, "अनजान आदेश")
