@@ -260,8 +260,9 @@ class SQLiteUsageBudget(UsageBudget):
             daily_provider_caps_usd=daily_provider_caps_usd,
         )
         self._database_path = database_path
-        with sqlite3.connect(self._database_path, timeout=30) as connection:
-            connection.execute("PRAGMA journal_mode=WAL")
+        with closing(sqlite3.connect(self._database_path, timeout=30)) as connection:
+            with connection:
+                connection.execute("PRAGMA journal_mode=WAL")
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS usage_reservations (
