@@ -82,3 +82,9 @@
 - No local test execution is claimed. Exact-head CI must verify Python 3.11, Python 3.13 and CrewAI.
 - Motivation: PR #113's Python 3.13 CI logs emitted ResourceWarning for unclosed SQLite connections; this source audit found SQLiteUsageBudget.__init__ used a connection context manager without explicit close. The warning attribution in pytest was indirect, so this fix addresses a confirmed lifecycle defect but does not yet prove it was the sole warning source.
 - Next: inspect exact-head CI and add close/rollback coverage for bootstrap exceptions if needed. No broker, trading, or risk behavior changed.
+
+## 2026-12-28 — SQLite bootstrap failure-path close regression
+- Test commit `61aaf509c76e652d7cc4366532002a0ecf0ac3c0` adds a failure-injection regression: pre-create a conflicting SQLite view, force schema bootstrap to raise, then assert the connection was still closed by `contextlib.closing`.
+- Test blob `fabddcbb008d23004132439687da8e2058611989` returned by GitHub; exact-head refetch and CI remain required.
+- This covers cleanup on an exception after connection acquisition, complementing the successful-bootstrap close test. No broker, trading or risk behavior changed.
+- Next: inspect exact-head Push and PR CI; if SQLite's conflict error differs across supported versions, adjust the assertion to the stable exception contract. Paper-only; no live orders, deployment, merge or risk-policy change.
