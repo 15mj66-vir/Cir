@@ -140,11 +140,14 @@ class Room:
             self.s.set("room_log", ([dict(i=i, s=s, d=d, who=who, at=time.time(), ok=bool(m and m["ok"]), why=m["why"] if m else "चार्ट नहीं पढ़ा जा सका", f=m["f"] if m else 0, g=m["g"] if m else 0, kn=m["kn"] if m else "")] + L)[:60])
     def stamp(self, p, book):
         """The last door, in the store itself: a new trade without a chart report is not written down, whoever asks."""
-        if p.get("room"): return self.seven(p)
+        if p.get("room"): return self.two(self.seven(p))
         s = p["sym"]; d = p.get("side") or p.get("dir") or (0 if p.get("legs") else 1); m = self.m.get(s)
         if not m or m["d"] != d or time.time() - m["at"] > 900: m = self.meet(s, d, "day" if book in ("DAY", "REAL", "OPT", "OMOM", "PLAY") and d else None)
         if not m: raise ValueError(f"{s} का चार्ट पढ़ा नहीं जा सका, इसलिए सौदा नहीं बना")
-        p = dict(p, room=dict(rg=(m.get("rg") or {}).get("g"), sv=[m["sv"]["a"], m["sv"]["b"]] if m.get("sv") else None, ob=[m["ob"]["v"], m["ob"]["sc"], m["ob"]["st"]] if m.get("ob") else None, ht=[m["ht"]["D"]["b"], m["ht"]["D"]["ag"], m["ht"]["a"], m["ht"]["b"]] if m.get("ht") else None, en=[m["en"]["env"], m["en"]["v"], m["en"]["conf"]] if m.get("en") else None, ok=m["ok"], f=m["f"], g=m["g"], why=m["why"], kn=m["kn"], at=m["at"], talk=m["talk"][1:])); self.tell(p, book, m); return p
+        p = dict(p, room=dict(rg=(m.get("rg") or {}).get("g"), sv=[m["sv"]["a"], m["sv"]["b"]] if m.get("sv") else None, ob=[m["ob"]["v"], m["ob"]["sc"], m["ob"]["st"]] if m.get("ob") else None, ht=[m["ht"]["D"]["b"], m["ht"]["D"]["ag"], m["ht"]["a"], m["ht"]["b"]] if m.get("ht") else None, en=[m["en"]["env"], m["en"]["v"], m["en"]["conf"]] if m.get("en") else None, ok=m["ok"], f=m["f"], g=m["g"], why=m["why"], kn=m["kn"], at=m["at"], talk=m["talk"][1:])); self.tell(p, book, m); return self.two(p, m)
+    def two(self, p, m=None):
+        """The short word of the twenty departments (dept.py) goes with every trade. It informs and never stops one."""
+        g = getattr(self.E, "g200", None); return g.stamp(p, m) if g else p
     def tell(self, p, book, m):
         """A word to the owner for a new paper trade: once a name a day, fifteen a day at most."""
         t = D.now().date().isoformat(); q = self.told.setdefault(t, set())

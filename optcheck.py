@@ -8,11 +8,20 @@ HERE = os.path.dirname(os.path.abspath(__file__)); EV = json.load(open(os.path.j
 TOOLS = dict(rg="शेयर की हालत एजेंट", iv="IV एजेंट", rv="IV बनाम असली चाल एजेंट", oi="Liquidity एजेंट", gap="Bid-Ask एजेंट", dte="समय एजेंट", em="Expected Move एजेंट", gk="Greeks एजेंट", pcr="PUT-CALL एजेंट", wall="OI की दीवार एजेंट", ev="नतीजे और घटना एजेंट", ban="F&O रोक एजेंट", dl="Delivery एजेंट", ml="नुकसान-फ़ायदा एजेंट")
 WHAT = dict(rg="ट्रेंड और उतार-चढ़ाव", iv="premium अपने साल में महँगा या सस्ता", rv="premium में जितनी चाल गिनी गई है, शेयर उतना चलता है क्या", oi="इसमें ख़रीदार और बेचने वाले काफ़ी हैं क्या", gap="लेने और बेचने के भाव का फ़र्क", dte="expiry कितनी दूर, रोज़ कितना घटेगा", em="बाज़ार कितनी चाल मान रहा है, break-even कहाँ है", gk="Delta, Gamma, Theta, Vega", pcr="PUT और CALL का OI", wall="सबसे बड़ा CALL और PUT OI, Max Pain", ev="expiry से पहले कंपनी के नतीजे", ban="NSE ने नए सौदे रोके हैं क्या", dl="expiry पर शेयर देने-लेने का झंझट", ml="ज़्यादा से ज़्यादा नुकसान, फ़ायदा, जीत की संभावना")
 IVPUT, IVCALL, PCRMAX, LOTS = .6, .8, 1.1, 1000
+def skew(C, S, T):
+    """Volatility of the PUT 5% below less that of the CALL 5% above, from traded strikes only; None when one of them is not there."""
+    R = []
+    for cp, k0 in ((-1, .95), (1, 1.05)):
+        K = [k for (k, q), z in C.items() if q == cp and z[2] > 0 and abs(k / S - k0) < .015]; k = min(K, key=lambda k: abs(k / S - k0), default=None); v = k and OP.iv(C[k, cp][0], S, k, T, cp)
+        if not v: return None
+        R.append(v)
+    return round(float(R[0] - R[1]), 4)
 def facts(rows, d):
     """{name: facts} from NSE's closing file of day d (its rows as dictionaries): volatility from the nearest expiry five days or more away, the rest from the first one eight days or more away, as in the study."""
-    B = {}
+    B, FU = {}, {}
     for x in rows:
         if x["OptnTp"] in ("CE", "PE"): B.setdefault(x["TckrSymb"], {}).setdefault(x["XpryDt"], []).append(x)
+        elif x.get("FinInstrmTp") in ("STF", "IDF"): FU.setdefault(x["TckrSymb"], []).append((x["XpryDt"], float(x["ClsPric"] or 0)))
     R = {}; iv0 = {}
     for s, E in B.items():
         for e in sorted(E):
@@ -25,7 +34,7 @@ def facts(rows, d):
             iv0.setdefault(s, float(np.mean(v)))
             if n < 8 and e != max(E): continue          # volatility from the nearest, the rest from the expiry the agents trade
             lot = float(q[0]["NewBrdLotQty"] or 1); ks = np.array(sorted({k for k, _ in C})); ce, pe = (np.array([C.get((k, cp), (0, 0, 0))[1] for k in ks]) for cp in (1, -1)); near = [z for (k, _), z in C.items() if abs(k / S - 1) < .05]
-            R[s] = dict(e=e, n=n, S=S, iv=iv0[s], sd=C[a, 1][0] + C[a, -1][0], oi=sum(z[1] for z in near) / lot, vol=sum(z[2] for z in near), pcr=float(pe.sum() / max(ce.sum(), 1)), pain=float(ks[np.argmin([(ce * np.maximum(0, z - ks)).sum() + (pe * np.maximum(0, ks - z)).sum() for z in ks])]), cw=float(ks[ce.argmax()]), pw=float(ks[pe.argmax()]), lot=lot); break
+            R[s] = dict(e=e, n=n, S=S, iv=iv0[s], sd=C[a, 1][0] + C[a, -1][0], oi=sum(z[1] for z in near) / lot, vol=sum(z[2] for z in near), pcr=float(pe.sum() / max(ce.sum(), 1)), pain=float(ks[np.argmin([(ce * np.maximum(0, z - ks)).sum() + (pe * np.maximum(0, ks - z)).sum() for z in ks])]), cw=float(ks[ce.argmax()]), pw=float(ks[pe.argmax()]), lot=lot, co=float(ce.sum()), po=float(pe.sum()), sk=skew(C, S, n / 365), bs=round(100 * (min(FU[s])[1] / S - 1), 2) if FU.get(s) and min(FU[s])[1] > 0 else None); break
     return R
 class Check:
     def __init__(self, E, folder):
@@ -43,7 +52,7 @@ class Check:
     def night(self):
         """Every closing file since the last one is read, at most fifteen."""
         last = D.last_done(); d = dt.date.fromisoformat(self.D[-1]); L = []
-        if self.F.get("day") != self.D[-1] and d <= last: L.append(d)          # the year of volatility is there, the day's other facts are not yet
+        if (self.F.get("day") != self.D[-1] or "co" not in next(iter((self.F.get("R") or {}).values()), {})) and d <= last: L.append(d)          # the year of volatility is there, the day's other facts are not yet
         while (d := D.next_day(d)) <= last: L.append(d)
         for d in L[-15:]:
             r = D.bhav(d, "FO")
