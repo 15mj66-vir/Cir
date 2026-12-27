@@ -106,3 +106,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Guardian nonce schema integrity — 2026-12-27
+
+- Fresh main-based branch: `chatgpt/guardian-nonce-schema-integrity-2026-12-27`, based on `c3be25191128c9ba0010236bf3401f06fdd0c7f2`.
+- Commit `e522a637746941f6f4ef215aa5c5325f6e61e5a4` strengthens existing-ledger validation: exact TEXT types, NOT NULL constraints, and composite primary-key order `(guardian_id, nonce)` are required, not merely matching column names.
+- Commit `aa337666825a044610f1e334f69f506decc15dae` adds a regression test for a schema-version-1 database whose columns match but whose primary key is incorrectly only `nonce`.
+- Source blob: `679ac4d33a2b51b1e28c70f2e84f44bb65737f14`; test blob: `8303890e33a81c47f58a99193dd6ff3cc4b7f18c`.
+- This closes a fail-open schema-validation gap: the old validator checked names only and could accept a table that did not enforce Guardian-scoped nonce uniqueness.
+- CI has not yet been observed for the final head; no test pass is claimed.
+- Paper/research only. No credentials, broker orders, production deployment, risk-policy changes or merges.
+- Next: inspect exact-head CI; then add concurrency/restart tests against a deliberately malformed or altered schema and reconcile the Guardian/PaperBroker integration with current main.
