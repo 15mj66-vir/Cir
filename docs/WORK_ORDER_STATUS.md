@@ -73,3 +73,10 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2026-12-28 — Strategy Registry evidence API validation
+- Source commit `2f41026a5e9bd38dcf85526aa8849bc100673f15`: `record_evidence` now rejects blank entity IDs and non-enum `stage` / `outcome` values before serialization or SQLite insertion.
+- Test commit `22b1f2d4f32fabbccd4d8bf1fee2e009703f35b0`: adds parameterized regressions for string, null and integer stage/outcome inputs plus blank entity ID; asserts no evidence row is inserted.
+- Branch: `chatgpt/strategy-registry-ci-repair`; PR #113 is the existing draft (no duplicate PR created).
+- Exact-head CI has not yet been observed for this new head; no test-pass claim is made. Re-fetch branch head and inspect both push and pull_request workflows.
+- Next: inspect PR #118/#125 dependency closure and port only the atomic lifecycle/audit subset to a fresh main-based branch after obtaining the current main SHA and changed-file evidence.
