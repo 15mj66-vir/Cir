@@ -192,3 +192,18 @@ def test_walk_forward_first_fold_is_independent_of_later_market_data(costs):
     )
 
     assert original_folds[0] == altered_folds[0]
+
+
+def test_walk_forward_marks_partial_final_test_window(costs):
+    bars = synthetic.bars(125, 11)
+    _, folds = walk_forward(
+        bars,
+        library()["liquidity-sweep"],
+        [{"atr_mult": 2.0}],
+        BacktestConfig(capital=2e6, costs=costs),
+        60,
+        20,
+        min_trades=1,
+    )
+    assert [fold["test_bars"] for fold in folds] == [20, 20, 20, 5]
+    assert [fold["test_window_complete"] for fold in folds] == [True, True, True, False]
