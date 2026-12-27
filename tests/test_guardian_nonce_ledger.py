@@ -218,3 +218,30 @@ def test_existing_ledger_with_missing_declared_type_fails_closed(tmp_path):
     with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
         GuardianNonceLedger(path)
 
+
+
+@pytest.mark.parametrize(
+    ("guardian_id", "nonce", "consumed_at"),
+    [
+        (None, NONCE, NOW),
+        (GUARDIAN, None, NOW),
+        (GUARDIAN, NONCE, "2026-12-25T10:00:00+00:00"),
+    ],
+)
+def test_shared_transaction_rejects_wrong_runtime_types(
+    tmp_path, guardian_id, nonce, consumed_at
+):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "typed-input.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    db.execute("BEGIN IMMEDIATE")
+    with pytest.raises(GuardianNonceLedgerError):
+        ledger.consume_in_transaction(
+            guardian_id, nonce, HASH, consumed_at=consumed_at
+        )
+    assert db.in_transaction
+    db.execute("ROLLBACK")
+    assert db.execute("SELECT COUNT(*) FROM guardian_nonce").fetchone()[0] == 0
+    ledger.close()
+    db.close()
