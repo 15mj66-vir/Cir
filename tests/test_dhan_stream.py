@@ -180,12 +180,14 @@ def test_pump_rejects_non_positive_event_windows():
         DhanStreamPump(client, bus, event_ttl=timedelta(0))
 
 
-def test_run_requires_positive_message_limit():
+@pytest.mark.parametrize("limit", [0, True, 1.5, "2"])
+def test_run_requires_positive_integer_message_limit(limit):
     client = FakeStreamClient()
     pump = DhanStreamPump(client, InMemoryEventBus(clock=lambda: NOW), clock=lambda: NOW)
 
-    with pytest.raises(ValueError, match="must be positive"):
-        asyncio.run(pump.run(max_messages=0))
+    with pytest.raises(ValueError, match="must be a positive integer"):
+        asyncio.run(pump.run(max_messages=limit))
+    assert client.connected is False
 
 
 def test_production_bus_warning_describes_current_durable_option():
