@@ -106,3 +106,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Trailing-stop persistence rollback — 2026-12-27
+
+- Fresh main-based branch: `chatgpt/paper-trail-stop-save-rollback-2026-12-27`.
+- `PaperBroker.trail_stop` previously changed the in-memory protective stop before calling `_save()`; if persistence failed, the method raised while leaving memory at a stop that was not durable.
+- The mutation now restores the previous stop on any save exception and re-raises. A regression test injects a failed save and asserts the previous stop remains active in memory.
+- Source commit: `97605db74860f718f8d8a82c24e462ae5f6d516a`; blob: `3b434663ca070e6182e6d13fdb8997183d328531`.
+- Test commit: `4c707b0e1b2b111bd9d9a479bef84ffba76b2319`; blob: `a0cc2927e41a427ad70819792b2c6ba8bc03c83f`.
+- Exact-head CI pending; no local test execution or pass is claimed.
+- Next: inspect kill-latch durable restart implementation in PR #118 and selectively port only after complete dependency and ancestry review.
