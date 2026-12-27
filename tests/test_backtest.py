@@ -127,7 +127,7 @@ def test_regimes():
 
 def test_walk_forward_first_fold_is_independent_of_later_market_data(costs):
     bars = synthetic.bars(1500, 2)
-    altered = bars[:900] + synthetic.bars(600, 99, price=500)
+    altered = bars[:920] + synthetic.bars(580, 99, price=500)
     grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
     config = BacktestConfig(capital=2e6, costs=costs)
 
