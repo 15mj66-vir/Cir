@@ -106,3 +106,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Paper kill-latch fail-closed entry gate — 2026-12-27 08:48 IST
+
+- Fresh main-based branch: `chatgpt/paper-kill-fail-closed-entry-gate-2026-12-27`.
+- Commit `652dc9e4efefd44ca85e37d2f425f33be0ca4f09` updates `src/akhand_arth/paper.py`: after processing protective stop checks for existing positions, `on_quote` now returns before processing working entry orders whenever the in-process kill latch is set.
+- Commit `ad92cd9b2bfc7203d2bfc58c86c8fc8bcab569b1` adds `test_kill_persistence_failure_blocks_working_order_fill`. The test injects failure in kill-state persistence, confirms the in-process latch remains set, then confirms a subsequent quote cannot fill the still-working entry.
+- This closes a concrete fail-closed gap: previously `kill()` set `_killed=True` before attempting `_save()`, but a failed save raised before cancelling working orders; `on_quote` could still fill them because it did not gate entry fills on `_killed`.
+- Existing positions' stop processing remains before the kill gate; this patch does not disable protective stop handling.
+- Exact file blobs after writes: paper source `aaac344b3dac57ef470c49d8adf7729c6abd2eef`; test `700f19e628e68d895d5c31e40a73622a70bd3a46`.
+- CI for the current code/test head has not yet been observed; no test pass is claimed.
+- Next: inspect exact-head CI and logs; separately review durable emergency kill latch/restart semantics and the transactional audit-outbox integration. Paper-only; no live orders, credentials, deployment or merge.
