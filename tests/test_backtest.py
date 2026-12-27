@@ -124,3 +124,18 @@ def test_regimes():
     assert classify_regime(synthetic.bars(60, 1, -0.02, 0.005)) is Regime.DOWN
     assert classify_regime(flat(60)) is Regime.RANGE
     assert classify_regime(flat(5)) is Regime.UNKNOWN
+
+def test_walk_forward_first_fold_is_independent_of_later_market_data(costs):
+    bars = synthetic.bars(1500, 2)
+    altered = bars[:900] + synthetic.bars(600, 99, price=500)
+    grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
+    config = BacktestConfig(capital=2e6, costs=costs)
+
+    _, original_folds = walk_forward(
+        bars, library()["liquidity-sweep"], grid, config, 600, 300, embargo=20
+    )
+    _, altered_folds = walk_forward(
+        altered, library()["liquidity-sweep"], grid, config, 600, 300, embargo=20
+    )
+
+    assert original_folds[0] == altered_folds[0]
