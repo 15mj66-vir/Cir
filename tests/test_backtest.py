@@ -148,6 +148,8 @@ def test_walk_forward_accepts_exact_complete_first_test_window(costs):
         60,
         20,
         min_trades=5,
+        embargo=20,
+        label_horizon=10,
     )
     assert len(folds) == 1
     assert folds[0]["test_start"] == bars[90].time
