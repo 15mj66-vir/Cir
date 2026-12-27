@@ -205,7 +205,7 @@ async def agents_do(r: Request):
     elif a == "play_off": S.set("play_off", not j.get("v")); S.log("owner", "रणनीति टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "dec5_off": S.set("dec5_off", not j.get("v")); S.log("owner", "डिसीजन कैंडल टीम, 5 मिनट: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "dec5_close": return dict(ok=True, say=await run_in_threadpool(E.dec5.close, j.get("id")))
-    elif a == "dec_off": S.set("dec_off", not j.get("v")); S.log("owner", "डिसीजन कैंडल टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "dec_off": raise HTTPException(400, "डिसीजन कैंडल अब 5 मिनट की है; 15 मिनट वाली टीम बंद है")
     elif a == "dec_close": return dict(ok=True, say=await run_in_threadpool(E.dec.close, j.get("id")))
     elif a == "omom_off": S.set("omom_off", not j.get("v")); S.log("owner", "ऑप्शन Momentum टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "trio_off": S.set("trio_off", not j.get("v")); S.log("owner", "तीन जोड़ियों वाली टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))

@@ -1,7 +1,8 @@
 """The owner's own rule (27 Dec 2026, 05:03): a level breaks and a decision candle closes beyond it; the moment the next candle passes its high a CALL is bought, its low a PUT; the stop stands behind the newest demand or supply; out when the momentum is confirmed to be over.
 Tested in 25,344 forms on five years of real option minutes (research/owner_2026-12-27). It lost wherever the index was still near yesterday's range, on any candle, after compression and after accumulation too. It earned in both periods where the index stood a whole range away from the middle of yesterday; on 15-minute candles no loss passed the owner's 5,000. Momentum was best called over when three candles in a row each failed to pass the high (low) of the one before: the first small candle sold too early.
 Paper only, 10 lakh of its own. Prices come through the NIFTY-SENSEX engine.
-Fast (his yes, 27 Dec 14:30): the same on 5-minute candles as studied in research/index50_2026-12-27/BREAKOUT.md: in as soon as the decision candle has closed, stop behind that candle, then six usual candles behind the best price; a planned loss of 2,000. An account of its own too."""
+Fast (his yes, 27 Dec 14:30): the same on 5-minute candles as studied in research/index50_2026-12-27/BREAKOUT.md: in as soon as the decision candle has closed, stop behind that candle, then six usual candles behind the best price; a planned loss of 2,000. An account of its own too.
+The owner, 28 Dec 03:00: the decision candle is one of 5 minutes, not of 15. Fast is the team; the 15-minute form takes no new trade (engine.py sets `old`) and stays in this file for its record and because Fast is built on it."""
 import datetime as dt, json, os, threading, time, traceback
 import numpy as np
 import data as D, index50 as X
@@ -58,7 +59,8 @@ def missing(k, x, s, strad):
 class Decide(X.Index50):
     BOOK, TITLE, KEY, TF, PLAN, LV, EV = "DEC", "डिसीजन कैंडल टीम", "dec", TF, PLAN, LEVEL, EV
     def __init__(self, E): super().__init__(E); self.w = {}
-    def off(self): return bool(self.s.get(self.KEY + "_off"))
+    old = False          # True: no new trades for good; what is open is still looked after
+    def off(self): return self.old or bool(self.s.get(self.KEY + "_off"))
     def chain(self, s, n, age=10): return self.E.i50.chain(s, n, age)
     def day(self, s, n, S):
         X5 = self.E.i50.history(s, n.date()); t = np.full(375, np.nan); m = len(S) // self.TF * self.TF; t[:m] = S[:m]; Y = X.bars(t[None]); Z = tuple(np.concatenate([a, b]) for a, b in zip(X5, Y)); return Day(*(merge(Z) if self.TF == 15 else Z), self.TF)
