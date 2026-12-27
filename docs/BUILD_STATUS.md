@@ -124,3 +124,5 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Follow-up regression commit `9680b0f9afe6ba63d2ffd7e4ce6fb6c2c8dc8ff6` covers a version-1 table with a missing declared type.
 - Latest source blob: `d55aec51fe7e1c7c11b6103b100fd6d7c893a3d4`; latest test blob: `48a926c2d4d407cd5fa606e5df6d50b0da6257fb`.
 - Latest head CI must be checked for this exact commit; earlier queued workflow does not certify subsequent commits.
+
+- Final run checkpoint commit: `c9d635355ab9213427d7d29e21db410f7309cb43`. Exact latest branch head must be verified from PR #170 metadata before the next CI decision.
