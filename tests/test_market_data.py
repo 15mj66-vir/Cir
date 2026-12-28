@@ -45,6 +45,12 @@ def test_trade_event_accepts_positive_price_and_quantity():
     assert event.quantity == 50
 
 
+@pytest.mark.parametrize("sequence_id", [True, "7", 7.0])
+def test_metadata_rejects_non_integer_sequence_ids(sequence_id):
+    with pytest.raises(ValidationError):
+        metadata(sequence_id)
+
+
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
 def test_trade_event_rejects_non_finite_price_and_quantity(value):
     with pytest.raises(ValidationError):
