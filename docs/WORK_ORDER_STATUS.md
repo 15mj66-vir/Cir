@@ -87,3 +87,9 @@
 - Test blob: `03f74d61b9facd56bf40841058cd12f93b730d6d`.
 - Exact-head CI has not yet been observed for this new head. No test-pass claim.
 - No provider credentials or live connectivity; the test uses an in-memory fake adapter only. No trading or broker behavior changed.
+
+## 2026-12-28 — Durable usage settlement after cancellation
+- Test commit `d36304be14160a9b5c1349d31d3b81f3da016ef8` adds a cancellation regression using `SQLiteUsageBudget`, then constructs a fresh ledger instance and verifies the reservation is absent while conservative spend remains persisted.
+- Test blob: `5f476c27d2f6e2768a7e016df5c62f4714775f2f`.
+- Exact-head Push/PR CI not yet observed. No test-pass claim.
+- Fake provider and temporary SQLite file only; no provider credentials or external network. No broker/trading behavior changed.
