@@ -460,3 +460,22 @@ def test_guardian_nonce_and_paper_state_roll_back_on_base_exception(tmp_path):
     assert not store.connection.in_transaction
     ledger.close()
     store.close()
+
+
+def test_guardian_nonce_consume_rolls_back_on_base_exception(tmp_path, monkeypatch):
+    ledger = GuardianNonceLedger(tmp_path / "nonce-interrupted.db")
+    original = ledger.consume_in_transaction
+    nonce = "guardian-consume-interrupt-0001"
+    digest = "1" * 64
+
+    def interrupt_after_insert(*args, **kwargs):
+        original(*args, **kwargs)
+        raise KeyboardInterrupt("simulated interruption before nonce commit")
+
+    monkeypatch.setattr(ledger, "consume_in_transaction", interrupt_after_insert)
+    with pytest.raises(KeyboardInterrupt):
+        ledger.consume("risk-guardian-primary", nonce, digest)
+
+    assert not ledger.contains("risk-guardian-primary", nonce, digest)
+    assert not ledger._db.in_transaction
+    ledger.close()
