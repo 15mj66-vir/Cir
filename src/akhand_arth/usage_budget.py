@@ -261,35 +261,38 @@ class SQLiteUsageBudget(UsageBudget):
         )
         self._database_path = database_path
         with closing(sqlite3.connect(self._database_path, timeout=30)) as connection:
+            connection.execute("PRAGMA journal_mode=WAL")
             with connection:
-                connection.execute("PRAGMA journal_mode=WAL")
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS usage_reservations (
-                    reservation_id TEXT PRIMARY KEY,
-                    provider TEXT NOT NULL,
-                    model TEXT NOT NULL,
-                    estimated_input_tokens INTEGER NOT NULL,
-                    reserved_usd TEXT NOT NULL,
-                    usage_date_utc TEXT NOT NULL
+                # SQLite DDL is not implicitly transactional in modern Python.
+                # Explicitly begin so a later schema failure rolls back earlier DDL.
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS usage_reservations (
+                        reservation_id TEXT PRIMARY KEY,
+                        provider TEXT NOT NULL,
+                        model TEXT NOT NULL,
+                        estimated_input_tokens INTEGER NOT NULL,
+                        reserved_usd TEXT NOT NULL,
+                        usage_date_utc TEXT NOT NULL
+                    )
+                    """
                 )
-                """
-            )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS usage_charges (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    provider TEXT NOT NULL,
-                    model TEXT NOT NULL,
-                    input_tokens INTEGER NOT NULL,
-                    output_tokens INTEGER NOT NULL,
-                    estimated_usd TEXT NOT NULL,
-                    charged_usd TEXT NOT NULL,
-                    usage_date_utc TEXT NOT NULL,
-                    budget_exceeded INTEGER NOT NULL
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS usage_charges (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        provider TEXT NOT NULL,
+                        model TEXT NOT NULL,
+                        input_tokens INTEGER NOT NULL,
+                        output_tokens INTEGER NOT NULL,
+                        estimated_usd TEXT NOT NULL,
+                        charged_usd TEXT NOT NULL,
+                        usage_date_utc TEXT NOT NULL,
+                        budget_exceeded INTEGER NOT NULL
+                    )
+                    """
                 )
-                """
-            )
 
     def _connect(self):
         import sqlite3
