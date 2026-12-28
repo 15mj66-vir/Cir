@@ -73,3 +73,11 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2026-12-28 — Strategy Registry lookup contract hardening
+
+- Updated `StrategyRegistry.resolve()` to reject non-`EntityKind` filters and non-text lookup keys with explicit `ValueError` messages, matching the validation contract used by `list_entities()` and `list_evidence()`.
+- Added regression coverage for a string kind and integer alias; no database query is issued for malformed inputs.
+- Branch: `chatgpt/strategy-registry-mainline-consolidation`; base remains the fresh-main integration branch for PR #180.
+- Exact source/test/ledger CI must be rechecked at the resulting head. Earlier green CI at `d6d49a1eaba5d66d62094e807e1c090d428379ef` does not cover these edits.
+- Paper/research only. No execution or risk-policy changes.
