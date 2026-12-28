@@ -121,3 +121,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Follow-up regression: `test_guardian_nonce_and_paper_state_roll_back_on_base_exception` injects KeyboardInterrupt after nonce insertion and paper-state write inside the shared transaction; both are absent after rollback. Exact-head CI remains pending.
 
 - Follow-up nonce-ledger hardening: both ledger-owned transaction scopes (`_initialize_or_validate` and `consume`) now roll back on `BaseException`; a regression injects KeyboardInterrupt after nonce insertion and verifies no replay record remains and the connection is out of transaction. Latest CI must be re-triggered and verified at the new head.
+
+## Kill-switch resume interruption hardening — 2026-12-29
+
+- Finding: PaperBroker.resume cleared the in-memory kill latch before persisting resumed state. If persistence raised or was interrupted, the running process could appear un-killed while durable state still recorded killed.
+- Change: preserve the prior latch state and restore it on any BaseException from the durable save. Re-raise the interruption; emit the resume audit event only after save succeeds.
+- Regression: test_resume_persistence_interruption_keeps_kill_switch_latched verifies KeyboardInterrupt leaves both in-memory and persisted kill state enabled and no SQLite transaction open.
+- Latest branch commits: source 199aa0e09c9f8df2da149638b524fd27cfab44c9; test b152ab1112272e8d4b85163f219d42ce8b68a2f7. Exact-head CI must be checked; no test-pass claim until CI completes.
+- Next: verify exact-head CI, then add failure-injection coverage for kill persistence and reconcile PR #118 lifecycle outbox selectively against current main.
