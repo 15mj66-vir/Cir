@@ -119,3 +119,5 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Next: extend interruption tests to Guardian nonce + order-state atomic rollback, then reconcile PR #118 lifecycle outbox against main.
 
 - Follow-up regression: `test_guardian_nonce_and_paper_state_roll_back_on_base_exception` injects KeyboardInterrupt after nonce insertion and paper-state write inside the shared transaction; both are absent after rollback. Exact-head CI remains pending.
+
+- Follow-up nonce-ledger hardening: both ledger-owned transaction scopes (`_initialize_or_validate` and `consume`) now roll back on `BaseException`; a regression injects KeyboardInterrupt after nonce insertion and verifies no replay record remains and the connection is out of transaction. Latest CI must be re-triggered and verified at the new head.
