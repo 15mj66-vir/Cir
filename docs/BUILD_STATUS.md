@@ -85,3 +85,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - New exact-head Push/PR workflows must be checked; no pass is claimed.
 - The test still asserts that subscriber delivery failure does not advance the local receive ordinal. It does not prove Dhan provider-side packet continuity.
 - Paper/read-only only; no credentials, subscriptions, orders, deployment or merge.
+
+
+## 2026-12-29 — Dhan stream CI import-order repair
+
+- Exact-head Push run `52356113947` on prior head `c877584dfa1cb55c075500935b9b9472a30068dd` failed Ruff I001 in `tests/test_dhan_stream_failed_delivery.py` under both Python 3.11 and 3.13; pytest did not run. CrewAI passed.
+- Corrected standard-library import order in commit `42276173804c27549d3fc7ab8779d710a181d578`; the file was re-fetched at that commit and its blob SHA verified as `810ad53a9ae9b485a59a3ad5a60b8d2ff661526a`.
+- New exact-head Push/PR CI is pending inspection; no test-pass claim. Dhan remains read-only and synthetic-test-only; local sequence continuity is not provider-issued upstream sequence continuity.
+- Next: inspect corrected-head CI; continue fresh-main Dhan entitlement/freshness/identity reconciliation without credentials or live connections.
