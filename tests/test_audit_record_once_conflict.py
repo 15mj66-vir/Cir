@@ -30,3 +30,25 @@ def test_record_once_rejects_changed_action_for_existing_event_id():
         assert "different payload" in str(exc)
     else:
         raise AssertionError("changed action must fail closed")
+
+
+def test_record_once_rejects_changed_entity_for_existing_event_id():
+    audit = AuditLog()
+    assert audit.record_once("event-3", "fill", "order-3")
+    try:
+        audit.record_once("event-3", "fill", "different-order")
+    except ValueError as exc:
+        assert "different payload" in str(exc)
+    else:
+        raise AssertionError("changed entity must fail closed")
+
+
+def test_record_once_rejects_changed_actor_for_existing_event_id():
+    audit = AuditLog()
+    assert audit.record_once("event-4", "fill", "order-4", "guardian-a")
+    try:
+        audit.record_once("event-4", "fill", "order-4", "guardian-b")
+    except ValueError as exc:
+        assert "different payload" in str(exc)
+    else:
+        raise AssertionError("changed actor must fail closed")
