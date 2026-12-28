@@ -122,7 +122,13 @@ class DhanStreamPump:
             },
         )
         result = self._bus.publish(event)
-        self._last_sequences[instrument.instrument_id] = sequence
+        if result.failures:
+            # Do not advance a failed delivery. Establish the preceding ordinal
+            # on the first failed frame so the next frame is rejected as a gap;
+            # a caller must restart/reconcile rather than silently skip the event.
+            self._last_sequences.setdefault(instrument.instrument_id, sequence - 1)
+        else:
+            self._last_sequences[instrument.instrument_id] = sequence
         return result
 
     async def run(
