@@ -51,7 +51,7 @@
 2. SQLite restore को malformed/corrupt persisted state पर fail-closed बनाना; concurrent/multi-worker deployment के लिए shared lock/transaction design तय करना।
 3. Common event/task/result contracts के ऊपर department integration map और API/event ownership स्पष्ट करना।
 4. Floot server-side API integration: secret storage, authenticated health/state calls, dashboard binding और deployment smoke test।
-5. Real Dhan connection तभी जब user स्वयं secure server-side secret और market-data entitlement उपलब्ध कराए; chat में credentials नहीं।
+5. Real Dhan connection तभी जब user स्वयं secure server-side secret और market-data entitlement उपलब्ध कराए; credentials chat में नहीं।
 6. WebSocket adapter और licensed NSE/BSE/MCX feeds का अलग implementation/entitlement validation।
 7. Paper workflow end-to-end pass होने के बाद ही broader strategy and agent cohorts बढ़ाना।
 
@@ -73,3 +73,10 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## Dhan failed-delivery CI repair — 2026-12-28
+- Latest source head before repair: `94a5f9eaa54fbe48b99e6a39cdfafd015490a7f3`.
+- Push run `52313481492` and Pull Request run `52313493152` failed because Ruff I001 import ordering in `tests/test_dhan_stream_failed_delivery.py`; both Python jobs skipped pytest while CrewAI passed.
+- Corrected test import order in commit `5989a67619fc01172ce308ce038f3658c7ab055e`. Test blob remains `810ad53a9ae9b485a59a3ad5a60b8d2ff661526a`; the refetched file now starts with standard-library imports in Ruff order.
+- New exact-head CI for `5989a67619fc01172ce308ce038f3658c7ab055e` is pending/unobserved. Do not claim tests passed until both workflows finish.
+- The local stream ordinal is still not an upstream Dhan packet sequence. Read-only only; no account credentials or subscription used.
