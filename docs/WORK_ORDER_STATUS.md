@@ -81,3 +81,12 @@
 - Branch: `chatgpt/strategy-registry-mainline-consolidation`; base remains the fresh-main integration branch for PR #180.
 - Exact source/test/ledger CI must be rechecked at the resulting head. Earlier green CI at `d6d49a1eaba5d66d62094e807e1c090d428379ef` does not cover these edits.
 - Paper/research only. No execution or risk-policy changes.
+
+
+## 2026-12-28 — Strategy evidence duplicate-ID preservation
+
+- Strengthened duplicate evidence run-ID regression: after a conflicting second insert is rejected, assert the original evidence row remains intact with its original stage and outcome.
+- Verifies uniqueness rejection cannot overwrite or mutate previously recorded evidence.
+- Branch: `chatgpt/strategy-registry-mainline-consolidation`; see the test commit immediately preceding this ledger update.
+- Exact-head CI must be checked after both commits; no pass is claimed here.
+- Paper/research only; no trading execution or risk-policy changes.
