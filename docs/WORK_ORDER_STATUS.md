@@ -103,5 +103,8 @@
 - Reusing an event ID with changed payload now raises `ValueError` rather than silently treating a conflicting event as delivered.
 - Source commit: `468619155371b0eb3ee570de75958a202a0ca7cd`.
 - Regression commit: `ac65f9bd4910b8f56f06bd8f5c42c34b60b29e1f`.
-- Exact-head CI has not yet been observed. No test-pass claim. The current in-memory event-ID index is process-local; multi-process file writer serialization remains a separate integration requirement.
-- Next: verify the latest PR #179 head and exact Push/PR CI, then port PR #118 outbox/latch dependencies selectively to a fresh main-based branch. Preserve paper-only controls.
+- Additional regression commit: `8f15e58763d1132a284bca3cd9222fdcbcdff785`, covering changed entity and actor as well as action/detail conflicts.
+- Ledger commit: `c0b24041e5150e0fdb461cad215fb817b5e86035`.
+- Source, test and ledger blobs were fetched again and verified: `748f5408e758e1b3167d95f2f06bb38cb90e88d8`, `e5dd3ac2854c1b5f701ad1f47a8dd7bc2675e774`, `4782f916029f5fc39a5711b87e5bd631cd40c49f`.
+- Exact-head Push/PR CI lookups returned no runs for ledger head `c0b24041e5150e0fdb461cad215fb817b5e86035`. No pass claim. The current event-ID index is process-local; multi-process file writer serialization remains a separate integration requirement.
+- Next: check the final head's CI and then selectively integrate the outbox/latch dependency closure from PR #118 to a fresh main-based branch. Preserve paper-only controls.
