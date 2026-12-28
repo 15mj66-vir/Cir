@@ -117,3 +117,5 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Files: `src/akhand_arth/store.py`, `tests/test_paper.py`, `docs/BUILD_STATUS.md`.
 - Validation: pending exact-head CI; no test-pass claim until CI completes.
 - Next: extend interruption tests to Guardian nonce + order-state atomic rollback, then reconcile PR #118 lifecycle outbox against main.
+
+- Follow-up regression: `test_guardian_nonce_and_paper_state_roll_back_on_base_exception` injects KeyboardInterrupt after nonce insertion and paper-state write inside the shared transaction; both are absent after rollback. Exact-head CI remains pending.
