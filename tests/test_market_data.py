@@ -45,6 +45,33 @@ def test_trade_event_accepts_positive_price_and_quantity():
     assert event.quantity == 50
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_trade_event_rejects_non_finite_price_and_quantity(value):
+    with pytest.raises(ValidationError):
+        TradeEvent(metadata=metadata(1), price=value, quantity=1)
+    with pytest.raises(ValidationError):
+        TradeEvent(metadata=metadata(1), price=100, quantity=value)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_quote_event_rejects_non_finite_values(value):
+    with pytest.raises(ValidationError):
+        QuoteEvent(
+            metadata=metadata(1),
+            bid_price=value,
+            bid_quantity=1,
+            ask_price=101,
+            ask_quantity=1,
+        )
+
+
+def test_depth_level_rejects_non_finite_values():
+    with pytest.raises(ValidationError):
+        DepthLevel(price=float("inf"), quantity=1)
+    with pytest.raises(ValidationError):
+        DepthLevel(price=100, quantity=float("nan"))
+
+
 def test_quote_rejects_crossed_market():
     with pytest.raises(ValidationError):
         QuoteEvent(
@@ -95,8 +122,6 @@ def test_replay_rejects_duplicate_source_sequence():
     )
     with pytest.raises(ReplayValidationError):
         list(replay_events([first, duplicate]))
-
-
 
 
 def test_signal_eligibility_accepts_fresh_entitled_vendor_event():
