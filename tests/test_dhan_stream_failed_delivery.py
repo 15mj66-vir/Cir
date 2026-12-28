@@ -9,7 +9,6 @@ from akhand_arth.dhan_websocket import DhanWsInstrument, parse_full_packet
 from akhand_arth.event_bus import InMemoryEventBus
 from akhand_arth.market_data import Venue
 
-
 NOW = datetime(2026, 12, 28, 10, 0, tzinfo=UTC)
 INSTRUMENT = DhanWsInstrument(
     instrument_id="NSE:RELIANCE",
