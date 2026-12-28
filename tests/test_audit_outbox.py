@@ -250,3 +250,19 @@ def test_snapshot_returns_all_rows_without_claiming_or_mutating_them(tmp_path):
     assert queue.pending_count() == before
     assert queue.claim(now=datetime(2026, 12, 27, tzinfo=UTC))[0]["event_id"] == "evt-snapshot"
     db.close()
+
+
+@pytest.mark.parametrize("reader", ["claim", "snapshot"])
+def test_persisted_duplicate_json_keys_fail_closed(tmp_path, reader):
+    db = sqlite3.connect(tmp_path / f"duplicate-payload-{reader}.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute(
+        "INSERT INTO audit_outbox(event_id,payload,created_at) VALUES(?,?,?)",
+        ("evt-corrupt", '{"action":"fill","action":"cancel"}', datetime.now(UTC).isoformat()),
+    )
+
+    with pytest.raises(AuditOutboxError, match="corrupt"):
+        getattr(queue, reader)()
+
+    assert queue.pending_count() == 1
+    db.close()
