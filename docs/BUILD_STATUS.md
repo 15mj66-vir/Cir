@@ -129,3 +129,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression: test_resume_persistence_interruption_keeps_kill_switch_latched verifies KeyboardInterrupt leaves both in-memory and persisted kill state enabled and no SQLite transaction open.
 - Latest branch commits: source 199aa0e09c9f8df2da149638b524fd27cfab44c9; test b152ab1112272e8d4b85163f219d42ce8b68a2f7. Exact-head CI must be checked; no test-pass claim until CI completes.
 - Next: verify exact-head CI, then add failure-injection coverage for kill persistence and reconcile PR #118 lifecycle outbox selectively against current main.
+
+
+## Exact-head CI recheck — 2026-12-29 03:46 IST
+
+- GitHub PR search currently reports PR #181 head `3d7e58b4af1bbd550d9d07f10b1b25a1c605cd6e` on branch `chatgpt/sqlite-baseexception-rollback-2026-12-29`.
+- Exact-head Push workflow run `52366925928` completed successfully; exact-head Pull Request workflow run `52366956014` completed successfully. Both are Python CI workflow runs with successful conclusion.
+- The branch's current `guardian_nonce_ledger.py` blob is `b243c527bd1a0a65320f8ed9f80338f78b5338e3`; re-fetch confirms both ledger-owned transaction scopes use `except BaseException` with rollback and re-raise. A stale SHA fetch of this file returned an older blob and a contents-API update correctly conflicted; no stale write was forced.
+- Next: inspect the exact PR #118 current branch and port only missing lifecycle/recovery semantics to a fresh-main branch. Preserve the distinction between atomic SQLite event intent and at-least-once JSONL delivery.
