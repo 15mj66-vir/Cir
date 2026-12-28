@@ -306,3 +306,26 @@ def test_list_entities_rejects_invalid_kind_and_cursor(tmp_path):
                 continue
             with pytest.raises(ValueError, match="after_id must be"):
                 registry.list_entities(after_id=cursor)
+
+def test_initialization_failure_closes_sqlite_connection(tmp_path, monkeypatch):
+    database = tmp_path / "unsupported.db"
+    setup = sqlite3.connect(database)
+    setup.execute("PRAGMA user_version=999")
+    setup.close()
+
+    original_connect = sqlite3.connect
+    opened = []
+
+    def tracking_connect(*args, **kwargs):
+        connection = original_connect(*args, **kwargs)
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(sqlite3, "connect", tracking_connect)
+    with pytest.raises(ValueError, match="unsupported strategy registry schema version"):
+        StrategyRegistry(database)
+
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        opened[0].execute("SELECT 1")
+
