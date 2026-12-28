@@ -90,3 +90,12 @@
 - Branch: `chatgpt/strategy-registry-mainline-consolidation`; see the test commit immediately preceding this ledger update.
 - Exact-head CI must be checked after both commits; no pass is claimed here.
 - Paper/research only; no trading execution or risk-policy changes.
+
+
+## 2026-12-28 — Strategy registration rollback completeness
+
+- Strengthened alias-collision rollback coverage to assert the failed entity leaves no strategy_version or strategy_provenance rows, in addition to no strategy_entity row and preserving the original alias owner.
+- This verifies all related inserts roll back together after an alias conflict.
+- Test commit: `fbceb3c90e6ab7388b332b1762ede4e23ca4a29a`.
+- Exact-head CI must be rechecked after this commit; no pass is claimed.
+- Paper/research only; no execution or risk-policy changes.
