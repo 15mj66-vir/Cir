@@ -4,7 +4,7 @@ These contracts do not imply a live or licensed exchange feed is connected.
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from itertools import pairwise
 from typing import Literal
@@ -62,6 +62,27 @@ class EventMetadata(BaseModel):
         if self.received_at < self.event_time:
             raise ValueError("received_at cannot precede event_time")
         return self
+
+    def assert_signal_eligible(
+        self, *, now: datetime, max_age: timedelta
+    ) -> None:
+        """Fail closed unless this event is fresh, entitled and non-synthetic.
+
+        This is a signal-input gate, not proof of exchange authenticity or
+        sequence continuity; callers must validate those source-specific
+        properties separately.
+        """
+        _aware(now)
+        if max_age <= timedelta(0):
+            raise ValueError("max_age must be positive")
+        if self.provenance == "synthetic":
+            raise ValueError("synthetic market data cannot qualify a signal")
+        if not self.entitled:
+            raise ValueError("market-data entitlement is not verified")
+        if self.event_time > now or self.received_at > now:
+            raise ValueError("market-data timestamps cannot be in the future")
+        if now - self.event_time > max_age:
+            raise ValueError("market data is stale")
 
 
 class TradeEvent(BaseModel):
