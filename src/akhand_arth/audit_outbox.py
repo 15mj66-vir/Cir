@@ -12,6 +12,16 @@ from typing import Any
 from uuid import uuid4
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate keys in persisted JSON instead of silently taking the last value."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 class AuditOutboxError(RuntimeError):
     """The durable audit outbox cannot safely process an event."""
 
@@ -121,13 +131,13 @@ class SqliteAuditOutbox:
             return [
                 {
                     "event_id": event_id,
-                    "event": json.loads(payload),
+                    "event": json.loads(payload, object_pairs_hook=_unique_json_object),
                     "attempts": attempts,
                     "lease_token": token,
                 }
                 for event_id, payload, attempts, token in claimed
             ]
-        except (json.JSONDecodeError, TypeError) as exc:
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
             raise AuditOutboxError("stored audit event is corrupt") from exc
 
     def acknowledge(
