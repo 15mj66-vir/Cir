@@ -92,3 +92,14 @@
 - Latest head after these changes must be re-fetched and exact-head CI checked. No pass is claimed for this new head.
 - Prior PR #177 repair head `b52861231864100419c41cf73e1b0be18ee25926`: Push run `52229994000` and PR run `52230000794` completed successfully; Python 3.11, Python 3.13 and CrewAI jobs passed.
 - Next: verify CI for the finite-value hardening, then reconcile PR #113 on a fresh main-based branch without merging.
+
+
+## 2026-12-28 — freshness-window type validation
+- Hardened `EventMetadata.assert_signal_eligible` to reject non-`timedelta` max_age values with a clear fail-closed ValueError instead of leaking a TypeError.
+- Added regressions for None, integer and boolean freshness-window inputs.
+- Source commit: `174c6308297bde07ffd1ea85aa2a46b2c0c095f1`; source blob: `d5cbb804ebfa9fac4d95026671903e1f012c8ed2`.
+- Test commit: `16c29176966fa2857dffbe858c3395168c501616`; test blob: `bac43b5ce8df25404a3c8e4200963b3c2112bdac`.
+- Previous head `c258e2a883906592e9776468dcbec9f38f3af723`: Push run `52237601075` and PR run `52237606590` were still in progress at last job inspection; both Python lint steps and Python 3.11 pytest had passed, Python 3.13 pytest and CrewAI were still running.
+- New head requires fresh exact-head Push and PR CI; no pass is claimed.
+- Strategy registry reconciliation: PR #112 and #113 both add the same two registry paths and are diverged. PR #112 head `6ba99e290a73f916a86ebf8a70ee22844c25a5b2` is 22 ahead / 50 behind main; PR #113 head `a6616de998a49c3d6faa2320effe64da492aa1d6` is 17 ahead / 22 behind PR #112. Avoid a duplicate registry PR; perform file-level consolidation.
+- Risk integration: PR #118 head `d239f5e4a0c656561d22745955f4c68fab94870f` is 113 ahead / 17 behind main with broad paper/audit/latch overlap. PR #125 is stacked and states it consolidates to one EmergencyKillLatch. Selective port only; no wholesale transplant.
