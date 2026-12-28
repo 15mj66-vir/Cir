@@ -86,8 +86,18 @@ class AuditLog:
 
     def verify(self) -> bool:
         prev = "0" * 64
+        seen_event_ids: set[str] = set()
         for i, e in enumerate(self.entries):
             if e["seq"] != i or e["prev"] != prev or e["hash"] != self._hash(e):
                 return False
+            if "event_id" in e:
+                event_id = e["event_id"]
+                if (
+                    not isinstance(event_id, str)
+                    or not event_id.strip()
+                    or event_id in seen_event_ids
+                ):
+                    return False
+                seen_event_ids.add(event_id)
             prev = e["hash"]
         return True
