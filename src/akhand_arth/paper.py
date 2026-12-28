@@ -151,8 +151,14 @@ class PaperBroker:
         return cancelled
 
     def resume(self, actor: str) -> None:
+        was_killed = self._killed
         self._killed = False
-        self._save()
+        try:
+            self._save()
+        except BaseException:
+            # A failed or interrupted durable resume must not open the in-memory gate.
+            self._killed = was_killed
+            raise
         self.audit.record("resume", "global", actor)
 
     def _today(self) -> date:
