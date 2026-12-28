@@ -81,3 +81,9 @@
 - Branch: `chatgpt/provider-cancel-budget-settlement`, created from the current `main` ref. Test commit: `dd82276fea06459b4b7308f21567deb9ee8a895c`.
 - Exact-head CI is required; no local or CI pass is claimed.
 - Next: verify exact commit/blob, open/update the draft PR, then continue the SQLite allocation investigation and Risk Guardian dependency audit.
+
+## 2026-12-28 — Half-open provider probe cancellation regression
+- Test commit `e7c54c3957a1cc30d74a84ebcc6f3dbc721f79ff` adds a deterministic gateway-level regression: after the circuit cooldown, a cancelled half-open probe must release `probe_in_flight` so a later request can become the probe.
+- Test blob: `03f74d61b9facd56bf40841058cd12f93b730d6d`.
+- Exact-head CI has not yet been observed for this new head. No test-pass claim.
+- No provider credentials or live connectivity; the test uses an in-memory fake adapter only. No trading or broker behavior changed.
