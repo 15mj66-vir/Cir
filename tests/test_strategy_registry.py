@@ -329,3 +329,10 @@ def test_initialization_failure_closes_sqlite_connection(tmp_path, monkeypatch):
     with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
         opened[0].execute("SELECT 1")
 
+def test_resolve_rejects_invalid_kind_and_non_text_alias(tmp_path):
+    with StrategyRegistry(tmp_path / "resolve-validation.db") as registry:
+        with pytest.raises(ValueError, match="kind must be an EntityKind"):
+            registry.resolve("strategy", "Trend Pullback")
+        with pytest.raises(ValueError, match="name_or_alias must be text"):
+            registry.resolve(EntityKind.STRATEGY, 7)
+
