@@ -36,7 +36,9 @@ class SqliteStore:
         try:
             yield self._db
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
+            # KeyboardInterrupt/SystemExit and task cancellation must not leak
+            # an open write transaction or leave nonce/order state half-applied.
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
