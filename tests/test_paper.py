@@ -444,7 +444,7 @@ def test_audit_log_rejects_duplicate_event_ids_in_valid_hash_chain(tmp_path):
     duplicate["time"] = "2026-12-28T00:00:01+00:00"
     duplicate["hash"] = AuditLog._hash(duplicate)
     path.write_text(
-        json.dumps(first) + "\\n" + json.dumps(duplicate) + "\\n",
+        json.dumps(first) + "\n" + json.dumps(duplicate) + "\n",
         encoding="utf-8",
     )
 
