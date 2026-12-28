@@ -431,3 +431,32 @@ def test_store_transaction_rolls_back_on_base_exception(tmp_path):
     assert store.load() == initial
     assert not store.connection.in_transaction
     store.close()
+
+
+def test_guardian_nonce_and_paper_state_roll_back_on_base_exception(tmp_path):
+    store = SqliteStore(tmp_path / "guardian-interrupted.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    nonce = "interrupted-guardian-nonce-001"
+    digest = "0" * 64
+    initial = {
+        "orders": {},
+        "positions": {},
+        "killed": False,
+        "day": "2026-12-29",
+        "realised_today": 0.0,
+    }
+    store.save(initial)
+
+    with pytest.raises(KeyboardInterrupt):
+        with store.transaction():
+            ledger.consume_in_transaction(
+                "risk-guardian-primary", nonce, digest
+            )
+            store.save_in_transaction(initial | {"realised_today": -1.0})
+            raise KeyboardInterrupt("simulated interruption before commit")
+
+    assert not ledger.contains("risk-guardian-primary", nonce, digest)
+    assert store.load() == initial
+    assert not store.connection.in_transaction
+    ledger.close()
+    store.close()
