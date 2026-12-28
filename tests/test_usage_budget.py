@@ -267,20 +267,22 @@ def test_sqlite_budget_closes_bootstrap_connection_when_schema_creation_fails(
 
     database = str(tmp_path / "bootstrap-failure.sqlite3")
     original_connect = sqlite3.connect
-    setup = original_connect(database)
-    setup.execute("CREATE VIEW usage_reservations AS SELECT 1 AS reservation_id")
-    setup.commit()
-    setup.close()
-
     opened = []
 
     def tracked_connect(*args, **kwargs):
         connection = original_connect(*args, **kwargs)
+        connection.set_authorizer(
+            lambda action, *_: (
+                sqlite3.SQLITE_DENY
+                if action == sqlite3.SQLITE_CREATE_TABLE
+                else sqlite3.SQLITE_OK
+            )
+        )
         opened.append(connection)
         return connection
 
     monkeypatch.setattr(sqlite3, "connect", tracked_connect)
-    with pytest.raises(sqlite3.OperationalError, match="already exists"):
+    with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
         SQLiteUsageBudget(
             database,
             prices={(ProviderName.OPENAI, "test-model"): PRICE},
