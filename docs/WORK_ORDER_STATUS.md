@@ -100,3 +100,10 @@
 - Test builds a second record with the same event ID, correct sequence/prev link and recomputed hash; startup must fail closed.
 - Exact-head CI for the resulting branch head must be checked before claiming test success. This does not provide cross-process file locking or a distributed SQLite/JSONL transaction.
 - Next: recheck PR #179 exact-head Push and PR workflows, then selectively port the transactional outbox/latch dependency closure from PR #118/#125 to a fresh main-based branch. Preserve paper-only controls.
+
+## 2026-12-28 — duplicate-ID regression fixture correction
+
+- Exact-head Push run `52274220346` and PR run `52274227425` failed on the new duplicate-event-ID regression in both Python versions; Ruff and CrewAI passed.
+- Logs showed the fixture wrote literal backslash-n characters, so JSON parsing failed with `Extra data` before the duplicate-ID verifier was exercised.
+- Corrected the fixture to write physical newline delimiters. Test correction commit: `24cb172e19fc76ea161ae0473bad2dfd69a71ada`.
+- New exact-head CI must be checked; no pass claim until both workflows complete.
