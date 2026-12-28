@@ -314,7 +314,8 @@ class PaperBroker:
             self.positions[order.key] = Position(p, order.filled, order.average, stop)
             try:
                 self._save()
-            except Exception:
+            except BaseException:
+                # Interruption must restore memory to the last durable fill state.
                 order.filled, order.average, order.state = (
                     previous_filled, previous_average, previous_state
                 )
@@ -365,7 +366,7 @@ class PaperBroker:
         self.realised_today += net
         try:
             self._save()
-        except Exception:
+        except BaseException:
             # Keep the in-memory portfolio aligned with the last durable snapshot.
             # The entry cancellation above may already be durable; retaining the
             # position is fail-closed and prevents an unpersisted exit from vanishing.
