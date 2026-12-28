@@ -96,3 +96,10 @@
 - Test commit: 346847631018ae1fd32c3728ea9374e8bf14f7c0; test blob: ae45c4b165c7f06454a7ab98781f2629f7e789bc.
 - This verifies the contextlib.closing cleanup path when schema creation raises. Exact-head CI for this correction remains required; no test-pass claim.
 - Next: inspect exact-head Push and PR workflows, then address remaining Python 3.13 provider-gateway ResourceWarnings separately using allocation evidence. No broker, trading or risk behavior changed.
+
+## 2026-12-28 — Atomic SQLite usage-budget schema bootstrap
+- Test commit `262319be6be432f03844fb9db3c8f4992caa29cf` adds second-DDL failure injection: deny creation of `usage_charges` after `usage_reservations` creation, then verify the connection is closed and no partial schema remains.
+- Source commit `8c257d3081052bad8ad0ad5fd2e540b5b6bfe431` explicitly begins an IMMEDIATE transaction around both schema DDL statements. This is required because SQLite DDL is not implicitly transactional; connection context management alone does not guarantee rollback of earlier DDL.
+- Test blob: `0aa071367100342d51f0ca4a12348db1a272f03c`; source blob: `481e3e3c0b9baa6d99c5e826075e32d36e533a1b`.
+- Exact-head CI has not yet been observed for the resulting branch head. No test-pass claim.
+- Next: re-fetch source/test/ledger at the final branch head, inspect exact-head Push and PR CI, and repair any failures. This is local SQLite schema initialization only; no broker, trading or risk behavior changed.
