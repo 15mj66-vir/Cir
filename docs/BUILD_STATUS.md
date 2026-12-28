@@ -75,3 +75,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Run #1762 (ID 50713326713) on PR #86 head e621842c27eee921cf16092a86597d6ff2098142 passed all jobs: Python 3.11, Python 3.13, and CrewAI.
 - Both Python jobs passed Ruff and pytest: 269 passed, 1 skipped, 93.93% coverage. Skipped is not passed; preserve that distinction.
 - Integration-tested and paper-validated status remain outstanding. PR #86 remains draft/open; no merge or live execution is authorized.
+
+
+## 2026-12-28 23:45 IST — Dhan PR #114 Ruff repair
+
+- Exact-head Push run 52323786540 failed Python 3.11 and 3.13 at Ruff I001 in tests/test_dhan_stream_failed_delivery.py; CrewAI passed. PR workflow run 52323795669 also failed on the same import-order lint issue.
+- Commit c25894ce96d8bf95997fd3e448832a0a9f2f1530 reorders the standard-library imports to satisfy the Ruff isort rule.
+- Verified test blob: a06b95bf8c6ad6bdd17cd40e811d40868e41a87d.
+- New exact-head Push/PR workflows must be checked; no pass is claimed.
+- The test still asserts that subscriber delivery failure does not advance the local receive ordinal. It does not prove Dhan provider-side packet continuity.
+- Paper/read-only only; no credentials, subscriptions, orders, deployment or merge.
