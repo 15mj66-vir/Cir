@@ -409,3 +409,25 @@ def test_fill_persistence_failure_restores_order_and_position(
     assert order.state is before_state
     assert order.average == before_average
     assert proposal.proposal_id not in broker.positions
+
+
+def test_store_transaction_rolls_back_on_base_exception(tmp_path):
+    store = SqliteStore(tmp_path / "interrupted.db")
+    initial = {
+        "orders": {},
+        "positions": {},
+        "killed": False,
+        "day": "2026-12-29",
+        "realised_today": 0.0,
+    }
+    store.save(initial)
+
+    interrupted = initial | {"realised_today": -123.0}
+    with pytest.raises(KeyboardInterrupt):
+        with store.transaction():
+            store.save_in_transaction(interrupted)
+            raise KeyboardInterrupt("simulated process interruption")
+
+    assert store.load() == initial
+    assert not store.connection.in_transaction
+    store.close()
