@@ -73,3 +73,12 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2026-12-28 — idempotent audit event append primitive
+
+- Fresh-main branch `chatgpt/audit-log-idempotent-event-delivery` adds `AuditLog.record_once(event_id, ...)`.
+- Duplicate event IDs return `False` without appending; new IDs append to the existing hash chain and fsync when file-backed.
+- Regression covers duplicate delivery in-process, restart/reload deduplication, continued append and blank-ID rejection.
+- This is the file-side idempotency primitive for an at-least-once SQLite outbox. It does not make SQLite and JSONL a distributed atomic transaction; callers must retain durable outbox intent and retry/ack semantics.
+- Paper-only. No live broker actions, credentials, deployment, merge or risk-policy changes. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs.
+- Next: reconcile PR #118/#125 outbox and latch dependency closure onto a fresh main branch, then exercise crash-between-append-and-ack behavior against this primitive.
