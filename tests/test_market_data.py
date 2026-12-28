@@ -128,7 +128,9 @@ def test_signal_eligibility_accepts_fresh_entitled_vendor_event():
     event = metadata(1).model_copy(
         update={"provenance": "vendor", "entitled": True}
     )
-    event.assert_signal_eligible(now=NOW + timedelta(seconds=1), max_age=timedelta(seconds=2))
+    event.assert_signal_eligible(
+        now=NOW + timedelta(seconds=1), max_age=timedelta(seconds=2)
+    )
 
 
 @pytest.mark.parametrize(
@@ -156,6 +158,13 @@ def test_signal_eligibility_rejects_untrusted_or_stale_events(
     event = metadata(1).model_copy(update=updates)
     with pytest.raises(ValueError, match=message):
         event.assert_signal_eligible(now=now, max_age=max_age)
+
+
+@pytest.mark.parametrize("max_age", [None, 1, True])
+def test_signal_eligibility_rejects_non_timedelta_freshness_window(max_age):
+    event = metadata(1).model_copy(update={"provenance": "vendor", "entitled": True})
+    with pytest.raises(ValueError, match="max_age must be a timedelta"):
+        event.assert_signal_eligible(now=NOW, max_age=max_age)
 
 
 def test_signal_eligibility_rejects_naive_now_and_nonpositive_age():
