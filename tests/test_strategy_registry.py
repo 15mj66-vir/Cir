@@ -65,8 +65,15 @@ def test_alias_collision_rolls_back_entire_registration(tmp_path):
     second = candidate(name="Different Strategy", aliases=("TP",))
     with pytest.raises(ValueError, match="alias already belongs"):
         registry.register(second)
-    assert registry.get(StrategyEntity.stable_id(EntityKind.STRATEGY, "Different Strategy")) is None
+    second_id = StrategyEntity.stable_id(EntityKind.STRATEGY, "Different Strategy")
+    assert registry.get(second_id) is None
     assert registry.resolve(EntityKind.STRATEGY, "TP") == first
+    assert registry._db.execute(
+        "SELECT COUNT(*) FROM strategy_version WHERE entity_id=?", (second_id,)
+    ).fetchone()[0] == 0
+    assert registry._db.execute(
+        "SELECT COUNT(*) FROM strategy_provenance WHERE entity_id=?", (second_id,)
+    ).fetchone()[0] == 0
     registry.close()
 
 
