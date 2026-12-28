@@ -93,6 +93,11 @@ def test_duplicate_evidence_run_id_is_rejected(tmp_path):
     registry.record_evidence(entity_id, "run-1", EvidenceStage.RESEARCH, EvidenceStatus.NOT_TESTED)
     with pytest.raises(sqlite3.IntegrityError):
         registry.record_evidence(entity_id, "run-1", EvidenceStage.BACKTEST, EvidenceStatus.PASSED)
+    saved = registry.list_evidence(entity_id)
+    assert len(saved) == 1
+    assert saved[0]["run_id"] == "run-1"
+    assert saved[0]["stage"] == EvidenceStage.RESEARCH.value
+    assert saved[0]["outcome"] == EvidenceStatus.NOT_TESTED.value
     registry.close()
 
 
