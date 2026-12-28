@@ -137,3 +137,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Push workflow run `52366925928` completed successfully; exact-head Pull Request workflow run `52366956014` completed successfully. Both are Python CI workflow runs with successful conclusion.
 - The branch's current `guardian_nonce_ledger.py` blob is `b243c527bd1a0a65320f8ed9f80338f78b5338e3`; re-fetch confirms both ledger-owned transaction scopes use `except BaseException` with rollback and re-raise. A stale SHA fetch of this file returned an older blob and a contents-API update correctly conflicted; no stale write was forced.
 - Next: inspect the exact PR #118 current branch and port only missing lifecycle/recovery semantics to a fresh-main branch. Preserve the distinction between atomic SQLite event intent and at-least-once JSONL delivery.
+
+
+## PaperBroker fill/close interruption compensation — 2026-12-29 04:49 IST
+
+- Finding: `PaperBroker.on_quote` and `_close` restored in-memory mutations only for `Exception`; a `KeyboardInterrupt` could bypass compensation after a failed persistence call.
+- Change: both mutation guards now catch `BaseException`, restore the pre-mutation order/position/P&L state, and re-raise the original interruption. No interruption is suppressed.
+- Source commit: `e20585ffcb1276edda37610e26b22c9c692434b9`; source blob: `963faa879aba4fe39f258efc47e12b7aa7425a16`.
+- Regression commit: `70f351669961ec875055a7f75d795612899a04b5`; test blob: `5e7743bb8edc1ed220bba6ea7fe8ade4627da65d`.
+- Tests inject `KeyboardInterrupt` during fill and close persistence and assert order/position/realised-P&L state is restored in memory.
+- Exact-head CI has not yet been checked for these commits; no test-pass claim is made.
+- Next: inspect exact branch head and CI, then add transaction-bound lifecycle audit intent; keep JSONL delivery at-least-once and fail closed on partial records.
