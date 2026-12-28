@@ -19,6 +19,16 @@ class AuditOutboxError(ValueError):
     """An outbox operation cannot be completed safely."""
 
 
+def _unique_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate JSON keys instead of silently keeping the last value."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 @dataclass(frozen=True)
 class OutboxEvent:
     event_id: str
@@ -88,11 +98,11 @@ class SqliteAuditOutbox:
         events: list[OutboxEvent] = []
         try:
             for event_id, raw_payload, created_at, attempts in rows:
-                payload = json.loads(raw_payload)
+                payload = json.loads(raw_payload, object_pairs_hook=_unique_object_pairs)
                 if not isinstance(payload, dict):
                     raise AuditOutboxError("stored audit outbox payload is corrupt")
                 events.append(OutboxEvent(event_id, payload, created_at, attempts))
-        except (json.JSONDecodeError, TypeError) as exc:
+        except (ValueError, TypeError) as exc:
             raise AuditOutboxError("stored audit outbox payload is corrupt") from exc
         return events
 
