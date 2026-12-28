@@ -45,7 +45,7 @@ class EventMetadata(BaseModel):
     instrument_id: str = Field(min_length=1)
     venue: Venue
     source_id: str = Field(min_length=1)
-    sequence_id: int = Field(ge=0)
+    sequence_id: int = Field(ge=0, strict=True)
     event_time: datetime
     received_at: datetime
     schema_version: str = "1.0"
