@@ -409,3 +409,24 @@ def test_fill_persistence_failure_restores_order_and_position(
     assert order.state is before_state
     assert order.average == before_average
     assert proposal.proposal_id not in broker.positions
+
+
+def test_audit_record_once_is_idempotent_across_restart(tmp_path):
+    path = tmp_path / "audit-outbox.jsonl"
+    first = AuditLog(path)
+    assert first.record_once("outbox-1", "fill", "p1", units=100)
+    assert not first.record_once("outbox-1", "fill", "p1", units=100)
+    assert len(first.entries) == 1 and first.verify()
+
+    restarted = AuditLog(path)
+    assert not restarted.record_once("outbox-1", "fill", "p1", units=100)
+    assert restarted.record_once("outbox-2", "cancel", "p2")
+    assert [entry.get("event_id") for entry in restarted.entries] == [
+        "outbox-1", "outbox-2"
+    ]
+    assert restarted.verify()
+
+
+def test_audit_record_once_rejects_blank_event_id():
+    with pytest.raises(ValueError, match="non-empty string"):
+        AuditLog().record_once(" ", "fill", "p1")
