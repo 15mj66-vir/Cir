@@ -479,3 +479,26 @@ def test_guardian_nonce_consume_rolls_back_on_base_exception(tmp_path, monkeypat
     assert not ledger.contains("risk-guardian-primary", nonce, digest)
     assert not ledger._db.in_transaction
     ledger.close()
+
+def test_resume_persistence_interruption_keeps_kill_switch_latched(
+    tmp_path, costs, clock, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=SqliteStore(tmp_path / "resume.db")
+    )
+    broker.kill("owner", "test")
+    assert broker.killed
+    persisted_before = broker._store.load()
+    assert persisted_before["killed"] is True
+
+    def interrupt_save(_state):
+        raise KeyboardInterrupt("simulated interruption during resume persistence")
+
+    monkeypatch.setattr(broker._store, "save", interrupt_save)
+    with pytest.raises(KeyboardInterrupt, match="interruption during resume"):
+        broker.resume("owner")
+
+    assert broker.killed is True
+    assert broker._store.load() == persisted_before
+    assert not broker._store.connection.in_transaction
