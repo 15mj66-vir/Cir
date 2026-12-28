@@ -73,6 +73,8 @@ class EventMetadata(BaseModel):
         properties separately.
         """
         _aware(now)
+        if not isinstance(max_age, timedelta):
+            raise ValueError("max_age must be a timedelta")
         if max_age <= timedelta(0):
             raise ValueError("max_age must be positive")
         if self.provenance == "synthetic":
