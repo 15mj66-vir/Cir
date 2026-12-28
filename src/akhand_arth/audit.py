@@ -54,15 +54,24 @@ class AuditLog:
     def record_once(
         self, event_id: str, action: str, entity: str, actor: str = "system", **detail: Any
     ) -> bool:
-        """Append an event at most once within this audit chain.
-
-        Returns False when the event ID is already present. This supports safe
-        at-least-once outbox delivery; it does not make JSONL and SQLite atomic.
-        """
+        """Append once and bind an event ID to exactly one immutable payload."""
         if not isinstance(event_id, str) or not event_id.strip():
-            raise ValueError("event_id must be a non-empty string")
+            raise ValueError("audit event_id must be a non-empty string")
+        normalized_detail = json.loads(json.dumps(detail, default=str))
         with self._lock:
             if event_id in self._event_ids:
+                existing = next(
+                    entry for entry in self.entries if entry.get("event_id") == event_id
+                )
+                if (
+                    existing.get("action") != action
+                    or existing.get("entity") != entity
+                    or existing.get("actor", "system") != actor
+                    or existing.get("detail", {}) != normalized_detail
+                ):
+                    raise ValueError(
+                        "audit event_id is already bound to a different payload"
+                    )
                 return False
             entry: dict[str, Any] = {
                 "seq": len(self.entries),
@@ -71,7 +80,7 @@ class AuditLog:
                 "action": action,
                 "entity": entity,
                 "event_id": event_id,
-                "detail": json.loads(json.dumps(detail, default=str)),
+                "detail": normalized_detail,
                 "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
             }
             entry["hash"] = self._hash(entry)
