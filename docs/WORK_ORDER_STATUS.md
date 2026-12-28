@@ -79,31 +79,29 @@
 - Fresh-main branch `chatgpt/audit-log-idempotent-event-delivery` adds `AuditLog.record_once(event_id, ...)`.
 - Duplicate event IDs return `False` without appending; new IDs append to the existing hash chain and fsync when file-backed.
 - Regression covers duplicate delivery in-process, restart/reload deduplication, continued append and blank-ID rejection.
-- This is the file-side idempotency primitive for an at-least-once SQLite outbox. It does not make SQLite and JSONL a distributed atomic transaction; callers must retain durable outbox intent and retry/ack semantics.
+- This is an at-least-once delivery deduplication primitive only. SQLite and JSONL remain separate durability domains; caller must retain durable outbox intent and retry/ack semantics.
 - Paper-only. No live broker actions, credentials, deployment, merge or risk-policy changes. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs.
 - Next: reconcile PR #118/#125 outbox and latch dependency closure onto a fresh main branch, then exercise crash-between-append-and-ack behavior against this primitive.
-
 
 ## 2026-12-28 — JSONL terminator correction
 
 - During post-write verification of PR #179, source inspection found the new idempotent append path emitted a literal backslash-n sequence rather than a line-feed. This would make a subsequent JSONL reload fail after multiple records.
 - Corrected the append terminator to a real newline and strengthened the restart regression to assert one physical line per event before and after a second append.
 - Newline source correction commit: `7cd750d1ed367eb24344d4bf758c22a50f313ce2`; line-boundary test commit: `37f78cceb3f7596b50f1c0b427211a26d3e03528`; correction ledger commit: `be3d113aed0411bd2eb34890ae47afacc17ba20f`.
-- This is an explicit correction to the initial PR #179 implementation; earlier source blob is superseded. SQLite/JSONL remain separate durability domains; no distributed exactly-once claim.
-
-- Follow-up performance commit: `598b537edec6b73d17d3bbc15082833fc900b76c` maintains an in-memory event-ID set rebuilt from the verified file on startup, avoiding a full history scan for every outbox retry. This remains process-local; concurrent writers in separate processes require external serialization.
+- SQLite/JSONL remain separate durability domains; no distributed exactly-once claim.
 
 ## 2026-12-28 — duplicate event-ID chain integrity
 
-- `AuditLog.verify()` now rejects empty, non-string, or repeated `event_id` values in an otherwise hash-valid chain. This prevents a crafted/replayed duplicate identifier from being silently collapsed into the startup in-memory set.
+- `AuditLog.verify()` rejects empty, non-string, or repeated `event_id` values in an otherwise hash-valid chain.
 - Source commit: `0bfa6c2f6b458c6b703af357907c6976afbd2b6a`; regression test commit: `4c2a59fad40324d10afb4f3fedd67ad069ad6ba2`.
-- Test builds a second record with the same event ID, correct sequence/prev link and recomputed hash; startup must fail closed.
-- Exact-head CI for the resulting branch head must be checked before claiming test success. This does not provide cross-process file locking or a distributed SQLite/JSONL transaction.
-- Next: recheck PR #179 exact-head Push and PR workflows, then selectively port the transactional outbox/latch dependency closure from PR #118/#125 to a fresh main-based branch. Preserve paper-only controls.
+- A crafted second record with the same event ID, correct sequence/prev link and recomputed hash must fail startup verification.
+- This does not provide cross-process file locking or a distributed SQLite/JSONL transaction.
 
-## 2026-12-28 — duplicate-ID regression fixture correction
+## 2026-12-28 — conflicting retry payload rejection
 
-- Exact-head Push run `52274220346` and PR run `52274227425` failed on the new duplicate-event-ID regression in both Python versions; Ruff and CrewAI passed.
-- Logs showed the fixture wrote literal backslash-n characters, so JSON parsing failed with `Extra data` before the duplicate-ID verifier was exercised.
-- Corrected the fixture to write physical newline delimiters. Test correction commit: `24cb172e19fc76ea161ae0473bad2dfd69a71ada`.
-- New exact-head CI must be checked; no pass claim until both workflows complete.
+- Updated `AuditLog.record_once()` so an existing event ID is accepted as an idempotent retry only when action, entity, actor and normalized detail match the original immutable event.
+- Reusing an event ID with changed payload now raises `ValueError` rather than silently treating a conflicting event as delivered.
+- Source commit: `468619155371b0eb3ee570de75958a202a0ca7cd`.
+- Regression commit: `ac65f9bd4910b8f56f06bd8f5c42c34b60b29e1f`.
+- Exact-head CI has not yet been observed. No test-pass claim. The current in-memory event-ID index is process-local; multi-process file writer serialization remains a separate integration requirement.
+- Next: verify the latest PR #179 head and exact Push/PR CI, then port PR #118 outbox/latch dependencies selectively to a fresh main-based branch. Preserve paper-only controls.
