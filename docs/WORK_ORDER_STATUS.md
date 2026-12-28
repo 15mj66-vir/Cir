@@ -103,3 +103,13 @@
 - New head requires fresh exact-head Push and PR CI; no pass is claimed.
 - Strategy registry reconciliation: PR #112 and #113 both add the same two registry paths and are diverged. PR #112 head `6ba99e290a73f916a86ebf8a70ee22844c25a5b2` is 22 ahead / 50 behind main; PR #113 head `a6616de998a49c3d6faa2320effe64da492aa1d6` is 17 ahead / 22 behind PR #112. Avoid a duplicate registry PR; perform file-level consolidation.
 - Risk integration: PR #118 head `d239f5e4a0c656561d22745955f4c68fab94870f` is 113 ahead / 17 behind main with broad paper/audit/latch overlap. PR #125 is stacked and states it consolidates to one EmergencyKillLatch. Selective port only; no wholesale transplant.
+
+
+## 2026-12-28 — strict market sequence identifiers
+- Changed EventMetadata.sequence_id to strict integer validation so booleans, numeric strings and floats cannot be silently coerced into sequence identifiers.
+- Added regression cases for True, "7" and 7.0; these are malformed identity/order metadata and must fail closed.
+- Source commit: 199a904945a445ca7c9837fc67bf6abb2d3f5ce7; source blob: 77d6427799db8fbde71fd6eec7097a1dd493d64e.
+- Test commit: 9c1f9ae65ee52739ce8bcf1b4fbcd4961521573e; test blob: 9f55b6761eb199fe2b35ec12f319a76438d9c597.
+- Prior head f6f16fcf192bc79990907db3ab8e898355d00dc9 had successful exact-head Push run 52237736007 and PR run 52237739195; Python 3.11, Python 3.13, Ruff, coverage-gated pytest and CrewAI all passed.
+- New strict-sequence head requires fresh CI; no pass is claimed.
+- Next: verify exact-head CI; then reconcile Strategy Registry PR #113/#112 and resume atomic Guardian/PaperBroker selective integration.
