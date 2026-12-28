@@ -97,3 +97,37 @@ def test_replay_rejects_duplicate_source_sequence():
         list(replay_events([first, duplicate]))
 
 
+
+
+def test_signal_eligibility_accepts_fresh_entitled_vendor_event():
+    event = metadata(1).model_copy(
+        update={"provenance": "vendor", "entitled": True}
+    )
+    event.assert_signal_eligible(now=NOW + timedelta(seconds=1), max_age=timedelta(seconds=2))
+
+
+@pytest.mark.parametrize(
+    ("updates", "now", "max_age", "message"),
+    [
+        ({"provenance": "vendor", "entitled": False}, NOW, timedelta(seconds=2), "entitlement"),
+        ({"provenance": "synthetic", "entitled": True}, NOW, timedelta(seconds=2), "synthetic"),
+        ({"provenance": "vendor", "entitled": True}, NOW + timedelta(seconds=10), timedelta(seconds=2), "stale"),
+        ({"provenance": "vendor", "entitled": True}, NOW - timedelta(seconds=1), timedelta(seconds=2), "future"),
+    ],
+)
+def test_signal_eligibility_rejects_untrusted_or_stale_events(
+    updates, now, max_age, message
+):
+    event = metadata(1).model_copy(update=updates)
+    with pytest.raises(ValueError, match=message):
+        event.assert_signal_eligible(now=now, max_age=max_age)
+
+
+def test_signal_eligibility_rejects_naive_now_and_nonpositive_age():
+    event = metadata(1).model_copy(update={"provenance": "vendor", "entitled": True})
+    with pytest.raises(ValueError, match="timezone-aware"):
+        event.assert_signal_eligible(
+            now=datetime(2026, 12, 19, 9, 15), max_age=timedelta(seconds=1)
+        )
+    with pytest.raises(ValueError, match="max_age"):
+        event.assert_signal_eligible(now=NOW, max_age=timedelta(0))
