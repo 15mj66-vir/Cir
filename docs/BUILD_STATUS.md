@@ -93,3 +93,6 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Corrected standard-library import order in commit `42276173804c27549d3fc7ab8779d710a181d578`; the file was re-fetched at that commit and its blob SHA verified as `810ad53a9ae9b485a59a3ad5a60b8d2ff661526a`.
 - New exact-head Push/PR CI is pending inspection; no test-pass claim. Dhan remains read-only and synthetic-test-only; local sequence continuity is not provider-issued upstream sequence continuity.
 - Next: inspect corrected-head CI; continue fresh-main Dhan entitlement/freshness/identity reconciliation without credentials or live connections.
+
+
+- Follow-up to Dhan import repair: corrected-head Push run `52387641698` still failed Ruff I001 because the test module retained an extra blank line between the final local import and module constants. Removed the extra blank line in commit `ecf9bf2b0f5ad93e7adb15eedddc622729fa78d9`; verified test blob `dde10fd862a8bf41ff86035f72b8b4851f303766`. Re-triggered exact-head CI must be checked; no pass claim.
