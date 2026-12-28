@@ -86,7 +86,7 @@ class EventMetadata(BaseModel):
 
 
 class TradeEvent(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     metadata: EventMetadata
     event_type: Literal[EventType.TRADE] = EventType.TRADE
     price: float = Field(gt=0)
@@ -95,7 +95,7 @@ class TradeEvent(BaseModel):
 
 
 class QuoteEvent(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     metadata: EventMetadata
     event_type: Literal[EventType.QUOTE] = EventType.QUOTE
     bid_price: float = Field(gt=0)
@@ -111,7 +111,7 @@ class QuoteEvent(BaseModel):
 
 
 class DepthLevel(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     price: float = Field(gt=0)
     quantity: float = Field(ge=0)
 
