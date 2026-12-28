@@ -197,6 +197,10 @@ class StrategyRegistry:
             raise
 
     def resolve(self, kind: EntityKind, name_or_alias: str) -> str | None:
+        if not isinstance(kind, EntityKind):
+            raise ValueError("kind must be an EntityKind")
+        if not isinstance(name_or_alias, str):
+            raise ValueError("name_or_alias must be text")
         row = self._db.execute(
             "SELECT entity_id FROM strategy_alias WHERE kind=? AND alias_key=?",
             (kind.value, self._alias_key(name_or_alias)),
