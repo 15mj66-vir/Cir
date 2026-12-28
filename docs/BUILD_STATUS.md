@@ -198,3 +198,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Commit `97b9ab0ad2870a50a8c7b9fc3e3ae87988947f5d` adds five regressions for round-trip, truncated-tail fail-closed behavior, complete malformed JSON, non-object records and hash tampering.
 - Current head at this log entry: `97b9ab0ad2870a50a8c7b9fc3e3ae87988947f5d`. Exact-head CI has not yet appeared; no pass is claimed.
 - This detects an incomplete final record but does not establish whether the final bytes were lost before reaching the filesystem, nor does it create a distributed transaction between SQLite and JSONL. Keep at-least-once delivery semantics and event-ID deduplication.
+
+## 2026-12-28 — Persisted audit JSON duplicate-key hardening
+
+- Commit `457ac2a7827181651f1fe97b405c17337d84478d` adds a strict JSON object-pairs hook to the outbox decoder. Both `claim()` and `snapshot()` now reject duplicate keys in persisted payloads rather than silently accepting the final value.
+- Commit `25831d2ab4b883bac91226b97aeb6a53009cfa3f` adds parametrized regression coverage for duplicate-key payloads through both read paths. The test asserts the corrupt row remains pending and is not acknowledged.
+- Verified source blob: `1b7e81a8c6bfb039817982b59be99c6900111858`; test blob: `b594ad1bdecde9454d9b2390b40fee2feef87db2`.
+- Exact-head Push and Pull Request workflow lookups for `25831d2ab4b883bac91226b97aeb6a53009cfa3f` returned no runs. No CI pass is claimed.
+- PR #118 remains stacked on `chatgpt/paperbroker-audit-failure-state-recovery`, not main. Do not transplant the whole branch; retain the duplicate-key hardening as a cohesive follow-up while reconciling the mainline integration.
+- Delivery remains at-least-once across SQLite and JSONL, with event-ID deduplication. No distributed exactly-once claim.
+- Next: exact-head CI, then selective fresh-main lifecycle integration with nonce/order/audit-intent atomicity preserved. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
