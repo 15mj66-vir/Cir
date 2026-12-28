@@ -418,9 +418,11 @@ def test_audit_record_once_is_idempotent_across_restart(tmp_path):
     assert not first.record_once("outbox-1", "fill", "p1", units=100)
     assert len(first.entries) == 1 and first.verify()
 
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 1
     restarted = AuditLog(path)
     assert not restarted.record_once("outbox-1", "fill", "p1", units=100)
     assert restarted.record_once("outbox-2", "cancel", "p2")
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 2
     assert [entry.get("event_id") for entry in restarted.entries] == [
         "outbox-1", "outbox-2"
     ]
