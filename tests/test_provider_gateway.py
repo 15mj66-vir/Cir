@@ -208,3 +208,27 @@ def test_timed_out_call_is_charged_because_the_vendor_may_bill_it():
         asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
     assert ledger.outstanding_reservations() == 0
     assert ledger.daily_spend() > 0
+
+
+
+def test_cancelled_provider_call_is_conservatively_settled():
+    async def scenario():
+        started = asyncio.Event()
+        never = asyncio.Event()
+
+        class WaitingAdapter(FakeAdapter):
+            async def generate(self, task):
+                started.set()
+                await never.wait()
+                return await super().generate(task)
+
+        gateway, ledger = _budgeted_gateway("1", adapter=WaitingAdapter())
+        pending = asyncio.create_task(gateway.dispatch(ProviderName.OPENAI, task()))
+        await started.wait()
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        assert ledger.outstanding_reservations() == 0
+        assert ledger.daily_spend() > 0
+
+    asyncio.run(scenario())
