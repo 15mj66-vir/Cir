@@ -210,8 +210,8 @@ class SqliteAuditOutbox:
                 lease_token, delivered_at, last_error,
             ) = row
             try:
-                event = json.loads(payload)
-            except (json.JSONDecodeError, TypeError) as exc:
+                event = json.loads(payload, object_pairs_hook=_unique_json_object)
+            except (json.JSONDecodeError, TypeError, ValueError) as exc:
                 raise AuditOutboxError(
                     f"stored audit event is corrupt: {event_id}"
                 ) from exc
