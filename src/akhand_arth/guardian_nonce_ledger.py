@@ -63,7 +63,7 @@ class GuardianNonceLedger:
             if names != {"guardian_id", "nonce", "proposal_hash", "consumed_at"}:
                 raise GuardianNonceLedgerError("Guardian nonce ledger schema is corrupt")
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
@@ -100,7 +100,7 @@ class GuardianNonceLedger:
                 guardian_id, nonce, proposal_hash, consumed_at=stamp
             )
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
