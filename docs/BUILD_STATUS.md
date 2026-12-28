@@ -208,3 +208,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - PR #118 remains stacked on `chatgpt/paperbroker-audit-failure-state-recovery`, not main. Do not transplant the whole branch; retain the duplicate-key hardening as a cohesive follow-up while reconciling the mainline integration.
 - Delivery remains at-least-once across SQLite and JSONL, with event-ID deduplication. No distributed exactly-once claim.
 - Next: exact-head CI, then selective fresh-main lifecycle integration with nonce/order/audit-intent atomicity preserved. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
+
+
+## 2026-12-28 23:45 IST — PR #118 snapshot decoder CI repair
+
+- Exact-head Push run 52345052191 for prior head ee0267a4a98585875961302d7fa2fefc92a56eb7 failed in Python 3.11 and 3.13; Ruff and CrewAI passed.
+- Root cause: claim() used the duplicate-key rejecting object_pairs_hook, but snapshot() still called plain json.loads(). Regression test test_persisted_duplicate_json_keys_fail_closed[snapshot] failed with DID NOT RAISE.
+- Commit 80550fe21e24cb6bd72819a62178f27649715489 changes snapshot() to use the same _unique_json_object hook and catch ValueError as corrupt persisted data.
+- Verified source blob: 486a39ecb309f934c9ae4f089b1410d126564648.
+- Exact-head CI for 80550fe21e24cb6bd72819a62178f27649715489 must be checked; no pass is claimed yet.
+- PR #118 remains Draft/open and stacked on a non-main base. This repairs the existing branch only; selective fresh-main integration remains a separate dependency-reviewed task.
+- Next: inspect exact-head CI, then address JSONL append/SQLite acknowledgement recovery without weakening fail-closed startup integrity. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
