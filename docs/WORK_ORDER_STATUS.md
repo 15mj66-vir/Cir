@@ -73,3 +73,12 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2026-12-28 — PR #177 exact-head CI repair checkpoint
+- Exact head `a42b5b0117a12e0808c2dcff86bb5d0d05b3aa34` failed both Push run `52223305683` and Pull Request run `52223316439`.
+- Both Python 3.11 and 3.13 jobs failed at Ruff before pytest; CrewAI passed.
+- Root cause: E501 in `tests/test_market_data.py` lines 114–115 (two 113-character parameter rows, limit 100).
+- Corrected only test formatting by wrapping both rows; source semantics unchanged.
+- Repair commit: `98842fd37b3be0a0f9ced541702ac8626c9ca869`; test blob `1898f49526b891658b61997efd8d23731bec96c9`.
+- Latest exact-head CI must be checked for this repair commit; no pass is claimed yet.
+- Next: verify CI; then inspect the current PR #113 head and reconcile strategy registry overlap before any integration.
