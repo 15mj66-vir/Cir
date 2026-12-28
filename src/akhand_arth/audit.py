@@ -16,11 +16,16 @@ class AuditLog:
         self._path = Path(path) if path else None
         self._lock = threading.Lock()
         self.entries: list[dict[str, Any]] = []
+        self._event_ids: set[str] = set()
         if self._path and self._path.exists():
             lines = self._path.read_text(encoding="utf-8").splitlines()
             self.entries = [json.loads(line) for line in lines]
             if not self.verify():
                 raise ValueError("audit log is corrupted or was modified")
+            self._event_ids = {
+                entry["event_id"] for entry in self.entries
+                if isinstance(entry.get("event_id"), str)
+            }
 
     @staticmethod
     def _hash(entry: dict[str, Any]) -> str:
@@ -57,7 +62,7 @@ class AuditLog:
         if not isinstance(event_id, str) or not event_id.strip():
             raise ValueError("event_id must be a non-empty string")
         with self._lock:
-            if any(entry.get("event_id") == event_id for entry in self.entries):
+            if event_id in self._event_ids:
                 return False
             entry: dict[str, Any] = {
                 "seq": len(self.entries),
@@ -76,6 +81,7 @@ class AuditLog:
                     handle.flush()
                     os.fsync(handle.fileno())
             self.entries.append(entry)
+            self._event_ids.add(event_id)
             return True
 
     def verify(self) -> bool:
