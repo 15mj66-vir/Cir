@@ -12,7 +12,7 @@ from akhand_arth.provider_gateway import (
     ProviderName,
     ProviderStatus,
 )
-from akhand_arth.usage_budget import ModelPrice, UsageBudget
+from akhand_arth.usage_budget import ModelPrice, SQLiteUsageBudget, UsageBudget
 
 
 class FakeAdapter:
@@ -208,3 +208,105 @@ def test_timed_out_call_is_charged_because_the_vendor_may_bill_it():
         asyncio.run(gateway.dispatch(ProviderName.OPENAI, task()))
     assert ledger.outstanding_reservations() == 0
     assert ledger.daily_spend() > 0
+
+
+
+def test_cancelled_provider_call_is_conservatively_settled():
+    async def scenario():
+        started = asyncio.Event()
+        never = asyncio.Event()
+
+        class WaitingAdapter(FakeAdapter):
+            async def generate(self, task):
+                started.set()
+                await never.wait()
+                return await super().generate(task)
+
+        gateway, ledger = _budgeted_gateway("1", adapter=WaitingAdapter())
+        pending = asyncio.create_task(gateway.dispatch(ProviderName.OPENAI, task()))
+        await started.wait()
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        assert ledger.outstanding_reservations() == 0
+        assert ledger.daily_spend() > 0
+
+    asyncio.run(scenario())
+
+def test_cancellation_releases_half_open_probe_for_a_later_attempt():
+    now = [0.0]
+    breaker = ProviderCircuitBreaker(
+        failure_threshold=1,
+        cooldown_seconds=10,
+        clock=lambda: now[0],
+    )
+    breaker.record_failure(ProviderName.OPENAI)
+    now[0] = 11.0
+    gateway = ProviderGateway(circuit_breaker=breaker)
+
+    class WaitingAdapter(FakeAdapter):
+        def __init__(self):
+            super().__init__()
+            self.started = asyncio.Event()
+            self.release = asyncio.Event()
+
+        async def generate(self, task):
+            self.started.set()
+            await self.release.wait()
+            return await super().generate(task)
+
+    adapter = WaitingAdapter()
+    gateway.register(adapter)
+
+    async def scenario():
+        pending = asyncio.create_task(gateway.dispatch(ProviderName.OPENAI, task()))
+        await adapter.started.wait()
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        adapter.release.set()
+        result = await gateway.dispatch(ProviderName.OPENAI, task())
+        assert result.advisory_only is True
+
+    asyncio.run(scenario())
+
+def test_cancelled_provider_call_is_settled_in_durable_usage_ledger(tmp_path):
+    database = str(tmp_path / "cancelled-provider.sqlite3")
+    prices = {(ProviderName.OPENAI, "test-model"): ModelPrice(Decimal(1), Decimal(2))}
+    ledger = SQLiteUsageBudget(
+        database,
+        prices=prices,
+        daily_total_cap_usd=Decimal("1"),
+    )
+
+    class WaitingAdapter(FakeAdapter):
+        def __init__(self):
+            super().__init__()
+            self.started = asyncio.Event()
+            self.release = asyncio.Event()
+
+        async def generate(self, task):
+            self.started.set()
+            await self.release.wait()
+            return await super().generate(task)
+
+    adapter = WaitingAdapter()
+    gateway = ProviderGateway(usage_budget=ledger)
+    gateway.register(adapter)
+
+    async def scenario():
+        pending = asyncio.create_task(gateway.dispatch(ProviderName.OPENAI, task()))
+        await adapter.started.wait()
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+
+    asyncio.run(scenario())
+
+    recovered = SQLiteUsageBudget(
+        database,
+        prices=prices,
+        daily_total_cap_usd=Decimal("1"),
+    )
+    assert recovered.outstanding_reservations() == 0
+    assert recovered.daily_spend() > 0

@@ -73,3 +73,23 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2026-12-28 — provider cancellation accounting regression
+- Added `test_cancelled_provider_call_is_conservatively_settled` in `tests/test_provider_gateway.py`.
+- The test waits until dispatch has entered the provider adapter, cancels the in-flight task, and asserts the unknown/billable request is conservatively settled: no outstanding reservation remains and daily spend is non-zero.
+- This exercises the `CancelledError` path in `ProviderGateway.dispatch`; it does not claim to identify or eliminate the separate Python 3.13 SQLite ResourceWarnings.
+- Branch: `chatgpt/provider-cancel-budget-settlement`, created from the current `main` ref. Test commit: `dd82276fea06459b4b7308f21567deb9ee8a895c`.
+- Exact-head CI is required; no local or CI pass is claimed.
+- Next: verify exact commit/blob, open/update the draft PR, then continue the SQLite allocation investigation and Risk Guardian dependency audit.
+
+## 2026-12-28 — Half-open provider probe cancellation regression
+- Test commit `e7c54c3957a1cc30d74a84ebcc6f3dbc721f79ff` adds a deterministic gateway-level regression: after the circuit cooldown, a cancelled half-open probe must release `probe_in_flight` so a later request can become the probe.
+- Test blob: `03f74d61b9facd56bf40841058cd12f93b730d6d`.
+- Exact-head CI has not yet been observed for this new head. No test-pass claim.
+- No provider credentials or live connectivity; the test uses an in-memory fake adapter only. No trading or broker behavior changed.
+
+## 2026-12-28 — Durable usage settlement after cancellation
+- Test commit `d36304be14160a9b5c1349d31d3b81f3da016ef8` adds a cancellation regression using `SQLiteUsageBudget`, then constructs a fresh ledger instance and verifies the reservation is absent while conservative spend remains persisted.
+- Test blob: `5f476c27d2f6e2768a7e016df5c62f4714775f2f`.
+- Exact-head Push/PR CI not yet observed. No test-pass claim.
+- Fake provider and temporary SQLite file only; no provider credentials or external network. No broker/trading behavior changed.
