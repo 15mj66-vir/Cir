@@ -181,3 +181,18 @@ def test_signal_eligibility_rejects_naive_now_and_nonpositive_age():
         )
     with pytest.raises(ValueError, match="max_age"):
         event.assert_signal_eligible(now=NOW, max_age=timedelta(0))
+
+
+@pytest.mark.parametrize("entitled", [1, "true", 0])
+def test_metadata_rejects_coerced_entitlement_values(entitled):
+    with pytest.raises(ValidationError):
+        EventMetadata(
+            instrument_id="NIFTY",
+            venue=Venue.NSE,
+            source_id="fixture",
+            sequence_id=1,
+            event_time=NOW,
+            received_at=NOW,
+            provenance="vendor",
+            entitled=entitled,
+        )
