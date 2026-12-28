@@ -82,3 +82,13 @@
 - Repair commit: `98842fd37b3be0a0f9ced541702ac8626c9ca869`; test blob `1898f49526b891658b61997efd8d23731bec96c9`.
 - Latest exact-head CI must be checked for this repair commit; no pass is claimed yet.
 - Next: verify CI; then inspect the current PR #113 head and reconcile strategy registry overlap before any integration.
+
+
+## 2026-12-28 — finite market-data numeric validation
+- Added `allow_inf_nan=False` to TradeEvent, QuoteEvent and DepthLevel Pydantic contracts so NaN and infinity cannot enter normalized price/quantity fields.
+- Added regression cases for NaN, positive infinity and negative infinity on trade values, plus non-finite quote/depth values.
+- Source commit: `b444506cb73cc90c03f9529ff1d31d3b40913d39`; source blob: `eddd66e57851f84d6a338571760d90f0d3b62295`.
+- Test commit: `48ca731b2136c2b08cd9725dc06fe86ee3c1d42b`; test blob: `72ed9d514eb6c190284d337acbdab8b569a6ca1b`.
+- Latest head after these changes must be re-fetched and exact-head CI checked. No pass is claimed for this new head.
+- Prior PR #177 repair head `b52861231864100419c41cf73e1b0be18ee25926`: Push run `52229994000` and PR run `52230000794` completed successfully; Python 3.11, Python 3.13 and CrewAI jobs passed.
+- Next: verify CI for the finite-value hardening, then reconcile PR #113 on a fresh main-based branch without merging.
