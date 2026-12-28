@@ -88,5 +88,7 @@
 
 - During post-write verification of PR #179, source inspection found the new idempotent append path emitted a literal backslash-n sequence rather than a line-feed. This would make a subsequent JSONL reload fail after multiple records.
 - Corrected the append terminator to a real newline and strengthened the restart regression to assert one physical line per event before and after a second append.
-- Source correction commit: `undefined`; test correction commit: pending; CI for the corrected head must be checked before claiming success.
+- Newline source correction commit: `7cd750d1ed367eb24344d4bf758c22a50f313ce2`; line-boundary test commit: `37f78cceb3f7596b50f1c0b427211a26d3e03528`; correction ledger commit: `be3d113aed0411bd2eb34890ae47afacc17ba20f`.
 - This is an explicit correction to the initial PR #179 implementation; earlier source blob is superseded. SQLite/JSONL remain separate durability domains; no distributed exactly-once claim.
+
+- Follow-up performance commit: `598b537edec6b73d17d3bbc15082833fc900b76c` maintains an in-memory event-ID set rebuilt from the verified file on startup, avoiding a full history scan for every outbox retry. This remains process-local; concurrent writers in separate processes require external serialization.
