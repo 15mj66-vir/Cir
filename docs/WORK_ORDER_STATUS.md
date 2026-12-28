@@ -113,3 +113,12 @@
 - Prior head f6f16fcf192bc79990907db3ab8e898355d00dc9 had successful exact-head Push run 52237736007 and PR run 52237739195; Python 3.11, Python 3.13, Ruff, coverage-gated pytest and CrewAI all passed.
 - New strict-sequence head requires fresh CI; no pass is claimed.
 - Next: verify exact-head CI; then reconcile Strategy Registry PR #113/#112 and resume atomic Guardian/PaperBroker selective integration.
+
+
+## 2026-12-28 — strict entitlement boolean validation
+- Changed EventMetadata.entitled to strict Pydantic boolean validation. Truthy integers and strings such as 1, 0 and "true" must not be silently interpreted as verified licensing evidence.
+- Added parametrized regression coverage for coerced entitlement values.
+- Source commit: c58b3a112a6a256f7d6bd86f670bc281b3e372c4; source blob: ecb67fe0ad4469af33e1aa82aca22356ec64a131.
+- Test commit: e2f6f38804efb509e9ea54390db678cad95f735e; test blob: ec7a76bf6ba3a545b56f4f379be2f6cbf71cb26f.
+- Exact-head CI is pending for the new commits; no pass is claimed.
+- Next: verify both Push and PR workflows on the final head; continue Risk Guardian/PaperBroker selective integration without changing paper-only controls.
