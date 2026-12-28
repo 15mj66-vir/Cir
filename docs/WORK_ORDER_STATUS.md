@@ -92,3 +92,11 @@
 - This is an explicit correction to the initial PR #179 implementation; earlier source blob is superseded. SQLite/JSONL remain separate durability domains; no distributed exactly-once claim.
 
 - Follow-up performance commit: `598b537edec6b73d17d3bbc15082833fc900b76c` maintains an in-memory event-ID set rebuilt from the verified file on startup, avoiding a full history scan for every outbox retry. This remains process-local; concurrent writers in separate processes require external serialization.
+
+## 2026-12-28 — duplicate event-ID chain integrity
+
+- `AuditLog.verify()` now rejects empty, non-string, or repeated `event_id` values in an otherwise hash-valid chain. This prevents a crafted/replayed duplicate identifier from being silently collapsed into the startup in-memory set.
+- Source commit: `0bfa6c2f6b458c6b703af357907c6976afbd2b6a`; regression test commit: `4c2a59fad40324d10afb4f3fedd67ad069ad6ba2`.
+- Test builds a second record with the same event ID, correct sequence/prev link and recomputed hash; startup must fail closed.
+- Exact-head CI for the resulting branch head must be checked before claiming test success. This does not provide cross-process file locking or a distributed SQLite/JSONL transaction.
+- Next: recheck PR #179 exact-head Push and PR workflows, then selectively port the transactional outbox/latch dependency closure from PR #118/#125 to a fresh main-based branch. Preserve paper-only controls.
