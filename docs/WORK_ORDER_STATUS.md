@@ -88,3 +88,11 @@
 - Test blob `fabddcbb008d23004132439687da8e2058611989` returned by GitHub; exact-head refetch and CI remain required.
 - This covers cleanup on an exception after connection acquisition, complementing the successful-bootstrap close test. No broker, trading or risk behavior changed.
 - Next: inspect exact-head Push and PR CI; if SQLite's conflict error differs across supported versions, adjust the assertion to the stable exception contract. Paper-only; no live orders, deployment, merge or risk-policy change.
+
+
+## 2026-12-28 — SQLite bootstrap failure-injection test correction
+- Exact-head Push runs 52186768687 (Python 3.11) and 52186760673 (Python 3.13) failed because a pre-existing SQLite view does not make CREATE TABLE IF NOT EXISTS fail; SQLite correctly treats the object as already present. This was a faulty test injection, not a production-code failure.
+- Replaced the view collision with a SQLite authorizer that denies SQLITE_CREATE_TABLE, deterministically raising sqlite3.DatabaseError: not authorized after the connection is acquired.
+- Test commit: 346847631018ae1fd32c3728ea9374e8bf14f7c0; test blob: ae45c4b165c7f06454a7ab98781f2629f7e789bc.
+- This verifies the contextlib.closing cleanup path when schema creation raises. Exact-head CI for this correction remains required; no test-pass claim.
+- Next: inspect exact-head Push and PR workflows, then address remaining Python 3.13 provider-gateway ResourceWarnings separately using allocation evidence. No broker, trading or risk behavior changed.
