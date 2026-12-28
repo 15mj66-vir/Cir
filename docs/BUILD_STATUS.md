@@ -106,3 +106,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Market-data signal eligibility gate — 2026-12-28
+
+- Added EventMetadata.assert_signal_eligible(now, max_age): reject synthetic provenance, unverified entitlement, future timestamps, stale event timestamps, naive clocks and non-positive freshness windows.
+- Added regression cases for eligible vendor data and each fail-closed rejection.
+- This is a deterministic input gate only. It does not prove provider identity, upstream sequence continuity, licensing terms or live connectivity; adapters must still establish those separately.
+- Branch: chatgpt/market-data-signal-eligibility, based on main c3be25191128c9ba0010236bf3401f06fdd0c7f2.
+- Exact-head CI pending; no local or CI test-pass claim.
+- Paper/research only; no broker calls, live orders, credentials, deployment, risk-policy change or merge.
