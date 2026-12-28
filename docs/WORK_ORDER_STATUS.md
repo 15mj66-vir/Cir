@@ -73,3 +73,11 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2026-12-28 — provider cancellation accounting regression
+- Added `test_cancelled_provider_call_is_conservatively_settled` in `tests/test_provider_gateway.py`.
+- The test waits until dispatch has entered the provider adapter, cancels the in-flight task, and asserts the unknown/billable request is conservatively settled: no outstanding reservation remains and daily spend is non-zero.
+- This exercises the `CancelledError` path in `ProviderGateway.dispatch`; it does not claim to identify or eliminate the separate Python 3.13 SQLite ResourceWarnings.
+- Branch: `chatgpt/provider-cancel-budget-settlement`, created from the current `main` ref. Test commit: `dd82276fea06459b4b7308f21567deb9ee8a895c`.
+- Exact-head CI is required; no local or CI pass is claimed.
+- Next: verify exact commit/blob, open/update the draft PR, then continue the SQLite allocation investigation and Risk Guardian dependency audit.
