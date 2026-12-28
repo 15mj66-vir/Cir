@@ -106,3 +106,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## SQLite transaction interruption rollback — 2026-12-29
+
+- Fresh-main branch: `chatgpt/sqlite-baseexception-rollback-2026-12-29`, created from `main` at `c3be25191128c9ba0010236bf3401f06fdd0c7f2`.
+- Finding: `SqliteStore.transaction()` rolled back only on `Exception`. `KeyboardInterrupt`, `SystemExit`, and other `BaseException` interruptions could escape while leaving the connection inside an open transaction.
+- Change: rollback now runs for `BaseException` and the original interruption is re-raised. This is transaction cleanup only; it does not suppress cancellation or claim process-crash recovery beyond SQLite's durability semantics.
+- Regression: inject `KeyboardInterrupt` after a transactional paper-state update; assert the original state remains and `connection.in_transaction` is false.
+- Files: `src/akhand_arth/store.py`, `tests/test_paper.py`, `docs/BUILD_STATUS.md`.
+- Validation: pending exact-head CI; no test-pass claim until CI completes.
+- Next: extend interruption tests to Guardian nonce + order-state atomic rollback, then reconcile PR #118 lifecycle outbox against main.
