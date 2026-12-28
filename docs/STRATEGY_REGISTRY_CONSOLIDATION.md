@@ -20,3 +20,10 @@ Exact-head CI is not yet observed. Do not treat the source PR's CI as evidence f
 
 ## Safety
 Research/paper-only. Human YES/NO approval, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs remain mandatory. No live order path, credentials, deployment, merge or risk-policy change.
+
+## SQLite initialization failure hardening — 2026-12-28
+- Commit `a294d905603724a3c94dbf87f6730693f7bb4547` closes the registry connection if PRAGMA setup or schema initialization raises, including BaseException paths.
+- Commit `d14cac9b32e7249477f7726232033d3c1502f283` adds a regression that opens a database with an unsupported user_version, captures the connection, and proves it is closed after constructor failure.
+- Exact-head CI for the resulting branch head is pending; no test-pass claim.
+- This is local resource-lifecycle hardening. It does not change registry contents, trading permissions or risk controls.
+
