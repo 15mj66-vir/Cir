@@ -50,7 +50,11 @@ class EventMetadata(BaseModel):
     received_at: datetime
     schema_version: str = "1.0"
     provenance: Literal["exchange", "vendor", "synthetic"] = "synthetic"
-    entitled: bool = Field(default=False, description="True only when the licence was verified")
+    entitled: bool = Field(
+        default=False,
+        strict=True,
+        description="True only when the licence was verified",
+    )
 
     @field_validator("event_time", "received_at")
     @classmethod
