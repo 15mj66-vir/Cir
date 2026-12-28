@@ -232,3 +232,40 @@ def test_cancelled_provider_call_is_conservatively_settled():
         assert ledger.daily_spend() > 0
 
     asyncio.run(scenario())
+
+def test_cancellation_releases_half_open_probe_for_a_later_attempt():
+    now = [0.0]
+    breaker = ProviderCircuitBreaker(
+        failure_threshold=1,
+        cooldown_seconds=10,
+        clock=lambda: now[0],
+    )
+    breaker.record_failure(ProviderName.OPENAI)
+    now[0] = 11.0
+    gateway = ProviderGateway(circuit_breaker=breaker)
+
+    class WaitingAdapter(FakeAdapter):
+        def __init__(self):
+            super().__init__()
+            self.started = asyncio.Event()
+            self.release = asyncio.Event()
+
+        async def generate(self, task):
+            self.started.set()
+            await self.release.wait()
+            return await super().generate(task)
+
+    adapter = WaitingAdapter()
+    gateway.register(adapter)
+
+    async def scenario():
+        pending = asyncio.create_task(gateway.dispatch(ProviderName.OPENAI, task()))
+        await adapter.started.wait()
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        adapter.release.set()
+        result = await gateway.dispatch(ProviderName.OPENAI, task())
+        assert result.advisory_only is True
+
+    asyncio.run(scenario())
