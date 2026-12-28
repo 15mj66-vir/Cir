@@ -1,6 +1,6 @@
 import asyncio
-import struct
 from datetime import UTC, datetime
+import struct
 
 import pytest
 
