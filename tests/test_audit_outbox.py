@@ -169,3 +169,20 @@ def test_mark_delivered_rejects_non_datetime_timestamp(tmp_path, delivered_at):
     with pytest.raises(AuditOutboxError, match="must be a datetime"):
         outbox.mark_delivered("evt-1", delivered_at=delivered_at)
     db.close()
+
+
+def test_pending_rejects_duplicate_json_object_keys(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    outbox.enqueue_in_transaction("evt-1", {"action": "fill"}, created_at=NOW)
+    db.execute("COMMIT")
+    db.execute(
+        "UPDATE audit_outbox SET payload = ? WHERE event_id = 'evt-1'",
+        ('{"action":"fill","action":"cancel"}',),
+    )
+
+    with pytest.raises(AuditOutboxError, match="payload is corrupt"):
+        outbox.pending()
+
+    db.close()
