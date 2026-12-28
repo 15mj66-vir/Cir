@@ -502,3 +502,56 @@ def test_resume_persistence_interruption_keeps_kill_switch_latched(
     assert broker.killed is True
     assert broker._store.load() == persisted_before
     assert not broker._store.connection.in_transaction
+
+
+
+def test_fill_interruption_restores_order_and_position(tmp_path, costs, clock, make, monkeypatch):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+
+    def interrupt_save(_state):
+        raise KeyboardInterrupt("simulated interruption during fill persistence")
+
+    monkeypatch.setattr(broker._store, "save", interrupt_save)
+    with pytest.raises(KeyboardInterrupt, match="interruption during fill"):
+        broker.on_quote(
+            proposal.instrument,
+            proposal.entry_price - 0.1,
+            proposal.entry_price,
+            proposal.lots * proposal.lot_size,
+        )
+
+    assert order.filled == 0
+    assert order.state is OrderState.OPEN
+    assert order.average == 0
+    assert proposal.proposal_id not in broker.positions
+
+
+def test_close_interruption_restores_position_and_realised_pnl(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 1,
+        proposal.entry_price - 0.9,
+        proposal.lots * proposal.lot_size,
+    )
+    before_pnl = broker.realised_today
+
+    def interrupt_save(_state):
+        raise KeyboardInterrupt("simulated interruption during close persistence")
+
+    monkeypatch.setattr(broker._store, "save", interrupt_save)
+    with pytest.raises(KeyboardInterrupt, match="interruption during close"):
+        broker.close(proposal.proposal_id, proposal.entry_price + 1, "owner")
+
+    assert proposal.proposal_id in broker.positions
+    assert broker.realised_today == before_pnl
