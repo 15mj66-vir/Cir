@@ -82,3 +82,11 @@
 - This is the file-side idempotency primitive for an at-least-once SQLite outbox. It does not make SQLite and JSONL a distributed atomic transaction; callers must retain durable outbox intent and retry/ack semantics.
 - Paper-only. No live broker actions, credentials, deployment, merge or risk-policy changes. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs.
 - Next: reconcile PR #118/#125 outbox and latch dependency closure onto a fresh main branch, then exercise crash-between-append-and-ack behavior against this primitive.
+
+
+## 2026-12-28 — JSONL terminator correction
+
+- During post-write verification of PR #179, source inspection found the new idempotent append path emitted a literal backslash-n sequence rather than a line-feed. This would make a subsequent JSONL reload fail after multiple records.
+- Corrected the append terminator to a real newline and strengthened the restart regression to assert one physical line per event before and after a second append.
+- Source correction commit: `undefined`; test correction commit: pending; CI for the corrected head must be checked before claiming success.
+- This is an explicit correction to the initial PR #179 implementation; earlier source blob is superseded. SQLite/JSONL remain separate durability domains; no distributed exactly-once claim.
