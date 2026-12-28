@@ -46,6 +46,38 @@ class AuditLog:
                     os.fsync(handle.fileno())
             self.entries.append(entry)
 
+    def record_once(
+        self, event_id: str, action: str, entity: str, actor: str = "system", **detail: Any
+    ) -> bool:
+        """Append an event at most once within this audit chain.
+
+        Returns False when the event ID is already present. This supports safe
+        at-least-once outbox delivery; it does not make JSONL and SQLite atomic.
+        """
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise ValueError("event_id must be a non-empty string")
+        with self._lock:
+            if any(entry.get("event_id") == event_id for entry in self.entries):
+                return False
+            entry: dict[str, Any] = {
+                "seq": len(self.entries),
+                "time": utc_now().isoformat(),
+                "actor": actor,
+                "action": action,
+                "entity": entity,
+                "event_id": event_id,
+                "detail": json.loads(json.dumps(detail, default=str)),
+                "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
+            }
+            entry["hash"] = self._hash(entry)
+            if self._path:
+                with self._path.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps(entry) + "\\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            self.entries.append(entry)
+            return True
+
     def verify(self) -> bool:
         prev = "0" * 64
         for i, e in enumerate(self.entries):
