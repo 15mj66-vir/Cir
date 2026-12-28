@@ -36,7 +36,7 @@ class SqliteStore:
         try:
             yield self._db
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise

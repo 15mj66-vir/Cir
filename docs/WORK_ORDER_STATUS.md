@@ -73,3 +73,12 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2026-12-28 — SQLite transaction rollback for BaseException
+- Hardened SqliteStore.transaction() to roll back when any BaseException escapes the caller-owned transaction, not only Exception subclasses. This covers cancellation/interrupt-style control flow where SQLite may otherwise remain in_transaction.
+- Added a deterministic regression using a custom BaseException: write inside BEGIN IMMEDIATE, raise, then assert rollback and cleared transaction state.
+- Source commit: 91f2e07db05d76b7d61ee3822d591b5f216270eb; source blob: 2e7c1d26ffd870bdadbce817c889ce47b485b786.
+- Test commit: 8397a90ab85d8e45299d391e68e4db63ca1b3297.
+- Exact-head CI is pending; no pass is claimed.
+- This is transaction cleanup hardening, not a replacement for process/power-loss testing or the independent durable EmergencyKillLatch.
+- Next: exact-head CI; then review PaperBroker nonce/audit integration against the shared-connection invariant.
