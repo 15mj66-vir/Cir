@@ -111,8 +111,18 @@ def test_signal_eligibility_accepts_fresh_entitled_vendor_event():
     [
         ({"provenance": "vendor", "entitled": False}, NOW, timedelta(seconds=2), "entitlement"),
         ({"provenance": "synthetic", "entitled": True}, NOW, timedelta(seconds=2), "synthetic"),
-        ({"provenance": "vendor", "entitled": True}, NOW + timedelta(seconds=10), timedelta(seconds=2), "stale"),
-        ({"provenance": "vendor", "entitled": True}, NOW - timedelta(seconds=1), timedelta(seconds=2), "future"),
+        (
+            {"provenance": "vendor", "entitled": True},
+            NOW + timedelta(seconds=10),
+            timedelta(seconds=2),
+            "stale",
+        ),
+        (
+            {"provenance": "vendor", "entitled": True},
+            NOW - timedelta(seconds=1),
+            timedelta(seconds=2),
+            "future",
+        ),
     ],
 )
 def test_signal_eligibility_rejects_untrusted_or_stale_events(
