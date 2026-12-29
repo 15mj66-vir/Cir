@@ -238,3 +238,24 @@ def test_shared_ledger_initialization_rejects_active_transaction_without_rollbac
     assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
     ledger.close()
     db.close()
+
+
+def test_duplicate_in_transaction_preserves_callers_transaction(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "duplicate-caller-transaction.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    ledger.consume(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+    db.execute("CREATE TABLE caller_work (value TEXT)")
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO caller_work VALUES ('preserve-me')")
+
+    with pytest.raises(GuardianNonceReplayError):
+        ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    assert db.in_transaction
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    db.execute("COMMIT")
+    assert ledger.contains(GUARDIAN, NONCE, HASH)
+    ledger.close()
+    db.close()
