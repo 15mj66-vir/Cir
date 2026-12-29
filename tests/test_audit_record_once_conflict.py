@@ -78,3 +78,24 @@ def test_record_once_concurrent_same_event_id_appends_exactly_once(tmp_path):
     assert len(reloaded.entries) == 1
     assert reloaded.entries[0]["event_id"] == "event-concurrent"
     assert reloaded.verify()
+
+
+def test_record_once_index_rebuilds_after_restart_and_rejects_conflict(tmp_path):
+    path = tmp_path / "indexed-audit.jsonl"
+    first = AuditLog(path)
+    for number in range(20):
+        assert first.record_once(
+            f"event-{number}", "fill", f"order-{number}", units=number
+        )
+
+    restarted = AuditLog(path)
+    assert len(restarted._event_entries) == 20
+    assert restarted._event_entries["event-0"]["entity"] == "order-0"
+    try:
+        restarted.record_once("event-0", "fill", "order-0", units=999)
+    except ValueError as exc:
+        assert "different payload" in str(exc)
+    else:
+        raise AssertionError("conflicting retry after restart must fail closed")
+    assert len(restarted.entries) == 20
+    assert restarted.verify()
