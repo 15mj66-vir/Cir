@@ -119,3 +119,12 @@
 - Prior PR #179 head `3cb3b95c0e5b1c3447f662ceb8a1f33530ebbcb1` had exact-head Push `52313159148` and PR `52313166024` successful; this new test commit requires fresh exact-head CI. No pass is claimed.
 - Next: verify exact-head CI, then compare AuditLog partial-line fail-closed behavior with PR #118/#125 recovery proposals without claiming SQLite/JSONL distributed atomicity.
 - Paper/research only. No live orders, credentials, deployment, risk-policy change or merge. Preserve human YES/NO, independent Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs.
+
+
+## Concurrent audit test CI failure and syntax repair — 2026-12-29 15:45 IST
+
+- Exact-head Push run `52499655442` and PR run `52499662159` failed on head `a1648304a240407c8a4485d672e54140ac4b2a30`.
+- Both Python 3.11 and 3.13 Ruff jobs reported invalid syntax at line 58 in `tests/test_audit_record_once_conflict.py`: the appended test began with literal escaped characters `\\n\\n` instead of actual newlines. CrewAI passed in both workflows.
+- Corrected the source text to use real line breaks. Fix commit: `1b59477785b961b197939fd756ba498817e838c0`; test blob: `c300f60b346374b95234796d5c52bace91a20a62`.
+- New exact-head Push/PR CI must be checked before claiming the concurrency regression passes. No claim is made for the failed head.
+- Next: inspect new exact-head logs/results, repair any additional failure, then recheck Guardian nonce and PaperBroker exact-head CI.
