@@ -275,3 +275,16 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Paper only. No credentials, live orders, production deployment, risk-policy change or merge.
 
 - Follow-up test precision commit: 0df5a46d95d96bb52a431024593043bc0e051f4c; latest test blob: 8ae7dc7289c7335406349567be252422064130a9. The regression now asserts sqlite3.IntegrityError specifically rather than a broad Exception.
+
+
+## Nonce ledger caller-transaction ownership — 2026-12-29 21:44 IST
+
+- Reconciled PR #170 schema-hardening against PR #181 fresh-main BaseException branch. The PR #181 copy was missing two transaction-ownership guards present in #170.
+- Finding: GuardianNonceLedger.consume() could execute BEGIN IMMEDIATE on a shared connection already inside a PaperBroker transaction; its BaseException handler could then roll back caller-owned work. _initialize_or_validate() had the same ownership hazard when constructing a second ledger on an active shared connection.
+- Source correction: reject an active connection before either standalone transaction begins. consume() directs callers to consume_in_transaction(); initialization requires an idle connection. Existing owned-transaction rollback behavior remains.
+- Source commit: 8e298d4df0db408a41478e35ea020b33dfd7da03; source blob: 3663f294b3d62882082b34ce3750b4d3406df766.
+- Regression commit: ba9b866d447b1d46907a811ef46d4d63d6b71e4a; test blob: 285cfa0a04c15616a4e3862834a2cdc6155c7b73.
+- Tests prove standalone consume and shared-ledger initialization reject nested use while preserving a caller's uncommitted row and leaving the caller transaction active for its own COMMIT.
+- Exact-head CI has not yet been triggered/observed for this update. No test-pass claim.
+- Next: inspect latest PR #181 head and exact-head Push/PR CI; fix any failures. Then selectively reconcile PR #118 transactional lifecycle outbox against this guarded shared-connection API. Keep JSONL delivery explicitly at-least-once.
+- Paper-only. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs. No live orders, credentials, deployment, risk-policy change or merge.
