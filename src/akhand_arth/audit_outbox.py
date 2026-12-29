@@ -20,6 +20,11 @@ class AuditOutboxError(ValueError):
     """An outbox operation cannot be completed safely."""
 
 
+def _reject_non_finite_constant(value: str) -> None:
+    """Reject JavaScript-style NaN/Infinity tokens in persisted JSON."""
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _unique_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     """Reject duplicate JSON keys instead of silently keeping the last value."""
     result: dict[str, Any] = {}
@@ -126,7 +131,11 @@ class SqliteAuditOutbox:
         events: list[OutboxEvent] = []
         try:
             for event_id, raw_payload, created_at, attempts in rows:
-                payload = json.loads(raw_payload, object_pairs_hook=_unique_object_pairs)
+                payload = json.loads(
+                    raw_payload,
+                    object_pairs_hook=_unique_object_pairs,
+                    parse_constant=_reject_non_finite_constant,
+                )
                 if not isinstance(payload, dict):
                     raise AuditOutboxError("stored audit outbox payload is corrupt")
                 events.append(OutboxEvent(event_id, payload, created_at, attempts))
