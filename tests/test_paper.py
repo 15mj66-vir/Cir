@@ -735,6 +735,8 @@ def test_concurrent_guarded_brokers_accept_shared_nonce_for_only_one_order(
 def test_commit_time_constraint_failure_rolls_back_guardian_nonce_and_paper_state(
     tmp_path, costs, clock, make
 ):
+    import sqlite3
+
     limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
     broker = _guarded_broker(tmp_path, costs, clock, limits)
     proposal, approval = make()
@@ -747,7 +749,7 @@ def test_commit_time_constraint_failure_rolls_back_guardian_nonce_and_paper_stat
         "value TEXT REFERENCES parent_guard(value) DEFERRABLE INITIALLY DEFERRED)"
     )
 
-    with pytest.raises(Exception, match="FOREIGN KEY"):
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
         with broker._store.transaction():
             broker._guardian_nonce_ledger.consume_in_transaction(
                 "risk-guardian-primary", verdict["nonce"], proposal.digest,
