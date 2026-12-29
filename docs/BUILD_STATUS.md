@@ -124,3 +124,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI is required before tests can be described as passing.
 
 - Follow-up correction: the CHECK-schema matcher was normalized to a single regex escape per token; exact-head CI will verify the validator and malformed-schema fixtures together.
+
+
+## Persisted JSON non-finite constant hardening — 2026-12-30 00:42 IST
+- Source commit: 686023a920107ffd66d0753468147af8c8002d2f — `SqliteAuditOutbox.pending()` now rejects JSON parser constants NaN, Infinity and -Infinity via an explicit parse_constant rejection hook. Python's default json.loads accepts these non-standard tokens; accepting them would bypass enqueue's allow_nan=False invariant when rows are corrupted or externally modified.
+- Regression commit: 5f54b86f8d687920dfb741a3e1228d971d383a60 — parameterized persisted-payload tests cover NaN, Infinity and -Infinity in addition to malformed/non-object JSON.
+- Verified source blob: f7c761433bdce1531f177666e8184bb6d6f66a98; test blob: 104d338a1651127004038696d499aa60888682cb. Both were re-fetched from branch `chatgpt/sqlite-audit-outbox-primitive-2026-12-26` after writes.
+- Exact-head CI has not yet been observed for the resulting branch head; no test-pass claim is made.
+- Limitation: this is persisted-payload validation only. Outbox-to-PaperBroker lifecycle wiring and SQLite/JSONL delivery recovery remain separate gates.
+- Next: exact-head CI inspection; then review lifecycle adapter design against PR #118 dependencies without transplanting its divergent stacked history.
