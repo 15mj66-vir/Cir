@@ -642,3 +642,38 @@ def test_kill_persistence_interruption_keeps_in_memory_gate_closed(
     assert proposal.proposal_id not in broker.positions
     assert not broker._store.connection.in_transaction
     broker._store.close()
+
+
+
+def test_killed_broker_still_executes_protective_stop(tmp_path, costs, clock, make):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    broker.submit(
+        proposal,
+        approval,
+        GOOD,
+        guardian_verdict=_guardian_verdict(proposal, clock),
+    )
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 0.1,
+        proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+    assert proposal.proposal_id in broker.positions
+
+    broker.kill("owner", "protective-stop regression")
+    assert broker.killed is True
+
+    broker.on_quote(
+        proposal.instrument,
+        proposal.stop_price - 0.1,
+        proposal.stop_price,
+        proposal.lots * proposal.lot_size,
+    )
+
+    assert proposal.proposal_id not in broker.positions
+    assert broker.killed is True
+    assert not broker._store.connection.in_transaction
+    broker._store.close()
