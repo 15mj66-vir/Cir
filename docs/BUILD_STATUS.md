@@ -133,3 +133,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI has not yet been observed for the resulting branch head; no test-pass claim is made.
 - Limitation: this is persisted-payload validation only. Outbox-to-PaperBroker lifecycle wiring and SQLite/JSONL delivery recovery remain separate gates.
 - Next: exact-head CI inspection; then review lifecycle adapter design against PR #118 dependencies without transplanting its divergent stacked history.
+
+
+## Audit outbox delivery-attempt input validation — 2026-12-30 01:50 IST
+- Test commit: d8e2d61f70d98c94f5ee9bbbd99cd84fe4a4c75d — parameterized invalid event IDs (empty, whitespace-only, None, integer) are rejected by record_delivery_attempt without incrementing the pending event's attempt count.
+- Test blob: d4037a3c24c7153c0c84c186803047954060645e.
+- The existing implementation already rejects these identifiers; this commit closes a missing regression-coverage gap and asserts no mutation on invalid input.
+- Exact-head CI for this commit must be checked before claiming test success.
+- Existing PR #142 exact-head workflow runs observed for commit 5ac7bcfae26d19ebe92fe8e18e4ca0087451163e: Push run 51981345307 and Pull Request run 51981351627 both completed successfully. The newly added regression is not covered by those earlier runs.
+- Next: inspect the new commit's exact-head CI; then evaluate transactional lifecycle integration with PaperBroker on a fresh-main dependency-complete branch, avoiding duplicate work with PR #118.
