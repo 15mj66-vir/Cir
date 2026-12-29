@@ -126,3 +126,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Correction commit: 7956969e9345954b19ad3da4622f10272a87cbf3; test blob: 4fbc8808b4ec47a026030d75c3802b124a4a0d2c.
 - Exact-head CI for the corrected commit is pending; no test-pass claim. Next: verify Push and PR workflows, inspect any remaining failures, then add provider identity/sequence semantics tests only where supported by adapter contract.
 - Paper/research only; no broker order actions, credentials, deployment, risk-policy changes or merge. Preserve mandatory human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
+
+
+## Market-data eligibility parametrization correction — 2026-12-29 10:43 IST
+
+- Exact-head Push run 52447212485 and Pull Request run 52447218185 on commit 69db0c95ffc8ce15ca21fffea510a58024cd1dc4 failed during pytest collection on Python 3.11 and 3.13; Ruff passed and CrewAI passed.
+- Logs identify malformed nested tuple structure in tests/test_market_data.py::test_signal_eligibility_rejects_untrusted_or_stale_events: the parametrized row had five values for four parameter names.
+- Corrected the stale and future cases to two independent four-value tuples without weakening assertions or changing production code.
+- Fix commit: 75972f6ad4638b1d39ea293b6a4749ee24c792b0; test blob verified after write: ec7a76bf6ba3a545b56f4f379be2f6cbf71cb26f.
+- Exact-head CI for the correction has not yet been observed; no test-pass claim. Next: inspect fresh Push and PR workflows, repair any remaining failures, then proceed to provider identity and sequence limitations.
+- Paper/research only. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs. No live orders, credentials, deployment, policy change or merge.
