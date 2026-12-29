@@ -16,6 +16,12 @@ from akhand_arth.store import SqliteStore
 GOOD = QualityReport()
 
 
+class SimulatedStoreInterruption(BaseException):
+    """Exercise BaseException rollback without aborting the pytest session."""
+
+
+
+
 def test_happy_path_with_partial_fill_trail_and_stop(broker, make):
     order = broker.submit(*make(), GOOD)
     broker.on_quote("X", 99.9, 100, 120)
@@ -423,10 +429,10 @@ def test_store_transaction_rolls_back_on_base_exception(tmp_path):
     store.save(initial)
 
     interrupted = initial | {"realised_today": -123.0}
-    with pytest.raises(KeyboardInterrupt):
+    with pytest.raises(SimulatedStoreInterruption):
         with store.transaction():
             store.save_in_transaction(interrupted)
-            raise KeyboardInterrupt("simulated process interruption")
+            raise SimulatedStoreInterruption("simulated process interruption")
 
     assert store.load() == initial
     assert not store.connection.in_transaction
@@ -447,13 +453,13 @@ def test_guardian_nonce_and_paper_state_roll_back_on_base_exception(tmp_path):
     }
     store.save(initial)
 
-    with pytest.raises(KeyboardInterrupt):
+    with pytest.raises(SimulatedStoreInterruption):
         with store.transaction():
             ledger.consume_in_transaction(
                 "risk-guardian-primary", nonce, digest
             )
             store.save_in_transaction(initial | {"realised_today": -1.0})
-            raise KeyboardInterrupt("simulated interruption before commit")
+            raise SimulatedStoreInterruption("simulated interruption before commit")
 
     assert not ledger.contains("risk-guardian-primary", nonce, digest)
     assert store.load() == initial
@@ -470,10 +476,10 @@ def test_guardian_nonce_consume_rolls_back_on_base_exception(tmp_path, monkeypat
 
     def interrupt_after_insert(*args, **kwargs):
         original(*args, **kwargs)
-        raise KeyboardInterrupt("simulated interruption before nonce commit")
+        raise SimulatedStoreInterruption("simulated interruption before nonce commit")
 
     monkeypatch.setattr(ledger, "consume_in_transaction", interrupt_after_insert)
-    with pytest.raises(KeyboardInterrupt):
+    with pytest.raises(SimulatedStoreInterruption):
         ledger.consume("risk-guardian-primary", nonce, digest)
 
     assert not ledger.contains("risk-guardian-primary", nonce, digest)
@@ -493,10 +499,10 @@ def test_resume_persistence_interruption_keeps_kill_switch_latched(
     assert persisted_before["killed"] is True
 
     def interrupt_save(_state):
-        raise KeyboardInterrupt("simulated interruption during resume persistence")
+        raise SimulatedStoreInterruption("simulated interruption during resume persistence")
 
     monkeypatch.setattr(broker._store, "save", interrupt_save)
-    with pytest.raises(KeyboardInterrupt, match="interruption during resume"):
+    with pytest.raises(SimulatedStoreInterruption, match="interruption during resume"):
         broker.resume("owner")
 
     assert broker.killed is True
@@ -513,10 +519,10 @@ def test_fill_interruption_restores_order_and_position(tmp_path, costs, clock, m
     order = broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
 
     def interrupt_save(_state):
-        raise KeyboardInterrupt("simulated interruption during fill persistence")
+        raise SimulatedStoreInterruption("simulated interruption during fill persistence")
 
     monkeypatch.setattr(broker._store, "save", interrupt_save)
-    with pytest.raises(KeyboardInterrupt, match="interruption during fill"):
+    with pytest.raises(SimulatedStoreInterruption, match="interruption during fill"):
         broker.on_quote(
             proposal.instrument,
             proposal.entry_price - 0.1,
@@ -547,10 +553,10 @@ def test_close_interruption_restores_position_and_realised_pnl(
     before_pnl = broker.realised_today
 
     def interrupt_save(_state):
-        raise KeyboardInterrupt("simulated interruption during close persistence")
+        raise SimulatedStoreInterruption("simulated interruption during close persistence")
 
     monkeypatch.setattr(broker._store, "save", interrupt_save)
-    with pytest.raises(KeyboardInterrupt, match="interruption during close"):
+    with pytest.raises(SimulatedStoreInterruption, match="interruption during close"):
         broker.close(proposal.proposal_id, proposal.entry_price + 1, "owner")
 
     assert proposal.proposal_id in broker.positions
@@ -564,10 +570,10 @@ def test_cancel_interruption_restores_working_order(tmp_path, costs, clock, make
     broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
 
     def interrupt_save(_state):
-        raise KeyboardInterrupt("simulated interruption during cancel persistence")
+        raise SimulatedStoreInterruption("simulated interruption during cancel persistence")
 
     monkeypatch.setattr(broker._store, "save", interrupt_save)
-    with pytest.raises(KeyboardInterrupt, match="interruption during cancel"):
+    with pytest.raises(SimulatedStoreInterruption, match="interruption during cancel"):
         broker.cancel(proposal.proposal_id, "owner")
 
     assert broker.orders[proposal.proposal_id].state is OrderState.OPEN
@@ -591,10 +597,10 @@ def test_trail_stop_interruption_restores_previous_stop(
     previous_stop = position.stop
 
     def interrupt_save(_state):
-        raise KeyboardInterrupt("simulated interruption during stop persistence")
+        raise SimulatedStoreInterruption("simulated interruption during stop persistence")
 
     monkeypatch.setattr(broker._store, "save", interrupt_save)
-    with pytest.raises(KeyboardInterrupt, match="interruption during stop"):
+    with pytest.raises(SimulatedStoreInterruption, match="interruption during stop"):
         broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2)
 
     assert position.stop == previous_stop
