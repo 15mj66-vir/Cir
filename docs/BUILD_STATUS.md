@@ -181,3 +181,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 
 - Follow-up test hygiene: the kill-interruption regression now closes its owned SqliteStore after assertions, addressing the Python 3.13 unclosed-database ResourceWarning observed in the failed CI log. Commit: d6c43d429c56cb541faa0b03058f71cb898bf13f; test blob: 6f4497e7a71e237b67e472fb2cd553a4466e0b4f. CI remains pending for the latest branch head.
+
+
+## Controlled interruption regression coverage — 2026-12-29 13:50 IST
+
+- Re-inspected current main and open PRs. PR #113 remains green at exact head `a6616de998a49c3d6faa2320effe64da492aa1d6`: Push run `52006740933` and PR run `52006675748`, both successful.
+- PR #181 branch already contained the kill-specific custom BaseException regression and explicit store close, but three earlier store/Guardian/trailing-stop interruption regressions still raised raw KeyboardInterrupt. Pytest treats that exception as a session interrupt, so those tests were not safe to execute in the same coverage-gated suite.
+- Commit `6ae8c4a41dd5b4925b929f08a29454284e3b0f33` replaces the eight targeted raise/expectation occurrences across those three regressions with a dedicated `SimulatedStoreInterruption(BaseException)`, preserving BaseException rollback coverage without invoking pytest's global interrupt handler.
+- Test file old blob `6f4497e7a71e237b67e472fb2cd553a4466e0b4f`; new blob `aee933cb5ca1bf2df024b01fd9f96cd61fd73ba9` (write response; re-fetch required below).
+- This is test-harness hardening only; no production exception semantics changed. Exact-head CI is pending and no test-pass claim is made.
+- Next: verify branch head and fetched blob; inspect exact-head Push/PR CI. Then add/verify restart-persistent emergency latch semantics only if the current main-based implementation and storage ownership contract support a safe, independently tested change. Keep PR Draft/open; paper only; no credentials, live orders, deployment, risk-policy change or merge.
