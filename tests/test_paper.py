@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
@@ -678,3 +679,54 @@ def test_killed_broker_still_executes_protective_stop(tmp_path, costs, clock, ma
     assert broker.killed is True
     assert not broker._store.connection.in_transaction
     broker._store.close()
+
+
+def test_concurrent_guarded_brokers_accept_shared_nonce_for_only_one_order(
+    tmp_path, costs, clock, make
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    first = _guarded_broker(tmp_path, costs, clock, limits)
+    second = _guarded_broker(tmp_path, costs, clock, limits)
+    first_proposal, first_approval = make("concurrent-a", instrument="X")
+    second_proposal, second_approval = make("concurrent-b", instrument="Y")
+    shared_nonce = "concurrent-shared-guardian-nonce-001"
+    attempts = (
+        (first, first_proposal, first_approval,
+         _guardian_verdict(first_proposal, clock, nonce=shared_nonce)),
+        (second, second_proposal, second_approval,
+         _guardian_verdict(second_proposal, clock, nonce=shared_nonce)),
+    )
+
+    def submit(item):
+        broker, proposal, approval, verdict = item
+        try:
+            broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+            return ("accepted", proposal.proposal_id)
+        except GateError as exc:
+            return ("rejected", str(exc))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(submit, attempts))
+
+    assert sum(result[0] == "accepted" for result in results) == 1
+    rejected = [result[1] for result in results if result[0] == "rejected"]
+    assert len(rejected) == 1
+    assert "nonce rejected" in rejected[0]
+
+    restarted = _guarded_broker(tmp_path, costs, clock, limits)
+    assert len(restarted.orders) == 1
+    saved_id = next(iter(restarted.orders))
+    saved = restarted.orders[saved_id]
+    assert saved.proposal.proposal_id == saved_id
+    assert first._guardian_nonce_ledger.contains(
+        "risk-guardian-primary", shared_nonce, saved.proposal.digest
+    )
+    assert not first._store.connection.in_transaction
+    assert not second._store.connection.in_transaction
+
+    first._guardian_nonce_ledger.close()
+    second._guardian_nonce_ledger.close()
+    first._store.close()
+    second._store.close()
+    restarted._guardian_nonce_ledger.close()
+    restarted._store.close()
