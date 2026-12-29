@@ -75,7 +75,7 @@ class SqliteAuditOutbox:
         ) if columns == required else False
         has_attempts_default = columns == required and by_name["attempts"][4] == "0"
         has_nonnegative_attempts_check = bool(
-            re.search(r"CHECK\\s*\\(\\s*attempts\\s*>=\\s*0\\s*\\)", schema_sql, re.IGNORECASE)
+            re.search(r"CHECK\s*\(\s*attempts\s*>=\s*0\s*\)", schema_sql, re.IGNORECASE)
         )
         if not (
             has_single_event_id_primary_key

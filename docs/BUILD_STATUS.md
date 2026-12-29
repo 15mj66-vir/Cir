@@ -122,3 +122,5 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Added malformed same-column schema regressions for a missing event_id primary key and a missing attempts CHECK. Both must fail closed rather than being accepted as compatible.
 - This remains an isolated outbox primitive; PaperBroker lifecycle wiring and JSONL delivery recovery are not claimed.
 - Exact-head CI is required before tests can be described as passing.
+
+- Follow-up correction: the CHECK-schema matcher was normalized to a single regex escape per token; exact-head CI will verify the validator and malformed-schema fixtures together.
