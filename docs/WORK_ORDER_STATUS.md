@@ -128,3 +128,13 @@
 - Corrected the source text to use real line breaks. Fix commit: `1b59477785b961b197939fd756ba498817e838c0`; test blob: `c300f60b346374b95234796d5c52bace91a20a62`.
 - New exact-head Push/PR CI must be checked before claiming the concurrency regression passes. No claim is made for the failed head.
 - Next: inspect new exact-head logs/results, repair any additional failure, then recheck Guardian nonce and PaperBroker exact-head CI.
+
+
+## 2026-12-29 — indexed idempotent audit lookup
+
+- Replaced the process-local event-ID set plus linear history scan with an event-ID-to-entry index rebuilt from the verified JSONL chain at startup.
+- Duplicate retries now resolve their original immutable payload directly from the index; conflicting payloads still fail closed.
+- Added a restart regression with 20 distinct event IDs and a conflicting retry of the first entry, verifying index reconstruction and unchanged chain length/integrity.
+- This remains single-process/thread-safe only. It does not add cross-process file locking or make SQLite and JSONL one distributed transaction.
+- Paper-only; no broker order, credential, deployment, merge or risk-policy change.
+- Exact-head CI must be checked for the source/test commits before claiming success.
