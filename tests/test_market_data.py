@@ -209,3 +209,13 @@ def test_signal_eligibility_rejects_future_receive_time_when_event_time_is_past(
     )
     with pytest.raises(ValueError, match="future"):
         event.assert_signal_eligible(now=NOW, max_age=timedelta(seconds=2))
+
+
+def test_signal_eligibility_accepts_exact_staleness_boundary_and_rejects_older_event():
+    event = metadata(1).model_copy(update={"provenance": "vendor", "entitled": True})
+    event.assert_signal_eligible(now=NOW + timedelta(seconds=2), max_age=timedelta(seconds=2))
+    with pytest.raises(ValueError, match="stale"):
+        event.assert_signal_eligible(
+            now=NOW + timedelta(seconds=2, microseconds=1),
+            max_age=timedelta(seconds=2),
+        )
