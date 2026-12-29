@@ -16,14 +16,15 @@ class AuditLog:
         self._path = Path(path) if path else None
         self._lock = threading.Lock()
         self.entries: list[dict[str, Any]] = []
-        self._event_ids: set[str] = set()
+        self._event_entries: dict[str, dict[str, Any]] = {}
         if self._path and self._path.exists():
             lines = self._path.read_text(encoding="utf-8").splitlines()
             self.entries = [json.loads(line) for line in lines]
             if not self.verify():
                 raise ValueError("audit log is corrupted or was modified")
-            self._event_ids = {
-                entry["event_id"] for entry in self.entries
+            self._event_entries = {
+                entry["event_id"]: entry
+                for entry in self.entries
                 if isinstance(entry.get("event_id"), str)
             }
 
@@ -59,10 +60,8 @@ class AuditLog:
             raise ValueError("audit event_id must be a non-empty string")
         normalized_detail = json.loads(json.dumps(detail, default=str))
         with self._lock:
-            if event_id in self._event_ids:
-                existing = next(
-                    entry for entry in self.entries if entry.get("event_id") == event_id
-                )
+            if event_id in self._event_entries:
+                existing = self._event_entries[event_id]
                 if (
                     existing.get("action") != action
                     or existing.get("entity") != entity
@@ -90,7 +89,7 @@ class AuditLog:
                     handle.flush()
                     os.fsync(handle.fileno())
             self.entries.append(entry)
-            self._event_ids.add(event_id)
+            self._event_entries[event_id] = entry
             return True
 
     def verify(self) -> bool:
