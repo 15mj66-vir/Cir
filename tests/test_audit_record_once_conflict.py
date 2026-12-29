@@ -99,3 +99,24 @@ def test_record_once_index_rebuilds_after_restart_and_rejects_conflict(tmp_path)
         raise AssertionError("conflicting retry after restart must fail closed")
     assert len(restarted.entries) == 20
     assert restarted.verify()
+
+ 
+def test_record_once_blocks_followup_append_after_fsync_failure(tmp_path, monkeypatch):
+    path = tmp_path / "uncertain-audit.jsonl"
+    audit = AuditLog(path)
+
+    def fail_fsync(_fd):
+        raise OSError("simulated fsync failure")
+
+    monkeypatch.setattr("akhand_arth.audit.os.fsync", fail_fsync)
+    with pytest.raises(OSError, match="fsync failure"):
+        audit.record_once("event-uncertain", "fill", "order-uncertain")
+
+    before = path.read_bytes()
+    assert audit.entries == []
+    assert audit._write_failed is True
+    with pytest.raises(RuntimeError, match="reopen and verify"):
+        audit.record_once("event-next", "fill", "order-next")
+    with pytest.raises(RuntimeError, match="reopen and verify"):
+        audit.record("another", "order")
+    assert path.read_bytes() == before
