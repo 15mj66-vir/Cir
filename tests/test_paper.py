@@ -555,3 +555,48 @@ def test_close_interruption_restores_position_and_realised_pnl(
 
     assert proposal.proposal_id in broker.positions
     assert broker.realised_today == before_pnl
+
+
+def test_cancel_interruption_restores_working_order(tmp_path, costs, clock, make, monkeypatch):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+
+    def interrupt_save(_state):
+        raise KeyboardInterrupt("simulated interruption during cancel persistence")
+
+    monkeypatch.setattr(broker._store, "save", interrupt_save)
+    with pytest.raises(KeyboardInterrupt, match="interruption during cancel"):
+        broker.cancel(proposal.proposal_id, "owner")
+
+    assert broker.orders[proposal.proposal_id].state is OrderState.OPEN
+    assert not broker._store.connection.in_transaction
+
+
+def test_trail_stop_interruption_restores_previous_stop(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    broker.on_quote(
+        proposal.instrument,
+        proposal.entry_price - 1,
+        proposal.entry_price - 0.9,
+        proposal.lots * proposal.lot_size,
+    )
+    position = broker.positions[proposal.proposal_id]
+    previous_stop = position.stop
+
+    def interrupt_save(_state):
+        raise KeyboardInterrupt("simulated interruption during stop persistence")
+
+    monkeypatch.setattr(broker._store, "save", interrupt_save)
+    with pytest.raises(KeyboardInterrupt, match="interruption during stop"):
+        broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2)
+
+    assert position.stop == previous_stop
+    assert broker.positions[proposal.proposal_id].stop == previous_stop
+    assert not broker._store.connection.in_transaction
