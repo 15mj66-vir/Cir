@@ -100,7 +100,9 @@ class SqliteAuditOutbox:
             raise AuditOutboxError("event_id is required")
         if not isinstance(payload, dict):
             raise AuditOutboxError("event payload must be an object")
-        stamp = created_at or datetime.now(UTC)
+        stamp = created_at if created_at is not None else datetime.now(UTC)
+        if not isinstance(stamp, datetime):
+            raise AuditOutboxError("event timestamp must be a datetime")
         if stamp.tzinfo is None or stamp.utcoffset() is None:
             raise AuditOutboxError("event timestamp must be timezone-aware")
         try:
