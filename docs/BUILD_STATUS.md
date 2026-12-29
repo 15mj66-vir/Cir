@@ -106,3 +106,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+## Open-ended strategy registry scale regression — 2026-12-29 18:43 IST
+
+- Extended `test_registry_has_no_fixed_catalogue_limit` from 250 to 1,205 distinct registered candidates on the existing fresh-main consolidation branch for PR #180.
+- This is a finite regression sample demonstrating that the catalogue can exceed 1,000 entries; it is not a catalogue ceiling, completion quota or strategy-performance claim.
+- Page-size validation remains separately bounded per request (1..1000); keyset pagination is the mechanism for retrieving larger catalogues over multiple pages.
+- Test commit: `8dc6b75d5d0443f9d1ffc94cd5bed6e8fb8e38e7`; test blob: `6fd1abf6aaa946084f08133ea4c001988644b85a`.
+- Exact-head CI has not yet been queried for this commit; no test-pass claim.
+- Seeded and newly discovered candidates remain unvalidated until reproducible, leakage-aware out-of-sample evidence exists.
