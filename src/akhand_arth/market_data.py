@@ -4,7 +4,7 @@ These contracts do not imply a live or licensed exchange feed is connected.
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from itertools import pairwise
 from typing import Literal
@@ -45,12 +45,16 @@ class EventMetadata(BaseModel):
     instrument_id: str = Field(min_length=1)
     venue: Venue
     source_id: str = Field(min_length=1)
-    sequence_id: int = Field(ge=0)
+    sequence_id: int = Field(ge=0, strict=True)
     event_time: datetime
     received_at: datetime
     schema_version: str = "1.0"
     provenance: Literal["exchange", "vendor", "synthetic"] = "synthetic"
-    entitled: bool = Field(default=False, description="True only when the licence was verified")
+    entitled: bool = Field(
+        default=False,
+        strict=True,
+        description="True only when the licence was verified",
+    )
 
     @field_validator("event_time", "received_at")
     @classmethod
@@ -63,9 +67,32 @@ class EventMetadata(BaseModel):
             raise ValueError("received_at cannot precede event_time")
         return self
 
+    def assert_signal_eligible(
+        self, *, now: datetime, max_age: timedelta
+    ) -> None:
+        """Fail closed unless this event is fresh, entitled and non-synthetic.
+
+        This is a signal-input gate, not proof of exchange authenticity or
+        sequence continuity; callers must validate those source-specific
+        properties separately.
+        """
+        _aware(now)
+        if not isinstance(max_age, timedelta):
+            raise ValueError("max_age must be a timedelta")
+        if max_age <= timedelta(0):
+            raise ValueError("max_age must be positive")
+        if self.provenance == "synthetic":
+            raise ValueError("synthetic market data cannot qualify a signal")
+        if not self.entitled:
+            raise ValueError("market-data entitlement is not verified")
+        if self.event_time > now or self.received_at > now:
+            raise ValueError("market-data timestamps cannot be in the future")
+        if now - self.event_time > max_age:
+            raise ValueError("market data is stale")
+
 
 class TradeEvent(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     metadata: EventMetadata
     event_type: Literal[EventType.TRADE] = EventType.TRADE
     price: float = Field(gt=0)
@@ -74,7 +101,7 @@ class TradeEvent(BaseModel):
 
 
 class QuoteEvent(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     metadata: EventMetadata
     event_type: Literal[EventType.QUOTE] = EventType.QUOTE
     bid_price: float = Field(gt=0)
@@ -90,7 +117,7 @@ class QuoteEvent(BaseModel):
 
 
 class DepthLevel(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     price: float = Field(gt=0)
     quantity: float = Field(ge=0)
 

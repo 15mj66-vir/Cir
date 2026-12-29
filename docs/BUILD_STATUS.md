@@ -106,3 +106,52 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Market-data signal eligibility gate — 2026-12-28
+
+- Added EventMetadata.assert_signal_eligible(now, max_age): reject synthetic provenance, unverified entitlement, future timestamps, stale event timestamps, naive clocks and non-positive freshness windows.
+- Added regression cases for eligible vendor data and each fail-closed rejection.
+- This is a deterministic input gate only. It does not prove provider identity, upstream sequence continuity, licensing terms or live connectivity; adapters must still establish those separately.
+- Branch: chatgpt/market-data-signal-eligibility, based on main c3be25191128c9ba0010236bf3401f06fdd0c7f2.
+- Exact-head CI pending; no local or CI test-pass claim.
+- Paper/research only; no broker calls, live orders, credentials, deployment, risk-policy change or merge.
+
+
+## Market-data signal eligibility CI repair — 2026-12-29 09:44 IST
+
+- Exact-head Push run 52223305683 and Pull Request run 52223316439 on prior head a42b5b0117a12e0808c2dcff86bb5d0d05b3aa34 failed Ruff in both Python 3.11 and 3.13; CrewAI passed and pytest was skipped.
+- Logs identified two E501 lines in tests/test_market_data.py (stale/future eligibility parameter cases, lines 114–115).
+- Wrapped both parameter tuples without changing test semantics.
+- Correction commit: 7956969e9345954b19ad3da4622f10272a87cbf3; test blob: 4fbc8808b4ec47a026030d75c3802b124a4a0d2c.
+- Exact-head CI for the corrected commit is pending; no test-pass claim. Next: verify Push and PR workflows, inspect any remaining failures, then add provider identity/sequence semantics tests only where supported by adapter contract.
+- Paper/research only; no broker order actions, credentials, deployment, risk-policy changes or merge. Preserve mandatory human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
+
+
+## Market-data eligibility parametrization correction — 2026-12-29 10:43 IST
+
+- Exact-head Push run 52447212485 and Pull Request run 52447218185 on commit 69db0c95ffc8ce15ca21fffea510a58024cd1dc4 failed during pytest collection on Python 3.11 and 3.13; Ruff passed and CrewAI passed.
+- Logs identify malformed nested tuple structure in tests/test_market_data.py::test_signal_eligibility_rejects_untrusted_or_stale_events: the parametrized row had five values for four parameter names.
+- Corrected the stale and future cases to two independent four-value tuples without weakening assertions or changing production code.
+- Fix commit: 75972f6ad4638b1d39ea293b6a4749ee24c792b0; test blob verified after write: ec7a76bf6ba3a545b56f4f379be2f6cbf71cb26f.
+- Exact-head CI for the correction has not yet been observed; no test-pass claim. Next: inspect fresh Push and PR workflows, repair any remaining failures, then proceed to provider identity and sequence limitations.
+- Paper/research only. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs. No live orders, credentials, deployment, policy change or merge.
+
+
+## Market-data eligibility exact-head CI and receive-time regression — 2026-12-29 11:51 IST
+
+- Exact-head Push run 52454761030 and Pull Request run 52454767501 on head 7de1e048eb3bcef21162611fa6712b5c35f32f8a both completed successfully.
+- Both workflows passed Python 3.11 and Python 3.13 Ruff + coverage-gated pytest jobs and the CrewAI adapter job (6/6 jobs total across the two workflows).
+- Added a separate regression proving that a future received_at is rejected even when event_time is in the past; this closes a distinct clock/provenance edge case in assert_signal_eligible.
+- Test commit: 05f77974bf2a1c384a7744c406068814713c22cc; verified test blob: b754cad3251bcb92a496aae00dd7b53f2a1acd5e.
+- The new regression is not yet validated by CI. Exact new-head Push and PR workflows must be checked; do not infer pass from the preceding head.
+- Provider identity, licence contract and provider-issued sequence continuity remain unproven. Local receive ordering is not upstream continuity proof.
+- Paper/research only. No broker calls, credentials, live orders, deployment, risk-policy change or merge. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
+
+
+## Market-data eligibility regression CI confirmation — 2026-12-29 11:56 IST
+
+- The exact head containing the future-receive-time regression and ledger checkpoint, `9e800912511be6d9f988d411a769ccb7ee268e9c`, passed both workflows: Push run 52463683583 and Pull Request run 52463691399.
+- Both runs completed successfully. Python 3.11, Python 3.13 and CrewAI jobs are all green (6/6 jobs across the two workflows).
+- Verified current ledger blob before this note: de5aad6fb0be2eaadd797cff5520c0a7277e8c57. The test blob remains b754cad3251bcb92a496aae00dd7b53f2a1acd5e.
+- This confirms the market-data eligibility tests on that exact head only; it does not establish Dhan live entitlement, provider identity or upstream sequence continuity.
