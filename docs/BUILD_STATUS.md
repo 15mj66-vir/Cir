@@ -260,3 +260,16 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `e3f3792bf9f6ac21869070215af4af02bcb8b229`; test blob: `642376d68792dee92670f835926abd3a502c867d`.
 - This tests SQLite uniqueness/BEGIN IMMEDIATE serialization at the PaperBroker boundary; it does not establish multi-host or network-filesystem guarantees.
 - Exact-head CI is pending; no test-pass claim. Next: inspect Push and pull_request jobs for the final PR #181 head and repair any failure.
+
+
+## Deferred SQLite commit-failure regression — 2026-12-29 20:44 IST
+
+- Added test_commit_time_constraint_failure_rolls_back_guardian_nonce_and_paper_state to PR #181.
+- The test enables SQLite foreign-key enforcement, creates a DEFERRABLE INITIALLY DEFERRED constraint, then writes the Guardian nonce and paper snapshot inside the shared SqliteStore.transaction() before inserting an invalid reference.
+- The constraint is evaluated at COMMIT, not at INSERT. The test requires the commit failure to trigger rollback, leave no nonce row, leave no paper snapshot, and close the transaction.
+- Test-file update commits: 813ce63e06e84453d32a76fda74a26c0c1fc9734 (initial regression) and 87881cd31d47a585b6cf8506c1b1fa13322aa37f (deferred constraint corrected).
+- Latest test blob: 57c66a5c0023e4bf26966d8bf99a82a9c329dd8f.
+- This is a new exact-head change; CI has not yet been observed. No test pass is claimed.
+- Prior PR #181 head 3d7e58b4af1bbd550d9d07f10b1b25a1c605cd6e had Push run 52366925928 and PR run 52366956014 successful. Those results do not certify the new test.
+- Next: verify this exact head's Python 3.11/3.13 + Ruff/coverage and CrewAI workflows. Then inspect the actual PR #118 dependency closure before selective integration; do not transplant its stacked history wholesale.
+- Paper only. No credentials, live orders, production deployment, risk-policy change or merge.
