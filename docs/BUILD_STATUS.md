@@ -273,3 +273,5 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Prior PR #181 head 3d7e58b4af1bbd550d9d07f10b1b25a1c605cd6e had Push run 52366925928 and PR run 52366956014 successful. Those results do not certify the new test.
 - Next: verify this exact head's Python 3.11/3.13 + Ruff/coverage and CrewAI workflows. Then inspect the actual PR #118 dependency closure before selective integration; do not transplant its stacked history wholesale.
 - Paper only. No credentials, live orders, production deployment, risk-policy change or merge.
+
+- Follow-up test precision commit: 0df5a46d95d96bb52a431024593043bc0e051f4c; latest test blob: 8ae7dc7289c7335406349567be252422064130a9. The regression now asserts sqlite3.IntegrityError specifically rather than a broad Exception.
