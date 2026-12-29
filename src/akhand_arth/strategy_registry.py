@@ -130,7 +130,7 @@ class StrategyRegistry:
                 self._db.execute(statement)
             self._db.execute(f"PRAGMA user_version={self.SCHEMA_VERSION}")
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
@@ -191,7 +191,7 @@ class StrategyRegistry:
                 )
             self._db.execute("COMMIT")
             return entity_id
-        except Exception:
+        except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
