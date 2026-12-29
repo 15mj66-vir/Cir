@@ -210,3 +210,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Correction commit `0933dbf4454b23491d6d195a9658cae3f6c7e379` removes the local class and uses the shared controlled interruption exception consistently. A second refinement is still required: after the initial kill-save failure, restore the store save method before the quote assertion, so the test checks the killed gate itself rather than a second injected persistence interruption.
 - Exact-head CI for the corrected commit has not yet been returned. No pass claim.
 - Next exact task: update the kill regression to restore the original save method after asserting the kill interruption, then verify that a subsequent quote does not fill the working order; rerun exact-head CI. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
+
+
+## Kill failure-injection isolation follow-up — 2026-12-29 13:50 IST
+
+- Test commit `c3392259375f53bdfb550095b7e1cd0d0cecae86` captures the original `SqliteStore.save` method, injects the controlled BaseException only for the kill persistence call, then restores the original method before the subsequent quote assertion. This prevents the failure injector from firing a second time while testing the kill gate.
+- This test now verifies the intended behavior: the in-memory kill gate remains closed and the working order does not fill after a later quote, without conflating the result with a second artificial storage failure.
+- Exact-head CI for this correction is pending; no pass claim.
+- Next: verify current branch head, test and ledger blobs, then inspect exact-head Push/PR workflows and repair any remaining failures.
