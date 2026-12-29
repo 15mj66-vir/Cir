@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 from akhand_arth.audit import AuditLog
 
 
@@ -52,3 +54,25 @@ def test_record_once_rejects_changed_actor_for_existing_event_id():
         assert "different payload" in str(exc)
     else:
         raise AssertionError("changed actor must fail closed")
+
+\n\ndef test_record_once_concurrent_same_event_id_appends_exactly_once(tmp_path):
+    path = tmp_path / "concurrent-audit.jsonl"
+    audit = AuditLog(path)
+
+    def append(_):
+        return audit.record_once(
+            "event-concurrent", "fill", "order-7", "guardian", units=5
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(append, range(32)))
+
+    assert results.count(True) == 1
+    assert results.count(False) == 31
+    assert len(audit.entries) == 1
+    assert audit.verify()
+
+    reloaded = AuditLog(path)
+    assert len(reloaded.entries) == 1
+    assert reloaded.entries[0]["event_id"] == "event-concurrent"
+    assert reloaded.verify()
