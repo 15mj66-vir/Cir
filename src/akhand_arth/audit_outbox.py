@@ -123,7 +123,7 @@ class SqliteAuditOutbox:
                 if cursor.rowcount == 1:
                     claimed.append((event_id, payload, attempts + 1, token))
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
