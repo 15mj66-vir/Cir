@@ -506,6 +506,7 @@ def test_resume_persistence_interruption_keeps_kill_switch_latched(
     assert broker.killed is True
     assert broker._store.load() == persisted_before
     assert not broker._store.connection.in_transaction
+    broker._store.close()
 
 
 
