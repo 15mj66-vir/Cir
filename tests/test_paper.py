@@ -637,3 +637,4 @@ def test_kill_persistence_interruption_keeps_in_memory_gate_closed(
     assert broker.orders[proposal.proposal_id].filled == 0
     assert proposal.proposal_id not in broker.positions
     assert not broker._store.connection.in_transaction
+    broker._store.close()
