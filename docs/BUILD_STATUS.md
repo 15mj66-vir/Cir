@@ -164,3 +164,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Added regressions proving standalone consume and initialization reject an active caller transaction without rolling back caller-owned work.
 - Exact-head CI is pending; no test-pass claim. Next: inspect both Push and pull_request workflows on the exact PR #170 head, repair any failures, then add concurrent PaperBroker submission/replay coverage across independent connections.
 - Paper-only; no live orders, credentials, deployment, risk-policy changes or merges.
+
+
+## Nonce ledger interruption rollback — 2026-12-29 19:49 IST
+
+- Extended transaction cleanup in the nonce ledger's owned initialization and standalone-consume scopes from `Exception` to `BaseException`, ensuring interruption after a nonce insert rolls back the owned transaction.
+- Source commit: `63a668dc6c6fbcedd6bfb372499befd6b8dd814e`; regression commit: `c5168a744edbaddb1e88302a7b18e92676305ad4`.
+- The regression injects a custom `BaseException` after the nonce insert and verifies the connection is no longer in a transaction and the nonce is absent.
+- Combined with the preceding active-transaction ownership guards, standalone APIs reject caller-owned transactions before entering their rollback handlers.
+- Latest CI must be inspected on the final PR head; no pass claim until both Push and pull_request workflows complete.
