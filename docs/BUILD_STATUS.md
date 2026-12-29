@@ -148,3 +148,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Tests inject `KeyboardInterrupt` during fill and close persistence and assert order/position/realised-P&L state is restored in memory.
 - Exact-head CI has not yet been checked for these commits; no test-pass claim is made.
 - Next: inspect exact branch head and CI, then add transaction-bound lifecycle audit intent; keep JSONL delivery at-least-once and fail closed on partial records.
+
+
+## PaperBroker cancel/stop interruption compensation — 2026-12-29 05:47 IST
+
+- Rechecked PR #181 exact-head CI: Push run 52407158100 and Pull Request run 52407167451 both completed successfully; each passed Python 3.11, Python 3.13 and CrewAI jobs.
+- Additional review found two remaining in-memory mutation gaps on the same branch: cancel changed order state before persistence without compensation; trail_stop changed the position stop and wrote its audit record before persistence.
+- Corrected cancel to restore the previous working state on any BaseException and re-raise. Corrected trail_stop to persist the new stop before audit append, restoring the prior stop if persistence fails or is interrupted.
+- Added KeyboardInterrupt failure-injection tests for cancel and trailing-stop persistence; each asserts in-memory state restoration and no open SQLite transaction.
+- This change is committed after the previously CI-verified head; its exact-head CI is pending and no pass is claimed.
+- Next: verify exact-head CI; then inspect PR #118 lifecycle outbox recovery and selectively port only missing functionality to a fresh-main branch. JSONL delivery remains at-least-once, not a distributed transaction.
