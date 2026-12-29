@@ -138,3 +138,14 @@
 - This remains single-process/thread-safe only. It does not add cross-process file locking or make SQLite and JSONL one distributed transaction.
 - Paper-only; no broker order, credential, deployment, merge or risk-policy change.
 - Exact-head CI must be checked for the source/test commits before claiming success.
+
+ 
+## 2026-12-29 — fail-closed after uncertain JSONL append
+
+- Source commit `31034e7569c3f6cae7168945afced600c5110dee`; source blob `750901988d9a77404cb1b4353a82d24f26aa1a94`.
+- Regression commit `f736db44d581bc8dc5f661fc1f4dce9ab11e62ea`; test blob `d264e7e6b0da50840091989f96b4e4758f0be959`.
+- If file append, flush or fsync raises after an uncertain partial/complete write, AuditLog now latches itself read-only. Both record() and record_once() reject subsequent appends until a fresh instance reopens and verifies the chain. This avoids continuing with an in-memory sequence that may disagree with file bytes.
+- The regression injects fsync failure, confirms the first error propagates, then confirms both append APIs fail closed and the file is not modified by retries.
+- This is process-local fail-closed behavior. A fresh process still must verify the file; an unterminated/corrupt final record remains a manual recovery case. No cross-process writer lock or SQLite/JSONL distributed transaction is claimed.
+- Current PR head after source/test commits: `f736db44d581bc8dc5f661fc1f4dce9ab11e62ea`. Ledger update follows.
+- Paper-only; no live orders, credentials, deployment, merge or risk-policy change.
