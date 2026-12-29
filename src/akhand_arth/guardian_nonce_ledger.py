@@ -39,6 +39,11 @@ class GuardianNonceLedger:
         self._initialize_or_validate()
 
     def _initialize_or_validate(self) -> None:
+        # Never take ownership of, or roll back, a transaction supplied by a caller.
+        if self._db.in_transaction:
+            raise GuardianNonceLedgerError(
+                "nonce ledger initialization requires an idle SQLite connection"
+            )
         try:
             self._db.execute("BEGIN IMMEDIATE")
             integrity = self._db.execute("PRAGMA integrity_check").fetchone()
@@ -111,6 +116,13 @@ class GuardianNonceLedger:
         stamp = consumed_at or datetime.now(UTC)
         if stamp.tzinfo is None or stamp.utcoffset() is None:
             raise GuardianNonceLedgerError("nonce consumption time must be timezone-aware")
+        # A shared connection may already be inside PaperBroker's transaction.
+        # The standalone API must reject nesting without rolling back caller work.
+        if self._db.in_transaction:
+            raise GuardianNonceLedgerError(
+                "consume() requires an idle SQLite connection; "
+                "use consume_in_transaction() inside a caller-owned transaction"
+            )
         try:
             self._db.execute("BEGIN IMMEDIATE")
             self.consume_in_transaction(
