@@ -298,3 +298,23 @@ def test_existing_ledger_with_reversed_composite_primary_key_fails_closed(tmp_pa
 
     with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
         GuardianNonceLedger(path)
+
+def test_shared_transaction_duplicate_replay_does_not_rollback_callers_work(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "caller-owned-replay.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    db.execute("BEGIN IMMEDIATE")
+    ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    with pytest.raises(GuardianNonceReplayError):
+        ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    # The ledger rejects replay but must not commit or roll back a transaction
+    # whose ownership belongs to PaperBroker/the caller.
+    assert db.in_transaction
+    assert ledger.contains(GUARDIAN, NONCE, HASH)
+    db.execute("ROLLBACK")
+    assert not ledger.contains(GUARDIAN, NONCE, HASH)
+    ledger.close()
+    db.close()
