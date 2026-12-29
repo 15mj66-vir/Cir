@@ -112,9 +112,9 @@ def test_registry_has_no_fixed_catalogue_limit(tmp_path):
     registry = StrategyRegistry(tmp_path / "registry.db")
     ids = {
         registry.register(candidate(name=f"Candidate {i}", aliases=()))
-        for i in range(250)
+        for i in range(1205)
     }
-    assert len(ids) == 250
+    assert len(ids) == 1205
     registry.close()
 
 def test_builtin_strategy_seeds_are_idempotent_and_unvalidated(tmp_path):
