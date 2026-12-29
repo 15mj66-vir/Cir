@@ -219,3 +219,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for 80550fe21e24cb6bd72819a62178f27649715489 must be checked; no pass is claimed yet.
 - PR #118 remains Draft/open and stacked on a non-main base. This repairs the existing branch only; selective fresh-main integration remains a separate dependency-reviewed task.
 - Next: inspect exact-head CI, then address JSONL append/SQLite acknowledgement recovery without weakening fail-closed startup integrity. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
+
+
+## 2026-12-29 06:47 IST — Audit outbox claim interruption rollback
+
+- Source commit: `e4b0efdd97c4e15077c8186cb2877ffe9a693e2a`; changed `SqliteAuditOutbox.claim()` rollback handler from `Exception` to `BaseException`, preserving re-raise while rolling back an owned `BEGIN IMMEDIATE` transaction on interruption.
+- Regression test commit: `1823a08736dd68641d0477ee922c495c98824334`; injects `KeyboardInterrupt` during lease update and asserts the transaction is closed, event remains pending, attempts remain zero and no lease token is persisted.
+- This is a targeted correction on the existing stacked PR #118 branch `chatgpt/sqlite-audit-outbox-2026-12-25`; it is not a fresh-main integration. PR #118 still requires dependency-aware mainline porting.
+- Exact-head CI for this new head has not yet been observed. No test-pass claim.
+- Next: verify exact-head CI, then reconcile outbox and lifecycle work against main without transplanting the divergent branch. SQLite-to-JSONL delivery remains at-least-once; no distributed exactly-once claim.
+- Paper-only. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 simulated capital and 0.5% planned per-trade risk including estimated costs. No live orders, credentials, deployment, risk-policy changes or merge.
