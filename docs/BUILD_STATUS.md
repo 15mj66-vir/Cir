@@ -168,3 +168,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - This test covers in-process fail-closed behavior only. Because the simulated save is interrupted, it does not prove kill persistence across process restart; independent EmergencyKillLatch durability remains a separate integration requirement and must be validated on its own PR/branch.
 - New exact-head Push and PR CI are pending; do not claim test success until both are checked.
 - Paper only; no live order, credentials, deployment, risk-policy change or merge. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
+
+
+## Kill regression CI repair — 2026-12-29 12:47 IST
+
+- Exact-head Push run 52463747652 and Pull Request run 52463753180 failed on the new kill-persistence interruption test. Ruff passed in Python 3.11/3.13; pytest aborted after reporting a simulated KeyboardInterrupt (220 passed, 1 skipped before abort). CrewAI passed in both workflows.
+- Root cause was test-harness interaction: pytest treats KeyboardInterrupt as a session-level interrupt even when raised inside the test's expected-exception context. This did not indicate a production rollback assertion failure.
+- Corrected the regression to raise a dedicated custom BaseException subclass, preserving coverage of the BaseException rollback path without triggering pytest's global KeyboardInterrupt handler.
+- Test commit: d3c497f8c027034e1d5f781898d471f57bb2cd59; test blob: 7facb2d423da5a2e65702cea82d0c2a89b69f69c.
+- Exact-head CI for the corrected commit is pending. No test-pass claim.
+- Next: verify corrected PR #181 CI; then continue durable emergency kill-latch restart coverage and selective outbox integration. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
