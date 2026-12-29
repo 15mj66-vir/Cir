@@ -158,3 +158,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Pull Request workflow `52616420112`: completed success; jobs `crewai`, `test (3.11)`, `test (3.13)` all passed.
 - This exact-head evidence covers the enqueue timestamp type guard and its parameterized regression. A later documentation commit will have a different head and must be checked separately.
 - PR #177 historical Ruff E501 logs were inspected; current branch file is already multiline, but current PR head still needs exact-head reconciliation.
+
+## Audit outbox post-delivery retry guard — 2026-12-30 04:43 IST
+- Test commit: `ad95593f5d94cbdf2fa162f2015ddec9ae15b5ee`; test blob `5e17ad6830ae9e7c4ba461ab5543ece7ad443a6a`.
+- Added a regression proving that a delivered event cannot accrue a later delivery attempt: `record_delivery_attempt` must reject it, pending remains empty, and persisted attempts/last_error remain unchanged.
+- This is test-only; implementation already scopes attempt updates to undelivered rows. Exact-head CI is required before claiming success.
+- Next: inspect exact-head CI, then reconcile PR #118's shared-transaction lifecycle implementation with PR #181's nonce/order transaction before selecting a minimal integration patch. Do not transplant divergent history or duplicate the outbox primitive.
+- Safety: paper-only; no credentials, live broker calls, deployment, risk-policy changes or merge.
