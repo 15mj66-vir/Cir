@@ -218,3 +218,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - This test now verifies the intended behavior: the in-memory kill gate remains closed and the working order does not fill after a later quote, without conflating the result with a second artificial storage failure.
 - Exact-head CI for this correction is pending; no pass claim.
 - Next: verify current branch head, test and ledger blobs, then inspect exact-head Push/PR workflows and repair any remaining failures.
+
+
+## Exact-head kill-gate correction — 2026-12-29 14:46 IST
+- Prior head `56265fdb4eaa7bcf6c8f0c51ee6c5078072d873f` failed both Push run `52480973450` and PR run `52480981281`.
+- Failure evidence from both Python jobs: `test_kill_persistence_interruption_keeps_in_memory_gate_closed` observed a working entry fill (500 units) after `PaperBroker.kill()` persistence raised `SimulatedStoreInterruption`; the in-memory `_killed` flag remained true but `on_quote()` did not gate its entry-fill loop.
+- Source correction commit: `17b9bad893b36ea74868228effbf165ad38806dd`; blob `069805adf11517b75a6bf551708b0e8d21864487`. `on_quote()` still evaluates protective stops first, then returns before processing working entry orders while `_killed` is true.
+- This is a paper-broker in-process fail-closed gate. Durable restart protection still requires the separate EmergencyKillLatch/outbox integration; no restart guarantee is inferred from this change.
+- Next: add a regression proving protective stops remain active while killed, then verify exact-head Push and PR workflows.
