@@ -136,3 +136,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Fix commit: 75972f6ad4638b1d39ea293b6a4749ee24c792b0; test blob verified after write: ec7a76bf6ba3a545b56f4f379be2f6cbf71cb26f.
 - Exact-head CI for the correction has not yet been observed; no test-pass claim. Next: inspect fresh Push and PR workflows, repair any remaining failures, then proceed to provider identity and sequence limitations.
 - Paper/research only. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs. No live orders, credentials, deployment, policy change or merge.
+
+
+## Market-data eligibility exact-head CI and receive-time regression — 2026-12-29 11:51 IST
+
+- Exact-head Push run 52454761030 and Pull Request run 52454767501 on head 7de1e048eb3bcef21162611fa6712b5c35f32f8a both completed successfully.
+- Both workflows passed Python 3.11 and Python 3.13 Ruff + coverage-gated pytest jobs and the CrewAI adapter job (6/6 jobs total across the two workflows).
+- Added a separate regression proving that a future received_at is rejected even when event_time is in the past; this closes a distinct clock/provenance edge case in assert_signal_eligible.
+- Test commit: 05f77974bf2a1c384a7744c406068814713c22cc; verified test blob: b754cad3251bcb92a496aae00dd7b53f2a1acd5e.
+- The new regression is not yet validated by CI. Exact new-head Push and PR workflows must be checked; do not infer pass from the preceding head.
+- Provider identity, licence contract and provider-issued sequence continuity remain unproven. Local receive ordering is not upstream continuity proof.
+- Paper/research only. No broker calls, credentials, live orders, deployment, risk-policy change or merge. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
