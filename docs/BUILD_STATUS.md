@@ -114,3 +114,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test: `test_outbox_initialization_rejects_active_caller_transaction_without_rollback`; it proves the caller's pending row can still be committed and that no outbox table was created as a side effect.
 - This is an isolated outbox primitive only. It is not yet wired into PaperBroker lifecycle mutations; JSONL delivery remains at-least-once and consumers must deduplicate by event ID.
 - Exact-head CI must be checked for the resulting commit before claiming tests passed.
+
+
+## Audit outbox schema constraint verification — 2026-12-29
+
+- Strengthened constructor validation beyond column-name equality: require a single-column event_id primary key, NOT NULL payload/created_at/attempts, attempts DEFAULT 0, and the non-negative attempts CHECK constraint.
+- Added malformed same-column schema regressions for a missing event_id primary key and a missing attempts CHECK. Both must fail closed rather than being accepted as compatible.
+- This remains an isolated outbox primitive; PaperBroker lifecycle wiring and JSONL delivery recovery are not claimed.
+- Exact-head CI is required before tests can be described as passing.

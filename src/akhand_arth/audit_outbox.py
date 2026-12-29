@@ -9,6 +9,7 @@ atomicity.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -56,9 +57,32 @@ class SqliteAuditOutbox:
                 last_error TEXT
             )"""
         )
-        columns = {row[1] for row in self._db.execute("PRAGMA table_info(audit_outbox)")}
+        rows = list(self._db.execute("PRAGMA table_info(audit_outbox)"))
+        columns = {row[1] for row in rows}
         required = {"event_id", "payload", "created_at", "delivered_at", "attempts", "last_error"}
-        if columns != required:
+        by_name = {row[1]: row for row in rows}
+        schema_row = self._db.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'audit_outbox'"
+        ).fetchone()
+        schema_sql = schema_row[0] if schema_row else ""
+        has_single_event_id_primary_key = (
+            columns == required
+            and by_name["event_id"][5] == 1
+            and sum(row[5] > 0 for row in rows) == 1
+        )
+        required_columns_are_not_null = all(
+            by_name[name][3] == 1 for name in ("payload", "created_at", "attempts")
+        ) if columns == required else False
+        has_attempts_default = columns == required and by_name["attempts"][4] == "0"
+        has_nonnegative_attempts_check = bool(
+            re.search(r"CHECK\\s*\\(\\s*attempts\\s*>=\\s*0\\s*\\)", schema_sql, re.IGNORECASE)
+        )
+        if not (
+            has_single_event_id_primary_key
+            and required_columns_are_not_null
+            and has_attempts_default
+            and has_nonnegative_attempts_check
+        ):
             raise AuditOutboxError("audit outbox schema is corrupt or incompatible")
 
     def enqueue_in_transaction(

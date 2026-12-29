@@ -206,3 +206,28 @@ def test_outbox_initialization_rejects_active_caller_transaction_without_rollbac
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'audit_outbox'"
     ).fetchone() is None
     db.close()
+
+
+@pytest.mark.parametrize(
+    "table_sql",
+    [
+        """CREATE TABLE audit_outbox (
+            event_id TEXT, payload TEXT NOT NULL, created_at TEXT NOT NULL,
+            delivered_at TEXT, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT
+        )""",
+        """CREATE TABLE audit_outbox (
+            event_id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TEXT NOT NULL,
+            delivered_at TEXT, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT
+        )""",
+    ],
+)
+def test_outbox_rejects_same_columns_with_missing_primary_key_or_attempts_check(
+    tmp_path, table_sql
+):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    db.execute(table_sql)
+
+    with pytest.raises(AuditOutboxError, match="schema is corrupt"):
+        SqliteAuditOutbox(db)
+
+    db.close()
