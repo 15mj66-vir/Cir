@@ -149,3 +149,13 @@
 - This is process-local fail-closed behavior. A fresh process still must verify the file; an unterminated/corrupt final record remains a manual recovery case. No cross-process writer lock or SQLite/JSONL distributed transaction is claimed.
 - Current PR head after source/test commits: `f736db44d581bc8dc5f661fc1f4dce9ab11e62ea`. Ledger update follows.
 - Paper-only; no live orders, credentials, deployment, merge or risk-policy change.
+
+## 2026-12-29 17:49 IST — exact-head Ruff repair
+
+- Exact-head Push run 52508768636 and Pull Request run 52508775165 failed on head a693a250e0f4116f7904406353f89ab06eef3c3a.
+- Both Python jobs failed Ruff before pytest: E501 at src/akhand_arth/audit.py:63 (104 characters) and F821 because tests/test_audit_record_once_conflict.py used pytest.raises without importing pytest. CrewAI passed; pytest was skipped.
+- Source correction commit 4bc4030c2d5b525f1e245f55d7ddd1f85097f862; source blob 3b8d23626e71d4349fcdd0828b3fb1fd9b917a68.
+- Test correction commit 43946866622564162d9f65b221599650bfd0c2dc; test blob 0b4ae8d13408748c384209195bbec755c569296c. Added explicit pytest import and removed stray whitespace-only separators.
+- New exact-head CI must complete before tests are described as passing. Cross-process writer coordination remains absent; SQLite and JSONL remain separate durability domains.
+- Next: verify both workflows for the new head, then add an inter-process lock protocol only if it can be made portable and crash-safe; otherwise keep AuditLog single-writer and enforce it at the outbox worker boundary.
+- Paper-only; no live orders, credentials, deployment, merge or risk-policy changes.
