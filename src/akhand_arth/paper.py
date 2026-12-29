@@ -283,6 +283,10 @@ class PaperBroker:
             long = pos.proposal.side is Side.BUY
             if (bid <= pos.stop) if long else (ask >= pos.stop):
                 self._close(key, bid if long else ask, "stop")
+        # A kill latch blocks new/working entry fills, while the stop checks above
+        # remain active so existing positions can still reduce risk.
+        if self._killed:
+            return
         for order in self.orders.values():
             p = order.proposal
             if p.instrument != instrument or order.state not in WORKING:
