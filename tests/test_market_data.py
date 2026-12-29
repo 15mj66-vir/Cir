@@ -196,3 +196,16 @@ def test_metadata_rejects_coerced_entitlement_values(entitled):
             provenance="vendor",
             entitled=entitled,
         )
+
+
+def test_signal_eligibility_rejects_future_receive_time_when_event_time_is_past():
+    event = metadata(1).model_copy(
+        update={
+            "event_time": NOW - timedelta(seconds=1),
+            "received_at": NOW + timedelta(milliseconds=1),
+            "provenance": "vendor",
+            "entitled": True,
+        }
+    )
+    with pytest.raises(ValueError, match="future"):
+        event.assert_signal_eligible(now=NOW, max_age=timedelta(seconds=2))
