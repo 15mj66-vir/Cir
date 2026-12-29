@@ -125,7 +125,18 @@ def test_close_does_not_close_borrowed_connection(tmp_path):
     db.close()
 
 
-@pytest.mark.parametrize("raw_payload", ["{broken", "[]", "null", '"text"'])
+@pytest.mark.parametrize(
+    "raw_payload",
+    [
+        "{broken",
+        "[]",
+        "null",
+        '"text"',
+        '{"price":NaN}',
+        '{"price":Infinity}',
+        '{"price":-Infinity}',
+    ],
+)
 def test_corrupt_or_non_object_persisted_payload_fails_closed(tmp_path, raw_payload):
     db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
     outbox = SqliteAuditOutbox(db)
