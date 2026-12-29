@@ -178,3 +178,6 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: d3c497f8c027034e1d5f781898d471f57bb2cd59; test blob: 7facb2d423da5a2e65702cea82d0c2a89b69f69c.
 - Exact-head CI for the corrected commit is pending. No test-pass claim.
 - Next: verify corrected PR #181 CI; then continue durable emergency kill-latch restart coverage and selective outbox integration. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
+
+
+- Follow-up test hygiene: the kill-interruption regression now closes its owned SqliteStore after assertions, addressing the Python 3.13 unclosed-database ResourceWarning observed in the failed CI log. Commit: d6c43d429c56cb541faa0b03058f71cb898bf13f; test blob: 6f4497e7a71e237b67e472fb2cd553a4466e0b4f. CI remains pending for the latest branch head.
