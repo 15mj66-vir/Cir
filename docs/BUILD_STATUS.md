@@ -143,3 +143,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `e83364730edf5cdd6bb09cbb9189ef45daf014d2`; test blob: `24cd630badbe8c3ae7168477d60056fb97e0c25e`.
 - Exact-head CI for the new test commit is pending verification; previous successful CI does not certify this commit.
 - Next: fetch exact-head Push and PR workflow results, inspect any failures, then continue lifecycle failure-recovery work without merging.
+
+
+## Caller-owned nonce replay rollback contract — 2026-12-29 15:45 IST
+
+- Added `test_shared_transaction_duplicate_replay_does_not_rollback_callers_work` to the Guardian nonce ledger suite.
+- The test begins a caller-owned SQLite transaction, consumes a nonce, attempts a duplicate, asserts the replay is rejected while the transaction remains active and the first write remains visible, then explicitly rolls back and verifies the nonce is absent.
+- This protects the ownership boundary required by PaperBroker: `consume_in_transaction` must not commit or roll back the caller's transaction when rejecting replay.
+- Test commit: `22b4a77a6ace1393410dec303bf0625a31bf6e10`; test blob: `b272780a125d97aa35072491e8695ae0aa3ae58b`.
+- Prior PR #170 head `481955751c90912b585e9225303db695605701df` had Push run `52043089588` and PR run `52043093801` successful across Python 3.11, Python 3.13 and CrewAI. This new test commit requires fresh exact-head CI; no pass is claimed.
+- Next: verify the new exact-head workflows, then reconcile this schema-validation change with PR #181's shared-connection PaperBroker integration without creating a duplicate branch or weakening BaseException rollback.
+- Paper-only; no credentials, live orders, deployment, risk-policy change or merge. Preserve mandatory human YES/NO, independent Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
