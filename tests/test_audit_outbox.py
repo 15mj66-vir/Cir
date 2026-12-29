@@ -272,3 +272,22 @@ def test_enqueue_rejects_non_datetime_timestamp_without_mutation(tmp_path, creat
     assert db.execute("SELECT COUNT(*) FROM audit_outbox").fetchone() == (0,)
     db.execute("ROLLBACK")
     db.close()
+
+
+def test_delivered_event_cannot_record_another_delivery_attempt(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    outbox.enqueue_in_transaction("evt-delivered", {"action": "fill"}, created_at=NOW)
+    db.execute("COMMIT")
+
+    outbox.mark_delivered("evt-delivered", delivered_at=NOW)
+    with pytest.raises(AuditOutboxError, match="pending outbox event was not found"):
+        outbox.record_delivery_attempt("evt-delivered", "late retry")
+
+    assert outbox.pending() == []
+    assert db.execute(
+        "SELECT attempts, last_error FROM audit_outbox WHERE event_id = ?",
+        ("evt-delivered",),
+    ).fetchone() == (0, None)
+    db.close()
