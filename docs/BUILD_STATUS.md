@@ -151,3 +151,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI has not yet been observed for these commits. Earlier runs for a5536908 are not evidence for this head.
 - Next: inspect exact-head Push/PR workflows; then continue shared-transaction lifecycle integration with PaperBroker, preserving at-least-once JSONL delivery semantics.
 - Safety: paper-only; no credentials, broker calls, live orders, deployment, risk-policy changes or merge.
+
+## Exact-head CI completion — 2026-12-30 02:54 IST
+- Source/test/ledger head before this documentation-only update: `409996ffe26e2ec96a5a194bc1c0ade68cb7a646`.
+- Push workflow `52616416069`: completed success; jobs `crewai`, `test (3.11)`, `test (3.13)` all passed.
+- Pull Request workflow `52616420112`: completed success; jobs `crewai`, `test (3.11)`, `test (3.13)` all passed.
+- This exact-head evidence covers the enqueue timestamp type guard and its parameterized regression. A later documentation commit will have a different head and must be checked separately.
+- PR #177 historical Ruff E501 logs were inspected; current branch file is already multiline, but current PR head still needs exact-head reconciliation.
