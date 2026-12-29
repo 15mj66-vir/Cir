@@ -60,7 +60,9 @@ class AuditLog:
 
     def _ensure_writable(self) -> None:
         if self._write_failed:
-            raise RuntimeError("audit log write state is uncertain; reopen and verify before appending")
+            raise RuntimeError(
+                "audit log write state is uncertain; reopen and verify before appending"
+            )
 
     def record_once(
         self, event_id: str, action: str, entity: str, actor: str = "system", **detail: Any
