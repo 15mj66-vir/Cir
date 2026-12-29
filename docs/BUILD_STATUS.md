@@ -242,3 +242,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - PR #181 prior head `0060454c0ff9d47e678fe1265044e9cffb16c39a` had exact-head Push run `52489542572` and PR run `52489551819`; both completed successfully with Python 3.11, Python 3.13 and CrewAI jobs successful. This resource-cleanup commit is newer and requires fresh exact-head CI; no pass is claimed for it.
 - Next: inspect current PR #114 Dhan branch and exact-head CI, then selectively add only a missing, testable read-only contract if not already covered. Preserve provider identity, entitlement and freshness as separate fields; never infer provider sequence continuity from local receive order.
 - Paper only. No live orders, credentials, deployment, risk-policy change or merge. Preserve mandatory human YES/NO, independent Guardian veto, kill switch, ₹20,00,000 simulated capital and 0.5% planned per-trade risk including estimated costs.
+
+## Guardian nonce owned-transaction interruption hardening — 2026-12-29 18:43 IST
+
+- Reconciled the current branch before editing: the nonce ledger source had already been updated on this branch to catch `BaseException` in its owned schema-initialization and `consume()` transaction scopes. The prior stale blob was not overwritten.
+- Added `test_owned_nonce_transaction_rolls_back_on_base_exception`: injects a custom `BaseException` after the nonce INSERT, then asserts the nonce is absent and the owned SQLite connection is no longer in a transaction.
+- Test commit: `63b159b3a96ba438df44c2d000288d72d7d178c1`; test blob: `480a39eeccf5b92cf0788d45612c7d1c0e5d684d`.
+- Source currently observed on branch: `src/akhand_arth/guardian_nonce_ledger.py` blob `b243c527bd1a0a65320f8ed9f80338f78b5338e3`, with both owned transaction handlers catching `BaseException`.
+- Exact-head CI for the new test commit is pending/not yet queried. No test-pass claim.
+- Next: run exact-head Push and PR CI; then selectively reconcile schema-validation tests from PR #170 and lifecycle audit-outbox dependencies from stacked PR #118 without transplanting divergent history.
