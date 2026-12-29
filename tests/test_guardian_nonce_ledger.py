@@ -318,3 +318,41 @@ def test_shared_transaction_duplicate_replay_does_not_rollback_callers_work(tmp_
     assert not ledger.contains(GUARDIAN, NONCE, HASH)
     ledger.close()
     db.close()
+
+
+def test_standalone_consume_does_not_rollback_caller_transaction(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "caller-owned-consume.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    db.execute("CREATE TABLE caller_work (value TEXT NOT NULL)")
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO caller_work VALUES ('preserve-me')")
+
+    with pytest.raises(GuardianNonceLedgerError, match="use consume_in_transaction"):
+        ledger.consume(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    assert db.in_transaction
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    db.execute("COMMIT")
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    ledger.close()
+    db.close()
+
+
+def test_ledger_initialization_does_not_rollback_existing_caller_transaction(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "caller-owned-initialize.db", isolation_level=None)
+    db.execute("CREATE TABLE caller_work (value TEXT NOT NULL)")
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO caller_work VALUES ('preserve-me')")
+
+    with pytest.raises(GuardianNonceLedgerError, match="idle SQLite connection"):
+        GuardianNonceLedger(connection=db)
+
+    assert db.in_transaction
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    db.execute("COMMIT")
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    db.close()
