@@ -356,3 +356,23 @@ def test_ledger_initialization_does_not_rollback_existing_caller_transaction(tmp
     db.execute("COMMIT")
     assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
     db.close()
+
+
+def test_standalone_consume_rolls_back_after_base_exception(tmp_path, monkeypatch):
+    ledger = GuardianNonceLedger(tmp_path / "interrupted-consume.db")
+    original = ledger.consume_in_transaction
+
+    class SimulatedNonceInterruption(BaseException):
+        pass
+
+    def insert_then_interrupt(*args, **kwargs):
+        original(*args, **kwargs)
+        raise SimulatedNonceInterruption("interrupted after nonce insert")
+
+    monkeypatch.setattr(ledger, "consume_in_transaction", insert_then_interrupt)
+    with pytest.raises(SimulatedNonceInterruption):
+        ledger.consume(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    assert not ledger._db.in_transaction
+    assert not ledger.contains(GUARDIAN, NONCE, HASH)
+    ledger.close()
