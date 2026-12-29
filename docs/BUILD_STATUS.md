@@ -158,3 +158,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Added KeyboardInterrupt failure-injection tests for cancel and trailing-stop persistence; each asserts in-memory state restoration and no open SQLite transaction.
 - This change is committed after the previously CI-verified head; its exact-head CI is pending and no pass is claimed.
 - Next: verify exact-head CI; then inspect PR #118 lifecycle outbox recovery and selectively port only missing functionality to a fresh-main branch. JSONL delivery remains at-least-once, not a distributed transaction.
+
+
+## Paper kill interruption regression — 2026-12-29 11:51 IST
+
+- Added a focused test that injects KeyboardInterrupt during the initial durable save in PaperBroker.kill().
+- The regression asserts the in-memory kill gate remains closed, the interrupted working order is not filled by a subsequent quote, no position is created, and the SQLite connection is not left in a transaction.
+- Test commit: aad713b0f7d977f3a8c6cb564f3e04e41130519b; verified test blob: 6342a2f44d94ba8dde62b18af4a7ba393ef34956.
+- This test covers in-process fail-closed behavior only. Because the simulated save is interrupted, it does not prove kill persistence across process restart; independent EmergencyKillLatch durability remains a separate integration requirement and must be validated on its own PR/branch.
+- New exact-head Push and PR CI are pending; do not claim test success until both are checked.
+- Paper only; no live order, credentials, deployment, risk-policy change or merge. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
