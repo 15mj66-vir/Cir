@@ -257,3 +257,18 @@ def test_record_delivery_attempt_rejects_invalid_event_id_without_mutation(tmp_p
 
     assert outbox.pending()[0].attempts == 0
     db.close()
+
+
+@pytest.mark.parametrize("created_at", ["2026-12-30T00:00:00+00:00", 1, object()])
+def test_enqueue_rejects_non_datetime_timestamp_without_mutation(tmp_path, created_at):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+
+    with pytest.raises(AuditOutboxError, match="event timestamp must be a datetime"):
+        outbox.enqueue_in_transaction("evt-invalid-time", {"action": "fill"}, created_at=created_at)
+
+    assert db.in_transaction
+    assert db.execute("SELECT COUNT(*) FROM audit_outbox").fetchone() == (0,)
+    db.execute("ROLLBACK")
+    db.close()
