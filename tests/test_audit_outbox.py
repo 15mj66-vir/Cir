@@ -266,3 +266,36 @@ def test_persisted_duplicate_json_keys_fail_closed(tmp_path, reader):
 
     assert queue.pending_count() == 1
     db.close()
+
+
+def test_claim_rolls_back_when_interrupted_during_lease_update(tmp_path):
+    db = sqlite3.connect(tmp_path / "claim-interruption.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction({"action": "fill"}, event_id="evt-interrupt")
+    db.execute("COMMIT")
+
+    class InterruptingConnection:
+        def __init__(self, connection):
+            self.connection = connection
+
+        @property
+        def in_transaction(self):
+            return self.connection.in_transaction
+
+        def execute(self, sql, parameters=()):
+            if sql.startswith("UPDATE audit_outbox SET lease_until"):
+                raise KeyboardInterrupt
+            return self.connection.execute(sql, parameters)
+
+    queue._db = InterruptingConnection(db)
+    with pytest.raises(KeyboardInterrupt):
+        queue.claim()
+
+    assert not db.in_transaction
+    queue._db = db
+    assert queue.pending_count() == 1
+    row = queue.snapshot()[0]
+    assert row["attempts"] == 0
+    assert row["lease_token"] is None
+    db.close()
