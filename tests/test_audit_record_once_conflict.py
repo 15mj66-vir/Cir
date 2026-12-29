@@ -1,5 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
+
 from akhand_arth.audit import AuditLog
 
 
@@ -56,7 +58,6 @@ def test_record_once_rejects_changed_actor_for_existing_event_id():
         raise AssertionError("changed actor must fail closed")
 
 
-
 def test_record_once_concurrent_same_event_id_appends_exactly_once(tmp_path):
     path = tmp_path / "concurrent-audit.jsonl"
     audit = AuditLog(path)
@@ -100,7 +101,7 @@ def test_record_once_index_rebuilds_after_restart_and_rejects_conflict(tmp_path)
     assert len(restarted.entries) == 20
     assert restarted.verify()
 
- 
+
 def test_record_once_blocks_followup_append_after_fsync_failure(tmp_path, monkeypatch):
     path = tmp_path / "uncertain-audit.jsonl"
     audit = AuditLog(path)
