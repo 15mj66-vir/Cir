@@ -191,3 +191,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test file old blob `6f4497e7a71e237b67e472fb2cd553a4466e0b4f`; new blob `aee933cb5ca1bf2df024b01fd9f96cd61fd73ba9` (write response; re-fetch required below).
 - This is test-harness hardening only; no production exception semantics changed. Exact-head CI is pending and no test-pass claim is made.
 - Next: verify branch head and fetched blob; inspect exact-head Push/PR CI. Then add/verify restart-persistent emergency latch semantics only if the current main-based implementation and storage ownership contract support a safe, independently tested change. Keep PR Draft/open; paper only; no credentials, live orders, deployment, risk-policy change or merge.
+
+
+## Follow-up formatting and exact-head checkpoint — 2026-12-29 13:50 IST
+
+- The first controlled-interruption test commit `6ae8c4a41dd5b4925b929f08a29454284e3b0f33` left excess blank lines after the shared exception class. Corrected in `cec57c91da77d43f14722d0a9e07be67e148143d`; no test logic changed.
+- The test branch now uses a single `SimulatedStoreInterruption(BaseException)` for all store, nonce, resume, fill, close, cancel, stop and kill failure-injection regressions. This avoids raw KeyboardInterrupt aborting pytest while still exercising BaseException handlers.
+- Latest test blob returned by GitHub: `2162811e298b68eadd9f667077b6ed6d5169ed7e`; fetch again at the latest branch head before treating it as final.
+- Exact-head Push run `52480707680` and PR run `52480714888` were in progress for the preceding test commit; the formatting correction has triggered a newer head and requires fresh run lookup.
+- Current branch comparison against main at last check: 26 commits ahead, 0 behind; merge base `c3be25191128c9ba0010236bf3401f06fdd0c7f2`. No branch reconciliation needed for this focused test correction.
+- Next: verify the latest branch head and both CI events; inspect any failure logs. Then continue a separate, independent review of emergency-latch restart behavior and the lifecycle-outbox recovery boundary. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
