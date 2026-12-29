@@ -251,3 +251,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Source currently observed on branch: `src/akhand_arth/guardian_nonce_ledger.py` blob `b243c527bd1a0a65320f8ed9f80338f78b5338e3`, with both owned transaction handlers catching `BaseException`.
 - Exact-head CI for the new test commit is pending/not yet queried. No test-pass claim.
 - Next: run exact-head Push and PR CI; then selectively reconcile schema-validation tests from PR #170 and lifecycle audit-outbox dependencies from stacked PR #118 without transplanting divergent history.
+
+
+## Concurrent cross-connection Guardian/PaperBroker replay — 2026-12-29 19:49 IST
+
+- Added an integration regression using two independent PaperBroker instances and separate SQLite connections to the same database file.
+- Both submit different proposals carrying the same Guardian nonce concurrently. The acceptance condition is exactly one accepted order, one replay rejection, one durable order after restart, and no leaked SQLite transaction on either connection.
+- Test commit: `e3f3792bf9f6ac21869070215af4af02bcb8b229`; test blob: `642376d68792dee92670f835926abd3a502c867d`.
+- This tests SQLite uniqueness/BEGIN IMMEDIATE serialization at the PaperBroker boundary; it does not establish multi-host or network-filesystem guarantees.
+- Exact-head CI is pending; no test-pass claim. Next: inspect Push and pull_request jobs for the final PR #181 head and repair any failure.
