@@ -730,3 +730,40 @@ def test_concurrent_guarded_brokers_accept_shared_nonce_for_only_one_order(
     second._store.close()
     restarted._guardian_nonce_ledger.close()
     restarted._store.close()
+
+
+def test_commit_time_constraint_failure_rolls_back_guardian_nonce_and_paper_state(
+    tmp_path, costs, clock, make
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    broker = _guarded_broker(tmp_path, costs, clock, limits)
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+    db = broker._store.connection
+    db.execute(
+        "CREATE TABLE deferred_guard ("
+        "value TEXT REFERENCES missing_parent(value) DEFERRABLE INITIALLY DEFERRED)"
+    )
+
+    with pytest.raises(Exception):
+        with broker._store.transaction():
+            broker._guardian_nonce_ledger.consume_in_transaction(
+                "risk-guardian-primary", verdict["nonce"], proposal.digest,
+                consumed_at=clock.now,
+            )
+            broker._store.save_in_transaction(
+                broker._state_payload(
+                    __import__("akhand_arth.paper", fromlist=["Order"]).Order(
+                        proposal.proposal_id, proposal, proposal.lots * proposal.lot_size
+                    )
+                )
+            )
+            db.execute("INSERT INTO deferred_guard(value) VALUES ('missing')")
+
+    assert not db.in_transaction
+    assert not broker._guardian_nonce_ledger.contains(
+        "risk-guardian-primary", verdict["nonce"], proposal.digest
+    )
+    assert broker._store.load() is None
+    broker._guardian_nonce_ledger.close()
+    broker._store.close()
