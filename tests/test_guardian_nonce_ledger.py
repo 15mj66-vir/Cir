@@ -176,3 +176,25 @@ def test_store_save_in_transaction_requires_active_transaction(tmp_path):
     with pytest.raises(RuntimeError, match="active store transaction"):
         store.save_in_transaction(paper_state)
     store.close()
+
+class SimulatedNonceInterruption(BaseException):
+    """Model a cancellation/interruption after the nonce INSERT."""
+
+
+def test_owned_nonce_transaction_rolls_back_on_base_exception(tmp_path, monkeypatch):
+    ledger = GuardianNonceLedger(tmp_path / "interrupted-nonce.db")
+    original_consume = ledger.consume_in_transaction
+
+    def interrupt_after_insert(guardian_id, nonce, proposal_hash, *, consumed_at=None):
+        original_consume(
+            guardian_id, nonce, proposal_hash, consumed_at=consumed_at
+        )
+        raise SimulatedNonceInterruption("interrupted before nonce COMMIT")
+
+    monkeypatch.setattr(ledger, "consume_in_transaction", interrupt_after_insert)
+    with pytest.raises(SimulatedNonceInterruption):
+        ledger.consume(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    assert not ledger.contains(GUARDIAN, NONCE, HASH)
+    assert not ledger._db.in_transaction
+    ledger.close()
