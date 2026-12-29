@@ -616,11 +616,14 @@ def test_kill_persistence_interruption_keeps_in_memory_gate_closed(
         guardian_verdict=_guardian_verdict(proposal, clock),
     )
 
+    class SimulatedKillInterruption(BaseException):
+        pass
+
     def interrupt_save(_state):
-        raise KeyboardInterrupt("simulated interruption during kill persistence")
+        raise SimulatedKillInterruption("simulated interruption during kill persistence")
 
     monkeypatch.setattr(broker._store, "save", interrupt_save)
-    with pytest.raises(KeyboardInterrupt, match="interruption during kill"):
+    with pytest.raises(SimulatedKillInterruption, match="interruption during kill"):
         broker.kill("owner", "test interruption")
 
     assert broker.killed is True
