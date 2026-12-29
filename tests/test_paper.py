@@ -20,8 +20,6 @@ class SimulatedStoreInterruption(BaseException):
     """Exercise BaseException rollback without aborting the pytest session."""
 
 
-
-
 def test_happy_path_with_partial_fill_trail_and_stop(broker, make):
     order = broker.submit(*make(), GOOD)
     broker.on_quote("X", 99.9, 100, 120)
