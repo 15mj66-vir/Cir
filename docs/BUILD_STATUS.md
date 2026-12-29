@@ -147,3 +147,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - The new regression is not yet validated by CI. Exact new-head Push and PR workflows must be checked; do not infer pass from the preceding head.
 - Provider identity, licence contract and provider-issued sequence continuity remain unproven. Local receive ordering is not upstream continuity proof.
 - Paper/research only. No broker calls, credentials, live orders, deployment, risk-policy change or merge. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
+
+
+## Market-data eligibility regression CI confirmation — 2026-12-29 11:56 IST
+
+- The exact head containing the future-receive-time regression and ledger checkpoint, `9e800912511be6d9f988d411a769ccb7ee268e9c`, passed both workflows: Push run 52463683583 and Pull Request run 52463691399.
+- Both runs completed successfully. Python 3.11, Python 3.13 and CrewAI jobs are all green (6/6 jobs across the two workflows).
+- Verified current ledger blob before this note: de5aad6fb0be2eaadd797cff5520c0a7277e8c57. The test blob remains b754cad3251bcb92a496aae00dd7b53f2a1acd5e.
+- This confirms the market-data eligibility tests on that exact head only; it does not establish Dhan live entitlement, provider identity or upstream sequence continuity.
