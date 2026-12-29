@@ -288,3 +288,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI has not yet been triggered/observed for this update. No test-pass claim.
 - Next: inspect latest PR #181 head and exact-head Push/PR CI; fix any failures. Then selectively reconcile PR #118 transactional lifecycle outbox against this guarded shared-connection API. Keep JSONL delivery explicitly at-least-once.
 - Paper-only. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs. No live orders, credentials, deployment, risk-policy change or merge.
+
+
+## Nonce replay rejection preserves caller transaction — 2026-12-29 21:44 IST
+
+- Added a focused shared-connection regression: pre-consume a nonce, begin a caller-owned SQLite transaction with independent work, then attempt the same nonce through consume_in_transaction().
+- Expected: GuardianNonceReplayError is raised, caller transaction remains active, caller's row remains visible, and caller can commit its own transaction; the original nonce remains consumed.
+- Test commit: 4204f2b20c2d5d4df60c37dce62b16ace1c0f019; test blob: c51c679978c8874ec503573fe20687409d026863.
+- Exact-head CI is pending for this additional test. No pass claim.
+- Next: inspect latest Push and pull_request CI for the updated PR #181 head; then selectively port only the EmergencyKillLatch recovery contract from PR #118 after verifying the startup and kill/resume call paths. PR #118 remains divergent from main (122 ahead, 17 behind), so do not transplant its branch history.
