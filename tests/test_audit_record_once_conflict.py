@@ -55,7 +55,9 @@ def test_record_once_rejects_changed_actor_for_existing_event_id():
     else:
         raise AssertionError("changed actor must fail closed")
 
-\n\ndef test_record_once_concurrent_same_event_id_appends_exactly_once(tmp_path):
+
+
+def test_record_once_concurrent_same_event_id_appends_exactly_once(tmp_path):
     path = tmp_path / "concurrent-audit.jsonl"
     audit = AuditLog(path)
 
