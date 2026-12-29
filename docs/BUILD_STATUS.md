@@ -226,3 +226,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Source correction commit: `17b9bad893b36ea74868228effbf165ad38806dd`; blob `069805adf11517b75a6bf551708b0e8d21864487`. `on_quote()` still evaluates protective stops first, then returns before processing working entry orders while `_killed` is true.
 - This is a paper-broker in-process fail-closed gate. Durable restart protection still requires the separate EmergencyKillLatch/outbox integration; no restart guarantee is inferred from this change.
 - Next: add a regression proving protective stops remain active while killed, then verify exact-head Push and PR workflows.
+
+
+## Kill-latch protective-stop regression — 2026-12-29 14:46 IST
+- Test commit: `39d37c657aa5c6841cf0fded742602703c9b04a9`; test blob `0ea07f6a86e9a5729b5651d9745fdb63f62c69b5`.
+- Added `test_killed_broker_still_executes_protective_stop`: creates a paper position, activates the kill switch, supplies a quote through the protective stop, and asserts the position is closed while the kill latch remains active and SQLite is not left in a transaction.
+- This specifically protects the ordering contract in `on_quote()`: evaluate risk-reducing stops first, then block all working entry fills when killed.
+- Exact-head CI for this additional test is pending; no pass claim.
