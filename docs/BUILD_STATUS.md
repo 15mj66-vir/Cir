@@ -142,3 +142,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for this commit must be checked before claiming test success.
 - Existing PR #142 exact-head workflow runs observed for commit 5ac7bcfae26d19ebe92fe8e18e4ca0087451163e: Push run 51981345307 and Pull Request run 51981351627 both completed successfully. The newly added regression is not covered by those earlier runs.
 - Next: inspect the new commit's exact-head CI; then evaluate transactional lifecycle integration with PaperBroker on a fresh-main dependency-complete branch, avoiding duplicate work with PR #118.
+
+
+## Run checkpoint — 2026-12-30 02:50 IST
+- Branch: chatgpt/sqlite-audit-outbox-primitive-2026-12-26 (existing Draft PR #142; no duplicate branch/PR created).
+- Source update: 27a0010f36121f4d36ef402b665523b338bf23c6; blob 6abe1e05b37be85b100b2a1b8a9e6045601ecb24. Added explicit datetime type validation for enqueue created_at before timezone access; non-datetime inputs now fail with AuditOutboxError rather than leaking AttributeError.
+- Regression update: 624ab06145fb191ebe70821cd3dd893e22fb6d83; blob 8f265bbc335cd911ba3dc275c71b2b2e1688d50f. Parameterized strings, integer and object timestamp cases; asserts caller transaction remains active and no outbox row is inserted.
+- Exact-head CI has not yet been observed for these commits. Earlier runs for a5536908 are not evidence for this head.
+- Next: inspect exact-head Push/PR workflows; then continue shared-transaction lifecycle integration with PaperBroker, preserving at-least-once JSONL delivery semantics.
+- Safety: paper-only; no credentials, broker calls, live orders, deployment, risk-policy changes or merge.
