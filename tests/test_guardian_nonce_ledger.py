@@ -176,3 +176,203 @@ def test_store_save_in_transaction_requires_active_transaction(tmp_path):
     with pytest.raises(RuntimeError, match="active store transaction"):
         store.save_in_transaction(paper_state)
     store.close()
+
+def test_existing_ledger_with_wrong_primary_key_fails_closed(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "malformed-guardian.db"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """
+            CREATE TABLE guardian_nonce (
+                guardian_id TEXT NOT NULL,
+                nonce TEXT NOT NULL PRIMARY KEY,
+                proposal_hash TEXT NOT NULL,
+                consumed_at TEXT NOT NULL
+            )
+            """
+        )
+        db.execute("PRAGMA user_version=1")
+
+    with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
+        GuardianNonceLedger(path)
+
+def test_existing_ledger_with_missing_declared_type_fails_closed(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "missing-type-guardian.db"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """
+            CREATE TABLE guardian_nonce (
+                guardian_id NOT NULL,
+                nonce TEXT NOT NULL,
+                proposal_hash TEXT NOT NULL,
+                consumed_at TEXT NOT NULL,
+                PRIMARY KEY (guardian_id, nonce)
+            )
+            """
+        )
+        db.execute("PRAGMA user_version=1")
+
+    with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
+        GuardianNonceLedger(path)
+
+
+
+@pytest.mark.parametrize(
+    ("guardian_id", "nonce", "consumed_at"),
+    [
+        (None, NONCE, NOW),
+        (GUARDIAN, None, NOW),
+        (GUARDIAN, NONCE, "2026-12-25T10:00:00+00:00"),
+    ],
+)
+def test_shared_transaction_rejects_wrong_runtime_types(
+    tmp_path, guardian_id, nonce, consumed_at
+):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "typed-input.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    db.execute("BEGIN IMMEDIATE")
+    with pytest.raises(GuardianNonceLedgerError):
+        ledger.consume_in_transaction(
+            guardian_id, nonce, HASH, consumed_at=consumed_at
+        )
+    assert db.in_transaction
+    db.execute("ROLLBACK")
+    assert db.execute("SELECT COUNT(*) FROM guardian_nonce").fetchone()[0] == 0
+    ledger.close()
+    db.close()
+
+
+@pytest.mark.parametrize(
+    "column_definition",
+    [
+        "proposal_hash TEXT",
+        "consumed_at TEXT",
+    ],
+)
+def test_existing_ledger_with_nullable_required_column_fails_closed(
+    tmp_path, column_definition
+):
+    import sqlite3
+
+    path = tmp_path / "nullable-guardian.db"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            f"""
+            CREATE TABLE guardian_nonce (
+                guardian_id TEXT NOT NULL,
+                nonce TEXT NOT NULL,
+                proposal_hash {column_definition},
+                consumed_at TEXT NOT NULL,
+                PRIMARY KEY (guardian_id, nonce)
+            )
+            """
+        )
+        db.execute("PRAGMA user_version=1")
+
+    with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
+        GuardianNonceLedger(path)
+
+
+def test_existing_ledger_with_reversed_composite_primary_key_fails_closed(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "reversed-primary-key-guardian.db"
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """
+            CREATE TABLE guardian_nonce (
+                guardian_id TEXT NOT NULL,
+                nonce TEXT NOT NULL,
+                proposal_hash TEXT NOT NULL,
+                consumed_at TEXT NOT NULL,
+                PRIMARY KEY (nonce, guardian_id)
+            )
+            """
+        )
+        db.execute("PRAGMA user_version=1")
+
+    with pytest.raises(GuardianNonceLedgerError, match="schema is corrupt"):
+        GuardianNonceLedger(path)
+
+def test_shared_transaction_duplicate_replay_does_not_rollback_callers_work(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "caller-owned-replay.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    db.execute("BEGIN IMMEDIATE")
+    ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    with pytest.raises(GuardianNonceReplayError):
+        ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    # The ledger rejects replay but must not commit or roll back a transaction
+    # whose ownership belongs to PaperBroker/the caller.
+    assert db.in_transaction
+    assert ledger.contains(GUARDIAN, NONCE, HASH)
+    db.execute("ROLLBACK")
+    assert not ledger.contains(GUARDIAN, NONCE, HASH)
+    ledger.close()
+    db.close()
+
+
+def test_standalone_consume_does_not_rollback_caller_transaction(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "caller-owned-consume.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    db.execute("CREATE TABLE caller_work (value TEXT NOT NULL)")
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO caller_work VALUES ('preserve-me')")
+
+    with pytest.raises(GuardianNonceLedgerError, match="use consume_in_transaction"):
+        ledger.consume(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    assert db.in_transaction
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    db.execute("COMMIT")
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    ledger.close()
+    db.close()
+
+
+def test_ledger_initialization_does_not_rollback_existing_caller_transaction(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "caller-owned-initialize.db", isolation_level=None)
+    db.execute("CREATE TABLE caller_work (value TEXT NOT NULL)")
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO caller_work VALUES ('preserve-me')")
+
+    with pytest.raises(GuardianNonceLedgerError, match="idle SQLite connection"):
+        GuardianNonceLedger(connection=db)
+
+    assert db.in_transaction
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    db.execute("COMMIT")
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    db.close()
+
+
+def test_standalone_consume_rolls_back_after_base_exception(tmp_path, monkeypatch):
+    ledger = GuardianNonceLedger(tmp_path / "interrupted-consume.db")
+    original = ledger.consume_in_transaction
+
+    class SimulatedNonceInterruption(BaseException):
+        pass
+
+    def insert_then_interrupt(*args, **kwargs):
+        original(*args, **kwargs)
+        raise SimulatedNonceInterruption("interrupted after nonce insert")
+
+    monkeypatch.setattr(ledger, "consume_in_transaction", insert_then_interrupt)
+    with pytest.raises(SimulatedNonceInterruption):
+        ledger.consume(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    assert not ledger._db.in_transaction
+    assert not ledger.contains(GUARDIAN, NONCE, HASH)
+    ledger.close()

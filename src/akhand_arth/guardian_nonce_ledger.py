@@ -39,6 +39,11 @@ class GuardianNonceLedger:
         self._initialize_or_validate()
 
     def _initialize_or_validate(self) -> None:
+        # Never take ownership of, or roll back, a transaction supplied by a caller.
+        if self._db.in_transaction:
+            raise GuardianNonceLedgerError(
+                "nonce ledger initialization requires an idle SQLite connection"
+            )
         try:
             self._db.execute("BEGIN IMMEDIATE")
             integrity = self._db.execute("PRAGMA integrity_check").fetchone()
@@ -59,11 +64,26 @@ class GuardianNonceLedger:
             elif version != self.SCHEMA_VERSION:
                 raise GuardianNonceLedgerError("unsupported Guardian nonce ledger schema version")
             columns = self._db.execute("PRAGMA table_info(guardian_nonce)").fetchall()
-            names = {row[1] for row in columns}
-            if names != {"guardian_id", "nonce", "proposal_hash", "consumed_at"}:
-                raise GuardianNonceLedgerError("Guardian nonce ledger schema is corrupt")
+            expected = {
+                "guardian_id": ("TEXT", 1, 1),
+                "nonce": ("TEXT", 1, 2),
+                "proposal_hash": ("TEXT", 1, 0),
+                "consumed_at": ("TEXT", 1, 0),
+            }
+            actual = {
+                row[1]: (
+                    row[2].upper() if isinstance(row[2], str) else "",
+                    row[3],
+                    row[5],
+                )
+                for row in columns
+            }
+            if actual != expected:
+                raise GuardianNonceLedgerError(
+                    "Guardian nonce ledger schema is corrupt"
+                )
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
@@ -81,9 +101,9 @@ class GuardianNonceLedger:
         Duplicate use is rejected even after process restart. A reused nonce
         with a different proposal is also rejected, not rebound.
         """
-        if not guardian_id or not guardian_id.strip():
+        if not isinstance(guardian_id, str) or not guardian_id.strip():
             raise GuardianNonceLedgerError("Guardian identity is required")
-        if not nonce or len(nonce) < 16:
+        if not isinstance(nonce, str) or len(nonce) < 16:
             raise GuardianNonceLedgerError("Guardian nonce is invalid")
         if (
             not isinstance(proposal_hash, str)
@@ -91,16 +111,25 @@ class GuardianNonceLedger:
             or any(c not in "0123456789abcdef" for c in proposal_hash)
         ):
             raise GuardianNonceLedgerError("proposal hash must be a lowercase SHA-256 digest")
+        if consumed_at is not None and not isinstance(consumed_at, datetime):
+            raise GuardianNonceLedgerError("nonce consumption time must be a datetime")
         stamp = consumed_at or datetime.now(UTC)
         if stamp.tzinfo is None or stamp.utcoffset() is None:
             raise GuardianNonceLedgerError("nonce consumption time must be timezone-aware")
+        # A shared connection may already be inside PaperBroker's transaction.
+        # The standalone API must reject nesting without rolling back caller work.
+        if self._db.in_transaction:
+            raise GuardianNonceLedgerError(
+                "consume() requires an idle SQLite connection; "
+                "use consume_in_transaction() inside a caller-owned transaction"
+            )
         try:
             self._db.execute("BEGIN IMMEDIATE")
             self.consume_in_transaction(
                 guardian_id, nonce, proposal_hash, consumed_at=stamp
             )
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
@@ -121,9 +150,9 @@ class GuardianNonceLedger:
         """
         if not self._db.in_transaction:
             raise GuardianNonceLedgerError("an active caller-owned SQLite transaction is required")
-        if not guardian_id or not guardian_id.strip():
+        if not isinstance(guardian_id, str) or not guardian_id.strip():
             raise GuardianNonceLedgerError("Guardian identity is required")
-        if not nonce or len(nonce) < 16:
+        if not isinstance(nonce, str) or len(nonce) < 16:
             raise GuardianNonceLedgerError("Guardian nonce is invalid")
         if (
             not isinstance(proposal_hash, str)
@@ -131,6 +160,8 @@ class GuardianNonceLedger:
             or any(c not in "0123456789abcdef" for c in proposal_hash)
         ):
             raise GuardianNonceLedgerError("proposal hash must be a lowercase SHA-256 digest")
+        if consumed_at is not None and not isinstance(consumed_at, datetime):
+            raise GuardianNonceLedgerError("nonce consumption time must be a datetime")
         stamp = consumed_at or datetime.now(UTC)
         if stamp.tzinfo is None or stamp.utcoffset() is None:
             raise GuardianNonceLedgerError("nonce consumption time must be timezone-aware")

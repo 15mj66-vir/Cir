@@ -106,3 +106,70 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Guardian nonce schema integrity — 2026-12-27
+
+- Fresh main-based branch: `chatgpt/guardian-nonce-schema-integrity-2026-12-27`, based on `c3be25191128c9ba0010236bf3401f06fdd0c7f2`.
+- Commit `e522a637746941f6f4ef215aa5c5325f6e61e5a4` strengthens existing-ledger validation: exact TEXT types, NOT NULL constraints, and composite primary-key order `(guardian_id, nonce)` are required, not merely matching column names.
+- Commit `aa337666825a044610f1e334f69f506decc15dae` adds a regression test for a schema-version-1 database whose columns match but whose primary key is incorrectly only `nonce`.
+- Source blob: `679ac4d33a2b51b1e28c70f2e84f44bb65737f14`; test blob: `8303890e33a81c47f58a99193dd6ff3cc4b7f18c`.
+- This closes a fail-open schema-validation gap: the old validator checked names only and could accept a table that did not enforce Guardian-scoped nonce uniqueness.
+- CI has not yet been observed for the final head; no test pass is claimed.
+- Paper/research only. No credentials, broker orders, production deployment, risk-policy changes or merges.
+- Next: inspect exact-head CI; then add concurrency/restart tests against a deliberately malformed or altered schema and reconcile the Guardian/PaperBroker integration with current main.
+
+
+- Follow-up commit `42b20c0dc751eedfaa0b9b10ba78947cf95dfbe6` makes SQLite declared-type inspection robust when a malformed column has no declared type; invalid declarations normalize to a mismatch and fail with the ledger's controlled schema error.
+- Follow-up regression commit `9680b0f9afe6ba63d2ffd7e4ce6fb6c2c8dc8ff6` covers a version-1 table with a missing declared type.
+- Latest source blob: `d55aec51fe7e1c7c11b6103b100fd6d7c893a3d4`; latest test blob: `48a926c2d4d407cd5fa606e5df6d50b0da6257fb`.
+- Latest head CI must be checked for this exact commit; earlier queued workflow does not certify subsequent commits.
+
+- Final run checkpoint commit: `c9d635355ab9213427d7d29e21db410f7309cb43`. Exact latest branch head must be verified from PR #170 metadata before the next CI decision.
+
+
+## Guardian nonce runtime input validation — 2026-12-27
+
+- Extended fail-closed validation on the consume_in_transaction path: non-string Guardian IDs/nonces and non-datetime explicit timestamps now raise GuardianNonceLedgerError rather than leaking AttributeError/TypeError.
+- Added parameterized regression cases proving invalid runtime types leave the caller-owned transaction active and insert no nonce row; the caller retains transaction ownership and rolls back.
+- Source and test changes are committed on the existing PR #170 branch; exact commit/blob IDs and exact-head CI must be recorded after GitHub confirms the writes.
+- Next: inspect PR #170 CI for the preceding head, then verify the new head; continue PaperBroker lifecycle failure-recovery review. No live broker or credential use.
+
+
+## Guardian nonce schema regression expansion — 2026-12-27
+
+- Added tests proving schema validation rejects nullable `proposal_hash` and `consumed_at` columns even when the column names/types and composite key otherwise appear valid.
+- Added a regression for reversed composite primary-key order; Guardian-scoped uniqueness must be exactly `(guardian_id, nonce)`.
+- Test commit: `e83364730edf5cdd6bb09cbb9189ef45daf014d2`; test blob: `24cd630badbe8c3ae7168477d60056fb97e0c25e`.
+- Exact-head CI for the new test commit is pending verification; previous successful CI does not certify this commit.
+- Next: fetch exact-head Push and PR workflow results, inspect any failures, then continue lifecycle failure-recovery work without merging.
+
+
+## Caller-owned nonce replay rollback contract — 2026-12-29 15:45 IST
+
+- Added `test_shared_transaction_duplicate_replay_does_not_rollback_callers_work` to the Guardian nonce ledger suite.
+- The test begins a caller-owned SQLite transaction, consumes a nonce, attempts a duplicate, asserts the replay is rejected while the transaction remains active and the first write remains visible, then explicitly rolls back and verifies the nonce is absent.
+- This protects the ownership boundary required by PaperBroker: `consume_in_transaction` must not commit or roll back the caller's transaction when rejecting replay.
+- Test commit: `22b4a77a6ace1393410dec303bf0625a31bf6e10`; test blob: `b272780a125d97aa35072491e8695ae0aa3ae58b`.
+- Prior PR #170 head `481955751c90912b585e9225303db695605701df` had Push run `52043089588` and PR run `52043093801` successful across Python 3.11, Python 3.13 and CrewAI. This new test commit requires fresh exact-head CI; no pass is claimed.
+- Next: verify the new exact-head workflows, then reconcile this schema-validation change with PR #181's shared-connection PaperBroker integration without creating a duplicate branch or weakening BaseException rollback.
+- Paper-only; no credentials, live orders, deployment, risk-policy change or merge. Preserve mandatory human YES/NO, independent Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
+
+
+## Caller-owned SQLite transaction preservation — 2026-12-29 19:49 IST
+
+- Found a transaction-ownership defect in `GuardianNonceLedger.consume()`: when called on a shared connection already inside a caller transaction, `BEGIN IMMEDIATE` raises, and the generic exception handler could roll back the caller's transaction.
+- The same ownership hazard existed during ledger initialization on an already-active shared connection.
+- Source commit: `af94b4817f7f9fcaead1d4431333363352d10bef`; test commit: `b903f3ccfa0ff72275d6c8f6a9bddb4339ab7283`.
+- Added regressions proving standalone consume and initialization reject an active caller transaction without rolling back caller-owned work.
+- Exact-head CI is pending; no test-pass claim. Next: inspect both Push and pull_request workflows on the exact PR #170 head, repair any failures, then add concurrent PaperBroker submission/replay coverage across independent connections.
+- Paper-only; no live orders, credentials, deployment, risk-policy changes or merges.
+
+
+## Nonce ledger interruption rollback — 2026-12-29 19:49 IST
+
+- Extended transaction cleanup in the nonce ledger's owned initialization and standalone-consume scopes from `Exception` to `BaseException`, ensuring interruption after a nonce insert rolls back the owned transaction.
+- Source commit: `63a668dc6c6fbcedd6bfb372499befd6b8dd814e`; regression commit: `c5168a744edbaddb1e88302a7b18e92676305ad4`.
+- The regression injects a custom `BaseException` after the nonce insert and verifies the connection is no longer in a transaction and the nonce is absent.
+- Combined with the preceding active-transaction ownership guards, standalone APIs reject caller-owned transactions before entering their rollback handlers.
+- Latest CI must be inspected on the final PR head; no pass claim until both Push and pull_request workflows complete.
