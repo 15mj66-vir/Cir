@@ -620,12 +620,15 @@ def test_kill_persistence_interruption_keeps_in_memory_gate_closed(
         guardian_verdict=_guardian_verdict(proposal, clock),
     )
 
+    original_save = broker._store.save
+
     def interrupt_save(_state):
         raise SimulatedStoreInterruption("simulated interruption during kill persistence")
 
     monkeypatch.setattr(broker._store, "save", interrupt_save)
     with pytest.raises(SimulatedStoreInterruption, match="interruption during kill"):
         broker.kill("owner", "test interruption")
+    monkeypatch.setattr(broker._store, "save", original_save)
 
     assert broker.killed is True
     assert broker.orders[proposal.proposal_id].state is OrderState.OPEN
