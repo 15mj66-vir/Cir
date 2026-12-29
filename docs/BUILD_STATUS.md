@@ -116,3 +116,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Branch: chatgpt/market-data-signal-eligibility, based on main c3be25191128c9ba0010236bf3401f06fdd0c7f2.
 - Exact-head CI pending; no local or CI test-pass claim.
 - Paper/research only; no broker calls, live orders, credentials, deployment, risk-policy change or merge.
+
+
+## Market-data signal eligibility CI repair — 2026-12-29 09:44 IST
+
+- Exact-head Push run 52223305683 and Pull Request run 52223316439 on prior head a42b5b0117a12e0808c2dcff86bb5d0d05b3aa34 failed Ruff in both Python 3.11 and 3.13; CrewAI passed and pytest was skipped.
+- Logs identified two E501 lines in tests/test_market_data.py (stale/future eligibility parameter cases, lines 114–115).
+- Wrapped both parameter tuples without changing test semantics.
+- Correction commit: 7956969e9345954b19ad3da4622f10272a87cbf3; test blob: 4fbc8808b4ec47a026030d75c3802b124a4a0d2c.
+- Exact-head CI for the corrected commit is pending; no test-pass claim. Next: verify Push and PR workflows, inspect any remaining failures, then add provider identity/sequence semantics tests only where supported by adapter contract.
+- Paper/research only; no broker order actions, credentials, deployment, risk-policy changes or merge. Preserve mandatory human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
