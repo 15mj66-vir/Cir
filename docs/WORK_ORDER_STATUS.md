@@ -108,3 +108,14 @@
 - Source, test and ledger blobs were fetched again and verified: `748f5408e758e1b3167d95f2f06bb38cb90e88d8`, `e5dd3ac2854c1b5f701ad1f47a8dd7bc2675e774`, `4782f916029f5fc39a5711b87e5bd631cd40c49f`.
 - Exact-head Push/PR CI lookups returned no runs for ledger head `c0b24041e5150e0fdb461cad215fb817b5e86035`. No pass claim. The current event-ID index is process-local; multi-process file writer serialization remains a separate integration requirement.
 - Next: check the final head's CI and then selectively integrate the outbox/latch dependency closure from PR #118 to a fresh main-based branch. Preserve paper-only controls.
+
+
+## Concurrent audit event deduplication regression — 2026-12-29 15:45 IST
+
+- Added `test_record_once_concurrent_same_event_id_appends_exactly_once` to the existing AuditLog idempotent-delivery PR.
+- The test launches 32 concurrent same-payload retries across eight threads against one persistent AuditLog instance and asserts exactly one append succeeds, 31 retries return False, one hash-chain entry exists, and reload/verification preserves exactly one event ID.
+- This verifies in-process thread serialization only; it does not establish cross-process file locking or distributed exactly-once delivery. SQLite outbox intent/lease/ack remains required for durable retries.
+- Test commit: `ce6e6b079f080ffa622f7db05b54183c6f9ae6a9`; test blob: `554877ea61aacc160d1072529158bc8333b8924c`.
+- Prior PR #179 head `3cb3b95c0e5b1c3447f662ceb8a1f33530ebbcb1` had exact-head Push `52313159148` and PR `52313166024` successful; this new test commit requires fresh exact-head CI. No pass is claimed.
+- Next: verify exact-head CI, then compare AuditLog partial-line fail-closed behavior with PR #118/#125 recovery proposals without claiming SQLite/JSONL distributed atomicity.
+- Paper/research only. No live orders, credentials, deployment, risk-policy change or merge. Preserve human YES/NO, independent Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs.
