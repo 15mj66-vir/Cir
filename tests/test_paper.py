@@ -740,24 +740,20 @@ def test_commit_time_constraint_failure_rolls_back_guardian_nonce_and_paper_stat
     proposal, approval = make()
     verdict = _guardian_verdict(proposal, clock)
     db = broker._store.connection
+    db.execute("PRAGMA foreign_keys=ON")
+    db.execute("CREATE TABLE parent_guard (value TEXT PRIMARY KEY)")
     db.execute(
         "CREATE TABLE deferred_guard ("
-        "value TEXT REFERENCES missing_parent(value) DEFERRABLE INITIALLY DEFERRED)"
+        "value TEXT REFERENCES parent_guard(value) DEFERRABLE INITIALLY DEFERRED)"
     )
 
-    with pytest.raises(Exception):
+    with pytest.raises(Exception, match="FOREIGN KEY"):
         with broker._store.transaction():
             broker._guardian_nonce_ledger.consume_in_transaction(
                 "risk-guardian-primary", verdict["nonce"], proposal.digest,
                 consumed_at=clock.now,
             )
-            broker._store.save_in_transaction(
-                broker._state_payload(
-                    __import__("akhand_arth.paper", fromlist=["Order"]).Order(
-                        proposal.proposal_id, proposal, proposal.lots * proposal.lot_size
-                    )
-                )
-            )
+            broker._store.save_in_transaction(broker._state_payload())
             db.execute("INSERT INTO deferred_guard(value) VALUES ('missing')")
 
     assert not db.in_transaction
