@@ -242,3 +242,18 @@ def test_outbox_rejects_same_columns_with_missing_primary_key_or_attempts_check(
         SqliteAuditOutbox(db)
 
     db.close()
+
+
+@pytest.mark.parametrize("event_id", ["", "   ", None, 1])
+def test_record_delivery_attempt_rejects_invalid_event_id_without_mutation(tmp_path, event_id):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    outbox.enqueue_in_transaction("evt-1", {"action": "fill"}, created_at=NOW)
+    db.execute("COMMIT")
+
+    with pytest.raises(AuditOutboxError, match="event_id is required"):
+        outbox.record_delivery_attempt(event_id, "temporary failure")
+
+    assert outbox.pending()[0].attempts == 0
+    db.close()
