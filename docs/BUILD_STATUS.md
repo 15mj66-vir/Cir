@@ -154,3 +154,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Prior PR #170 head `481955751c90912b585e9225303db695605701df` had Push run `52043089588` and PR run `52043093801` successful across Python 3.11, Python 3.13 and CrewAI. This new test commit requires fresh exact-head CI; no pass is claimed.
 - Next: verify the new exact-head workflows, then reconcile this schema-validation change with PR #181's shared-connection PaperBroker integration without creating a duplicate branch or weakening BaseException rollback.
 - Paper-only; no credentials, live orders, deployment, risk-policy change or merge. Preserve mandatory human YES/NO, independent Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
+
+
+## Caller-owned SQLite transaction preservation — 2026-12-29 19:49 IST
+
+- Found a transaction-ownership defect in `GuardianNonceLedger.consume()`: when called on a shared connection already inside a caller transaction, `BEGIN IMMEDIATE` raises, and the generic exception handler could roll back the caller's transaction.
+- The same ownership hazard existed during ledger initialization on an already-active shared connection.
+- Source commit: `af94b4817f7f9fcaead1d4431333363352d10bef`; test commit: `b903f3ccfa0ff72275d6c8f6a9bddb4339ab7283`.
+- Added regressions proving standalone consume and initialization reject an active caller transaction without rolling back caller-owned work.
+- Exact-head CI is pending; no test-pass claim. Next: inspect both Push and pull_request workflows on the exact PR #170 head, repair any failures, then add concurrent PaperBroker submission/replay coverage across independent connections.
+- Paper-only; no live orders, credentials, deployment, risk-policy changes or merges.
