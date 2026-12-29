@@ -186,3 +186,23 @@ def test_pending_rejects_duplicate_json_object_keys(tmp_path):
         outbox.pending()
 
     db.close()
+
+
+def test_outbox_initialization_rejects_active_caller_transaction_without_rollback(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    db.execute("CREATE TABLE caller_state (id INTEGER PRIMARY KEY, value TEXT NOT NULL)")
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO caller_state VALUES (1, 'pending')")
+
+    with pytest.raises(AuditOutboxError, match="idle connection"):
+        SqliteAuditOutbox(db)
+
+    assert db.in_transaction
+    db.execute("COMMIT")
+    assert db.execute("SELECT value FROM caller_state WHERE id = 1").fetchone() == (
+        "pending",
+    )
+    assert db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'audit_outbox'"
+    ).fetchone() is None
+    db.close()

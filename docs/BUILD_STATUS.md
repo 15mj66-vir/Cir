@@ -106,3 +106,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Audit outbox constructor transaction ownership — 2026-12-29
+
+- PR #142 adds an idle-connection precondition before schema initialization. Constructing the borrowed-connection outbox while a caller transaction is active now fails closed before any DDL is attempted.
+- Regression test: `test_outbox_initialization_rejects_active_caller_transaction_without_rollback`; it proves the caller's pending row can still be committed and that no outbox table was created as a side effect.
+- This is an isolated outbox primitive only. It is not yet wired into PaperBroker lifecycle mutations; JSONL delivery remains at-least-once and consumers must deduplicate by event ID.
+- Exact-head CI must be checked for the resulting commit before claiming tests passed.

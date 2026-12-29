@@ -41,6 +41,10 @@ class SqliteAuditOutbox:
     """SQLite-backed, restart-safe event-intent queue using a shared connection."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        if connection.in_transaction:
+            raise AuditOutboxError(
+                "outbox schema initialization requires an idle connection"
+            )
         self._db = connection
         self._db.execute(
             """CREATE TABLE IF NOT EXISTS audit_outbox (
