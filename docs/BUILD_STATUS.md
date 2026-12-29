@@ -201,3 +201,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Push run `52480707680` and PR run `52480714888` were in progress for the preceding test commit; the formatting correction has triggered a newer head and requires fresh run lookup.
 - Current branch comparison against main at last check: 26 commits ahead, 0 behind; merge base `c3be25191128c9ba0010236bf3401f06fdd0c7f2`. No branch reconciliation needed for this focused test correction.
 - Next: verify the latest branch head and both CI events; inspect any failure logs. Then continue a separate, independent review of emergency-latch restart behavior and the lifecycle-outbox recovery boundary. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
+
+
+## Kill interruption test failure diagnosis and correction — 2026-12-29 13:50 IST
+
+- Exact-head runs `52480707680` (Push) and `52480714888` (Pull Request) failed on the earlier test head. Ruff passed on Python 3.11/3.13; CrewAI passed. Coverage-gated pytest reached 90.20% (320 passed, 1 skipped) but one kill regression failed.
+- Job log showed the kill test still declared a local `SimulatedKillInterruption(BaseException)`; the assertion correctly expected that local class, but `on_quote` invoked the same monkeypatched save again during fill, raising it outside the expected context. The in-memory kill gate was closed, but the test was asserting a non-fill using a save stub that always interrupts.
+- Correction commit `0933dbf4454b23491d6d195a9658cae3f6c7e379` removes the local class and uses the shared controlled interruption exception consistently. A second refinement is still required: after the initial kill-save failure, restore the store save method before the quote assertion, so the test checks the killed gate itself rather than a second injected persistence interruption.
+- Exact-head CI for the corrected commit has not yet been returned. No pass claim.
+- Next exact task: update the kill regression to restore the original save method after asserting the kill interruption, then verify that a subsequent quote does not fill the working order; rerun exact-head CI. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
