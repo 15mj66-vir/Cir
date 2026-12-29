@@ -233,3 +233,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Added `test_killed_broker_still_executes_protective_stop`: creates a paper position, activates the kill switch, supplies a quote through the protective stop, and asserts the position is closed while the kill latch remains active and SQLite is not left in a transaction.
 - This specifically protects the ordering contract in `on_quote()`: evaluate risk-reducing stops first, then block all working entry fills when killed.
 - Exact-head CI for this additional test is pending; no pass claim.
+
+
+## Interrupted-resume test resource cleanup — 2026-12-29 15:45 IST
+
+- Added explicit `SqliteStore.close()` after assertions in `test_resume_persistence_interruption_keeps_kill_switch_latched`. The test owns the store it creates; closing it prevents a leaked SQLite handle on successful and assertion-failure-free execution paths.
+- Test commit: `3efab380595e971f5187d2b8575334bfee07fd45`; new test blob: `6965f3579a2a8fa83011c094a97cc72a5bed49e3`.
+- PR #181 prior head `0060454c0ff9d47e678fe1265044e9cffb16c39a` had exact-head Push run `52489542572` and PR run `52489551819`; both completed successfully with Python 3.11, Python 3.13 and CrewAI jobs successful. This resource-cleanup commit is newer and requires fresh exact-head CI; no pass is claimed for it.
+- Next: inspect current PR #114 Dhan branch and exact-head CI, then selectively add only a missing, testable read-only contract if not already covered. Preserve provider identity, entitlement and freshness as separate fields; never infer provider sequence continuity from local receive order.
+- Paper only. No live orders, credentials, deployment, risk-policy change or merge. Preserve mandatory human YES/NO, independent Guardian veto, kill switch, ₹20,00,000 simulated capital and 0.5% planned per-trade risk including estimated costs.
