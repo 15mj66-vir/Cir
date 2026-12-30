@@ -43,7 +43,7 @@ class EmergencyKillLatch:
             raise RuntimeError("emergency kill latch schema is missing")
 
     @classmethod
-    def provision(cls, path: str | Path) -> "EmergencyKillLatch":
+    def provision(cls, path: str | Path) -> EmergencyKillLatch:
         """Create a new latch database once; refuse to overwrite an existing path."""
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
