@@ -53,6 +53,21 @@ def test_concurrent_trips_on_shared_connection_remain_durable(tmp_path):
         latch.close()
 
 
+def test_independent_latch_connections_observe_durable_state(tmp_path):
+    path = tmp_path / "independent-connections.sqlite3"
+    first = EmergencyKillLatch.provision(path)
+    second = EmergencyKillLatch(path)
+    try:
+        first.trip("process-a", "independent connection trip")
+        assert second.tripped is True
+
+        second.reset("process-b")
+        assert first.tripped is False
+    finally:
+        second.close()
+        first.close()
+
+
 def test_missing_database_fails_closed_without_creating_path(tmp_path):
     path = tmp_path / "not-provisioned.sqlite3"
     with pytest.raises(FileNotFoundError, match="not provisioned"):
