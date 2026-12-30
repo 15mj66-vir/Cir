@@ -73,3 +73,41 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2026-12-28 — SQLite usage-budget bootstrap connection lifecycle
+- Main-based branch: `chatgpt/sqlite-usage-budget-init-close`, created from main `c3be25191128c9ba0010236bf3401f06fdd0c7f2`.
+- Source commit `e9e3bd5e49bf6560dc980d216e6cc4183bf77a0f`: SQLiteUsageBudget schema bootstrap now wraps the connection in `contextlib.closing` and retains the connection transaction context, because sqlite3.Connection's context manager commits/rolls back but does not close the handle.
+- Test commit `64dc20b2f9ee7c95af70a2b74c294a92793c4fd9`: tracks the bootstrap connection and asserts it is closed after construction.
+- Verified source blob `39683a897b36f074389c0310e4a46b430e9f5036`; test blob `94b94018ea1a364ec44f637aff2fc0f1ad6b7a09`; both re-fetched at the test commit.
+- No local test execution is claimed. Exact-head CI must verify Python 3.11, Python 3.13 and CrewAI.
+- Motivation: PR #113's Python 3.13 CI logs emitted ResourceWarning for unclosed SQLite connections; this source audit found SQLiteUsageBudget.__init__ used a connection context manager without explicit close. The warning attribution in pytest was indirect, so this fix addresses a confirmed lifecycle defect but does not yet prove it was the sole warning source.
+- Next: inspect exact-head CI and add close/rollback coverage for bootstrap exceptions if needed. No broker, trading, or risk behavior changed.
+
+## 2026-12-28 — SQLite bootstrap failure-path close regression
+- Test commit `61aaf509c76e652d7cc4366532002a0ecf0ac3c0` adds a failure-injection regression: pre-create a conflicting SQLite view, force schema bootstrap to raise, then assert the connection was still closed by `contextlib.closing`.
+- Test blob `fabddcbb008d23004132439687da8e2058611989` returned by GitHub; exact-head refetch and CI remain required.
+- This covers cleanup on an exception after connection acquisition, complementing the successful-bootstrap close test. No broker, trading or risk behavior changed.
+- Next: inspect exact-head Push and PR CI; if SQLite's conflict error differs across supported versions, adjust the assertion to the stable exception contract. Paper-only; no live orders, deployment, merge or risk-policy change.
+
+
+## 2026-12-28 — SQLite bootstrap failure-injection test correction
+- Exact-head Push runs 52186768687 (Python 3.11) and 52186760673 (Python 3.13) failed because a pre-existing SQLite view does not make CREATE TABLE IF NOT EXISTS fail; SQLite correctly treats the object as already present. This was a faulty test injection, not a production-code failure.
+- Replaced the view collision with a SQLite authorizer that denies SQLITE_CREATE_TABLE, deterministically raising sqlite3.DatabaseError: not authorized after the connection is acquired.
+- Test commit: 346847631018ae1fd32c3728ea9374e8bf14f7c0; test blob: ae45c4b165c7f06454a7ab98781f2629f7e789bc.
+- This verifies the contextlib.closing cleanup path when schema creation raises. Exact-head CI for this correction remains required; no test-pass claim.
+- Next: inspect exact-head Push and PR workflows, then address remaining Python 3.13 provider-gateway ResourceWarnings separately using allocation evidence. No broker, trading or risk behavior changed.
+
+## 2026-12-28 — Atomic SQLite usage-budget schema bootstrap
+- Test commit `262319be6be432f03844fb9db3c8f4992caa29cf` adds second-DDL failure injection: deny creation of `usage_charges` after `usage_reservations` creation, then verify the connection is closed and no partial schema remains.
+- Source commit `8c257d3081052bad8ad0ad5fd2e540b5b6bfe431` explicitly begins an IMMEDIATE transaction around both schema DDL statements. This is required because SQLite DDL is not implicitly transactional; connection context management alone does not guarantee rollback of earlier DDL.
+- Test blob: `0aa071367100342d51f0ca4a12348db1a272f03c`; source blob: `481e3e3c0b9baa6d99c5e826075e32d36e533a1b`.
+- Exact-head CI has not yet been observed for the resulting branch head. No test-pass claim.
+- Next: re-fetch source/test/ledger at the final branch head, inspect exact-head Push and PR CI, and repair any failures. This is local SQLite schema initialization only; no broker, trading or risk behavior changed.
+
+
+## 2026-12-30 — close bootstrap connection when WAL setup fails
+- Test commit `1dbf07de627c7b0897f633a607c6450815e0cdc0`; test blob `fc8206aa0de5a096ce3c7b8b13f87b02823acf43`.
+- Added a SQLite authorizer failure injection for the initial `PRAGMA journal_mode=WAL` call. The test asserts that the bootstrap connection is closed even when failure occurs before schema DDL begins.
+- This covers the outer `contextlib.closing` boundary independently from the existing schema-creation failure tests.
+- Exact-head Push and Pull Request CI must be checked for the updated branch head; no pass is claimed yet.
+- No broker, trading or risk behavior changed. Paper-only controls remain unchanged; no credentials, live orders, deployment or merge.
