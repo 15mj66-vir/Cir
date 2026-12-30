@@ -156,3 +156,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Latest branch head after these writes must be fetched and exact-head CI checked; no test-pass claim for the new changes.
 - Remaining: integrate latch with PaperBroker startup/kill/resume. Current main PaperBroker still has only in-memory `_killed` plus ordinary snapshot persistence; do not imply PR #182 is wired. Require explicit owner-provisioned path, fail-closed startup, durable trip before mutations, and explicit human resume after reconciliation.
 - Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## EmergencyKillLatch permission and concurrency hardening — 2026-12-30 17:45 IST
+
+- Provisioning now atomically creates the latch database file with POSIX owner-only mode `0600`; uses `O_NOFOLLOW` when the platform exposes it and preserves exclusive-create/no-overwrite semantics.
+- Source commit `e0e91f1cd8b2ef002152298e3af716326363bef7`; blob `d1520fe3ae4eedf8c3bb220d967be53fa6bea553`.
+- Added POSIX permission test in commit `f3fa0e827f6bdc8d1e49eec82a8bb27c154c0216`; test blob `3b57d39f5da5d0ad60df50bbe58c08f67e4bb271`.
+- Added a process-local re-entrant lock around shared-connection reads, trip, reset and close; configured a 5-second SQLite busy timeout. This serializes use of one `check_same_thread=False` connection; SQLite still coordinates separate process/connection writers.
+- Source concurrency commit `f6b2195497782029a55380a9f84133498e0de09b`; source blob `0a7807cd62f062a309237f0087fa9e2aac201c8d`.
+- Added a 32-call/8-worker concurrent-trip regression test in commit `3c0dec1435890b821b13e583f3befa74212d7a9c`; test blob `ee5af874d63aff60c4466f7cb92f74ec04afe4d1`.
+- Exact-head CI for the new changes must be checked after the final ledger commit. No test-pass claim for these new changes until both Push and PR workflows pass.
+- Limitations: file mode hardening is POSIX-specific; Windows ACL policy remains deployment-owned. The latch remains a standalone primitive and is not yet wired into PaperBroker startup/kill/resume. A separate database is not atomically coupled to PaperBroker order-state SQLite; safe integration must use a fail-closed recoverable ordering protocol, not claim a single cross-database transaction.
