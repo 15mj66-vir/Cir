@@ -1128,3 +1128,56 @@ def test_closed_audit_intent_survives_sqlite_reopen(tmp_path, costs, clock, make
     assert events[0].payload["proposal_hash"] == proposal.digest
     assert reopened.load()["positions"] == {}
     reopened.close()
+
+
+
+def test_trailing_stop_audit_intent_is_atomic_with_persisted_stop(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-stop-outbox.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    broker.on_quote(
+        proposal.instrument, proposal.entry_price - 0.1, proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+    position = broker.positions[proposal.proposal_id]
+    previous_stop = position.stop
+    original_enqueue = outbox.enqueue_in_transaction
+
+    def fail_stop_enqueue(event_id, payload, **kwargs):
+        if payload.get("type") == "paper_order_stop_moved":
+            raise RuntimeError("simulated stop audit enqueue failure")
+        return original_enqueue(event_id, payload, **kwargs)
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_stop_enqueue)
+    with pytest.raises(RuntimeError, match="stop audit enqueue failure"):
+        broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2)
+
+    assert position.stop == previous_stop
+    assert store.load()["positions"][proposal.proposal_id][2] == previous_stop
+    assert not any(
+        event.payload["type"] == "paper_order_stop_moved" for event in outbox.pending()
+    )
+    assert not store.connection.in_transaction
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
+    new_stop = broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2)
+    events = [
+        event for event in outbox.pending() if event.payload["type"] == "paper_order_stop_moved"
+    ]
+    assert len(events) == 1
+    assert events[0].payload["proposal_hash"] == proposal.digest
+    assert events[0].payload["previous_stop"] == previous_stop
+    assert events[0].payload["new_stop"] == new_stop
+    assert store.load()["positions"][proposal.proposal_id][2] == new_stop
+    store.close()
