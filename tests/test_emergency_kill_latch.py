@@ -150,3 +150,36 @@ def test_failed_provision_removes_only_its_partial_database(tmp_path, monkeypatc
         EmergencyKillLatch.provision(path)
 
     assert not path.exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="symlink semantics are platform-specific")
+def test_runtime_rejects_symlink_latch_path(tmp_path):
+    target = tmp_path / "real-latch.sqlite3"
+    latch = EmergencyKillLatch.provision(target)
+    latch.close()
+    alias = tmp_path / "latch-link.sqlite3"
+    alias.symlink_to(target)
+
+    with pytest.raises(RuntimeError, match="regular file"):
+        EmergencyKillLatch(alias)
+
+    reopened = EmergencyKillLatch(target)
+    try:
+        assert reopened.tripped is False
+    finally:
+        reopened.close()
+
+
+def test_runtime_supports_uri_special_characters_in_path(tmp_path):
+    path = tmp_path / "latch?state#primary.sqlite3"
+    latch = EmergencyKillLatch.provision(path)
+    try:
+        latch.trip("owner", "URI path regression")
+    finally:
+        latch.close()
+
+    reopened = EmergencyKillLatch(path)
+    try:
+        assert reopened.tripped is True
+    finally:
+        reopened.close()
