@@ -103,3 +103,11 @@
 - Test blob: `0aa071367100342d51f0ca4a12348db1a272f03c`; source blob: `481e3e3c0b9baa6d99c5e826075e32d36e533a1b`.
 - Exact-head CI has not yet been observed for the resulting branch head. No test-pass claim.
 - Next: re-fetch source/test/ledger at the final branch head, inspect exact-head Push and PR CI, and repair any failures. This is local SQLite schema initialization only; no broker, trading or risk behavior changed.
+
+
+## 2026-12-30 — close bootstrap connection when WAL setup fails
+- Test commit `1dbf07de627c7b0897f633a607c6450815e0cdc0`; test blob `fc8206aa0de5a096ce3c7b8b13f87b02823acf43`.
+- Added a SQLite authorizer failure injection for the initial `PRAGMA journal_mode=WAL` call. The test asserts that the bootstrap connection is closed even when failure occurs before schema DDL begins.
+- This covers the outer `contextlib.closing` boundary independently from the existing schema-creation failure tests.
+- Exact-head Push and Pull Request CI must be checked for the updated branch head; no pass is claimed yet.
+- No broker, trading or risk behavior changed. Paper-only controls remain unchanged; no credentials, live orders, deployment or merge.
