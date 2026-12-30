@@ -376,3 +376,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: 595c8c332b87ea7650c3e7d1c66921bf7ab1f182; verified test blob: 8000a6147fd0b61b799b976d5acb9a58fbc13380.
 - This is a synthetic/local SQLite restart test; it does not establish multi-host durability or JSONL exactly-once delivery.
 - Final head requires exact-head Push and Pull Request CI; no pass claim.
+
+## Atomic trailing-stop audit intent — 2026-12-30 12:50 IST
+
+- Extended `PaperBroker.trail_stop()` to persist the updated stop snapshot and a `paper_order_stop_moved` Audit Outbox intent through the shared SQLite transaction when the outbox is configured.
+- Deterministic event ID: `paper-order-stop-moved:{order_key}:{new_stop:.17g}`; payload records proposal ID/hash and previous/new stop.
+- Source commit: `ad274d752327e745eb5b7ca76288eb1ab44b233b`; source blob: `c1f5ca90a4c1d909db7f25ae7738b1ff93e3531e`.
+- Regression commit: `259396653f08e8636dd2f7b1c1ed28ab36b326cc`; test blob: `e946fa05d3c0de4c5bf02e2502a3e0e9e2098379`.
+- Test injects outbox enqueue failure and verifies the in-memory and persisted stop remain unchanged, no stop event is pending, and the transaction is closed; retry succeeds and emits exactly one matching event.
+- Exact-head CI for the new source/test head is pending; no pass claim. Next: verify Push and Pull Request CI, repair any lint/coverage failures, then continue restart replay and EmergencyKillLatch durability review.
+- Prior head `e17a422f52223a416a6800f252fbdecbeb42ee98` had Push run `52693168525` and PR run `52693173994` both completed successfully with Python 3.11, Python 3.13 and CrewAI jobs passing. Those runs do not certify this new trailing-stop change.
+- Paper-only. No credentials, live orders, production deployment, risk-policy change or merge. Preserve mandatory human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs. Planned risk is not a guaranteed maximum realized loss.
