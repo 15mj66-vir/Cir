@@ -942,7 +942,10 @@ def test_fill_outbox_failure_rolls_back_persisted_and_in_memory_fill(
         proposal.instrument, proposal.entry_price - 0.1, proposal.entry_price,
         proposal.lots * proposal.lot_size,
     )
-    assert len([event for event in outbox.pending() if event.payload["type"] == "paper_order_fill"]) == 1
+    fill_events = [
+        event for event in outbox.pending() if event.payload["type"] == "paper_order_fill"
+    ]
+    assert len(fill_events) == 1
     store.close()
 
 
@@ -964,7 +967,9 @@ def test_guardian_cancel_enqueues_audit_intent_with_persisted_cancel_state(
 
     broker.cancel(proposal.proposal_id, "owner")
 
-    events = [event for event in outbox.pending() if event.payload["type"] == "paper_order_cancelled"]
+    events = [
+        event for event in outbox.pending() if event.payload["type"] == "paper_order_cancelled"
+    ]
     assert len(events) == 1
     assert events[0].event_id == f"paper-order-cancelled:{proposal.proposal_id}:0"
     assert events[0].payload["proposal_hash"] == proposal.digest
@@ -1004,5 +1009,8 @@ def test_cancel_outbox_failure_rolls_back_persisted_and_in_memory_cancel(
     assert not store.connection.in_transaction
     monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
     broker.cancel(proposal.proposal_id, "owner")
-    assert len([event for event in outbox.pending() if event.payload["type"] == "paper_order_cancelled"]) == 1
+    cancel_events = [
+        event for event in outbox.pending() if event.payload["type"] == "paper_order_cancelled"
+    ]
+    assert len(cancel_events) == 1
     store.close()
