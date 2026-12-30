@@ -93,6 +93,78 @@ def test_kill_switch(broker, make):
     assert broker.submit(*make("p3"), GOOD)
 
 
+
+def test_durable_latch_blocks_startup_and_entry_fills(tmp_path, broker, make, costs, clock):
+    from akhand_arth.durable_kill_coordinator import DurableKillCoordinator
+    from akhand_arth.emergency_kill_latch import EmergencyKillLatch
+
+    latch = EmergencyKillLatch.provision(tmp_path / "emergency.db")
+    coordinator = DurableKillCoordinator(latch)
+    path = tmp_path / "paper.db"
+    first = PaperBroker(
+        2_000_000, costs, broker.limits, clock=clock, store=SqliteStore(path),
+        durable_kill_coordinator=coordinator,
+    )
+    first.submit(*make(), GOOD)
+    coordinator.trip_then_cancel("owner", "test", lambda: None)
+
+    restarted = PaperBroker(
+        2_000_000, costs, broker.limits, clock=clock, store=SqliteStore(path),
+        durable_kill_coordinator=coordinator,
+    )
+    assert restarted.killed
+    restarted.on_quote("X", 99.9, 100, 1000)
+    assert restarted.orders["p1"].filled == 0
+    assert restarted.orders["p1"].state is OrderState.OPEN
+
+
+def test_durable_kill_trips_before_cancel_and_survives_cancel_failure(
+    tmp_path, broker, make, costs, clock, monkeypatch
+):
+    from akhand_arth.durable_kill_coordinator import DurableKillCoordinator
+    from akhand_arth.emergency_kill_latch import EmergencyKillLatch
+
+    latch = EmergencyKillLatch.provision(tmp_path / "emergency.db")
+    coordinator = DurableKillCoordinator(latch)
+    broker = PaperBroker(
+        2_000_000, costs, broker.limits, clock=clock,
+        store=SqliteStore(tmp_path / "paper.db"), durable_kill_coordinator=coordinator,
+    )
+    broker.submit(*make(), GOOD)
+    observed = []
+
+    def fail_save(_state):
+        observed.append(latch.tripped)
+        raise RuntimeError("paper cancellation persistence failed")
+
+    monkeypatch.setattr(broker._store, "save", fail_save)
+    with pytest.raises(RuntimeError, match="cancellation persistence failed"):
+        broker.kill("owner", "test")
+    assert observed == [True]
+    assert latch.tripped and broker.killed
+
+
+def test_durable_resume_requires_successful_reconciliation(
+    tmp_path, broker, costs, clock
+):
+    from akhand_arth.durable_kill_coordinator import DurableKillCoordinator
+    from akhand_arth.emergency_kill_latch import EmergencyKillLatch
+
+    latch = EmergencyKillLatch.provision(tmp_path / "emergency.db")
+    coordinator = DurableKillCoordinator(latch)
+    broker = PaperBroker(
+        2_000_000, costs, broker.limits, clock=clock,
+        store=SqliteStore(tmp_path / "paper.db"), durable_kill_coordinator=coordinator,
+    )
+    broker.kill("owner", "test")
+    with pytest.raises(GateError, match="explicit reconciliation"):
+        broker.resume("owner")
+    with pytest.raises(GateError, match="did not authorize"):
+        broker.resume("owner", lambda: False)
+    assert broker.killed and latch.tripped
+    broker.resume("owner", lambda: True)
+    assert not broker.killed and not latch.tripped
+
 def test_order_never_refills_after_exit(broker, make):
     order = broker.submit(*make(), GOOD)
     broker.on_quote("X", 99.9, 100, 100)
