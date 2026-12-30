@@ -136,3 +136,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Both changed files were fetched from the branch after writes; exact content and blob SHAs verified. Exact-head CI for `4c9d15039cb0eaa4eafeebd00d2801e3b00b4dd2` is pending/not yet observed.
 - Remaining: wire explicit provisioned path into PaperBroker host configuration with restrictive filesystem permissions; fail closed at startup; trip independent latch before attempting broker-state mutation; resume only after reconciliation and explicit human authorization. Add multi-instance/concurrency and permission tests.
 - Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## 2026-12-30 16:44 IST — exact-head CI repair
+- Inspected Push run `52729247690` and PR run `52729253918` for head `6d4097f399be98693c4363ae84a1c6144c42fe4e`.
+- Both Python jobs failed at Ruff UP037 in `src/akhand_arth/emergency_kill_latch.py:46`; pytest was skipped. CrewAI job passed.
+- Removed the unnecessary quoted forward annotation (module uses `from __future__ import annotations`).
+- Source repair commit: `7f645d59054839882d6c0d3d12e1189aa7af61ac`; blob: `803d913d109cc5ed63f83f7ad4a933dd30e59a22`.
+- Exact-head CI for the repaired commit is pending; no test-pass claim.
+- Next: inspect fresh-main PaperBroker integration points and build startup fail-closed wiring only after reconciling PR #181/182 contracts.
