@@ -214,3 +214,19 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - These are protocol primitives, not yet wired into PaperBroker constructor/startup or quote fill gate. A caller must inject the coordinator and gate all new/working entry fills on its durable state. The latch and paper order DB remain separate; no cross-database atomicity is claimed.
 - Exact-head CI for these commits has not yet been observed. Do not claim tests passed.
 - Next: run/repair exact-head CI; then add explicit PaperBroker integration and restart/crash-between-latch-trip-and-cancel tests.
+
+
+## 2026-12-30 20:50 IST — PaperBroker durable latch integration
+
+- Rechecked repository metadata, open PR inventory, issues #107/#100/#104, and current PR #182 head a74e27b69ecc324c5f2a954a8d560840058c39ab.
+- Exact-head PR #182 Push run 52769029205 and Pull Request run 52769037338 both completed successfully before this integration.
+- Added optional DurableKillCoordinator injection to PaperBroker; startup restores paper state and then treats the independent durable latch as authoritative. Latch read/integrity errors propagate and prevent startup.
+- killed and entry submission consult the durable latch. on_quote still processes protective stop exits but skips all working entry fills while the latch is tripped.
+- kill() sets the in-memory gate first, trips the independent latch, then persists killed paper state and cancels working orders. If paper cancellation/persistence fails, the durable latch remains tripped.
+- resume() now requires an explicit reconciliation callback. It persists the resumed paper snapshot while the independent latch remains tripped, and only then clears the latch. On any failure, the in-memory gate remains closed. Coordinator attempts a best-effort re-trip if latch reset raises ambiguously.
+- Source commits: 145a1f4dcdfe7bc86adf75ae8a145a94929a7517 (PaperBroker wiring), 448d3d065dc5101910c1b2705741992051fa9f8f (persist-before-reset protocol), 43b6d4f0dffddf5100bed73fe33d3d075a381da1 (fail-closed PaperBroker resume).
+- Test commits: a90ddcc4689d8bad8a125e992326fc03e1dc9c80 (startup/fill gate, trip-before-cancel, explicit reconciliation), 4d1da7f889176d57aadb5681ecdca59fe0c360ad (resume persistence failure remains latched).
+- Exact-head CI for latest test commit has not appeared at the time of this checkpoint. No test-pass claim.
+- Limitation: latch and PaperBroker order state remain separate SQLite databases; integration is a recoverable ordering protocol, not a single transaction. Multi-process host-level fencing and external hardware/broker kill control are not claimed.
+- Next: inspect exact-head CI, repair failures; then add restart test after cancellation callback interruption and evaluate JSONL outbox single-writer/recovery contract. Continue Dhan selective fresh-main reconciliation after safety integration.
+- Paper-only; no broker credentials, live orders, production deployment, risk-policy change or merge.
