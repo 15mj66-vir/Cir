@@ -121,3 +121,16 @@ def test_record_once_blocks_followup_append_after_fsync_failure(tmp_path, monkey
     with pytest.raises(RuntimeError, match="reopen and verify"):
         audit.record("another", "order")
     assert path.read_bytes() == before
+
+
+def test_audit_log_rejects_partial_trailing_jsonl_record_on_restart(tmp_path):
+    path = tmp_path / "partial-audit.jsonl"
+    audit = AuditLog(path)
+    assert audit.record_once("event-complete", "fill", "order-1", units=1)
+    with path.open("ab") as handle:
+        handle.write(b'{"seq":1,"event_id":"event-partial"')
+        handle.flush()
+
+    # A torn final append is ambiguous: do not silently truncate or append past it.
+    with pytest.raises((ValueError, __import__("json").JSONDecodeError)):
+        AuditLog(path)
