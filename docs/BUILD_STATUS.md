@@ -106,3 +106,104 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Audit outbox constructor transaction ownership — 2026-12-29
+
+- PR #142 adds an idle-connection precondition before schema initialization. Constructing the borrowed-connection outbox while a caller transaction is active now fails closed before any DDL is attempted.
+- Regression test: `test_outbox_initialization_rejects_active_caller_transaction_without_rollback`; it proves the caller's pending row can still be committed and that no outbox table was created as a side effect.
+- This is an isolated outbox primitive only. It is not yet wired into PaperBroker lifecycle mutations; JSONL delivery remains at-least-once and consumers must deduplicate by event ID.
+- Exact-head CI must be checked for the resulting commit before claiming tests passed.
+
+
+## Audit outbox schema constraint verification — 2026-12-29
+
+- Strengthened constructor validation beyond column-name equality: require a single-column event_id primary key, NOT NULL payload/created_at/attempts, attempts DEFAULT 0, and the non-negative attempts CHECK constraint.
+- Added malformed same-column schema regressions for a missing event_id primary key and a missing attempts CHECK. Both must fail closed rather than being accepted as compatible.
+- This remains an isolated outbox primitive; PaperBroker lifecycle wiring and JSONL delivery recovery are not claimed.
+- Exact-head CI is required before tests can be described as passing.
+
+- Follow-up correction: the CHECK-schema matcher was normalized to a single regex escape per token; exact-head CI will verify the validator and malformed-schema fixtures together.
+
+
+## Persisted JSON non-finite constant hardening — 2026-12-30 00:42 IST
+- Source commit: 686023a920107ffd66d0753468147af8c8002d2f — `SqliteAuditOutbox.pending()` now rejects JSON parser constants NaN, Infinity and -Infinity via an explicit parse_constant rejection hook. Python's default json.loads accepts these non-standard tokens; accepting them would bypass enqueue's allow_nan=False invariant when rows are corrupted or externally modified.
+- Regression commit: 5f54b86f8d687920dfb741a3e1228d971d383a60 — parameterized persisted-payload tests cover NaN, Infinity and -Infinity in addition to malformed/non-object JSON.
+- Verified source blob: f7c761433bdce1531f177666e8184bb6d6f66a98; test blob: 104d338a1651127004038696d499aa60888682cb. Both were re-fetched from branch `chatgpt/sqlite-audit-outbox-primitive-2026-12-26` after writes.
+- Exact-head CI has not yet been observed for the resulting branch head; no test-pass claim is made.
+- Limitation: this is persisted-payload validation only. Outbox-to-PaperBroker lifecycle wiring and SQLite/JSONL delivery recovery remain separate gates.
+- Next: exact-head CI inspection; then review lifecycle adapter design against PR #118 dependencies without transplanting its divergent stacked history.
+
+
+## Audit outbox delivery-attempt input validation — 2026-12-30 01:50 IST
+- Test commit: d8e2d61f70d98c94f5ee9bbbd99cd84fe4a4c75d — parameterized invalid event IDs (empty, whitespace-only, None, integer) are rejected by record_delivery_attempt without incrementing the pending event's attempt count.
+- Test blob: d4037a3c24c7153c0c84c186803047954060645e.
+- The existing implementation already rejects these identifiers; this commit closes a missing regression-coverage gap and asserts no mutation on invalid input.
+- Exact-head CI for this commit must be checked before claiming test success.
+- Existing PR #142 exact-head workflow runs observed for commit 5ac7bcfae26d19ebe92fe8e18e4ca0087451163e: Push run 51981345307 and Pull Request run 51981351627 both completed successfully. The newly added regression is not covered by those earlier runs.
+- Next: inspect the new commit's exact-head CI; then evaluate transactional lifecycle integration with PaperBroker on a fresh-main dependency-complete branch, avoiding duplicate work with PR #118.
+
+
+## Run checkpoint — 2026-12-30 02:50 IST
+- Branch: chatgpt/sqlite-audit-outbox-primitive-2026-12-26 (existing Draft PR #142; no duplicate branch/PR created).
+- Source update: 27a0010f36121f4d36ef402b665523b338bf23c6; blob 6abe1e05b37be85b100b2a1b8a9e6045601ecb24. Added explicit datetime type validation for enqueue created_at before timezone access; non-datetime inputs now fail with AuditOutboxError rather than leaking AttributeError.
+- Regression update: 624ab06145fb191ebe70821cd3dd893e22fb6d83; blob 8f265bbc335cd911ba3dc275c71b2b2e1688d50f. Parameterized strings, integer and object timestamp cases; asserts caller transaction remains active and no outbox row is inserted.
+- Exact-head CI has not yet been observed for these commits. Earlier runs for a5536908 are not evidence for this head.
+- Next: inspect exact-head Push/PR workflows; then continue shared-transaction lifecycle integration with PaperBroker, preserving at-least-once JSONL delivery semantics.
+- Safety: paper-only; no credentials, broker calls, live orders, deployment, risk-policy changes or merge.
+
+## Exact-head CI completion — 2026-12-30 02:54 IST
+- Source/test/ledger head before this documentation-only update: `409996ffe26e2ec96a5a194bc1c0ade68cb7a646`.
+- Push workflow `52616416069`: completed success; jobs `crewai`, `test (3.11)`, `test (3.13)` all passed.
+- Pull Request workflow `52616420112`: completed success; jobs `crewai`, `test (3.11)`, `test (3.13)` all passed.
+- This exact-head evidence covers the enqueue timestamp type guard and its parameterized regression. A later documentation commit will have a different head and must be checked separately.
+- PR #177 historical Ruff E501 logs were inspected; current branch file is already multiline, but current PR head still needs exact-head reconciliation.
+
+## Audit outbox post-delivery retry guard — 2026-12-30 04:43 IST
+- Test commit: `ad95593f5d94cbdf2fa162f2015ddec9ae15b5ee`; test blob `5e17ad6830ae9e7c4ba461ab5543ece7ad443a6a`.
+- Added a regression proving that a delivered event cannot accrue a later delivery attempt: `record_delivery_attempt` must reject it, pending remains empty, and persisted attempts/last_error remain unchanged.
+- This is test-only; implementation already scopes attempt updates to undelivered rows. Exact-head CI is required before claiming success.
+- Next: inspect exact-head CI, then reconcile PR #118's shared-transaction lifecycle implementation with PR #181's nonce/order transaction before selecting a minimal integration patch. Do not transplant divergent history or duplicate the outbox primitive.
+- Safety: paper-only; no credentials, live broker calls, deployment, risk-policy changes or merge.
+
+## Strict persisted JSON exponent validation — 2026-12-30 05:47 IST
+- Source commit: `2866862cc5ae05f7ba926257f30e46461be89ac1`; source blob `6aa517547dfb4db202ee5f9647d18bba9e8aa78b`.
+- Test commit: `8373e627315d78a6f3cb9699db68bb70e22f0d26`; test blob `00cf739f53dacdb350e150bbc65e0b189372a233`.
+- Added strict float parsing for persisted JSON: exponent values such as `1e999` decode to infinity in Python's default JSON parser despite containing no NaN/Infinity token. The outbox now rejects non-finite decoded floats using `math.isfinite`.
+- Added `{"price":1e999}` to the corrupt-payload regression matrix.
+- These commits are pushed to the existing PR #142 branch; exact-head CI has not yet been observed. No test-pass claim.
+- Next: inspect exact-head CI and selectively reconcile PR #118 lifecycle dependencies with PR #181's nonce/order transaction. Keep JSONL delivery at-least-once with event-ID deduplication.
+- Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## Persisted outbox attempt-count validation — 2026-12-30 06:47 IST
+- Source commit: `a79d65997f969d2eac9769b566ce9624ae50a31b`; blob `f24965af8a99aefb074f2b022a790c0073e66b32`.
+- Test commit: `bd45d11cd2ae54d586a98db09dbf1a086499c9cd`; blob `9f66eb44cba39b3bb18385ba6fd53c319d73d518`.
+- `pending()` now fails closed when a persisted attempts value is not a non-negative integer (including SQLite values with dynamic storage classes); boolean values are also rejected.
+- Added parameterized corruption tests for text, negative and fractional attempt counts; each expects an explicit `AuditOutboxError`.
+- Exact-head Push and Pull Request CI have not yet been observed for this new head. No test-pass claim.
+- Next: inspect exact-head CI; then review PR #118 lifecycle semantics and implement the smallest fresh-main integration with PR #181's nonce/order transaction. Do not transplant divergent history.
+- Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## Outbox corruption error preservation — 2026-12-30 06:47 IST
+- Follow-up source commit: `942c7f51423b259bd26991e4ce3a87e3df903fe7`; blob `798f33b9e525d5bb8c5e0f1ab09f83f54c09eb07`.
+- Preserved explicit `AuditOutboxError` messages before the generic JSON parser exception handler. This is required because `AuditOutboxError` subclasses `ValueError`; without the dedicated except clause, the new attempt-count corruption error would be incorrectly rewritten as a payload-corruption error.
+- Exact-head CI from the preceding head `0d6beafaacc03384f1f0335f3cdaf51ffa32d6e5` is still running (Push run 52653337700; PR run 52653346706) and does not cover this follow-up commit.
+- Next: fetch exact-head Push/PR runs for the new source commit and inspect results. Paper-only; no broker credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## Exact-head CI failure diagnosis and regression-fixture correction — 2026-12-30 07:46 IST
+- Inspected Push run `52653389156` and Pull Request run `52653391086` for prior head `80efe9c01ffd50a45c71029e6c5b9b7bd9953971`.
+- Ruff passed in both Python jobs; CrewAI passed. Both Python 3.11 and 3.13 pytest jobs failed only at `test_pending_rejects_corrupt_delivery_attempt_count[-1]` because the test attempted a negative UPDATE while the production schema correctly enforced `CHECK (attempts >= 0)`.
+- Corrected the corruption fixture in commit `5a487110cdbe5bd16f04347a61f13a52d79c81ce` (test blob `2eb63cca4335b3cd97d73349a14ef6a8562af8e6`): enable SQLite `PRAGMA ignore_check_constraints` only around the deliberate corrupt-row UPDATE, then immediately restore constraint enforcement. This tests fail-closed read validation without weakening the production schema.
+- Exact-head CI for the correction commit is not yet available; no pass claimed. Next: inspect new Push/PR workflows, then add transactional outbox enqueue to the existing PaperBroker+Guardian lifecycle only after reconciling the current PR #118 dependency graph. Keep all work paper-only; no credentials, live orders, deployment, policy changes or merge.
+
+
+## Outbox connection identity integration seam — 2026-12-30 07:46 IST
+- Added read-only `SqliteAuditOutbox.connection` property so consumers can verify that the outbox borrows the exact PaperBroker/Guardian SqliteStore connection before relying on atomicity.
+- Source commit: `b604b1c51bcdc443ca7ce9975fb4b10355962780`; blob `1ee25eb42a46cf825fb38150258c1b9c3ea89ef8`.
+- Regression commit: `5991eec71ceb82524bcbab085d95ad9b6ae1cfa5`; blob `eb79089352d289972b491ad4358b0f08998425ee`. Test asserts object identity, not merely database path equality.
+- Prior CI failure root cause: the negative attempts corruption test violated the production CHECK constraint before it could exercise pending() validation. Corrected fixture commit `5a487110cdbe5bd16f04347a61f13a52d79c81ce`; ledger commit `d55b293e01f8f3df1169f33b42e2351f6a92f317`. Exact-head workflows for that correction were queued/in progress at last lookup.
+- This connection property is an integration seam only; PaperBroker has not yet been wired to enqueue outbox intent. Next: verify CI on the newest head and then add a narrowly scoped PaperBroker integration using the exact shared connection, with rollback tests for enqueue failure.
+- Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
