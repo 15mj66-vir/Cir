@@ -117,3 +117,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - PR #181 CI failure diagnosis and correction are separately recorded in PR #181 comment `8216111531`; corrected head's Push workflow is queued and PR-event workflow has not appeared.
 - Next: add exact-head CI for this branch; then integrate the latch into PaperBroker only after specifying owner-provisioned path, fail-closed startup behavior, trip-before-mutation ordering and explicit durable resume semantics.
 - Paper-only. No credentials, live orders, production deployment, risk-policy changes or merge.
+
+
+## EmergencyKillLatch CI lint repair — 2026-12-30 14:43 IST
+
+- Exact-head Push run `52719203529` for initial fresh-main latch head `6c5d71edf2ebdebef3a34e47ba9568273b7fd137` failed in Python 3.11 and 3.13 at Ruff; pytest was skipped. CrewAI was still running at the time of inspection.
+- Both Ruff logs identified one F401: unused `sqlite3` import in `tests/test_emergency_kill_latch.py`.
+- Removed the unused import in commit `f953f0d7c009b8e28b4957a64e86a1cc5e981b56`; prior test blob `f983d75f8d85d753c3c5c400802ccd2e5186dd40`. Exact final-head blob and CI must be rechecked.
+- This is a lint-only correction. No test-pass claim for the latch branch until exact-head Python 3.11/3.13 coverage-gated pytest and CrewAI jobs pass.
