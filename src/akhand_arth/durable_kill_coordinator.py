@@ -41,8 +41,20 @@ class DurableKillCoordinator:
         self,
         actor: str,
         reconcile: Callable[[], bool],
+        persist_resumed_state: Callable[[], None] | None = None,
     ) -> None:
         """Reset only after caller-provided reconciliation returns exactly True."""
         if reconcile() is not True:
             raise RuntimeError("paper state reconciliation did not authorize resume")
-        self._latch.reset(actor)
+        if persist_resumed_state is not None:
+            persist_resumed_state()
+        try:
+            self._latch.reset(actor)
+        except BaseException:
+            # A reset failure may be ambiguous. Best-effort re-trip ensures the
+            # next startup remains blocked; the caller also keeps its local gate shut.
+            try:
+                self._latch.trip(actor, "resume reset failed; fail-closed recovery")
+            except BaseException:
+                pass
+            raise
