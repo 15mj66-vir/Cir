@@ -1216,3 +1216,59 @@ def test_trailing_stop_audit_intent_survives_sqlite_reopen(
     assert events[0].payload["new_stop"] == new_stop
     assert reopened.load()["positions"][proposal.proposal_id][2] == new_stop
     reopened.close()
+
+
+def test_kill_switch_and_working_order_cancellation_are_atomic_with_audit(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    path = tmp_path / "guardian-kill-outbox.db"
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(path)
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    order = broker.submit(
+        proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock)
+    )
+    original_enqueue = outbox.enqueue_in_transaction
+
+    def fail_kill_enqueue(event_id, payload, **kwargs):
+        if payload.get("type") == "paper_kill_switch_activated":
+            raise RuntimeError("simulated kill audit enqueue failure")
+        return original_enqueue(event_id, payload, **kwargs)
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_kill_enqueue)
+    with pytest.raises(RuntimeError, match="kill audit enqueue failure"):
+        broker.kill("owner", "risk breach")
+
+    assert not broker.killed
+    assert order.state is OrderState.OPEN
+    saved = store.load()
+    assert saved["killed"] is False
+    assert saved["orders"][proposal.proposal_id][2] == OrderState.OPEN.value
+    assert not outbox.pending()
+    assert not store.connection.in_transaction
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
+    assert broker.kill("owner", "risk breach") == [proposal.proposal_id]
+    assert broker.killed and order.state is OrderState.CANCELLED
+    store.close()
+
+    reopened = SqliteStore(path)
+    recovered = reopened.load()
+    recovered_outbox = SqliteAuditOutbox(reopened.connection)
+    assert recovered["killed"] is True
+    assert recovered["orders"][proposal.proposal_id][2] == OrderState.CANCELLED.value
+    events = [
+        event for event in recovered_outbox.pending()
+        if event.payload["type"] == "paper_kill_switch_activated"
+    ]
+    assert len(events) == 1
+    assert events[0].payload["cancelled_order_ids"] == [proposal.proposal_id]
+    reopened.close()
