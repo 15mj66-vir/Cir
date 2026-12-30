@@ -117,6 +117,13 @@ def test_incompatible_existing_outbox_schema_fails_closed(tmp_path):
     db.close()
 
 
+def test_outbox_exposes_exact_borrowed_connection(tmp_path):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    assert outbox.connection is db
+    db.close()
+
+
 def test_close_does_not_close_borrowed_connection(tmp_path):
     db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
     outbox = SqliteAuditOutbox(db)
