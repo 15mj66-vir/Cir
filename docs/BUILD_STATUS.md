@@ -174,3 +174,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - These commits are pushed to the existing PR #142 branch; exact-head CI has not yet been observed. No test-pass claim.
 - Next: inspect exact-head CI and selectively reconcile PR #118 lifecycle dependencies with PR #181's nonce/order transaction. Keep JSONL delivery at-least-once with event-ID deduplication.
 - Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## Persisted outbox attempt-count validation — 2026-12-30 06:47 IST
+- Source commit: `a79d65997f969d2eac9769b566ce9624ae50a31b`; blob `f24965af8a99aefb074f2b022a790c0073e66b32`.
+- Test commit: `bd45d11cd2ae54d586a98db09dbf1a086499c9cd`; blob `9f66eb44cba39b3bb18385ba6fd53c319d73d518`.
+- `pending()` now fails closed when a persisted attempts value is not a non-negative integer (including SQLite values with dynamic storage classes); boolean values are also rejected.
+- Added parameterized corruption tests for text, negative and fractional attempt counts; each expects an explicit `AuditOutboxError`.
+- Exact-head Push and Pull Request CI have not yet been observed for this new head. No test-pass claim.
+- Next: inspect exact-head CI; then review PR #118 lifecycle semantics and implement the smallest fresh-main integration with PR #181's nonce/order transaction. Do not transplant divergent history.
+- Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
