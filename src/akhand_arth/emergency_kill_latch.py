@@ -28,25 +28,33 @@ class EmergencyKillLatch:
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
-        if not self.path.is_file():
-            raise FileNotFoundError("emergency kill latch database is not provisioned")
+        try:
+            metadata = self.path.lstat()
+        except FileNotFoundError:
+            raise FileNotFoundError(
+                "emergency kill latch database is not provisioned"
+            ) from None
+        if not stat.S_ISREG(metadata.st_mode):
+            raise RuntimeError("emergency kill latch path must be a regular file")
         self._lock = RLock()
+        # Path.as_uri percent-encodes ?, # and other URI-significant characters.
+        uri = f"{self.path.resolve().as_uri()}?mode=rw"
         self._db = sqlite3.connect(
-            f"file:{self.path.resolve()}?mode=rw",
-            uri=True,
-            isolation_level=None,
-            check_same_thread=False,
-            timeout=5.0,
+            uri, uri=True, isolation_level=None, check_same_thread=False, timeout=5.0
         )
-        self._db.execute("PRAGMA busy_timeout=5000")
-        self._db.execute("PRAGMA synchronous=FULL")
-        self._db.execute("PRAGMA journal_mode=WAL")
-        existing = self._db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='emergency_kill_latch'"
-        ).fetchone()
-        if existing is None:
+        try:
+            self._db.execute("PRAGMA busy_timeout=5000")
+            self._db.execute("PRAGMA synchronous=FULL")
+            self._db.execute("PRAGMA journal_mode=WAL")
+            existing = self._db.execute(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type='table' AND name='emergency_kill_latch'"
+            ).fetchone()
+            if existing is None:
+                raise RuntimeError("emergency kill latch schema is missing")
+        except BaseException:
             self._db.close()
-            raise RuntimeError("emergency kill latch schema is missing")
+            raise
 
     @classmethod
     def provision(cls, path: str | Path) -> EmergencyKillLatch:
@@ -72,8 +80,6 @@ class EmergencyKillLatch:
         except BaseException:
             if db is not None:
                 db.close()
-            # Remove only the exact regular file created above. Never unlink a
-            # replacement path installed by another process after our open().
             try:
                 current = os.stat(target, follow_symlinks=False)
                 if (
