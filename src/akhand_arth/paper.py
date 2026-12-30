@@ -389,7 +389,16 @@ class PaperBroker:
             previous_state = order.state
             order.state = OrderState.CANCELLED
             try:
-                self._save()
+                self._save_lifecycle_event(
+                    f"paper-order-cancelled:{key}:{order.filled:.17g}",
+                    {
+                        "type": "paper_order_cancelled",
+                        "proposal_id": key,
+                        "proposal_hash": order.proposal.digest,
+                        "filled_units": order.filled,
+                        "order_state": OrderState.CANCELLED.value,
+                    },
+                )
             except BaseException:
                 order.state = previous_state
                 raise
