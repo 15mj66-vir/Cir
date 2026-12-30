@@ -371,3 +371,8 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Prior Ruff E501 failure was corrected in commit 3502641219e58194ffd91c6aa6d0f744cf6f3cdd; verified test blob 3fe49b8fe15b08adde1371571102191e57235030.
 - New close implementation requires exact-head Ruff and pytest/coverage CI. No test-pass claim until both workflows pass on the final head.
 - JSONL delivery remains at-least-once with consumer event-ID deduplication; no distributed exactly-once guarantee. Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+## Close audit restart regression — 2026-12-30 11:43 IST
+- Added `test_closed_audit_intent_survives_sqlite_reopen`: closes a paper position with the outbox configured, closes the SQLite connection, reopens the database, and verifies the pending close event and empty persisted positions.
+- Test commit: 595c8c332b87ea7650c3e7d1c66921bf7ab1f182; verified test blob: 8000a6147fd0b61b799b976d5acb9a58fbc13380.
+- This is a synthetic/local SQLite restart test; it does not establish multi-host durability or JSONL exactly-once delivery.
+- Final head requires exact-head Push and Pull Request CI; no pass claim.
