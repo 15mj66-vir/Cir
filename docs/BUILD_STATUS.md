@@ -168,3 +168,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Added a 32-call/8-worker concurrent-trip regression test in commit `3c0dec1435890b821b13e583f3befa74212d7a9c`; test blob `ee5af874d63aff60c4466f7cb92f74ec04afe4d1`.
 - Exact-head CI for the new changes must be checked after the final ledger commit. No test-pass claim for these new changes until both Push and PR workflows pass.
 - Limitations: file mode hardening is POSIX-specific; Windows ACL policy remains deployment-owned. The latch remains a standalone primitive and is not yet wired into PaperBroker startup/kill/resume. A separate database is not atomically coupled to PaperBroker order-state SQLite; safe integration must use a fail-closed recoverable ordering protocol, not claim a single cross-database transaction.
+
+
+## EmergencyKillLatch permission/concurrency exact-head CI — 2026-12-30 17:45 IST
+
+- Exact head `82595b90d01badf69d887ff7056ef760ad737619` verified by both workflow events:
+  - Push run `52748116389`: completed successfully.
+  - Pull Request run `52748126043`: completed successfully.
+- Both Python 3.11 and Python 3.13 jobs completed Ruff and coverage-gated pytest successfully; CrewAI adapter job also passed in both workflows.
+- This CI certifies the source/test content at head `82595b90d01badf69d887ff7056ef760ad737619`, including POSIX owner-only provisioning and concurrent shared-connection trip test.
+- Subsequent documentation-only commits, if any, require their own exact-head CI lookup before describing that later head as CI-passed.
