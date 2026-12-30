@@ -172,7 +172,7 @@ def test_durable_resume_requires_successful_reconciliation(
     broker.kill("owner", "test")
     with pytest.raises(GateError, match="explicit reconciliation"):
         broker.resume("owner")
-    with pytest.raises(GateError, match="did not authorize"):
+    with pytest.raises(GateError, match="durable resume failed; kill remains active"):
         broker.resume("owner", lambda: False)
     assert broker.killed and latch.tripped
     broker.resume("owner", lambda: True)
