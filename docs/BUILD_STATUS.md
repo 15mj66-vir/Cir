@@ -178,3 +178,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Both Python 3.11 and Python 3.13 jobs completed Ruff and coverage-gated pytest successfully; CrewAI adapter job also passed in both workflows.
 - This CI certifies the source/test content at head `82595b90d01badf69d887ff7056ef760ad737619`, including POSIX owner-only provisioning and concurrent shared-connection trip test.
 - Subsequent documentation-only commits, if any, require their own exact-head CI lookup before describing that later head as CI-passed.
+
+
+## 2026-12-30 18:51 IST — Emergency latch provisioning cleanup
+
+- Branch: `chatgpt/emergency-kill-latch-main-2026-12-30`
+- Source/test base before this checkpoint: `a8867e749a5848607e8998924eab674877fbfc93`
+- Source commit: `7c5e3775a8225e7d595731e1c8a4b658cb8a34e5`
+- Test commit: `aee9323aab36438c5f7069c7535ca513e4829494`
+- Change: explicit latch provisioning now removes a partially created database after SQLite initialization failure, but only if lstat-equivalent identity still matches the exact regular file created by this call (device/inode). A replacement path is never unlinked.
+- Regression: injected sqlite3.connect failure proves the partial database path is cleaned up.
+- Prior exact source/test head `82595b90d01badf69d887ff7056ef760ad737619`: Push `52748116389` and PR `52748126043` passed. This new head has not yet been CI-verified.
+- Next: verify the latest head workflows; then integrate the independent latch with PaperBroker only through a fail-closed recoverable protocol. Separate SQLite databases do not provide one atomic transaction.
