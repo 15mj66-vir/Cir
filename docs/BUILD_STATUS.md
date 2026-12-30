@@ -395,3 +395,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `41f35043b2c8c9c72535fc5184d33455f11cc279`; test blob: `1683e370b37357219ce3afa046e501e7de9f9c37`.
 - This is local SQLite restart/reopen evidence only; it does not prove JSONL exactly-once delivery or multi-host storage guarantees.
 - Exact-head CI for this new test commit and subsequent ledger commit must be checked; no pass claim.
+
+
+## Atomic durable PaperBroker kill switch — 2026-12-30 13:47 IST
+
+- Reworked `PaperBroker.kill()` so the kill latch, cancellation of every working order, and `paper_kill_switch_activated` Audit Outbox intent are persisted through `_save_lifecycle_event()` in one shared SQLite transaction when the outbox is configured.
+- On any `BaseException` during persistence, the previous in-memory kill state and each order state are restored and the original exception is re-raised. AuditLog cancellation/kill records are emitted only after durable persistence succeeds.
+- Stable event ID uses the kill event timestamp; payload records actor, reason, cancelled order IDs, and preserved open position IDs.
+- Source commit: `3d344324721a1a56db076fb65cba0926d5816daa`; source blob: `1a1bce62d726c04072b88eeb28bdbb7521327fa2`.
+- Regression commit: `9683f8f47eca10d0c75b72a761e91adcdc0a761c`; test blob: `abd9b24b41bf1564bab4029d9844dd78df379052`.
+- Test injects outbox enqueue failure and verifies rollback of in-memory and persisted kill/order state, then retries, closes/reopens SQLite, and verifies the kill latch, cancelled order and pending audit intent survive.
+- Latest head requires exact-head Push and Pull Request CI; no test-pass claim until both complete. This is a local SQLite reopen test, not a multi-host guarantee.
+- Paper-only; preserve mandatory human YES/NO approval, independent Risk Guardian veto, kill switch, ₹20,00,000 simulated capital and 0.5% planned per-trade risk including estimated costs. No live orders, credentials, production deployment, risk-policy change or merge.
