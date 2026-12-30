@@ -3,6 +3,7 @@ import stat
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+import sqlite3
 
 from akhand_arth.emergency_kill_latch import EmergencyKillLatch
 
@@ -136,3 +137,16 @@ def test_latch_database_integrity_is_checked(tmp_path):
         assert reopened.tripped is False
     finally:
         reopened.close()
+
+
+def test_failed_provision_removes_only_its_partial_database(tmp_path, monkeypatch):
+    path = tmp_path / "failed-provision.sqlite3"
+
+    def fail_connect(*args, **kwargs):
+        raise sqlite3.OperationalError("simulated provisioning failure")
+
+    monkeypatch.setattr(sqlite3, "connect", fail_connect)
+    with pytest.raises(sqlite3.OperationalError, match="simulated provisioning failure"):
+        EmergencyKillLatch.provision(path)
+
+    assert not path.exists()
