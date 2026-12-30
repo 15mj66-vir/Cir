@@ -54,6 +54,18 @@ class EmergencyKillLatch:
             if existing is None:
                 raise RuntimeError("emergency kill latch schema is missing")
             columns = {
+                row[1]
+                for row in self._db.execute(
+                    "PRAGMA table_info(emergency_kill_latch)"
+                ).fetchall()
+            }
+            if "generation" not in columns:
+                self._db.execute(
+                    "ALTER TABLE emergency_kill_latch "
+                    "ADD COLUMN generation INTEGER NOT NULL DEFAULT 0 "
+                    "CHECK (generation >= 0)"
+                )
+            columns = {
                 row[1] for row in self._db.execute(
                     "PRAGMA table_info(emergency_kill_latch)"
                 ).fetchall()
@@ -108,6 +120,17 @@ class EmergencyKillLatch:
     @property
     def generation(self) -> int:
         """Return the durable monotonic generation used to fence stale resumes."""
+        with self._lock:
+            row = self._db.execute(
+                "SELECT generation FROM emergency_kill_latch WHERE id=1"
+            ).fetchone()
+            if row is None or type(row[0]) is not int or row[0] < 0:
+                raise RuntimeError("emergency kill latch generation is corrupt")
+            return row[0]
+
+    @property
+    def generation(self) -> int:
+        """Return the monotonic trip generation used to fence stale resumes."""
         with self._lock:
             row = self._db.execute(
                 "SELECT generation FROM emergency_kill_latch WHERE id=1"
