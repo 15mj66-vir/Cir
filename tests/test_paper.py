@@ -126,9 +126,10 @@ def test_durable_kill_trips_before_cancel_and_survives_cancel_failure(
 
     latch = EmergencyKillLatch.provision(tmp_path / "emergency.db")
     coordinator = DurableKillCoordinator(latch)
+    paper_path = tmp_path / "paper.db"
     broker = PaperBroker(
         2_000_000, costs, broker.limits, clock=clock,
-        store=SqliteStore(tmp_path / "paper.db"), durable_kill_coordinator=coordinator,
+        store=SqliteStore(paper_path), durable_kill_coordinator=coordinator,
     )
     broker.submit(*make(), GOOD)
     observed = []
@@ -142,6 +143,18 @@ def test_durable_kill_trips_before_cancel_and_survives_cancel_failure(
         broker.kill("owner", "test")
     assert observed == [True]
     assert latch.tripped and broker.killed
+
+    # Simulate process restart after the latch commit but before paper cancellation.
+    latch.close()
+    restarted_latch = EmergencyKillLatch(tmp_path / "emergency.db")
+    restarted = PaperBroker(
+        2_000_000, costs, broker.limits, clock=clock,
+        store=SqliteStore(paper_path),
+        durable_kill_coordinator=DurableKillCoordinator(restarted_latch),
+    )
+    assert restarted.killed
+    restarted.on_quote("X", 99.9, 100, 1000)
+    assert restarted.orders["p1"].filled == 0
 
 
 def test_durable_resume_requires_successful_reconciliation(
