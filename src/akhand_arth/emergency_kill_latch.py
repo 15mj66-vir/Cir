@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import sqlite3
 from pathlib import Path
+from threading import RLock
 
 
 class EmergencyKillLatch:
@@ -28,12 +29,15 @@ class EmergencyKillLatch:
         self.path = Path(path)
         if not self.path.is_file():
             raise FileNotFoundError("emergency kill latch database is not provisioned")
+        self._lock = RLock()
         self._db = sqlite3.connect(
             f"file:{self.path.resolve()}?mode=rw",
             uri=True,
             isolation_level=None,
             check_same_thread=False,
+            timeout=5.0,
         )
+        self._db.execute("PRAGMA busy_timeout=5000")
         self._db.execute("PRAGMA synchronous=FULL")
         self._db.execute("PRAGMA journal_mode=WAL")
         existing = self._db.execute(
@@ -48,9 +52,6 @@ class EmergencyKillLatch:
         """Create a private new latch database; refuse to overwrite an existing path."""
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        # Create atomically with owner-only permissions where POSIX modes apply.
-        # O_EXCL prevents replacing an existing latch; O_NOFOLLOW avoids symlink
-        # traversal on platforms that provide it.
         flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
         flags |= getattr(os, "O_NOFOLLOW", 0)
         descriptor = os.open(target, flags, 0o600)
@@ -73,41 +74,45 @@ class EmergencyKillLatch:
 
     @property
     def tripped(self) -> bool:
-        integrity = self._db.execute("PRAGMA integrity_check").fetchone()
-        if not integrity or integrity[0] != "ok":
-            raise RuntimeError("emergency kill latch integrity check failed")
-        row = self._db.execute(
-            "SELECT tripped FROM emergency_kill_latch WHERE id=1"
-        ).fetchone()
-        if row is None:
-            raise RuntimeError("emergency kill latch record is missing")
-        if type(row[0]) is not int or row[0] not in (0, 1):
-            raise RuntimeError("emergency kill latch value is corrupt")
-        return bool(row[0])
+        with self._lock:
+            integrity = self._db.execute("PRAGMA integrity_check").fetchone()
+            if not integrity or integrity[0] != "ok":
+                raise RuntimeError("emergency kill latch integrity check failed")
+            row = self._db.execute(
+                "SELECT tripped FROM emergency_kill_latch WHERE id=1"
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("emergency kill latch record is missing")
+            if type(row[0]) is not int or row[0] not in (0, 1):
+                raise RuntimeError("emergency kill latch value is corrupt")
+            return bool(row[0])
 
     def trip(self, actor: str, reason: str) -> None:
         if not isinstance(actor, str) or not actor.strip():
             raise ValueError("kill actor is required")
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError("kill reason is required")
-        cursor = self._db.execute(
-            "UPDATE emergency_kill_latch SET tripped=1, actor=?, reason=?, "
-            "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=1",
-            (actor, reason),
-        )
-        if cursor.rowcount != 1:
-            raise RuntimeError("emergency kill latch record is missing")
+        with self._lock:
+            cursor = self._db.execute(
+                "UPDATE emergency_kill_latch SET tripped=1, actor=?, reason=?, "
+                "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=1",
+                (actor, reason),
+            )
+            if cursor.rowcount != 1:
+                raise RuntimeError("emergency kill latch record is missing")
 
     def reset(self, actor: str) -> None:
         if not isinstance(actor, str) or not actor.strip():
             raise ValueError("resume actor is required")
-        cursor = self._db.execute(
-            "UPDATE emergency_kill_latch SET tripped=0, actor=?, reason='explicit resume', "
-            "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=1",
-            (actor,),
-        )
-        if cursor.rowcount != 1:
-            raise RuntimeError("emergency kill latch record is missing")
+        with self._lock:
+            cursor = self._db.execute(
+                "UPDATE emergency_kill_latch SET tripped=0, actor=?, reason='explicit resume', "
+                "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=1",
+                (actor,),
+            )
+            if cursor.rowcount != 1:
+                raise RuntimeError("emergency kill latch record is missing")
 
     def close(self) -> None:
-        self._db.close()
+        with self._lock:
+            self._db.close()
