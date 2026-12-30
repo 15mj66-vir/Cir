@@ -104,3 +104,12 @@
 - Regression commits: `00ee6a1f0f2cd168b51718a542e28aa60ed8707b`, `a1e3bce83c456b6a149f429dafe6fa40f2bdfebd`, `7a911f32fc98540cbd8b55f274639475aeb5bbb4`.
 - Exact-head CI for the new head must be checked before any pass claim. Prior head `3821f8de2ff95eca4a7ebb5a987e43be1d66a849` had Push `52832279859` and PR `52832284860` both successful; that evidence does not cover these changes.
 - Remaining: run failure-injection and simultaneous cross-process race tests; audit outbox writer fencing remains a separate workstream. This SQLite conditional update prevents stale generation reset, but does not itself provide broker-side fencing or a distributed lock.
+
+## 2026-12-31 — Generation fence CI correction
+
+- First generation-fence head failed Ruff on Python 3.11 and 3.13: duplicate generation property, duplicate coordinator capture and one E501 line. The workflow logs were inspected; pytest was skipped by CI after Ruff failure.
+- Removed the duplicate generation accessor and duplicate coordinator capture; wrapped the long stale-generation error; aligned the race test with the actual stale-generation exception.
+- Corrective source commit: `2cd1b95c8d5a38089109048a60fc6fbaf52846a1`.
+- Corrective coordinator commit: `d8b5e7ffcbb55d9fcc0a53d99adf57bfb8b9bde7`.
+- Corrective test commit: `ec62b9276a3474254cca542fa7d385c50c52d289`.
+- Re-run exact-head Push and Pull Request CI; no pass claim until both succeed.
