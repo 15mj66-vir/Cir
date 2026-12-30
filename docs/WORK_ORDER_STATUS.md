@@ -90,3 +90,6 @@
 - This fences a stale resume against a trip that commits after resume captures the generation. It does not provide distributed leases, owner authentication, or a hardware/broker kill; multiple operators must still use a governed actor identity and operational process.
 - Latest head at ledger authoring: `9a3cf05ceca86ed7fda44537e6948440f04853da`. Exact-head CI must be checked before marking tests passed.
 - Next: test old-schema migration and simultaneous multi-process trip/reset; inspect the PR workflow and repair any failures.
+
+- Follow-up test commit `051aa25574552307e98d753ad3ecc5de1332a803`: add legacy-schema migration regression proving an existing pre-generation latch database opens without clearing its tripped state, migrates generation to zero, and supports a generation-guarded reset. Test blob: `8809ac2d688947861b1ab4577b3049f297654ef9`.
+- Latest checkpoint now `051aa25574552307e98d753ad3ecc5de1332a803`; exact-head CI runs were not yet returned by the connector at checkpoint time. Do not claim pass until both push and PR workflows report completion on this head.
