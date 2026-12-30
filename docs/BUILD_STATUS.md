@@ -184,3 +184,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Push and Pull Request CI have not yet been observed for this new head. No test-pass claim.
 - Next: inspect exact-head CI; then review PR #118 lifecycle semantics and implement the smallest fresh-main integration with PR #181's nonce/order transaction. Do not transplant divergent history.
 - Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## Outbox corruption error preservation — 2026-12-30 06:47 IST
+- Follow-up source commit: `942c7f51423b259bd26991e4ce3a87e3df903fe7`; blob `798f33b9e525d5bb8c5e0f1ab09f83f54c09eb07`.
+- Preserved explicit `AuditOutboxError` messages before the generic JSON parser exception handler. This is required because `AuditOutboxError` subclasses `ValueError`; without the dedicated except clause, the new attempt-count corruption error would be incorrectly rewritten as a payload-corruption error.
+- Exact-head CI from the preceding head `0d6beafaacc03384f1f0335f3cdaf51ffa32d6e5` is still running (Push run 52653337700; PR run 52653346706) and does not cover this follow-up commit.
+- Next: fetch exact-head Push/PR runs for the new source commit and inspect results. Paper-only; no broker credentials, live orders, deployment, risk-policy changes or merge.
