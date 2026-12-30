@@ -249,3 +249,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Corrected the assertion to match the public fail-closed GateError contract. No production source change was needed for this failure.
 - Test fix commit: 7b5170fbaa900edd73483ed5441473eed2aaca88; test blob f9e730ad5f6851d5f804549b074e35e36ec0df4e.
 - Latest-head CI must be rechecked; no pass claim for the corrected head.
+
+
+## 2026-12-30 20:50 IST — corrupt latch startup regression
+
+- Added a PaperBroker startup regression that deletes the provisioned singleton latch row and verifies construction raises a fail-closed RuntimeError before paper execution can start.
+- Also verifies the caller-owned paper SQLite connection has no leaked active transaction after the failed startup attempt.
+- Test commit: 1da51a1f825e9baa8448b1bdcbb7135eaa633f60; test blob d75e9c35afef18a8b7cf9780c23d3be280dc228a.
+- Exact-head CI for this new test and following ledger commit is pending/not yet returned. No test-pass claim.
