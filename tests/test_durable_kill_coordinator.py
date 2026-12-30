@@ -107,3 +107,19 @@ def test_reset_requires_current_generation_when_fenced(tmp_path) -> None:
     assert latch.tripped is True
     assert latch.generation == stale_generation + 1
     latch.close()
+
+
+def test_stale_resume_cannot_clear_a_newer_emergency_trip(tmp_path) -> None:
+    latch = EmergencyKillLatch.provision(tmp_path / "generation-fence.sqlite")
+    coordinator = DurableKillCoordinator(latch)
+    coordinator.trip_then_cancel("operator-a", "initial emergency", lambda: None)
+
+    def reconcile_with_new_trip() -> bool:
+        latch.trip("operator-b", "new emergency during reconciliation")
+        return True
+
+    with pytest.raises(RuntimeError, match="resume reset failed"):
+        coordinator.reconcile_then_resume("operator-a", reconcile_with_new_trip)
+
+    assert coordinator.tripped is True
+    latch.close()
