@@ -118,7 +118,7 @@ def test_stale_resume_cannot_clear_a_newer_emergency_trip(tmp_path) -> None:
         latch.trip("operator-b", "new emergency during reconciliation")
         return True
 
-    with pytest.raises(RuntimeError, match="resume reset failed"):
+    with pytest.raises(RuntimeError, match="record is missing"):
         coordinator.reconcile_then_resume("operator-a", reconcile_with_new_trip)
 
     assert coordinator.tripped is True
