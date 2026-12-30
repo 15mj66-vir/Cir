@@ -81,3 +81,12 @@
 - This proves cross-connection durable visibility under sequential operations only. It does NOT prove multi-process stale-owner fencing or safe reset-vs-trip concurrency; those remain open acceptance criteria.
 - Re-check exact-head Push and Pull Request CI before claiming tests passed.
 - Next: add generation/fencing semantics so a stale resume cannot clear a newer emergency trip; preserve the coordinator's reconciliation-before-reset ordering.
+
+
+## 2026-12-31 — Generation-fenced durable kill-latch resume
+- Source commit `e6f07ad50f254886d201507573a85262b469399e`: add a monotonic `generation` column, with an in-place migration for previously provisioned latch databases; each trip increments generation.
+- Coordinator commit `b1ac3153cf99793faa1a85b95f22c5a66efda6c9`: capture generation before reconciliation and pass it to the conditional reset. A newer trip during reconciliation makes the reset affect zero rows and fails closed.
+- Regression-test commit `9a3cf05ceca86ed7fda44537e6948440f04853da`: cover a new emergency arriving during reconciliation and direct stale-generation reset rejection.
+- This fences a stale resume against a trip that commits after resume captures the generation. It does not provide distributed leases, owner authentication, or a hardware/broker kill; multiple operators must still use a governed actor identity and operational process.
+- Latest head at ledger authoring: `9a3cf05ceca86ed7fda44537e6948440f04853da`. Exact-head CI must be checked before marking tests passed.
+- Next: test old-schema migration and simultaneous multi-process trip/reset; inspect the PR workflow and repair any failures.
