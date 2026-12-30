@@ -1,9 +1,9 @@
 import os
+import sqlite3
 import stat
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-import sqlite3
 
 from akhand_arth.emergency_kill_latch import EmergencyKillLatch
 
