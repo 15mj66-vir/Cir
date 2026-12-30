@@ -165,3 +165,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - This is test-only; implementation already scopes attempt updates to undelivered rows. Exact-head CI is required before claiming success.
 - Next: inspect exact-head CI, then reconcile PR #118's shared-transaction lifecycle implementation with PR #181's nonce/order transaction before selecting a minimal integration patch. Do not transplant divergent history or duplicate the outbox primitive.
 - Safety: paper-only; no credentials, live broker calls, deployment, risk-policy changes or merge.
+
+## Strict persisted JSON exponent validation — 2026-12-30 05:47 IST
+- Source commit: `2866862cc5ae05f7ba926257f30e46461be89ac1`; source blob `6aa517547dfb4db202ee5f9647d18bba9e8aa78b`.
+- Test commit: `8373e627315d78a6f3cb9699db68bb70e22f0d26`; test blob `00cf739f53dacdb350e150bbc65e0b189372a233`.
+- Added strict float parsing for persisted JSON: exponent values such as `1e999` decode to infinity in Python's default JSON parser despite containing no NaN/Infinity token. The outbox now rejects non-finite decoded floats using `math.isfinite`.
+- Added `{"price":1e999}` to the corrupt-payload regression matrix.
+- These commits are pushed to the existing PR #142 branch; exact-head CI has not yet been observed. No test-pass claim.
+- Next: inspect exact-head CI and selectively reconcile PR #118 lifecycle dependencies with PR #181's nonce/order transaction. Keep JSONL delivery at-least-once with event-ID deduplication.
+- Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
