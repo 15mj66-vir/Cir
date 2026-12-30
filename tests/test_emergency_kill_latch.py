@@ -1,5 +1,3 @@
-import sqlite3
-
 import pytest
 
 from akhand_arth.emergency_kill_latch import EmergencyKillLatch
