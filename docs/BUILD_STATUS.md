@@ -106,3 +106,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Fresh-main EmergencyKillLatch foundation — 2026-12-30 14:43 IST
+
+- Created branch `chatgpt/emergency-kill-latch-main-2026-12-30` directly from current `main` to avoid transplanting the 122-ahead/17-behind stacked PR #118 history.
+- Added `src/akhand_arth/emergency_kill_latch.py` in commit `3acb13d406c1b5a6ad792cfc8ee1c3e46124f128`. The latch uses a dedicated SQLite file/connection, WAL and synchronous=FULL; only a genuinely new database is initialized. Existing missing singleton records fail closed. Trip/reset validate explicit actor/reason inputs.
+- Added `tests/test_emergency_kill_latch.py` in commit `e8651d01181bded3afef0a71ac76efc3cf971544`, covering restart persistence, explicit reset, missing-row fail-closed behavior, and invalid trip/reset inputs.
+- This is a fresh-main primitive and test slice only. PaperBroker startup/kill/resume wiring, durable provisioning path, permission/backup policy and exact-head CI remain unverified and are not claimed complete.
+- PR #181 CI failure diagnosis and correction are separately recorded in PR #181 comment `8216111531`; corrected head's Push workflow is queued and PR-event workflow has not appeared.
+- Next: add exact-head CI for this branch; then integrate the latch into PaperBroker only after specifying owner-provisioned path, fail-closed startup behavior, trip-before-mutation ordering and explicit durable resume semantics.
+- Paper-only. No credentials, live orders, production deployment, risk-policy changes or merge.
