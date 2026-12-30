@@ -198,3 +198,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Ruff passed in both Python jobs; CrewAI passed. Both Python 3.11 and 3.13 pytest jobs failed only at `test_pending_rejects_corrupt_delivery_attempt_count[-1]` because the test attempted a negative UPDATE while the production schema correctly enforced `CHECK (attempts >= 0)`.
 - Corrected the corruption fixture in commit `5a487110cdbe5bd16f04347a61f13a52d79c81ce` (test blob `2eb63cca4335b3cd97d73349a14ef6a8562af8e6`): enable SQLite `PRAGMA ignore_check_constraints` only around the deliberate corrupt-row UPDATE, then immediately restore constraint enforcement. This tests fail-closed read validation without weakening the production schema.
 - Exact-head CI for the correction commit is not yet available; no pass claimed. Next: inspect new Push/PR workflows, then add transactional outbox enqueue to the existing PaperBroker+Guardian lifecycle only after reconciling the current PR #118 dependency graph. Keep all work paper-only; no credentials, live orders, deployment, policy changes or merge.
+
+
+## Outbox connection identity integration seam — 2026-12-30 07:46 IST
+- Added read-only `SqliteAuditOutbox.connection` property so consumers can verify that the outbox borrows the exact PaperBroker/Guardian SqliteStore connection before relying on atomicity.
+- Source commit: `b604b1c51bcdc443ca7ce9975fb4b10355962780`; blob `1ee25eb42a46cf825fb38150258c1b9c3ea89ef8`.
+- Regression commit: `5991eec71ceb82524bcbab085d95ad9b6ae1cfa5`; blob `eb79089352d289972b491ad4358b0f08998425ee`. Test asserts object identity, not merely database path equality.
+- Prior CI failure root cause: the negative attempts corruption test violated the production CHECK constraint before it could exercise pending() validation. Corrected fixture commit `5a487110cdbe5bd16f04347a61f13a52d79c81ce`; ledger commit `d55b293e01f8f3df1169f33b42e2351f6a92f317`. Exact-head workflows for that correction were queued/in progress at last lookup.
+- This connection property is an integration seam only; PaperBroker has not yet been wired to enqueue outbox intent. Next: verify CI on the newest head and then add a narrowly scoped PaperBroker integration using the exact shared connection, with rollback tests for enqueue failure.
+- Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
