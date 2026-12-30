@@ -74,3 +74,36 @@ def test_resume_reconciles_before_reset(tmp_path) -> None:
     assert order == ["reconciled", "reset-complete"]
     assert coordinator.tripped is False
     latch.close()
+
+
+def test_resume_generation_fences_trip_during_reconciliation(tmp_path) -> None:
+    latch = EmergencyKillLatch.provision(tmp_path / "generation.sqlite")
+    coordinator = DurableKillCoordinator(latch)
+    coordinator.trip_then_cancel("operator", "initial emergency", lambda: None)
+
+    def reconcile_with_new_emergency() -> bool:
+        latch.trip("second-operator", "new emergency during reconciliation")
+        return True
+
+    with pytest.raises(RuntimeError, match="generation changed; stale resume rejected"):
+        coordinator.reconcile_then_resume(
+            "operator", reconcile_with_new_emergency
+        )
+
+    assert coordinator.tripped is True
+    assert latch.generation == 2
+    latch.close()
+
+
+def test_reset_requires_current_generation_when_fenced(tmp_path) -> None:
+    latch = EmergencyKillLatch.provision(tmp_path / "generation-reset.sqlite")
+    latch.trip("operator", "first emergency")
+    stale_generation = latch.generation
+    latch.trip("operator", "newer emergency")
+
+    with pytest.raises(RuntimeError, match="generation changed; stale resume rejected"):
+        latch.reset("operator", expected_generation=stale_generation)
+
+    assert latch.tripped is True
+    assert latch.generation == stale_generation + 1
+    latch.close()
