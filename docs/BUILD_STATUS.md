@@ -297,3 +297,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: 4204f2b20c2d5d4df60c37dce62b16ace1c0f019; test blob: c51c679978c8874ec503573fe20687409d026863.
 - Exact-head CI is pending for this additional test. No pass claim.
 - Next: inspect latest Push and pull_request CI for the updated PR #181 head; then selectively port only the EmergencyKillLatch recovery contract from PR #118 after verifying the startup and kill/resume call paths. PR #118 remains divergent from main (122 ahead, 17 behind), so do not transplant its branch history.
+
+
+## PaperBroker + Guardian + SQLite Audit Outbox atomic enqueue — 2026-12-30 07:46 IST
+- Added the strict current `SqliteAuditOutbox` primitive to this main-based PaperBroker branch; it uses the same caller-owned SQLite connection and exposes a read-only `.connection` identity property.
+- Source module was added in commit `df126f0d4ddbb8efe683a4c3ffe406eff61ede6e` and confirmed at blob `1ee25eb42a46cf825fb38150258c1b9c3ea89ef8`.
+- PaperBroker source commit `41daf88ea9f22d1fcf859a5b209edb37b4169e90` added an optional outbox, rejects a different connection, and enqueues the paper-order-submitted intent inside the existing transaction after nonce consumption and state persistence. Follow-up API alignment commit `f6281f3f49b6aff383faddde37c834ce76d637d7` uses the current `enqueue_in_transaction(event_id, payload, ...)` signature.
+- Test commits: `fd4be3580a7c3faf1fab78173d8a8f923995228e` and `7c70a097946c1f756215958aed3ad9c93a8ac5ef`. Added coverage for durable submitted event, rollback of nonce/order/outbox when enqueue raises, retry with same nonce after rollback, and rejection of an outbox on a different SQLite connection.
+- Exact-head CI has not yet been checked for these commits. No test-pass claim. Next: inspect source/test diff and exact-head CI; fix any failure before treating atomic integration as accepted.
+- JSONL delivery remains at-least-once; downstream delivery deduplicates by stable event_id. This transaction only makes nonce, paper-state and SQLite audit intent atomic.
+- Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
