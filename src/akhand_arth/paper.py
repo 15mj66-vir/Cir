@@ -159,7 +159,6 @@ class PaperBroker:
 
     def kill(self, actor: str, reason: str) -> list[str]:
         """Atomically latch the kill switch and cancel working orders."""
-        was_killed = self._killed
         previous_states = {key: order.state for key, order in self.orders.items()}
         cancelled = [key for key, order in self.orders.items() if order.state in WORKING]
         self._killed = True
@@ -178,7 +177,9 @@ class PaperBroker:
                 },
             )
         except BaseException:
-            self._killed = was_killed
+            # A failed kill must remain fail-closed in this process even though
+            # the rolled-back SQLite snapshot cannot make the latch restart-durable.
+            self._killed = True
             for key, state in previous_states.items():
                 self.orders[key].state = state
             raise
