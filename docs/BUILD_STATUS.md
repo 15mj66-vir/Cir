@@ -257,3 +257,18 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Also verifies the caller-owned paper SQLite connection has no leaked active transaction after the failed startup attempt.
 - Test commit: 1da51a1f825e9baa8448b1bdcbb7135eaa633f60; test blob d75e9c35afef18a8b7cf9780c23d3be280dc228a.
 - Exact-head CI for this new test and following ledger commit is pending/not yet returned. No test-pass claim.
+
+
+## 2026-12-30 21:48 IST — latch path hardening and exact-head CI audit
+
+- Re-fetched current PR metadata and confirmed PR #182 remains Draft/open against main; actual head before this change was `bbad103c50c94f1e8ca3a7784b5c026f20275d3b`.
+- Verified exact-head PR #182 Push run `52779976011` and Pull Request run `52779983388`: both completed successfully. This confirms the existing PaperBroker durable latch integration and tests at that exact head.
+- Verified PR #113 current head `de4dd916a617d0512f9f9e5f216af500a5d2a37b`: Push `52180630982` and Pull Request `52180636385` both completed successfully. No exact-head CI repair is currently indicated.
+- Security review found runtime latch opening followed symlinks via `Path.is_file()` and constructed a SQLite URI without escaping URI-significant path characters. This could open an unintended database when a configured path was a symlink or contained `?` / `#`.
+- Updated `EmergencyKillLatch.__init__` to use `lstat` and require a regular non-symlink file, and use `Path.as_uri()` to percent-encode the path before appending `mode=rw`. Constructor PRAGMA/schema failures now close the connection before propagating.
+- Source commit: `79dda0549e53da14eb34456bbc1c9481e02c90d3`; source blob: `e3bacec940df63cc2f0cd5c2895cadd9d9e63d11`.
+- Added POSIX symlink-rejection regression and URI-special-character path/reopen regression. Test commit: `6266dcfabef41811677cde02ae5946c3758bbb6e`; test blob: `66f852f92c669d7a20af5a6a2d727cdb0f5aeb0d`.
+- Exact-head CI for this new source/test head has not yet been observed. No test-pass claim for these changes.
+- Prior exact head `bbad103c50c94f1e8ca3a7784b5c026f20275d3b` has successful Push/PR CI, but does not include this latest path hardening.
+- Next: verify exact-head CI, inspect multi-process latch reset semantics, and review the outbox worker's process-level single-writer guarantees. PR #114 Dhan work remains a separate fresh-main selective port; do not transplant its divergent history wholesale.
+- Safety unchanged: paper-only, mandatory human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 simulated capital, 0.5% planned per-trade risk inclusive of estimated costs. No credentials, live orders, production deployment, risk-policy change or merge.
