@@ -1240,11 +1240,11 @@ def test_kill_switch_and_working_order_cancellation_are_atomic_with_audit(
 
     def fail_kill_enqueue(event_id, payload, **kwargs):
         if payload.get("type") == "paper_kill_switch_activated":
-            raise RuntimeError("simulated kill audit enqueue failure")
+            raise SimulatedStoreInterruption("simulated kill audit enqueue interruption")
         return original_enqueue(event_id, payload, **kwargs)
 
     monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_kill_enqueue)
-    with pytest.raises(RuntimeError, match="kill audit enqueue failure"):
+    with pytest.raises(SimulatedStoreInterruption, match="kill audit enqueue interruption"):
         broker.kill("owner", "risk breach")
 
     assert not broker.killed
