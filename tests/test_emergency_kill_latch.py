@@ -1,3 +1,6 @@
+import os
+import stat
+
 import pytest
 
 from akhand_arth.emergency_kill_latch import EmergencyKillLatch
@@ -20,6 +23,17 @@ def test_emergency_kill_latch_is_durable_across_reopen(tmp_path):
     final = EmergencyKillLatch(path)
     assert not final.tripped
     final.close()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits are platform-specific")
+def test_provisioned_latch_database_is_owner_only(tmp_path):
+    path = tmp_path / "private-latch.sqlite3"
+    latch = EmergencyKillLatch.provision(path)
+    try:
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        assert not (path.stat().st_mode & 0o077)
+    finally:
+        latch.close()
 
 
 def test_missing_database_fails_closed_without_creating_path(tmp_path):
