@@ -239,3 +239,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: 3c0ae865d4336992c612845f14b427fc602ab972; test blob: d73f74ed5652e3369987d5621e0814a7046d9f03.
 - Exact-head CI for this test and subsequent ledger commit is pending; no test-pass claim.
 - Next: inspect latest exact-head Push/PR CI, repair any lint/test failures, and review multi-process and ambiguous latch-reset behavior. Dhan PR #114 remains 30 ahead/50 behind current main and must not be merged/transplanted wholesale.
+
+
+## 2026-12-30 20:50 IST — exact-head CI failure and test correction
+
+- Exact head before correction: c224920851534a28da06f462c77a730fd2d1a265.
+- Push run 52779771226: Python 3.11 pytest failed one assertion; Ruff passed. Failure was in test_durable_resume_requires_successful_reconciliation: PaperBroker intentionally wraps all resume failures as the sanitized GateError `durable resume failed; kill remains active`, while the test expected the inner coordinator message `did not authorize`.
+- PR workflow 52779778493 was still in progress at inspection; no final conclusion claimed for it.
+- Corrected the assertion to match the public fail-closed GateError contract. No production source change was needed for this failure.
+- Test fix commit: 7b5170fbaa900edd73483ed5441473eed2aaca88; test blob f9e730ad5f6851d5f804549b074e35e36ec0df4e.
+- Latest-head CI must be rechecked; no pass claim for the corrected head.
