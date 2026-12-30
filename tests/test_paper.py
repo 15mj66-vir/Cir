@@ -179,6 +179,25 @@ def test_durable_resume_requires_successful_reconciliation(
     assert not broker.killed and not latch.tripped
 
 
+
+def test_corrupt_durable_latch_blocks_paper_broker_startup(
+    tmp_path, broker, costs, clock
+):
+    from akhand_arth.durable_kill_coordinator import DurableKillCoordinator
+    from akhand_arth.emergency_kill_latch import EmergencyKillLatch
+
+    latch = EmergencyKillLatch.provision(tmp_path / "emergency.db")
+    latch._db.execute("DELETE FROM emergency_kill_latch WHERE id=1")
+    store = SqliteStore(tmp_path / "paper.db")
+    with pytest.raises(RuntimeError, match="record is missing"):
+        PaperBroker(
+            2_000_000, costs, broker.limits, clock=clock,
+            store=store, durable_kill_coordinator=DurableKillCoordinator(latch),
+        )
+    assert not store.connection.in_transaction
+    store.close()
+    latch.close()
+
 def test_durable_resume_persistence_failure_keeps_latch_tripped(
     tmp_path, broker, costs, clock, monkeypatch
 ):
