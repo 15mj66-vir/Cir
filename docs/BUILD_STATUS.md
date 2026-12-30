@@ -352,3 +352,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI is not yet available for the current head. No test-pass claim.
 - Remaining: close/stop lifecycle intent, multi-fill event replay semantics, and restart recovery. JSONL delivery remains at-least-once with event-ID deduplication; no distributed exactly-once claim.
 - Paper-only; no live orders, credentials, deployment, risk-policy changes or merge.
+
+
+## CI lint repair — 2026-12-30 11:43 IST
+- Inspected failed exact-head Push run 52685738236 and Pull Request run 52685741504 for the lifecycle integration checkpoint.
+- Both failed before pytest because Ruff E501 found three overlong assertions/comprehensions in tests/test_paper.py at lines 945, 967 and 1007. Python 3.11 and 3.13 test steps were skipped; CrewAI passed.
+- Reformatted those three expressions without changing test behavior.
+- Fix commit: 3502641219e58194ffd91c6aa6d0f744cf6f3cdd; test blob: 3fe49b8fe15b08adde1371571102191e57235030. Re-fetched from the feature branch and verified the blob SHA.
+- New exact-head CI must be checked for this commit. No tests claimed passed yet.
+- Next: inspect exact-head CI; then implement close/stop lifecycle persistence as one atomic PaperBroker snapshot + Audit Outbox intent, including rollback/retry and restart assertions. Keep paper-only, Draft/open, no merge.
