@@ -6,6 +6,7 @@ This is not a substitute for an external hardware or broker-side kill control.
 """
 from __future__ import annotations
 
+import os
 import sqlite3
 from pathlib import Path
 
@@ -44,11 +45,16 @@ class EmergencyKillLatch:
 
     @classmethod
     def provision(cls, path: str | Path) -> EmergencyKillLatch:
-        """Create a new latch database once; refuse to overwrite an existing path."""
+        """Create a private new latch database; refuse to overwrite an existing path."""
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        with target.open("xb"):
-            pass
+        # Create atomically with owner-only permissions where POSIX modes apply.
+        # O_EXCL prevents replacing an existing latch; O_NOFOLLOW avoids symlink
+        # traversal on platforms that provide it.
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+        flags |= getattr(os, "O_NOFOLLOW", 0)
+        descriptor = os.open(target, flags, 0o600)
+        os.close(descriptor)
         db = sqlite3.connect(target)
         try:
             db.execute("PRAGMA journal_mode=WAL")
