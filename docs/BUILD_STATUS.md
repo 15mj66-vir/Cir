@@ -328,3 +328,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Independent lifecycle review: PR #118 head 7793620819227f27a50b36d7efcae431d9aa72e2 contains fill/partial-fill/cancel/close and kill/resume/reconciliation audit intents, but comparison with main c3be25191128c9ba0010236bf3401f06fdd0c7f2 is diverged (47 ahead, 17 behind; merge base ba649b9df7b6ab7612a4c4b7c6557fc9f5ce05da). Its Push run 51938459634 passed; no PR-event run was returned for that SHA. Do not transplant the branch wholesale; selectively port lifecycle methods/tests onto the main-based #181 branch after inspecting dependencies.
 - PR #114 Dhan adapter remains diverged from current main (13 ahead, 50 behind; merge base 834c564aa7eb2eef394357f808e52e5f7d4abe38). Existing exact-head Push and PR runs on 96e9a8d08dea8beccdbafaa3b22f952f8f7e9fd3 passed, but this does not remove the need for fresh-main reconciliation.
 - Next: finalize exact-head CI for the #181 branch; then port one lifecycle event (fill/partial-fill) with rollback and restart tests, preserving shared-connection transaction semantics. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
+
+
+## Paper fill audit-intent integration — 2026-12-30 10:47 IST
+
+- Added `PaperBroker._save_lifecycle_event()` so a fill snapshot and its durable audit intent use one shared SQLite transaction when the outbox is configured; without an outbox, the existing save path is preserved.
+- Fill event IDs are deterministic per order and cumulative filled quantity: `paper-order-fill:{order_key}:{cumulative_filled:.17g}`. Payload includes proposal hash, incremental units, cumulative units, average price and order state.
+- Source commit: `b26a7462309667b243891175ab8cdf99a75000f9`; source blob `f8679ad082463570a671fe171649c502546f42a2`.
+- Test commit: `9f4edda42578d8180150873bb67777407312174c`; test blob `eb9b032e4559d1692ed04221c5a66d4632e4b8c6`.
+- Added successful fill/outbox persistence coverage and failure-injection coverage proving outbox enqueue failure rolls back persisted and in-memory fill state; retry can then succeed.
+- Exact-head CI has not yet been observed for this source/test head. No test-pass claim. Ruff formatting and Python 3.11/3.13 coverage-gated CI must be checked.
+- Scope remains fill events only. Cancel, close and partial-fill distinct event semantics remain to be implemented. JSONL delivery remains at-least-once with consumer event-ID deduplication; no cross-store exactly-once claim.
+- Paper-only. No live orders, credentials, deployment, risk-policy changes or merge.
