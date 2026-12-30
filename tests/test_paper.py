@@ -1247,8 +1247,13 @@ def test_kill_switch_and_working_order_cancellation_are_atomic_with_audit(
     with pytest.raises(SimulatedStoreInterruption, match="kill audit enqueue interruption"):
         broker.kill("owner", "risk breach")
 
-    assert not broker.killed
-    assert order.state is OrderState.OPEN
+    assert broker.killed is True  # fail closed in-process after kill persistence failure
+    assert order.state is OrderState.OPEN  # rolled-back order snapshot is restored
+    broker.on_quote(
+        proposal.instrument, proposal.entry_price - 0.1, proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+    assert order.filled == 0  # a latched kill prevents the restored order from filling
     saved = store.load()
     assert saved["killed"] is False
     assert saved["orders"][proposal.proposal_id][2] == OrderState.OPEN.value
