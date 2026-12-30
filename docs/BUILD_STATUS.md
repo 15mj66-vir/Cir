@@ -145,3 +145,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Source repair commit: `7f645d59054839882d6c0d3d12e1189aa7af61ac`; blob: `803d913d109cc5ed63f83f7ad4a933dd30e59a22`.
 - Exact-head CI for the repaired commit is pending; no test-pass claim.
 - Next: inspect fresh-main PaperBroker integration points and build startup fail-closed wiring only after reconciling PR #181/182 contracts.
+
+
+## EmergencyKillLatch private provisioning — 2026-12-30 17:45 IST
+
+- Rechecked GitHub open PRs/issues and exact-head Actions. PR #182 head `bcc8f6dff4c1cd58564c0fe9a22786139ffddbbf` has Push run `52738316168` and Pull Request run `52738319242`; both completed successfully. This verifies the pre-permission-hardening head only.
+- Added atomic exclusive file creation with POSIX owner-only mode `0600` and `O_NOFOLLOW` where available to explicit EmergencyKillLatch provisioning. Runtime still opens only an existing database and does not provision implicitly.
+- Source commit `e0e91f1cd8b2ef002152298e3af716326363bef7`; source blob `d1520fe3ae4eedf8c3bb220d967be53fa6bea553`.
+- Added POSIX-only permission regression test, skipped on non-POSIX platforms. Test commit `f3fa0e827f6bdc8d1e49eec82a8bb27c154c0216`; test blob `3b57d39f5da5d0ad60df50bbe58c08f67e4bb271`.
+- Latest branch head after these writes must be fetched and exact-head CI checked; no test-pass claim for the new changes.
+- Remaining: integrate latch with PaperBroker startup/kill/resume. Current main PaperBroker still has only in-memory `_killed` plus ordinary snapshot persistence; do not imply PR #182 is wired. Require explicit owner-provisioned path, fail-closed startup, durable trip before mutations, and explicit human resume after reconciliation.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
