@@ -418,7 +418,16 @@ class PaperBroker:
             previous_stop = pos.stop
             pos.stop = new
             try:
-                self._save()
+                self._save_lifecycle_event(
+                    f"paper-order-stop-moved:{key}:{new:.17g}",
+                    {
+                        "type": "paper_order_stop_moved",
+                        "proposal_id": key,
+                        "proposal_hash": pos.proposal.digest,
+                        "previous_stop": previous_stop,
+                        "new_stop": new,
+                    },
+                )
             except BaseException:
                 pos.stop = previous_stop
                 raise
