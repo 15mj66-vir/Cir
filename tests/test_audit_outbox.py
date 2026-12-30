@@ -292,3 +292,21 @@ def test_delivered_event_cannot_record_another_delivery_attempt(tmp_path):
         ("evt-delivered",),
     ).fetchone() == (0, None)
     db.close()
+
+
+@pytest.mark.parametrize("attempts", ["corrupt", -1, 1.5])
+def test_pending_rejects_corrupt_delivery_attempt_count(tmp_path, attempts):
+    db = sqlite3.connect(tmp_path / "paper.db", isolation_level=None)
+    outbox = SqliteAuditOutbox(db)
+    db.execute("BEGIN IMMEDIATE")
+    outbox.enqueue_in_transaction("evt-corrupt-attempts", {"action": "fill"}, created_at=NOW)
+    db.execute("COMMIT")
+    db.execute(
+        "UPDATE audit_outbox SET attempts = ? WHERE event_id = ?",
+        (attempts, "evt-corrupt-attempts"),
+    )
+
+    with pytest.raises(AuditOutboxError, match="attempt count is corrupt"):
+        outbox.pending()
+
+    db.close()
