@@ -165,6 +165,30 @@ def test_durable_resume_requires_successful_reconciliation(
     broker.resume("owner", lambda: True)
     assert not broker.killed and not latch.tripped
 
+
+def test_durable_resume_persistence_failure_keeps_latch_tripped(
+    tmp_path, broker, costs, clock, monkeypatch
+):
+    from akhand_arth.durable_kill_coordinator import DurableKillCoordinator
+    from akhand_arth.emergency_kill_latch import EmergencyKillLatch
+
+    latch = EmergencyKillLatch.provision(tmp_path / "emergency.db")
+    coordinator = DurableKillCoordinator(latch)
+    store = SqliteStore(tmp_path / "paper.db")
+    instance = PaperBroker(
+        2_000_000, costs, broker.limits, clock=clock,
+        store=store, durable_kill_coordinator=coordinator,
+    )
+    instance.kill("owner", "test")
+
+    def fail_save(_state):
+        raise RuntimeError("resume snapshot failed")
+
+    monkeypatch.setattr(store, "save", fail_save)
+    with pytest.raises(GateError, match="durable resume failed"):
+        instance.resume("owner", lambda: True)
+    assert instance.killed and latch.tripped
+
 def test_order_never_refills_after_exit(broker, make):
     order = broker.submit(*make(), GOOD)
     broker.on_quote("X", 99.9, 100, 100)
