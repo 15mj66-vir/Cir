@@ -1,8 +1,8 @@
 """Independent durable emergency kill latch for paper execution.
 
-Use a dedicated SQLite file/connection so an audit/state transaction rollback
-cannot clear the protective latch. This is not a substitute for an external
-hardware or broker-side kill control when those systems are introduced.
+Provision the database explicitly before runtime. Opening a missing path must
+never create a fresh, untripped latch and accidentally clear a prior kill.
+This is not a substitute for an external hardware or broker-side kill control.
 """
 from __future__ import annotations
 
@@ -13,31 +13,57 @@ from pathlib import Path
 class EmergencyKillLatch:
     """Persist a single fail-closed kill state in a dedicated SQLite database."""
 
+    _SCHEMA = """
+        CREATE TABLE emergency_kill_latch (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            tripped INTEGER NOT NULL CHECK (tripped IN (0, 1)),
+            actor TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        )
+    """
+
     def __init__(self, path: str | Path) -> None:
-        self._db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+        self.path = Path(path)
+        if not self.path.is_file():
+            raise FileNotFoundError("emergency kill latch database is not provisioned")
+        self._db = sqlite3.connect(
+            f"file:{self.path.resolve()}?mode=rw",
+            uri=True,
+            isolation_level=None,
+            check_same_thread=False,
+        )
         self._db.execute("PRAGMA synchronous=FULL")
         self._db.execute("PRAGMA journal_mode=WAL")
         existing = self._db.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='emergency_kill_latch'"
         ).fetchone()
-        self._db.execute(
-            """
-            CREATE TABLE IF NOT EXISTS emergency_kill_latch (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                tripped INTEGER NOT NULL CHECK (tripped IN (0, 1)),
-                actor TEXT NOT NULL,
-                reason TEXT NOT NULL,
-                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-            )
-            """
-        )
-        # Initialise only a genuinely new database. An existing table with a
-        # missing singleton row is corruption and must never silently clear a kill.
         if existing is None:
-            self._db.execute(
+            self._db.close()
+            raise RuntimeError("emergency kill latch schema is missing")
+
+    @classmethod
+    def provision(cls, path: str | Path) -> "EmergencyKillLatch":
+        """Create a new latch database once; refuse to overwrite an existing path."""
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("xb"):
+            pass
+        db = sqlite3.connect(target)
+        try:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA synchronous=FULL")
+            db.execute(cls._SCHEMA)
+            db.execute(
                 "INSERT INTO emergency_kill_latch(id,tripped,actor,reason) "
-                "VALUES(1,0,'system','initialised')"
+                "VALUES(1,0,'provisioner','initialised')"
             )
+            db.commit()
+        except BaseException:
+            db.close()
+            raise
+        db.close()
+        return cls(target)
 
     @property
     def tripped(self) -> bool:
@@ -49,7 +75,7 @@ class EmergencyKillLatch:
         ).fetchone()
         if row is None:
             raise RuntimeError("emergency kill latch record is missing")
-        if row[0] not in (0, 1):
+        if type(row[0]) is not int or row[0] not in (0, 1):
             raise RuntimeError("emergency kill latch value is corrupt")
         return bool(row[0])
 
