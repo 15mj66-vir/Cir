@@ -153,6 +153,8 @@ class SqliteAuditOutbox:
                 if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 0:
                     raise AuditOutboxError("stored audit outbox attempt count is corrupt")
                 events.append(OutboxEvent(event_id, payload, created_at, attempts))
+        except AuditOutboxError:
+            raise
         except (ValueError, TypeError) as exc:
             raise AuditOutboxError("stored audit outbox payload is corrupt") from exc
         return events
