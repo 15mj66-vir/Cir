@@ -269,13 +269,13 @@ class PaperBroker:
                     self._store.save_in_transaction(self._state_payload(order))
                     if self._audit_outbox is not None:
                         self._audit_outbox.enqueue_in_transaction(
+                            f"paper-order-submitted:{order.key}",
                             {
                                 "type": "paper_order_submitted",
                                 "proposal_id": order.key,
                                 "proposal_hash": proposal.digest,
                                 "guardian_id": verified.guardian_id,
                             },
-                            event_id=f"paper-order-submitted:{order.key}",
                             created_at=self._clock(),
                         )
             except GuardianNonceLedgerError as exc:
@@ -287,13 +287,13 @@ class PaperBroker:
                 with self._store.transaction():
                     self._store.save_in_transaction(self._state_payload(order))
                     self._audit_outbox.enqueue_in_transaction(
+                        f"paper-order-submitted:{order.key}",
                         {
                             "type": "paper_order_submitted",
                             "proposal_id": order.key,
                             "proposal_hash": proposal.digest,
                             "guardian_id": None,
                         },
-                        event_id=f"paper-order-submitted:{order.key}",
                         created_at=self._clock(),
                     )
 
