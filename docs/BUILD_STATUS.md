@@ -230,3 +230,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Limitation: latch and PaperBroker order state remain separate SQLite databases; integration is a recoverable ordering protocol, not a single transaction. Multi-process host-level fencing and external hardware/broker kill control are not claimed.
 - Next: inspect exact-head CI, repair failures; then add restart test after cancellation callback interruption and evaluate JSONL outbox single-writer/recovery contract. Continue Dhan selective fresh-main reconciliation after safety integration.
 - Paper-only; no broker credentials, live orders, production deployment, risk-policy change or merge.
+
+
+## 2026-12-30 20:50 IST — interrupted kill restart regression
+
+- Extended PaperBroker durable-latch integration coverage to simulate process restart after the independent latch is durably tripped but paper-order cancellation persistence fails.
+- Test closes the first latch connection, reopens the same provisioned database, constructs a new PaperBroker from the existing paper SQLite snapshot, and confirms the entry fill gate remains blocked on a subsequent quote.
+- Test commit: 3c0ae865d4336992c612845f14b427fc602ab972; test blob: d73f74ed5652e3369987d5621e0814a7046d9f03.
+- Exact-head CI for this test and subsequent ledger commit is pending; no test-pass claim.
+- Next: inspect latest exact-head Push/PR CI, repair any lint/test failures, and review multi-process and ambiguous latch-reset behavior. Dhan PR #114 remains 30 ahead/50 behind current main and must not be merged/transplanted wholesale.
