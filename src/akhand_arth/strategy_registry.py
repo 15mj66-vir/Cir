@@ -85,9 +85,13 @@ class StrategyRegistry:
 
     def __init__(self, path: str | Path) -> None:
         self._db = sqlite3.connect(str(path), isolation_level=None, timeout=10)
-        self._db.execute("PRAGMA foreign_keys=ON")
-        self._db.execute("PRAGMA synchronous=FULL")
-        self._initialize()
+        try:
+            self._db.execute("PRAGMA foreign_keys=ON")
+            self._db.execute("PRAGMA synchronous=FULL")
+            self._initialize()
+        except Exception:
+            self._db.close()
+            raise
 
     def _initialize(self) -> None:
         self._db.execute("BEGIN IMMEDIATE")
