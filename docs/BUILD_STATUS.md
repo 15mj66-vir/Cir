@@ -307,3 +307,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI has not yet been checked for these commits. No test-pass claim. Next: inspect source/test diff and exact-head CI; fix any failure before treating atomic integration as accepted.
 - JSONL delivery remains at-least-once; downstream delivery deduplicates by stable event_id. This transaction only makes nonce, paper-state and SQLite audit intent atomic.
 - Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## Audit Outbox CI coverage repair — 2026-12-30 08:43 IST
+- Inspected exact-head Push run 52661671565 and PR run 52661677944 for PaperBroker/Guardian/Audit Outbox head 458d9636222f7507a2cced5d11fa9a5efe1932d9.
+- Both runs failed only at the required 90% total coverage gate: 331 passed, 1 skipped; total coverage 89.31%. Ruff passed and CrewAI passed in both workflows. The coverage report showed audit_outbox.py at 61% (44 missed statements).
+- Added tests/test_audit_outbox.py to cover caller-owned transaction enforcement, invalid enqueue inputs and timestamps, non-finite/non-serializable payload rejection, borrowed connection ownership, incompatible schema rejection, idempotent event IDs with payload binding, invalid pending limits, corrupt persisted JSON (malformed, non-object, NaN, exponent overflow, duplicate keys), delivery-attempt recording and acknowledgement lifecycle.
+- Test commit: 11c505347e66573e5d35e64aeaf494f924afd10d; verified file blob: 62f84557ac87a1ace31bd7000d851821f0ea6887.
+- Exact-head CI for this new test commit is pending/not yet returned. No test-pass claim.
+- Next: inspect latest PR #181 branch head and Push/PR runs; if coverage remains below 90%, add focused tests for remaining uncovered outbox branches without weakening the threshold. Then proceed to lifecycle fill/cancel/close audit intents.
+- Paper-only; no broker credentials, live orders, deployment, risk-policy change or merge.
