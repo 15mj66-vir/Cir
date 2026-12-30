@@ -226,3 +226,32 @@ def test_existing_latch_schema_migrates_generation_column(tmp_path):
         assert latch.tripped is False
     finally:
         latch.close()
+
+
+def test_legacy_latch_schema_migrates_generation_without_clearing_trip(tmp_path):
+    path = tmp_path / "legacy-latch.sqlite3"
+    db = sqlite3.connect(path)
+    db.execute(
+        "CREATE TABLE emergency_kill_latch ("
+        "id INTEGER PRIMARY KEY CHECK (id=1), "
+        "tripped INTEGER NOT NULL CHECK (tripped IN (0,1)), "
+        "actor TEXT NOT NULL, reason TEXT NOT NULL, "
+        "updated_at TEXT NOT NULL DEFAULT "
+        "(strftime('%Y-%m-%dT%H:%M:%fZ','now')))"
+    )
+    db.execute(
+        "INSERT INTO emergency_kill_latch(id,tripped,actor,reason) "
+        "VALUES(1,1,'legacy-owner','legacy emergency')"
+    )
+    db.commit()
+    db.close()
+
+    latch = EmergencyKillLatch(path)
+    try:
+        assert latch.tripped is True
+        assert latch.generation == 0
+        latch.trip("new-owner", "post-migration trip")
+        assert latch.generation == 1
+        assert latch.tripped is True
+    finally:
+        latch.close()
