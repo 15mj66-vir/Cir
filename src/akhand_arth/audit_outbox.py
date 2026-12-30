@@ -9,6 +9,7 @@ atomicity.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -23,6 +24,14 @@ class AuditOutboxError(ValueError):
 def _reject_non_finite_constant(value: str) -> None:
     """Reject JavaScript-style NaN/Infinity tokens in persisted JSON."""
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _finite_json_float(value: str) -> float:
+    """Reject valid-looking exponents that overflow to infinity when decoded."""
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("non-finite JSON number")
+    return parsed
 
 
 def _unique_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -137,6 +146,7 @@ class SqliteAuditOutbox:
                     raw_payload,
                     object_pairs_hook=_unique_object_pairs,
                     parse_constant=_reject_non_finite_constant,
+                    parse_float=_finite_json_float,
                 )
                 if not isinstance(payload, dict):
                     raise AuditOutboxError("stored audit outbox payload is corrupt")
