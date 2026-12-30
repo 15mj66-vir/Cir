@@ -1014,3 +1014,84 @@ def test_cancel_outbox_failure_rolls_back_persisted_and_in_memory_cancel(
     ]
     assert len(cancel_events) == 1
     store.close()
+
+
+
+def test_guardian_close_enqueues_audit_intent_with_persisted_closed_state(
+    tmp_path, costs, clock, make
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-close-outbox.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    broker.on_quote(
+        proposal.instrument, proposal.entry_price - 0.1, proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+
+    broker.close(proposal.proposal_id, proposal.entry_price + 1, "owner")
+
+    events = [
+        event for event in outbox.pending() if event.payload["type"] == "paper_order_closed"
+    ]
+    assert len(events) == 1
+    assert events[0].event_id.startswith(f"paper-order-closed:{proposal.proposal_id}:")
+    assert events[0].payload["proposal_hash"] == proposal.digest
+    assert proposal.proposal_id not in store.load()["positions"]
+    assert proposal.proposal_id not in broker.positions
+    store.close()
+
+
+def test_close_outbox_failure_rolls_back_position_and_realised_pnl(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-close-outbox-failure.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    broker.on_quote(
+        proposal.instrument, proposal.entry_price - 0.1, proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+    original_enqueue = outbox.enqueue_in_transaction
+    before_pnl = broker.realised_today
+
+    def fail_close_enqueue(event_id, payload, **kwargs):
+        if payload.get("type") == "paper_order_closed":
+            raise RuntimeError("simulated close audit enqueue failure")
+        return original_enqueue(event_id, payload, **kwargs)
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_close_enqueue)
+    with pytest.raises(RuntimeError, match="close audit enqueue failure"):
+        broker.close(proposal.proposal_id, proposal.entry_price + 1, "owner")
+
+    assert proposal.proposal_id in broker.positions
+    assert broker.realised_today == before_pnl
+    assert proposal.proposal_id in store.load()["positions"]
+    assert not any(event.payload["type"] == "paper_order_closed" for event in outbox.pending())
+    assert not store.connection.in_transaction
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
+    broker.close(proposal.proposal_id, proposal.entry_price + 1, "owner")
+    close_events = [
+        event for event in outbox.pending() if event.payload["type"] == "paper_order_closed"
+    ]
+    assert len(close_events) == 1
+    assert proposal.proposal_id not in store.load()["positions"]
+    store.close()
