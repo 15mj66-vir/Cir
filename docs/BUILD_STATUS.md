@@ -125,3 +125,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Both Ruff logs identified one F401: unused `sqlite3` import in `tests/test_emergency_kill_latch.py`.
 - Removed the unused import in commit `f953f0d7c009b8e28b4957a64e86a1cc5e981b56`; prior test blob `f983d75f8d85d753c3c5c400802ccd2e5186dd40`. Exact final-head blob and CI must be rechecked.
 - This is a lint-only correction. No test-pass claim for the latch branch until exact-head Python 3.11/3.13 coverage-gated pytest and CrewAI jobs pass.
+
+
+## EmergencyKillLatch explicit provisioning hardening — 2026-12-30 15:47 IST
+
+- Rechecked current repository, open PRs, issue queue and exact-head Actions. PR #182 head `cbfc0ce168804cd26a15c178f71e784e8f058d1a` has Push run `52719304950` and Pull Request run `52719310484`; both completed successfully. Python 3.11, Python 3.13 and CrewAI passed on that exact head.
+- Identified a fail-open provisioning hazard: opening a typo/missing path with ordinary sqlite3.connect created a new database and initialized an untripped latch. A runtime path mistake could therefore silently lose a previously tripped state.
+- Source fix commit `4dd1f2f9dda1975c76622b9b41d69c0e99d85671`; source blob `fc6b7a50b213d1d8e042067e56686ccb627ed775`. Runtime open now uses SQLite URI `mode=rw`, rejects missing database/schema, and never provisions implicitly. Explicit `EmergencyKillLatch.provision(path)` uses exclusive file creation and refuses to overwrite an existing path.
+- Test commit `4c9d15039cb0eaa4eafeebd00d2801e3b00b4dd2`; test blob `55cbd5103d0aceafdc2aa570c961f8f322645a37`. Added missing-path/no-file-created and existing-file/no-overwrite regression tests; migrated fixtures to explicit provisioning.
+- Both changed files were fetched from the branch after writes; exact content and blob SHAs verified. Exact-head CI for `4c9d15039cb0eaa4eafeebd00d2801e3b00b4dd2` is pending/not yet observed.
+- Remaining: wire explicit provisioned path into PaperBroker host configuration with restrictive filesystem permissions; fail closed at startup; trip independent latch before attempting broker-state mutation; resume only after reconciliation and explicit human authorization. Add multi-instance/concurrency and permission tests.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
