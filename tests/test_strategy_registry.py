@@ -118,6 +118,29 @@ def test_builtin_strategy_seeds_are_idempotent_and_unvalidated(tmp_path):
     registry.close()
 
 
+def test_initialization_failure_closes_opened_connection(tmp_path, monkeypatch):
+    database = tmp_path / "unsupported-schema.db"
+    setup = sqlite3.connect(database)
+    setup.execute("PRAGMA user_version=999")
+    setup.close()
+
+    real_connect = sqlite3.connect
+    opened = []
+
+    def tracked_connect(*args, **kwargs):
+        connection = real_connect(*args, **kwargs)
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(sqlite3, "connect", tracked_connect)
+    with pytest.raises(ValueError, match="unsupported strategy registry schema version"):
+        StrategyRegistry(database)
+
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        opened[0].execute("SELECT 1")
+
+
 def test_context_manager_closes_connection_on_normal_exit(tmp_path):
     with StrategyRegistry(tmp_path / "registry.db") as registry:
         entity_id = registry.register(candidate())
