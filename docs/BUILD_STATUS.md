@@ -272,3 +272,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Prior exact head `bbad103c50c94f1e8ca3a7784b5c026f20275d3b` has successful Push/PR CI, but does not include this latest path hardening.
 - Next: verify exact-head CI, inspect multi-process latch reset semantics, and review the outbox worker's process-level single-writer guarantees. PR #114 Dhan work remains a separate fresh-main selective port; do not transplant its divergent history wholesale.
 - Safety unchanged: paper-only, mandatory human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 simulated capital, 0.5% planned per-trade risk inclusive of estimated costs. No credentials, live orders, production deployment, risk-policy change or merge.
+
+
+## CI failure correction — 2026-12-31 04:50 IST
+- Inspected exact-head Push run 52852374765 and PR run 52852385445 for head 41a9aa46639f169ec98739eefa5fe02d76e8e0f6. Ruff passed; both Python 3.11 and 3.13 coverage-gated pytest jobs failed on the same assertion in test_resume_generation_fences_trip_during_reconciliation.
+- Failure evidence: after initial trip (generation 1), a second emergency trip during reconciliation (generation 2) correctly fenced the stale reset; the coordinator then performed its documented best-effort durable re-trip, advancing generation to 3. The test incorrectly expected 2.
+- Corrected the assertion to expect generation 3 and documented the three transitions. Test commit: c566936575fba4b0e8a0a13cbe9a1aa33fe91a5a; test blob: a3d58ac2e92ef2a56681f79df2ae2eae0b1fad37.
+- Exact-head CI for c566936575fba4b0e8a0a13cbe9a1aa33fe91a5a must be checked; no pass claim until both Push and PR workflows finish successfully.
+- Next: inspect corrected exact-head CI; then add deterministic independent-connection race coverage for trip versus reset, and review Dhan PR #177 freshness/entitlement test status.
