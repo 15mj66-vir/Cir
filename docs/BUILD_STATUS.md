@@ -201,3 +201,16 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Fix commit: `eba39b6116d8b820a115dbf0e18f598174326092`; test blob: `0f128b54bb9212346fb7042d4359de5e82d4b3bf`.
 - Latest source remains commit `7c5e3775a8225e7d595731e1c8a4b658cb8a34e5`, blob `020342c4a07191ccaef01d831bd493d7c95b818d`.
 - Latest head CI is pending and must be checked before declaring the repair passed.
+
+
+## 2026-12-30 19:51 IST — recoverable kill coordination protocol
+
+- Branch: `chatgpt/emergency-kill-latch-main-2026-12-30`; existing draft PR #182 updated in place.
+- Added `src/akhand_arth/durable_kill_coordinator.py`: durable latch trip precedes caller-provided paper-order cancellation; cancellation failure propagates while the latch remains tripped.
+- Resume requires reconciliation callback to return exactly `True`; false, null, numeric truthy values and strings do not authorize reset.
+- Added `tests/test_durable_kill_coordinator.py`: verifies latch is already durable when cancellation starts, restart persistence, cancellation interruption remains latched, strict reconciliation gate and successful reconciliation-before-reset.
+- Source commit: `97b13e1f70bc0b55e0b4da36a5362108d9de1c74`; source blob `ee318cb2f7f89f8ba3f3793f007ce2e4abb25335`.
+- Test commit: `dea79a5231f961b8587d3e01fcf5b736d935ebd5`; test blob `bf08047fc6fd0874cd7dcc6c7c07d678f5e81a7e`.
+- These are protocol primitives, not yet wired into PaperBroker constructor/startup or quote fill gate. A caller must inject the coordinator and gate all new/working entry fills on its durable state. The latch and paper order DB remain separate; no cross-database atomicity is claimed.
+- Exact-head CI for these commits has not yet been observed. Do not claim tests passed.
+- Next: run/repair exact-head CI; then add explicit PaperBroker integration and restart/crash-between-latch-trip-and-cancel tests.
