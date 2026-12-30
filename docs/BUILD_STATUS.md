@@ -410,3 +410,9 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 
 
 - Follow-up test hardening: kill outbox failure now raises the dedicated `SimulatedStoreInterruption(BaseException)`, proving rollback covers BaseException rather than only ordinary RuntimeError. Test commit `04dcae1e352e1de609079eb60cfae8ec9ebab3cb`; test blob `97802d4f5b3942b9f3f312f439d3e2bf88d3104c`. Exact-head CI required.
+
+
+- Safety correction after reviewing the failure semantics: when the kill transaction/outbox enqueue fails, `PaperBroker.kill()` now deliberately leaves the in-process `_killed=True` latch set while restoring working-order memory to match the rolled-back SQLite snapshot. This prevents a quote from filling a restored working order in the current process. It does **not** persist a durable latch if the SQLite transaction itself failed; independent `EmergencyKillLatch` provisioning/restart integration remains required.
+- Source correction commit `064d0c38e14824d161bbdd6e2829c3438f259e72`, blob `3f5659a77d583dd1417590a1ef234cf9a99e3d72`.
+- Regression correction commit `7d3e29b088f2cf519bdea927bd9eb78b3a1effbe`, blob `df80ef7090d30b88101a50ba21a28d6fc928845e`. Test asserts failed kill remains latched in-process, order snapshot rolls back, and a subsequent quote cannot fill the working order; a retry can then durably cancel it and persist the audit intent.
+- Latest exact-head CI is required; earlier queued workflows do not certify these corrections.
