@@ -1095,3 +1095,36 @@ def test_close_outbox_failure_rolls_back_position_and_realised_pnl(
     assert len(close_events) == 1
     assert proposal.proposal_id not in store.load()["positions"]
     store.close()
+
+
+def test_closed_audit_intent_survives_sqlite_reopen(tmp_path, costs, clock, make):
+    path = tmp_path / "guardian-close-restart.db"
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(path)
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    broker.on_quote(
+        proposal.instrument, proposal.entry_price - 0.1, proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+    broker.close(proposal.proposal_id, proposal.entry_price + 1, "owner")
+    store.close()
+
+    reopened = SqliteStore(path)
+    recovered_outbox = SqliteAuditOutbox(reopened.connection)
+    events = [
+        event for event in recovered_outbox.pending()
+        if event.payload["type"] == "paper_order_closed"
+    ]
+    assert len(events) == 1
+    assert events[0].payload["proposal_hash"] == proposal.digest
+    assert reopened.load()["positions"] == {}
+    reopened.close()
