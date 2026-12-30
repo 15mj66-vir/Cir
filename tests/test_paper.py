@@ -944,3 +944,65 @@ def test_fill_outbox_failure_rolls_back_persisted_and_in_memory_fill(
     )
     assert len([event for event in outbox.pending() if event.payload["type"] == "paper_order_fill"]) == 1
     store.close()
+
+
+def test_guardian_cancel_enqueues_audit_intent_with_persisted_cancel_state(
+    tmp_path, costs, clock, make
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-cancel-outbox.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+
+    broker.cancel(proposal.proposal_id, "owner")
+
+    events = [event for event in outbox.pending() if event.payload["type"] == "paper_order_cancelled"]
+    assert len(events) == 1
+    assert events[0].event_id == f"paper-order-cancelled:{proposal.proposal_id}:0"
+    assert events[0].payload["proposal_hash"] == proposal.digest
+    assert store.load()["orders"][proposal.proposal_id][2] == OrderState.CANCELLED.value
+    store.close()
+
+
+def test_cancel_outbox_failure_rolls_back_persisted_and_in_memory_cancel(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-cancel-outbox-failure.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    original_enqueue = outbox.enqueue_in_transaction
+
+    def fail_cancel_enqueue(event_id, payload, **kwargs):
+        if payload.get("type") == "paper_order_cancelled":
+            raise RuntimeError("simulated cancel audit enqueue failure")
+        return original_enqueue(event_id, payload, **kwargs)
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_cancel_enqueue)
+    with pytest.raises(RuntimeError, match="cancel audit enqueue failure"):
+        broker.cancel(proposal.proposal_id, "owner")
+
+    assert broker.orders[proposal.proposal_id].state is OrderState.OPEN
+    assert store.load()["orders"][proposal.proposal_id][2] == OrderState.OPEN.value
+    assert not any(event.payload["type"] == "paper_order_cancelled" for event in outbox.pending())
+    assert not store.connection.in_transaction
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
+    broker.cancel(proposal.proposal_id, "owner")
+    assert len([event for event in outbox.pending() if event.payload["type"] == "paper_order_cancelled"]) == 1
+    store.close()
