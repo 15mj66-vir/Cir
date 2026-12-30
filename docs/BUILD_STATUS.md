@@ -191,3 +191,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Preserved explicit `AuditOutboxError` messages before the generic JSON parser exception handler. This is required because `AuditOutboxError` subclasses `ValueError`; without the dedicated except clause, the new attempt-count corruption error would be incorrectly rewritten as a payload-corruption error.
 - Exact-head CI from the preceding head `0d6beafaacc03384f1f0335f3cdaf51ffa32d6e5` is still running (Push run 52653337700; PR run 52653346706) and does not cover this follow-up commit.
 - Next: fetch exact-head Push/PR runs for the new source commit and inspect results. Paper-only; no broker credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## Exact-head CI failure diagnosis and regression-fixture correction — 2026-12-30 07:46 IST
+- Inspected Push run `52653389156` and Pull Request run `52653391086` for prior head `80efe9c01ffd50a45c71029e6c5b9b7bd9953971`.
+- Ruff passed in both Python jobs; CrewAI passed. Both Python 3.11 and 3.13 pytest jobs failed only at `test_pending_rejects_corrupt_delivery_attempt_count[-1]` because the test attempted a negative UPDATE while the production schema correctly enforced `CHECK (attempts >= 0)`.
+- Corrected the corruption fixture in commit `5a487110cdbe5bd16f04347a61f13a52d79c81ce` (test blob `2eb63cca4335b3cd97d73349a14ef6a8562af8e6`): enable SQLite `PRAGMA ignore_check_constraints` only around the deliberate corrupt-row UPDATE, then immediately restore constraint enforcement. This tests fail-closed read validation without weakening the production schema.
+- Exact-head CI for the correction commit is not yet available; no pass claimed. Next: inspect new Push/PR workflows, then add transactional outbox enqueue to the existing PaperBroker+Guardian lifecycle only after reconciling the current PR #118 dependency graph. Keep all work paper-only; no credentials, live orders, deployment, policy changes or merge.
