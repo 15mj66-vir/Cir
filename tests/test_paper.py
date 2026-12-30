@@ -857,3 +857,90 @@ def test_paper_broker_rejects_outbox_on_different_sqlite_connection(
         )
     store.close()
     other_store.close()
+
+
+def test_guardian_fill_enqueues_audit_intent_with_persisted_fill_state(
+    tmp_path, costs, clock, make
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-fill-outbox.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier(
+        {"risk-guardian-primary": key}, clock=clock, max_age_seconds=60
+    )
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    broker.submit(
+        proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock)
+    )
+
+    broker.on_quote(
+        proposal.instrument, proposal.entry_price - 0.1, proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+
+    fills = [event for event in outbox.pending() if event.payload["type"] == "paper_order_fill"]
+    assert len(fills) == 1
+    assert fills[0].event_id == (
+        f"paper-order-fill:{proposal.proposal_id}:"
+        f"{proposal.lots * proposal.lot_size:.17g}"
+    )
+    assert fills[0].payload["proposal_hash"] == proposal.digest
+    assert fills[0].payload["order_state"] == OrderState.FILLED.value
+    assert store.load()["orders"][proposal.proposal_id][2] == OrderState.FILLED.value
+    store.close()
+
+
+def test_fill_outbox_failure_rolls_back_persisted_and_in_memory_fill(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-fill-outbox-failure.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier(
+        {"risk-guardian-primary": key}, clock=clock, max_age_seconds=60
+    )
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    broker.submit(
+        proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock)
+    )
+    original_enqueue = outbox.enqueue_in_transaction
+
+    def fail_fill_enqueue(event_id, payload, **kwargs):
+        if payload.get("type") == "paper_order_fill":
+            raise RuntimeError("simulated fill audit enqueue failure")
+        return original_enqueue(event_id, payload, **kwargs)
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_fill_enqueue)
+    with pytest.raises(RuntimeError, match="fill audit enqueue failure"):
+        broker.on_quote(
+            proposal.instrument, proposal.entry_price - 0.1, proposal.entry_price,
+            proposal.lots * proposal.lot_size,
+        )
+
+    order = broker.orders[proposal.proposal_id]
+    assert order.filled == 0
+    assert order.state is OrderState.OPEN
+    assert proposal.proposal_id not in broker.positions
+    assert store.load()["orders"][proposal.proposal_id][2] == OrderState.OPEN.value
+    assert not any(event.payload["type"] == "paper_order_fill" for event in outbox.pending())
+    assert not store.connection.in_transaction
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
+    broker.on_quote(
+        proposal.instrument, proposal.entry_price - 0.1, proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+    assert len([event for event in outbox.pending() if event.payload["type"] == "paper_order_fill"]) == 1
+    store.close()
