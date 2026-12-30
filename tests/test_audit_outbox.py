@@ -301,10 +301,15 @@ def test_pending_rejects_corrupt_delivery_attempt_count(tmp_path, attempts):
     db.execute("BEGIN IMMEDIATE")
     outbox.enqueue_in_transaction("evt-corrupt-attempts", {"action": "fill"}, created_at=NOW)
     db.execute("COMMIT")
+    # Simulate on-disk corruption that bypassed the table CHECK constraint.
+    # SQLite enforces CHECK constraints on ordinary writes, so disable only for
+    # this deliberately corrupted fixture and restore enforcement immediately.
+    db.execute("PRAGMA ignore_check_constraints = ON")
     db.execute(
         "UPDATE audit_outbox SET attempts = ? WHERE event_id = ?",
         (attempts, "evt-corrupt-attempts"),
     )
+    db.execute("PRAGMA ignore_check_constraints = OFF")
 
     with pytest.raises(AuditOutboxError, match="attempt count is corrupt"):
         outbox.pending()
