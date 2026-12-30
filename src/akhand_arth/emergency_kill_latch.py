@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import stat
 from pathlib import Path
 from threading import RLock
 
@@ -55,9 +56,11 @@ class EmergencyKillLatch:
         flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
         flags |= getattr(os, "O_NOFOLLOW", 0)
         descriptor = os.open(target, flags, 0o600)
+        created = os.fstat(descriptor)
         os.close(descriptor)
-        db = sqlite3.connect(target)
+        db = None
         try:
+            db = sqlite3.connect(target)
             db.execute("PRAGMA journal_mode=WAL")
             db.execute("PRAGMA synchronous=FULL")
             db.execute(cls._SCHEMA)
@@ -67,9 +70,22 @@ class EmergencyKillLatch:
             )
             db.commit()
         except BaseException:
-            db.close()
+            if db is not None:
+                db.close()
+            # Remove only the exact regular file created above. Never unlink a
+            # replacement path installed by another process after our open().
+            try:
+                current = os.stat(target, follow_symlinks=False)
+                if (
+                    stat.S_ISREG(current.st_mode)
+                    and (current.st_dev, current.st_ino) == (created.st_dev, created.st_ino)
+                ):
+                    os.unlink(target)
+            except FileNotFoundError:
+                pass
             raise
-        db.close()
+        else:
+            db.close()
         return cls(target)
 
     @property
