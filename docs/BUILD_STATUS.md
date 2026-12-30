@@ -317,3 +317,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for this new test commit is pending/not yet returned. No test-pass claim.
 - Next: inspect latest PR #181 branch head and Push/PR runs; if coverage remains below 90%, add focused tests for remaining uncovered outbox branches without weakening the threshold. Then proceed to lifecycle fill/cancel/close audit intents.
 - Paper-only; no broker credentials, live orders, deployment, risk-policy change or merge.
+
+
+## Coverage test expansion and lifecycle branch reconciliation — 2026-12-30 08:43 IST
+- Added tests/test_audit_outbox.py in commit 11c505347e66573e5d35e64aeaf494f924afd10d; verified blob 62f84557ac87a1ace31bd7000d851821f0ea6887.
+- Added coverage for constructor/schema rejection, borrowed connection semantics, caller transaction requirement, enqueue validation, duplicate event/payload binding, pending limits, malformed/non-object/non-finite/overflow/duplicate-key persisted JSON, delivery attempts and acknowledgement.
+- Updated this ledger in commit 51e1a2ad6a24e16e43dd77b8f41c9395b5442200; verified ledger blob 2b0bc9410e6698602809aa23452c298202dfa623.
+- Re-fetched both files from exact commit 51e1a2ad6a24e16e43dd77b8f41c9395b5442200; both blob SHAs matched.
+- New exact-head Push run 52669286450 and PR run 52669295010 are in progress. No pass claim.
+- Independent lifecycle review: PR #118 head 7793620819227f27a50b36d7efcae431d9aa72e2 contains fill/partial-fill/cancel/close and kill/resume/reconciliation audit intents, but comparison with main c3be25191128c9ba0010236bf3401f06fdd0c7f2 is diverged (47 ahead, 17 behind; merge base ba649b9df7b6ab7612a4c4b7c6557fc9f5ce05da). Its Push run 51938459634 passed; no PR-event run was returned for that SHA. Do not transplant the branch wholesale; selectively port lifecycle methods/tests onto the main-based #181 branch after inspecting dependencies.
+- PR #114 Dhan adapter remains diverged from current main (13 ahead, 50 behind; merge base 834c564aa7eb2eef394357f808e52e5f7d4abe38). Existing exact-head Push and PR runs on 96e9a8d08dea8beccdbafaa3b22f952f8f7e9fd3 passed, but this does not remove the need for fresh-main reconciliation.
+- Next: finalize exact-head CI for the #181 branch; then port one lifecycle event (fill/partial-fill) with rollback and restart tests, preserving shared-connection transaction semantics. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
