@@ -340,3 +340,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI has not yet been observed for this source/test head. No test-pass claim. Ruff formatting and Python 3.11/3.13 coverage-gated CI must be checked.
 - Scope remains fill events only. Cancel, close and partial-fill distinct event semantics remain to be implemented. JSONL delivery remains at-least-once with consumer event-ID deduplication; no cross-store exactly-once claim.
 - Paper-only. No live orders, credentials, deployment, risk-policy changes or merge.
+
+
+## Paper cancel audit-intent integration — 2026-12-30 10:47 IST
+
+- Extended the shared `_save_lifecycle_event()` path to `PaperBroker.cancel()` so cancelled order state and `paper_order_cancelled` intent commit or roll back together when the outbox is configured.
+- Deterministic event ID: `paper-order-cancelled:{order_key}:{filled_units:.17g}`; payload includes proposal hash, filled units and terminal order state.
+- Source commit `2256e6c49431352b5eff876de475827823379143`; source blob `5afbff359f23a051697c534dd2e4711c827cd55a`.
+- Regression commit `09d5e741e18b00bedcc7cf19dc4751ac759eb8ae`; test blob `cbe8fa4dce21783a0ff330d9236970a0d4f6d7c3`.
+- Tests cover successful cancellation intent and injected outbox failure restoring both persisted and in-memory order state; retry succeeds.
+- Exact-head CI is not yet available for the current head. No test-pass claim.
+- Remaining: close/stop lifecycle intent, multi-fill event replay semantics, and restart recovery. JSONL delivery remains at-least-once with event-ID deduplication; no distributed exactly-once claim.
+- Paper-only; no live orders, credentials, deployment, risk-policy changes or merge.
