@@ -132,5 +132,5 @@ def test_audit_log_rejects_partial_trailing_jsonl_record_on_restart(tmp_path):
         handle.flush()
 
     # A torn final append is ambiguous: do not silently truncate or append past it.
-    with pytest.raises((ValueError, __import__("json").JSONDecodeError)):
+    with pytest.raises(ValueError):
         AuditLog(path)
