@@ -191,6 +191,11 @@ class SqliteAuditOutbox:
         if cursor.rowcount != 1:
             raise AuditOutboxError("pending outbox event was not found")
 
+    @property
+    def connection(self) -> sqlite3.Connection:
+        """Expose the borrowed connection for identity checks at integration boundaries."""
+        return self._db
+
     def close(self) -> None:
         """The connection is borrowed; ownership remains with the caller."""
         return None
