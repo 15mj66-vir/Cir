@@ -135,6 +135,7 @@ def test_close_does_not_close_borrowed_connection(tmp_path):
         '{"price":NaN}',
         '{"price":Infinity}',
         '{"price":-Infinity}',
+        '{"price":1e999}',
     ],
 )
 def test_corrupt_or_non_object_persisted_payload_fails_closed(tmp_path, raw_payload):
