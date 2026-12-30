@@ -22,6 +22,7 @@ class EmergencyKillLatch:
             tripped INTEGER NOT NULL CHECK (tripped IN (0, 1)),
             actor TEXT NOT NULL,
             reason TEXT NOT NULL,
+            generation INTEGER NOT NULL DEFAULT 0 CHECK (generation >= 0),
             updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
         )
     """
@@ -52,6 +53,16 @@ class EmergencyKillLatch:
             ).fetchone()
             if existing is None:
                 raise RuntimeError("emergency kill latch schema is missing")
+            columns = {
+                row[1] for row in self._db.execute(
+                    "PRAGMA table_info(emergency_kill_latch)"
+                ).fetchall()
+            }
+            if "generation" not in columns:
+                self._db.execute(
+                    "ALTER TABLE emergency_kill_latch ADD COLUMN generation "
+                    "INTEGER NOT NULL DEFAULT 0 CHECK (generation >= 0)"
+                )
         except BaseException:
             self._db.close()
             raise
@@ -95,6 +106,17 @@ class EmergencyKillLatch:
         return cls(target)
 
     @property
+    def generation(self) -> int:
+        """Return the durable monotonic generation used to fence stale resumes."""
+        with self._lock:
+            row = self._db.execute(
+                "SELECT generation FROM emergency_kill_latch WHERE id=1"
+            ).fetchone()
+            if row is None or type(row[0]) is not int or row[0] < 0:
+                raise RuntimeError("emergency kill latch generation is corrupt")
+            return row[0]
+
+    @property
     def tripped(self) -> bool:
         with self._lock:
             integrity = self._db.execute("PRAGMA integrity_check").fetchone()
@@ -117,22 +139,26 @@ class EmergencyKillLatch:
         with self._lock:
             cursor = self._db.execute(
                 "UPDATE emergency_kill_latch SET tripped=1, actor=?, reason=?, "
+                "generation=generation+1, "
                 "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=1",
                 (actor, reason),
             )
             if cursor.rowcount != 1:
                 raise RuntimeError("emergency kill latch record is missing")
 
-    def reset(self, actor: str) -> None:
+    def reset(self, actor: str, expected_generation: int | None = None) -> None:
         if not isinstance(actor, str) or not actor.strip():
             raise ValueError("resume actor is required")
         with self._lock:
             cursor = self._db.execute(
                 "UPDATE emergency_kill_latch SET tripped=0, actor=?, reason='explicit resume', "
-                "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=1",
-                (actor,),
+                "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') "
+                "WHERE id=1 AND tripped=1 AND (? IS NULL OR generation=?)",
+                (actor, expected_generation, expected_generation),
             )
             if cursor.rowcount != 1:
+                if expected_generation is not None:
+                    raise RuntimeError("emergency kill latch generation changed; stale resume rejected")
                 raise RuntimeError("emergency kill latch record is missing")
 
     def close(self) -> None:
