@@ -770,9 +770,9 @@ def test_commit_time_constraint_failure_rolls_back_guardian_nonce_and_paper_stat
 
 
 def test_guardian_submit_enqueues_audit_intent_in_shared_transaction(
-    tmp_path, costs, clock, limits=None, make=None
+    tmp_path, costs, clock, make
 ):
-    limits = limits or PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
     store = SqliteStore(tmp_path / "guardian-outbox.db")
     ledger = GuardianNonceLedger(connection=store.connection)
     outbox = SqliteAuditOutbox(store.connection)
