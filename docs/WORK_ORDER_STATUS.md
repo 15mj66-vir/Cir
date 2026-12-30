@@ -73,3 +73,11 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2026-12-31 — PR #182 independent-connection durability regression
+- Added `test_independent_latch_connections_observe_durable_state` on the existing PR #182 branch.
+- The test opens two independent SQLite-backed EmergencyKillLatch instances for the same provisioned file, trips through the first, verifies visibility through the second, resets through the second, and verifies visibility through the first.
+- Test commit: `68398e3bc868d0c497c3aa47e4e3fd2ef26e0859`; test blob: `e5f8e734ec3f1d6d27e155886de2835f74f5eb71`.
+- This proves cross-connection durable visibility under sequential operations only. It does NOT prove multi-process stale-owner fencing or safe reset-vs-trip concurrency; those remain open acceptance criteria.
+- Re-check exact-head Push and Pull Request CI before claiming tests passed.
+- Next: add generation/fencing semantics so a stale resume cannot clear a newer emergency trip; preserve the coordinator's reconciliation-before-reset ordering.
