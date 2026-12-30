@@ -158,12 +158,32 @@ class PaperBroker:
         return self._killed
 
     def kill(self, actor: str, reason: str) -> list[str]:
-        """Block new orders and cancel working ones. Positions stay open, stops stay active."""
+        """Atomically latch the kill switch and cancel working orders."""
+        was_killed = self._killed
+        previous_states = {key: order.state for key, order in self.orders.items()}
+        cancelled = [key for key, order in self.orders.items() if order.state in WORKING]
         self._killed = True
-        self._save()
-        cancelled = [k for k, o in self.orders.items() if o.state in WORKING]
         for key in cancelled:
-            self.cancel(key, actor)
+            self.orders[key].state = OrderState.CANCELLED
+        try:
+            event_time = self._clock()
+            self._save_lifecycle_event(
+                f"paper-kill:{event_time.isoformat()}",
+                {
+                    "type": "paper_kill_switch_activated",
+                    "actor": actor,
+                    "reason": reason,
+                    "cancelled_order_ids": cancelled,
+                    "positions_preserved": sorted(self.positions),
+                },
+            )
+        except BaseException:
+            self._killed = was_killed
+            for key, state in previous_states.items():
+                self.orders[key].state = state
+            raise
+        for key in cancelled:
+            self.audit.record("cancelled", key, actor, filled=self.orders[key].filled)
         self.audit.record("kill", "global", actor, reason=reason, cancelled=cancelled)
         return cancelled
 
