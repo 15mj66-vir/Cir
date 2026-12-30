@@ -131,6 +131,16 @@ class PaperBroker:
     def _save(self) -> None:
         if self._store:
             self._store.save(self._state_payload())
+    def _save_lifecycle_event(self, event_id: str, payload: dict) -> None:
+        """Persist a paper snapshot and its audit intent in one SQLite transaction."""
+        if self._store is None or self._audit_outbox is None:
+            self._save()
+            return
+        with self._store.transaction():
+            self._store.save_in_transaction(self._state_payload())
+            self._audit_outbox.enqueue_in_transaction(
+                event_id, payload, created_at=self._clock()
+            )
 
     def _restore(self, saved: dict) -> None:
         for key, (proposal, units, state, filled, average) in saved["orders"].items():
@@ -349,7 +359,18 @@ class PaperBroker:
             stop = previous_position.stop if previous_position else p.stop_price
             self.positions[order.key] = Position(p, order.filled, order.average, stop)
             try:
-                self._save()
+                self._save_lifecycle_event(
+                    f"paper-order-fill:{order.key}:{order.filled:.17g}",
+                    {
+                        "type": "paper_order_fill",
+                        "proposal_id": order.key,
+                        "proposal_hash": p.digest,
+                        "fill_units": size,
+                        "cumulative_filled_units": order.filled,
+                        "average_price": order.average,
+                        "order_state": order.state.value,
+                    },
+                )
             except BaseException:
                 # Interruption must restore memory to the last durable fill state.
                 order.filled, order.average, order.state = (
