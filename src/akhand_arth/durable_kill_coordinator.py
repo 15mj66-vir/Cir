@@ -44,12 +44,15 @@ class DurableKillCoordinator:
         persist_resumed_state: Callable[[], None] | None = None,
     ) -> None:
         """Reset only after caller-provided reconciliation returns exactly True."""
+        # Capture the generation before potentially slow reconciliation. Any
+        # emergency trip during reconciliation increments it and fences this reset.
+        expected_generation = self._latch.generation
         if reconcile() is not True:
             raise RuntimeError("paper state reconciliation did not authorize resume")
         if persist_resumed_state is not None:
             persist_resumed_state()
         try:
-            self._latch.reset(actor)
+            self._latch.reset(actor, expected_generation=expected_generation)
         except BaseException:
             # A reset failure may be ambiguous. Best-effort re-trip ensures the
             # next startup remains blocked; the caller also keeps its local gate shut.
