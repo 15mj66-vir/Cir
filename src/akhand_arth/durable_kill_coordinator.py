@@ -47,6 +47,7 @@ class DurableKillCoordinator:
         # Capture the generation before potentially slow reconciliation. Any
         # emergency trip during reconciliation increments it and fences this reset.
         expected_generation = self._latch.generation
+        expected_generation = self._latch.generation
         if reconcile() is not True:
             raise RuntimeError("paper state reconciliation did not authorize resume")
         if persist_resumed_state is not None:
