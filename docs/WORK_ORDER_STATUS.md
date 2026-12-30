@@ -93,3 +93,14 @@
 
 - Follow-up test commit `051aa25574552307e98d753ad3ecc5de1332a803`: add legacy-schema migration regression proving an existing pre-generation latch database opens without clearing its tripped state, migrates generation to zero, and supports a generation-guarded reset. Test blob: `8809ac2d688947861b1ab4577b3049f297654ef9`.
 - Latest checkpoint now `051aa25574552307e98d753ad3ecc5de1332a803`; exact-head CI runs were not yet returned by the connector at checkpoint time. Do not claim pass until both push and PR workflows report completion on this head.
+
+## 2026-12-31 — Generation-fenced emergency resume
+
+- Added a monotonic generation column to the durable latch; legacy schema is migrated in place with default generation 0, preserving existing tripped state.
+- Every trip increments generation. reset(actor, expected_generation=...) conditionally resets only the still-tripped generation captured before reconciliation.
+- DurableKillCoordinator.reconcile_then_resume captures generation before invoking reconciliation and supplies it to the conditional reset. A newer trip during reconciliation makes the stale reset fail closed; recovery re-trips on ambiguous reset failure.
+- Source commit: `b8b60a59087d5f3d5107f76654fb80d77de577f0`; source blob: `efe24eb26204d1570c250e541300247c8e3130ec`.
+- Coordinator commit: `e3d2909c94b72bb0aab7dbb8dfcb620ee62e5726`; coordinator blob: `a406e62aaf9425a7df6bce62608d9212f0f0fe80`.
+- Regression commits: `00ee6a1f0f2cd168b51718a542e28aa60ed8707b`, `a1e3bce83c456b6a149f429dafe6fa40f2bdfebd`, `7a911f32fc98540cbd8b55f274639475aeb5bbb4`.
+- Exact-head CI for the new head must be checked before any pass claim. Prior head `3821f8de2ff95eca4a7ebb5a987e43be1d66a849` had Push `52832279859` and PR `52832284860` both successful; that evidence does not cover these changes.
+- Remaining: run failure-injection and simultaneous cross-process race tests; audit outbox writer fencing remains a separate workstream. This SQLite conditional update prevents stale generation reset, but does not itself provide broker-side fencing or a distributed lock.
