@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from akhand_arth.audit import AuditLog
+from akhand_arth.audit_outbox import SqliteAuditOutbox
 from akhand_arth.cli import demo, main
 from akhand_arth.contracts import ApprovalDecision, Side
 from akhand_arth.data_quality import QualityReport
@@ -765,3 +766,94 @@ def test_commit_time_constraint_failure_rolls_back_guardian_nonce_and_paper_stat
     assert broker._store.load() is None
     broker._guardian_nonce_ledger.close()
     broker._store.close()
+
+
+
+def test_guardian_submit_enqueues_audit_intent_in_shared_transaction(
+    tmp_path, costs, clock, limits=None, make=None
+):
+    limits = limits or PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-outbox.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier(
+        {"risk-guardian-primary": key}, clock=clock, max_age_seconds=60
+    )
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+
+    broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+
+    events = outbox.pending()
+    assert len(events) == 1
+    assert events[0].event_id == f"paper-order-submitted:{proposal.proposal_id}"
+    assert events[0].payload == {
+        "type": "paper_order_submitted",
+        "proposal_id": proposal.proposal_id,
+        "proposal_hash": proposal.digest,
+        "guardian_id": "risk-guardian-primary",
+    }
+    assert ledger.contains("risk-guardian-primary", verdict["nonce"], proposal.digest)
+    assert store.load()["orders"][proposal.proposal_id][2] == "open"
+    store.close()
+
+
+def test_guardian_submit_rolls_back_nonce_and_order_when_outbox_enqueue_fails(
+    tmp_path, costs, clock, make, monkeypatch
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "guardian-outbox-failure.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier(
+        {"risk-guardian-primary": key}, clock=clock, max_age_seconds=60
+    )
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    verdict = _guardian_verdict(proposal, clock)
+
+    def fail_enqueue(*_args, **_kwargs):
+        raise RuntimeError("simulated outbox persistence failure")
+
+    monkeypatch.setattr(outbox, "enqueue_in_transaction", fail_enqueue)
+    with pytest.raises(RuntimeError, match="outbox persistence failure"):
+        broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+
+    assert not broker.orders
+    assert store.load() is None
+    assert not ledger.contains("risk-guardian-primary", verdict["nonce"], proposal.digest)
+    assert outbox.pending() == []
+    assert not store.connection.in_transaction
+
+    monkeypatch.undo()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+    assert len(outbox.pending()) == 1
+    store.close()
+
+
+def test_paper_broker_rejects_outbox_on_different_sqlite_connection(
+    tmp_path, costs, clock
+):
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(tmp_path / "paper-primary.db")
+    other_store = SqliteStore(tmp_path / "paper-other.db")
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(other_store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    with pytest.raises(ValueError, match="share the paper store connection"):
+        PaperBroker(
+            2_000_000, costs, limits, clock=clock, store=store,
+            guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+        )
+    store.close()
+    other_store.close()
