@@ -1,5 +1,6 @@
 import os
 import stat
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -32,6 +33,21 @@ def test_provisioned_latch_database_is_owner_only(tmp_path):
     try:
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
         assert not (path.stat().st_mode & 0o077)
+    finally:
+        latch.close()
+
+
+def test_concurrent_trips_on_shared_connection_remain_durable(tmp_path):
+    latch = EmergencyKillLatch.provision(tmp_path / "concurrent.sqlite3")
+    try:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [
+                pool.submit(latch.trip, f"worker-{index}", "concurrent safety trip")
+                for index in range(32)
+            ]
+            for future in futures:
+                future.result()
+        assert latch.tripped
     finally:
         latch.close()
 
