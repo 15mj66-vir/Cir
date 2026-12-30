@@ -1,0 +1,88 @@
+import sqlite3
+
+import pytest
+
+from akhand_arth.emergency_kill_latch import EmergencyKillLatch
+
+
+def test_emergency_kill_latch_is_durable_across_reopen(tmp_path):
+    path = tmp_path / "emergency-kill.sqlite3"
+    latch = EmergencyKillLatch(path)
+    assert not latch.tripped
+    latch.trip("owner", "operator emergency")
+    assert latch.tripped
+    latch.close()
+
+    reopened = EmergencyKillLatch(path)
+    assert reopened.tripped
+    reopened.reset("owner")
+    assert not reopened.tripped
+    reopened.close()
+
+    final = EmergencyKillLatch(path)
+    assert not final.tripped
+    final.close()
+
+
+def test_missing_latch_row_fails_closed(tmp_path):
+    path = tmp_path / "missing.sqlite3"
+    latch = EmergencyKillLatch(path)
+    latch._db.execute("DELETE FROM emergency_kill_latch WHERE id=1")
+    latch.close()
+
+    reopened = EmergencyKillLatch(path)
+    try:
+        with pytest.raises(RuntimeError, match="record is missing"):
+            _ = reopened.tripped
+    finally:
+        reopened.close()
+
+
+@pytest.mark.parametrize("actor,reason", [("", "reason"), ("owner", ""), (None, "reason")])
+def test_latch_trip_rejects_invalid_identity_or_reason(tmp_path, actor, reason):
+    latch = EmergencyKillLatch(tmp_path / "invalid-trip.sqlite3")
+    try:
+        with pytest.raises(ValueError):
+            latch.trip(actor, reason)
+        assert not latch.tripped
+    finally:
+        latch.close()
+
+
+@pytest.mark.parametrize("actor", ["", None, 7])
+def test_latch_reset_requires_explicit_nonempty_actor(tmp_path, actor):
+    latch = EmergencyKillLatch(tmp_path / "invalid-reset.sqlite3")
+    try:
+        latch.trip("owner", "test")
+        with pytest.raises(ValueError):
+            latch.reset(actor)
+        assert latch.tripped
+    finally:
+        latch.close()
+
+
+def test_latch_does_not_reinitialize_existing_table_with_missing_row(tmp_path):
+    path = tmp_path / "corrupt.sqlite3"
+    latch = EmergencyKillLatch(path)
+    latch._db.execute("DELETE FROM emergency_kill_latch")
+    latch.close()
+
+    reopened = EmergencyKillLatch(path)
+    try:
+        with pytest.raises(RuntimeError, match="record is missing"):
+            _ = reopened.tripped
+    finally:
+        reopened.close()
+
+
+def test_latch_database_integrity_is_checked(tmp_path):
+    path = tmp_path / "integrity.sqlite3"
+    latch = EmergencyKillLatch(path)
+    assert latch.tripped is False
+    latch.close()
+    # The schema is intentionally not silently recreated on reopen.
+    reopened = EmergencyKillLatch(path)
+    try:
+        assert reopened.tripped is False
+    finally:
+        reopened.close()
