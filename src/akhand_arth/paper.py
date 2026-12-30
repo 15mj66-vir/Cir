@@ -9,6 +9,7 @@ from enum import StrEnum
 from pydantic import Field
 
 from .audit import AuditLog
+from .audit_outbox import SqliteAuditOutbox
 from .contracts import (
     MAX_RISK_FRACTION,
     ApprovalDecision,
@@ -83,6 +84,7 @@ class PaperBroker:
         instruments: InstrumentMaster | None = None,
         guardian_verifier: GuardianVerdictVerifier | None = None,
         guardian_nonce_ledger: GuardianNonceLedger | None = None,
+        audit_outbox: SqliteAuditOutbox | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -98,8 +100,13 @@ class PaperBroker:
             raise ValueError("Guardian-protected paper execution requires durable SqliteStore")
         if guardian_nonce_ledger is not None and guardian_nonce_ledger._db is not store.connection:
             raise ValueError("Guardian nonce ledger must share the paper store connection")
+        if audit_outbox is not None and store is None:
+            raise ValueError("audit outbox integration requires durable SqliteStore")
+        if audit_outbox is not None and audit_outbox.connection is not store.connection:
+            raise ValueError("audit outbox must share the paper store connection")
         self._guardian_verifier = guardian_verifier
         self._guardian_nonce_ledger = guardian_nonce_ledger
+        self._audit_outbox = audit_outbox
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
@@ -260,10 +267,35 @@ class PaperBroker:
                         consumed_at=self._clock(),
                     )
                     self._store.save_in_transaction(self._state_payload(order))
+                    if self._audit_outbox is not None:
+                        self._audit_outbox.enqueue_in_transaction(
+                            {
+                                "type": "paper_order_submitted",
+                                "proposal_id": order.key,
+                                "proposal_hash": proposal.digest,
+                                "guardian_id": verified.guardian_id,
+                            },
+                            event_id=f"paper-order-submitted:{order.key}",
+                            created_at=self._clock(),
+                        )
             except GuardianNonceLedgerError as exc:
                 raise GateError(f"Risk Guardian nonce rejected: {exc}") from exc
         elif self._store:
-            self._store.save(self._state_payload(order))
+            if self._audit_outbox is None:
+                self._store.save(self._state_payload(order))
+            else:
+                with self._store.transaction():
+                    self._store.save_in_transaction(self._state_payload(order))
+                    self._audit_outbox.enqueue_in_transaction(
+                        {
+                            "type": "paper_order_submitted",
+                            "proposal_id": order.key,
+                            "proposal_hash": proposal.digest,
+                            "guardian_id": None,
+                        },
+                        event_id=f"paper-order-submitted:{order.key}",
+                        created_at=self._clock(),
+                    )
 
         self.orders[order.key] = order
         self.audit.record(
