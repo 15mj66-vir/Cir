@@ -91,7 +91,7 @@ def test_resume_generation_fences_trip_during_reconciliation(tmp_path) -> None:
         )
 
     assert coordinator.tripped is True
-    assert latch.generation == 2
+    assert latch.generation == 3  # initial trip, concurrent trip, fail-closed re-trip
     latch.close()
 
 
