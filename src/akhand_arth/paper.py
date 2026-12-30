@@ -431,7 +431,12 @@ class PaperBroker:
 
     def _close(self, key: str, price: float, reason: str, actor: str = "system") -> float:
         self._roll_day()
-        self.cancel(key, actor)  # a partly filled entry must not refill after the exit
+        order = self.orders[key]
+        previous_order_state = order.state
+        if order.state in WORKING:
+            # Prevent a partially filled entry from refilling after the exit. This
+            # state change is committed atomically with the position close below.
+            order.state = OrderState.CANCELLED
         pos = self.positions.pop(key)
         long = pos.proposal.side is Side.BUY
         price *= 1 + (-1 if long else 1) * self.costs.slippage_rate
@@ -441,14 +446,27 @@ class PaperBroker:
         previous_realised = self.realised_today
         self.realised_today += net
         try:
-            self._save()
+            self._save_lifecycle_event(
+                f"paper-order-closed:{key}:{pos.units:.17g}:{price:.17g}",
+                {
+                    "type": "paper_order_closed",
+                    "proposal_id": key,
+                    "proposal_hash": pos.proposal.digest,
+                    "reason": reason,
+                    "closed_units": pos.units,
+                    "average_entry_price": pos.average,
+                    "exit_price": price,
+                    "net_pnl": net,
+                    "order_state": order.state.value,
+                },
+            )
         except BaseException:
-            # Keep the in-memory portfolio aligned with the last durable snapshot.
-            # The entry cancellation above may already be durable; retaining the
-            # position is fail-closed and prevents an unpersisted exit from vanishing.
             self.positions[key] = pos
             self.realised_today = previous_realised
+            order.state = previous_order_state
             raise
+        if previous_order_state in WORKING:
+            self.audit.record("cancelled", key, actor, filled=order.filled)
         self.audit.record("closed", key, actor, reason=reason, price=price, net_pnl=net)
         return net
 
