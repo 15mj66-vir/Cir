@@ -97,3 +97,12 @@
 - Verified file blob: 8f1a5f0c0cc56e66e093b66e4815a9b1d11ad2f6; both matching assertions re-fetched from that commit.
 - Exact-head CI for 921997937c1dc9cd41004e3c9bffb821302f128c is pending lookup; do not claim pass until both push and PR workflows complete.
 - Additional warning observed in Python 3.13: ResourceWarning for unclosed SQLite connections in tests/test_provider_gateway.py::test_gateway_concurrency_limit_is_bounded. Track as follow-up after pagination CI is repaired; do not suppress the warning.
+
+
+## 2026-12-31 — PR #113 exact-head CI repair: initialization cleanup
+- Current PR head before this change: `de4dd916a617d0512f9f9e5f216af500a5d2a37`; GitHub returned no Push or Pull Request workflow runs for that exact head.
+- `StrategyRegistry.__init__` previously opened SQLite and then ran PRAGMA/schema initialization without closing the connection if initialization raised.
+- Source commit: `e6a65b587f3003eb1e16d465c88ed8e11b4da00d`; wraps all post-connect initialization in exception cleanup, closes the handle, and re-raises the original error.
+- Regression test commit: `a30dc7bf16fd60c6034b58edfa5e753f9fd306d1`; creates a database with unsupported user_version, tracks the opened connection and verifies use-after-failure raises SQLite's closed-database ProgrammingError.
+- Exact-head CI must be fetched for the final branch head before any pass claim. This repair does not alter strategy eligibility, profitability, execution, or risk policy.
+- Next: verify both Push and Pull Request CI on the final PR head; then inspect the 50-commit divergence and selectively reconcile only non-overlapping changes from the existing fresh-main strategy PR. Do not merge.
