@@ -172,12 +172,19 @@ class PaperBroker:
         if self._durable_kill_coordinator is not None:
             if reconcile is None:
                 raise GateError("durable kill latch requires explicit reconciliation")
+            self._killed = False
             try:
-                self._durable_kill_coordinator.reconcile_then_resume(actor, reconcile)
-            except RuntimeError as exc:
-                raise GateError(str(exc)) from exc
-        self._killed = False
-        self._save()
+                # Persist the paper snapshot while the independent latch is still
+                # tripped. Only then clear the latch; any interruption stays closed.
+                self._durable_kill_coordinator.reconcile_then_resume(
+                    actor, reconcile, self._save
+                )
+            except BaseException as exc:
+                self._killed = True
+                raise GateError("durable resume failed; kill remains active") from exc
+        else:
+            self._killed = False
+            self._save()
         self.audit.record("resume", "global", actor)
 
     def _today(self) -> date:
