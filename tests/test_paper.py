@@ -1181,3 +1181,38 @@ def test_trailing_stop_audit_intent_is_atomic_with_persisted_stop(
     assert events[0].payload["new_stop"] == new_stop
     assert store.load()["positions"][proposal.proposal_id][2] == new_stop
     store.close()
+
+
+def test_trailing_stop_audit_intent_survives_sqlite_reopen(
+    tmp_path, costs, clock, make
+):
+    path = tmp_path / "guardian-stop-restart.db"
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    store = SqliteStore(path)
+    ledger = GuardianNonceLedger(connection=store.connection)
+    outbox = SqliteAuditOutbox(store.connection)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+    verifier = GuardianVerdictVerifier({"risk-guardian-primary": key}, clock=clock)
+    broker = PaperBroker(
+        2_000_000, costs, limits, clock=clock, store=store,
+        guardian_verifier=verifier, guardian_nonce_ledger=ledger, audit_outbox=outbox,
+    )
+    proposal, approval = make()
+    broker.submit(proposal, approval, GOOD, guardian_verdict=_guardian_verdict(proposal, clock))
+    broker.on_quote(
+        proposal.instrument, proposal.entry_price - 0.1, proposal.entry_price,
+        proposal.lots * proposal.lot_size,
+    )
+    new_stop = broker.trail_stop(proposal.proposal_id, proposal.entry_price + 10, 1, 2)
+    store.close()
+
+    reopened = SqliteStore(path)
+    recovered_outbox = SqliteAuditOutbox(reopened.connection)
+    events = [
+        event for event in recovered_outbox.pending()
+        if event.payload["type"] == "paper_order_stop_moved"
+    ]
+    assert len(events) == 1
+    assert events[0].payload["new_stop"] == new_stop
+    assert reopened.load()["positions"][proposal.proposal_id][2] == new_stop
+    reopened.close()
