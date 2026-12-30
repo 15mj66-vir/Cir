@@ -361,3 +361,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Fix commit: 3502641219e58194ffd91c6aa6d0f744cf6f3cdd; test blob: 3fe49b8fe15b08adde1371571102191e57235030. Re-fetched from the feature branch and verified the blob SHA.
 - New exact-head CI must be checked for this commit. No tests claimed passed yet.
 - Next: inspect exact-head CI; then implement close/stop lifecycle persistence as one atomic PaperBroker snapshot + Audit Outbox intent, including rollback/retry and restart assertions. Keep paper-only, Draft/open, no merge.
+
+## Atomic close lifecycle checkpoint — 2026-12-30 11:43 IST
+- PaperBroker._close() now persists the closed position snapshot and paper_order_closed audit intent through the shared _save_lifecycle_event() transaction.
+- A partially filled working entry is marked cancelled in the same persisted snapshot, avoiding a separate cancellation write before close.
+- Close event records proposal hash, reason, closed units, average entry price, slippage-adjusted exit price, net P&L and resulting order state. Deterministic event ID includes order key, closed units and exit price.
+- Source commit 2ac639461ca864a624ab95c0ffdc5403d7b1b902; verified source blob 2d0081a8efdaf20c9705c68f6099924f4e45caba.
+- Regression commit f7dfd2846bcfeb0a443d16960401adcefe4d41c2; verified test blob c2ed179a8459a65de2b987fe7c07656c89a83508. Tests cover successful close intent and injected enqueue failure restoring in-memory/persisted position and P&L, then successful retry.
+- Prior Ruff E501 failure was corrected in commit 3502641219e58194ffd91c6aa6d0f744cf6f3cdd; verified test blob 3fe49b8fe15b08adde1371571102191e57235030.
+- New close implementation requires exact-head Ruff and pytest/coverage CI. No test-pass claim until both workflows pass on the final head.
+- JSONL delivery remains at-least-once with consumer event-ID deduplication; no distributed exactly-once guarantee. Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
