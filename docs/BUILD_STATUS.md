@@ -416,3 +416,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Source correction commit `064d0c38e14824d161bbdd6e2829c3438f259e72`, blob `3f5659a77d583dd1417590a1ef234cf9a99e3d72`.
 - Regression correction commit `7d3e29b088f2cf519bdea927bd9eb78b3a1effbe`, blob `df80ef7090d30b88101a50ba21a28d6fc928845e`. Test asserts failed kill remains latched in-process, order snapshot rolls back, and a subsequent quote cannot fill the working order; a retry can then durably cancel it and persist the audit intent.
 - Latest exact-head CI is required; earlier queued workflows do not certify these corrections.
+
+
+## Kill-switch CI repair — 2026-12-30 14:43 IST
+
+- Rechecked PR #181 exact-head workflows for branch head `781832cc3116d76b1dc38f5dc96b2e724d7a1b35`: Push run `52710499533` and Pull Request run `52710505124` both failed in Python 3.11/3.13 pytest; Ruff and CrewAI passed.
+- Logs identify two test defects (not production failures): `test_kill_persistence_interruption_keeps_in_memory_gate_closed` monkeypatched `SqliteStore.save`, but the integrated kill path now uses `_save_lifecycle_event` / `save_in_transaction`, so the intended interruption was never injected; `test_kill_switch_and_working_order_cancellation_are_atomic_with_audit` incorrectly expected an empty outbox even though the earlier `paper_order_submitted` intent correctly remains pending after the failed kill transaction.
+- Corrected both assertions/test seams in commit `c6856becc6d09627a819a719d45ebd4e440024bd`; verified `tests/test_paper.py` blob `82a2030a3004a9b27fa7e38f0c8906aa661ca1a6` by fetching it from this branch.
+- Exact-head Push/PR CI for `c6856becc6d09627a819a719d45ebd4e440024bd` has not yet appeared at checkpoint. No test-pass claim.
+- Next: inspect both exact-head workflows; if they pass, continue selective EmergencyKillLatch recovery review from PR #118. If they fail, inspect logs and repair. Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
