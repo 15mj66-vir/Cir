@@ -623,15 +623,15 @@ def test_kill_persistence_interruption_keeps_in_memory_gate_closed(
         guardian_verdict=_guardian_verdict(proposal, clock),
     )
 
-    original_save = broker._store.save
+    original_save_lifecycle_event = broker._save_lifecycle_event
 
-    def interrupt_save(_state):
+    def interrupt_lifecycle_event(_event_id, _payload):
         raise SimulatedStoreInterruption("simulated interruption during kill persistence")
 
-    monkeypatch.setattr(broker._store, "save", interrupt_save)
+    monkeypatch.setattr(broker, "_save_lifecycle_event", interrupt_lifecycle_event)
     with pytest.raises(SimulatedStoreInterruption, match="interruption during kill"):
         broker.kill("owner", "test interruption")
-    monkeypatch.setattr(broker._store, "save", original_save)
+    monkeypatch.setattr(broker, "_save_lifecycle_event", original_save_lifecycle_event)
 
     assert broker.killed is True
     assert broker.orders[proposal.proposal_id].state is OrderState.OPEN
@@ -1257,7 +1257,10 @@ def test_kill_switch_and_working_order_cancellation_are_atomic_with_audit(
     saved = store.load()
     assert saved["killed"] is False
     assert saved["orders"][proposal.proposal_id][2] == OrderState.OPEN.value
-    assert not outbox.pending()
+    # The earlier submit intent is still pending; the failed kill intent must not be.
+    assert [event.payload["type"] for event in outbox.pending()] == [
+        "paper_order_submitted"
+    ]
     assert not store.connection.in_transaction
 
     monkeypatch.setattr(outbox, "enqueue_in_transaction", original_enqueue)
