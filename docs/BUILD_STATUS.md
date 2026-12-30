@@ -190,3 +190,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression: injected sqlite3.connect failure proves the partial database path is cleaned up.
 - Prior exact source/test head `82595b90d01badf69d887ff7056ef760ad737619`: Push `52748116389` and PR `52748126043` passed. This new head has not yet been CI-verified.
 - Next: verify the latest head workflows; then integrate the independent latch with PaperBroker only through a fail-closed recoverable protocol. Separate SQLite databases do not provide one atomic transaction.
+
+
+## 2026-12-30 18:58 IST — exact-head CI repair: Ruff import ordering
+
+- Failed head: `c14c83a858541a931de4ee2b1fc256b700866910`.
+- Push run `52758873830` and PR run `52758881019` both failed in Python 3.11/3.13 Ruff before pytest; CrewAI passed.
+- Logs identified I001 in `tests/test_emergency_kill_latch.py`: `sqlite3` was below the third-party import group.
+- Reordered standard-library imports.
+- Fix commit: `eba39b6116d8b820a115dbf0e18f598174326092`; test blob: `0f128b54bb9212346fb7042d4359de5e82d4b3bf`.
+- Latest source remains commit `7c5e3775a8225e7d595731e1c8a4b658cb8a34e5`, blob `020342c4a07191ccaef01d831bd493d7c95b818d`.
+- Latest head CI is pending and must be checked before declaring the repair passed.
