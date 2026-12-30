@@ -159,3 +159,12 @@
 - New exact-head CI must complete before tests are described as passing. Cross-process writer coordination remains absent; SQLite and JSONL remain separate durability domains.
 - Next: verify both workflows for the new head, then add an inter-process lock protocol only if it can be made portable and crash-safe; otherwise keep AuditLog single-writer and enforce it at the outbox worker boundary.
 - Paper-only; no live orders, credentials, deployment, merge or risk-policy changes.
+
+
+## 2026-12-30 22:42 IST — reject torn trailing audit JSONL record
+
+- Added a restart regression that appends an intentionally unterminated JSON object after one valid, fsynced audit event and verifies that reopening raises ValueError rather than silently truncating or appending past the ambiguous tail.
+- Test commit `f725a6c53d38a36d0af56718d3dea54627439c81`; test blob `07117360ac62ed6a06db4b7bfa84f35b79708e62`.
+- The change is test-only and documents the existing fail-closed recovery contract; it does not implement automatic repair, inter-process writer fencing, or distributed exactly-once delivery.
+- Exact-head Push and Pull Request CI for the new branch head must complete before claiming this regression passes.
+- Paper-only; no live orders, credentials, deployment, merge or risk-policy change.
