@@ -387,3 +387,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for the new source/test head is pending; no pass claim. Next: verify Push and Pull Request CI, repair any lint/coverage failures, then continue restart replay and EmergencyKillLatch durability review.
 - Prior head `e17a422f52223a416a6800f252fbdecbeb42ee98` had Push run `52693168525` and PR run `52693173994` both completed successfully with Python 3.11, Python 3.13 and CrewAI jobs passing. Those runs do not certify this new trailing-stop change.
 - Paper-only. No credentials, live orders, production deployment, risk-policy change or merge. Preserve mandatory human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs. Planned risk is not a guaranteed maximum realized loss.
+
+
+## Trailing-stop audit restart regression — 2026-12-30 12:50 IST
+
+- Added `test_trailing_stop_audit_intent_survives_sqlite_reopen`: after an accepted paper stop move, closes and reopens the SQLite database, then verifies both the pending `paper_order_stop_moved` intent and persisted position stop.
+- Test commit: `41f35043b2c8c9c72535fc5184d33455f11cc279`; test blob: `1683e370b37357219ce3afa046e501e7de9f9c37`.
+- This is local SQLite restart/reopen evidence only; it does not prove JSONL exactly-once delivery or multi-host storage guarantees.
+- Exact-head CI for this new test commit and subsequent ledger commit must be checked; no pass claim.
