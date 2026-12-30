@@ -129,17 +129,6 @@ class EmergencyKillLatch:
             return row[0]
 
     @property
-    def generation(self) -> int:
-        """Return the monotonic trip generation used to fence stale resumes."""
-        with self._lock:
-            row = self._db.execute(
-                "SELECT generation FROM emergency_kill_latch WHERE id=1"
-            ).fetchone()
-            if row is None or type(row[0]) is not int or row[0] < 0:
-                raise RuntimeError("emergency kill latch generation is corrupt")
-            return row[0]
-
-    @property
     def tripped(self) -> bool:
         with self._lock:
             integrity = self._db.execute("PRAGMA integrity_check").fetchone()
@@ -181,7 +170,9 @@ class EmergencyKillLatch:
             )
             if cursor.rowcount != 1:
                 if expected_generation is not None:
-                    raise RuntimeError("emergency kill latch generation changed; stale resume rejected")
+                    raise RuntimeError(
+                        "emergency kill latch generation changed; stale resume rejected"
+                    )
                 raise RuntimeError("emergency kill latch record is missing")
 
     def close(self) -> None:
