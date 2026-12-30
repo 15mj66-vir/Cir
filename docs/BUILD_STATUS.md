@@ -407,3 +407,6 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test injects outbox enqueue failure and verifies rollback of in-memory and persisted kill/order state, then retries, closes/reopens SQLite, and verifies the kill latch, cancelled order and pending audit intent survive.
 - Latest head requires exact-head Push and Pull Request CI; no test-pass claim until both complete. This is a local SQLite reopen test, not a multi-host guarantee.
 - Paper-only; preserve mandatory human YES/NO approval, independent Risk Guardian veto, kill switch, ₹20,00,000 simulated capital and 0.5% planned per-trade risk including estimated costs. No live orders, credentials, production deployment, risk-policy change or merge.
+
+
+- Follow-up test hardening: kill outbox failure now raises the dedicated `SimulatedStoreInterruption(BaseException)`, proving rollback covers BaseException rather than only ordinary RuntimeError. Test commit `04dcae1e352e1de609079eb60cfae8ec9ebab3cb`; test blob `97802d4f5b3942b9f3f312f439d3e2bf88d3104c`. Exact-head CI required.
