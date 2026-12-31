@@ -136,3 +136,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Source correction commit: d5f81eba23e1647a1910295fee65fd12840157f0; new source blob: e286bd9c474be46704ee3b1e10f561f6615ec02d.
 - Re-fetch source and ledger at final branch head, then inspect exact-head Push and PR workflows. No CI pass is claimed for the corrected head until both complete successfully.
 - Next independent task: inspect fresh-main PaperBroker emergency-latch branch and add concurrency regression only after reviewing its current source and exact-head CI. Keep paper-only; no live orders, credentials, deployment or merge.
+
+
+## Dhan REST interval validation — 2027-01-01
+
+- Inspected exact-head Push run 53007412195 and PR run 53007418805 for head 73392a4581d66f596ff10295396974eff89d4f7d. Both failed at Ruff I001 in `src/akhand_arth/dhan_feed.py`; pytest was skipped. CrewAI passed.
+- Branch source had since been updated with the sorted import block (blob e286bd9c474be46704ee3b1e10f561f6615ec02d); re-fetched before further writes.
+- Added fail-closed validation rejecting boolean, non-numeric, NaN and infinite `min_request_interval_seconds` values, and parameterized regression tests for NaN and ±Infinity.
+- Test commit: 1078f41730826342fe473e64bf45b5c2a2558b29; test blob e7a83eb21c6099eaf480667ef836a122031af9ef.
+- Source commit: 3898823ecf254a20a4b0cfcbe843c0978f4ede17; source blob 7a61eaac45166660a0c8be64d6054cecdfa685b1.
+- Exact-head CI for the new head must be checked; no pass is claimed until both Push and Pull Request workflows complete.
+- REST-only adapter; no provider sequence guarantee, live WebSocket integration, live entitlement check or broker execution.
