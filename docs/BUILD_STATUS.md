@@ -228,3 +228,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test correction commit: `bce582e990448b6a2d1cdea42a7d226bce8198d5`; test blob: `8fdd8e84de8aadbf080146a8513fbbcb61de265f`.
 - New exact-head CI is required; no pass claim. Prior failed PR run: `52989419400`; Push run `52989416337` was still in progress at inspection.
 - Next: inspect corrected exact-head Push and PR CI; repair further failures from logs. This remains a first-fold isolation check under caller-declared label horizon and embargo, not proof of external feature leakage freedom or profitability.
+
+
+## Walk-forward first-fold isolation boundary repair — 2026-12-31 22:49 IST
+
+- Re-inspected exact-head CI for `3bcdd3ba9f82e0aa8a361b6d4c8c77cda1157f99`: Push `52989606791` and PR `52989614175` both failed in Python 3.11 and 3.13 at `test_walk_forward_first_fold_is_independent_of_later_market_data`; Ruff and CrewAI passed.
+- Logs showed first-fold test evidence changed (9 vs 10 trades and different test expectancy). The test fold spans bars 630–929, but the fixture changed bars starting at index 920. The previous timestamp-preserving correction still modified the final 10 bars of the first test fold; this was a genuine test-boundary defect, not evidence of source-code leakage.
+- Corrected the fixture to preserve bars 0–929 and mutate only indices 930 onward, preserving timestamps. No production source behavior changed.
+- Test commit: `195470fd97ad4e1c9a453031408824e72695db7f`; test blob: `bc90f979e7c137771fe9c8e3d0622dc28f1b47d3`.
+- Exact-head Push and PR CI must be checked for this commit; no pass claim until both complete.
+- Next: inspect exact-head CI, then continue independent Risk Guardian/PaperBroker recovery and Dhan fresh-main dependency audits.
