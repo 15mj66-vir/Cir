@@ -106,3 +106,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+
+## 2026-12-31 — Microstructure feature parameter validation
+
+- Fresh-main branch: `chatgpt/microstructure-parameter-validation-2026-12-31`, created from main SHA `c3be25191128c9ba0010236bf3401f06fdd0c7f2`.
+- Source commit `ca4732a6473d4516dc68424d262fdd2adf0bdace`: `compute_features` now rejects non-positive, boolean and non-integer depth values before slicing or computing depth imbalance; validates absorption ratio as finite in [0, 1] and absorption movement threshold as finite and non-negative.
+- Regression test commit `9bb89bb6e85a127726efda8cb638d1947ec900e9`: new `tests/test_microstructure.py` covers valid top-level calculation, invalid depth values, NaN/infinite/out-of-range absorption ratio, and negative/non-finite movement thresholds.
+- This is a deterministic input-validation improvement over synthetic data only. It does not establish predictive edge, institutional order flow, or licensed/live market data.
+- Exact-head CI is not yet available; do not claim tests passed until both Push and Pull Request workflows complete on the final head.
+- Next: inspect CI, then extend replay tests for cross-instrument/source sequence isolation and deterministic tie ordering. Separately continue canonical PaperBroker/outbox migration review; no branch merge or live execution.
