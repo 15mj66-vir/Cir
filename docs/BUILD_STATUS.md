@@ -117,3 +117,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit `17aab95c90b20c5d6b9d6ad6b9259065f59201e2`; test blob `4c943fc2f291c5cca0be57985bbc060ce28b74c4`.
 - No credentials or network requests were used; this is REST snapshot semantics only, not a WebSocket integration or entitlement proof. Exact-head CI is required before any pass claim.
 - Next: open/update a Draft PR, verify exact-head CI, then port only cohesive WebSocket identity/freshness/sequence continuity work with synthetic tests.
+
+
+## Dhan depth numeric hardening — 2026-12-31 22:49 IST
+
+- Extended the same fresh-main Dhan contract PR #185; no duplicate branch/PR.
+- `DhanRestQuoteFeed._levels` now rejects boolean and non-finite price/quantity values before constructing `DepthLevel`. This prevents Python's bool-as-int coercion and infinities/NaN from entering market-depth calculations.
+- Added parameterized regression cases for boolean price, boolean quantity, positive infinity, and NaN in either field.
+- Source commit: `9ae5cfbcc4396f9d901ceccc98b60d5f6c7bca2b`; source blob: `ad360d7bdce3f06b6d558b3cea5df2ce812cbe7d`.
+- Test commit: `f3f22a8d44459f2a283d43678de61d99db2fb33e`; test blob: `3190e18be4d5a5b9fba0ec18b2a0f0135809d016`.
+- Exact-head CI must be rechecked after these commits; no pass claim.
