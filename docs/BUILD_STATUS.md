@@ -425,3 +425,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Corrected both assertions/test seams in commit `c6856becc6d09627a819a719d45ebd4e440024bd`; verified `tests/test_paper.py` blob `82a2030a3004a9b27fa7e38f0c8906aa661ca1a6` by fetching it from this branch.
 - Exact-head Push/PR CI for `c6856becc6d09627a819a719d45ebd4e440024bd` has not yet appeared at checkpoint. No test-pass claim.
 - Next: inspect both exact-head workflows; if they pass, continue selective EmergencyKillLatch recovery review from PR #118. If they fail, inspect logs and repair. Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## Concurrent Guardian nonce acceptance regression — 2027-01-01 04:42 IST
+
+- Added a two-broker/two-SQLite-connection race test against one shared database and one signed Guardian nonce bound to two different proposals.
+- The test synchronizes submissions with a barrier and requires exactly one accepted submission, one replay rejection, one persisted order, and no connection left in a transaction.
+- Test commit: `ea16cf5fc96687dc952c52b2fa1eb6581fbfc5aa`; returned test blob: `4650fe58dcb1439e95e3456ac8a640a8a713582f`.
+- Exact-head CI is pending; this test is not yet claimed passed. The existing single-connection atomicity and ledger-level concurrent-consumption tests remain in place.
+- Next: inspect exact-head CI; if the concurrency test exposes a race, repair transaction ownership/locking rather than weakening the assertion. Then continue fresh-main Dhan WebSocket adapter separation and outbox recovery.
