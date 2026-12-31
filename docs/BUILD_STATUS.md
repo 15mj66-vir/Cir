@@ -106,3 +106,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## Dhan REST local sequence contract — 2026-12-31 22:49 IST
+
+- Created fresh-main branch `chatgpt/dhan-local-sequence-contract-2026-12-31` from main `c3be25191128c9ba0010236bf3401f06fdd0c7f2`; no duplicate open PR/branch existed for this focused contract change.
+- Clarified that `DhanRestQuoteFeed.sequence_id` is a local receive ordinal for accepted REST snapshots, not a Dhan/exchange sequence number and not proof of upstream continuity.
+- Added regression coverage that a snapshot filtered by the caller's `since` boundary does not consume a local ordinal; the next accepted snapshot starts at sequence 1.
+- Source commit `3b12104981e14971e330f9a77d1d472c5d21d5b8`; source blob `a86bb1d200c518e70e962c2218280155a9e5616d`.
+- Test commit `17aab95c90b20c5d6b9d6ad6b9259065f59201e2`; test blob `4c943fc2f291c5cca0be57985bbc060ce28b74c4`.
+- No credentials or network requests were used; this is REST snapshot semantics only, not a WebSocket integration or entitlement proof. Exact-head CI is required before any pass claim.
+- Next: open/update a Draft PR, verify exact-head CI, then port only cohesive WebSocket identity/freshness/sequence continuity work with synthetic tests.
