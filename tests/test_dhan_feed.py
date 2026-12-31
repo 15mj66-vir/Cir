@@ -289,3 +289,24 @@ def test_dhan_feed_rejects_non_finite_request_interval(interval):
             transport=FakeTransport(),
             min_request_interval_seconds=interval,
         )
+
+
+@pytest.mark.parametrize(
+    "timeout_seconds",
+    [True, float("nan"), float("inf"), float("-inf"), 0, 31, "10"],
+)
+def test_dhan_feed_rejects_invalid_timeout_seconds(timeout_seconds):
+    with pytest.raises(ValueError, match="finite number"):
+        DhanRestQuoteFeed(
+            client_id="client-test",
+            access_token="secret-test-token",
+            instruments={
+                "NIFTY-DEC-FUT": DhanInstrumentRef(
+                    security_id="49081",
+                    exchange_segment="NSE_FNO",
+                    venue=Venue.NSE,
+                )
+            },
+            transport=FakeTransport(),
+            timeout_seconds=timeout_seconds,
+        )
