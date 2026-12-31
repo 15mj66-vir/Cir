@@ -299,3 +299,51 @@ def test_claim_rolls_back_when_interrupted_during_lease_update(tmp_path):
     assert row["attempts"] == 0
     assert row["lease_token"] is None
     db.close()
+
+def test_crash_after_idempotent_sink_append_before_ack_recovers_without_duplicate(tmp_path):
+    db = sqlite3.connect(tmp_path / "crash-window.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    sink = AuditLog(tmp_path / "sink.jsonl")
+    now = datetime(2026, 12, 31, 10, tzinfo=UTC)
+
+    db.execute("BEGIN IMMEDIATE")
+    queue.enqueue_in_transaction(
+        {"action": "filled", "entity": "paper-1", "detail": {"units": 2}},
+        event_id="evt-crash-window",
+        created_at=now,
+    )
+    db.execute("COMMIT")
+
+    first = queue.claim(now=now, lease=timedelta(seconds=5))[0]
+    assert sink.record_once(
+        first["event_id"],
+        first["event"]["action"],
+        first["event"]["entity"],
+        **first["event"].get("detail", {}),
+    )
+
+    # Simulate process death after the sink fsync but before SQLite acknowledgement.
+    reclaimed = queue.claim(now=now + timedelta(seconds=6))[0]
+    assert reclaimed["event_id"] == first["event_id"]
+    assert reclaimed["attempts"] == 2
+    assert not sink.record_once(
+        reclaimed["event_id"],
+        reclaimed["event"]["action"],
+        reclaimed["event"]["entity"],
+        **reclaimed["event"].get("detail", {}),
+    )
+    assert len(sink.entries) == 1
+    assert sink.verify()
+
+    queue.acknowledge(
+        reclaimed["event_id"],
+        lease_token=reclaimed["lease_token"],
+        now=now + timedelta(seconds=7),
+    )
+    assert queue.pending_count() == 0
+    db.close()
+
+    reopened_sink = AuditLog(tmp_path / "sink.jsonl")
+    assert len(reopened_sink.entries) == 1
+    assert reopened_sink.entries[0]["event_id"] == "evt-crash-window"
+    assert reopened_sink.verify()
