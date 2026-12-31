@@ -184,3 +184,16 @@ def test_in_memory_audit_preserves_event_index_and_hash_chain():
     assert [entry["seq"] for entry in audit.entries] == [0, 1]
     assert audit.entries[0]["event_id"] == "memory-event"
     assert audit.verify()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="symlink semantics are platform-specific")
+def test_audit_log_rejects_symlink_path(tmp_path):
+    target = tmp_path / "target.jsonl"
+    target.write_text("", encoding="utf-8")
+    link = tmp_path / "audit.jsonl"
+    link.symlink_to(target)
+
+    with pytest.raises(ValueError, match="regular file"):
+        AuditLog(link)
+
+    assert target.read_text(encoding="utf-8") == ""
