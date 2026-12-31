@@ -132,3 +132,13 @@
 - Exact-head CI for this new test commit is pending/not yet queried at ledger authoring; do not claim it passed.
 - Reconfirmed PR #113 exact-head Push `52832221828` and PR `52832228572`, PR #177 `52572495180` / `52572503755`, PR #179 `52799935389` / `52799946626`, and PR #181 `52719090493` / `52719100670`: each event reports completed/success on its recorded PR head.
 - Next: check both workflows on the new PR #182 head; if clean, extend concurrency testing to deterministic simultaneous cross-process trip/reset and migration contention. Separately inspect PR #179 outbox writer and avoid duplicate branches/PRs.
+
+## 2026-12-31 07:50 IST — concurrent legacy latch migration hardening
+
+- Rechecked live PR #182 metadata: branch `chatgpt/emergency-kill-latch-main-2026-12-30`, prior head `d80c0e77c2c80254b7523b1f1118e21f3439708a`.
+- Exact-head CI on that prior head: Push `52877973702` and Pull Request `52877979531`, both completed successfully.
+- Source commit `2de2486aa30ddad1ccfe0936750b8dceb4cacb52`: serialize legacy generation-column migration with `BEGIN IMMEDIATE`; re-read table columns after acquiring SQLite's write reservation; commit or rollback the migration transaction. Source blob `b3ce1046ad8a506e44266f2a20f680e957c46aae`.
+- Regression commit `43c460cc38c74f4dd1192a99172c3f6a15866a94`: two threads synchronously open the same pre-generation database; both must observe the original tripped state and generation 0 after serialized migration. Test blob `5aa1d56ecccbac58cde1c2034613f4f5adcaae3c`.
+- Exact-head CI for these new commits must be checked; no pass is claimed until both push and pull_request workflows complete successfully.
+- Limitation: this is same-host SQLite write-reservation contention coverage, not a multi-host distributed lock or a guarantee against filesystem path replacement. The independent latch/PaperBroker coordination remains a recoverable cross-database protocol, not one transaction.
+- Next: inspect exact-head CI and failures; then review PR #179 cross-process audit writer fencing. Paper-only; preserve YES/NO approval, independent Risk Guardian veto, kill switch, INR 20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs. No credentials, live orders, deployment, risk-policy changes or merge.
