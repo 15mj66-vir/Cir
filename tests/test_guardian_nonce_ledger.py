@@ -176,3 +176,86 @@ def test_store_save_in_transaction_requires_active_transaction(tmp_path):
     with pytest.raises(RuntimeError, match="active store transaction"):
         store.save_in_transaction(paper_state)
     store.close()
+
+class SimulatedNonceInterruption(BaseException):
+    """Model a cancellation/interruption after the nonce INSERT."""
+
+
+def test_owned_nonce_transaction_rolls_back_on_base_exception(tmp_path, monkeypatch):
+    ledger = GuardianNonceLedger(tmp_path / "interrupted-nonce.db")
+    original_consume = ledger.consume_in_transaction
+
+    def interrupt_after_insert(guardian_id, nonce, proposal_hash, *, consumed_at=None):
+        original_consume(
+            guardian_id, nonce, proposal_hash, consumed_at=consumed_at
+        )
+        raise SimulatedNonceInterruption("interrupted before nonce COMMIT")
+
+    monkeypatch.setattr(ledger, "consume_in_transaction", interrupt_after_insert)
+    with pytest.raises(SimulatedNonceInterruption):
+        ledger.consume(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    assert not ledger.contains(GUARDIAN, NONCE, HASH)
+    assert not ledger._db.in_transaction
+    ledger.close()
+
+
+def test_standalone_consume_rejects_active_caller_transaction_without_rollback(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "caller-transaction.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    db.execute("CREATE TABLE caller_work (value TEXT)")
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO caller_work VALUES ('preserve-me')")
+
+    with pytest.raises(GuardianNonceLedgerError, match="idle SQLite connection"):
+        ledger.consume(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    assert db.in_transaction
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    db.execute("COMMIT")
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    ledger.close()
+    db.close()
+
+
+def test_shared_ledger_initialization_rejects_active_transaction_without_rollback(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "caller-initialization.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    db.execute("CREATE TABLE caller_work (value TEXT)")
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO caller_work VALUES ('preserve-me')")
+
+    with pytest.raises(GuardianNonceLedgerError, match="initialization requires an idle"):
+        GuardianNonceLedger(connection=db)
+
+    assert db.in_transaction
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    db.execute("COMMIT")
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    ledger.close()
+    db.close()
+
+
+def test_duplicate_in_transaction_preserves_callers_transaction(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "duplicate-caller-transaction.db", isolation_level=None)
+    ledger = GuardianNonceLedger(connection=db)
+    ledger.consume(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+    db.execute("CREATE TABLE caller_work (value TEXT)")
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("INSERT INTO caller_work VALUES ('preserve-me')")
+
+    with pytest.raises(GuardianNonceReplayError):
+        ledger.consume_in_transaction(GUARDIAN, NONCE, HASH, consumed_at=NOW)
+
+    assert db.in_transaction
+    assert db.execute("SELECT value FROM caller_work").fetchone()[0] == "preserve-me"
+    db.execute("COMMIT")
+    assert ledger.contains(GUARDIAN, NONCE, HASH)
+    ledger.close()
+    db.close()

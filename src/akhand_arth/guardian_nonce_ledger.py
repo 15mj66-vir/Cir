@@ -39,6 +39,12 @@ class GuardianNonceLedger:
         self._initialize_or_validate()
 
     def _initialize_or_validate(self) -> None:
+        # A shared connection may be inside PaperBroker's transaction. Never
+        # take ownership of or roll back work supplied by the caller.
+        if self._db.in_transaction:
+            raise GuardianNonceLedgerError(
+                "nonce ledger initialization requires an idle SQLite connection"
+            )
         try:
             self._db.execute("BEGIN IMMEDIATE")
             integrity = self._db.execute("PRAGMA integrity_check").fetchone()
@@ -63,7 +69,7 @@ class GuardianNonceLedger:
             if names != {"guardian_id", "nonce", "proposal_hash", "consumed_at"}:
                 raise GuardianNonceLedgerError("Guardian nonce ledger schema is corrupt")
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise
@@ -94,13 +100,20 @@ class GuardianNonceLedger:
         stamp = consumed_at or datetime.now(UTC)
         if stamp.tzinfo is None or stamp.utcoffset() is None:
             raise GuardianNonceLedgerError("nonce consumption time must be timezone-aware")
+        # The standalone API owns its transaction. Callers already inside a
+        # shared PaperBroker transaction must use consume_in_transaction().
+        if self._db.in_transaction:
+            raise GuardianNonceLedgerError(
+                "consume() requires an idle SQLite connection; "
+                "use consume_in_transaction() inside a caller-owned transaction"
+            )
         try:
             self._db.execute("BEGIN IMMEDIATE")
             self.consume_in_transaction(
                 guardian_id, nonce, proposal_hash, consumed_at=stamp
             )
             self._db.execute("COMMIT")
-        except Exception:
+        except BaseException:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise

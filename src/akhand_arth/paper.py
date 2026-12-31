@@ -9,6 +9,7 @@ from enum import StrEnum
 from pydantic import Field
 
 from .audit import AuditLog
+from .audit_outbox import SqliteAuditOutbox
 from .contracts import (
     MAX_RISK_FRACTION,
     ApprovalDecision,
@@ -83,6 +84,7 @@ class PaperBroker:
         instruments: InstrumentMaster | None = None,
         guardian_verifier: GuardianVerdictVerifier | None = None,
         guardian_nonce_ledger: GuardianNonceLedger | None = None,
+        audit_outbox: SqliteAuditOutbox | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -98,8 +100,13 @@ class PaperBroker:
             raise ValueError("Guardian-protected paper execution requires durable SqliteStore")
         if guardian_nonce_ledger is not None and guardian_nonce_ledger._db is not store.connection:
             raise ValueError("Guardian nonce ledger must share the paper store connection")
+        if audit_outbox is not None and store is None:
+            raise ValueError("audit outbox integration requires durable SqliteStore")
+        if audit_outbox is not None and audit_outbox.connection is not store.connection:
+            raise ValueError("audit outbox must share the paper store connection")
         self._guardian_verifier = guardian_verifier
         self._guardian_nonce_ledger = guardian_nonce_ledger
+        self._audit_outbox = audit_outbox
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
@@ -124,6 +131,16 @@ class PaperBroker:
     def _save(self) -> None:
         if self._store:
             self._store.save(self._state_payload())
+    def _save_lifecycle_event(self, event_id: str, payload: dict) -> None:
+        """Persist a paper snapshot and its audit intent in one SQLite transaction."""
+        if self._store is None or self._audit_outbox is None:
+            self._save()
+            return
+        with self._store.transaction():
+            self._store.save_in_transaction(self._state_payload())
+            self._audit_outbox.enqueue_in_transaction(
+                event_id, payload, created_at=self._clock()
+            )
 
     def _restore(self, saved: dict) -> None:
         for key, (proposal, units, state, filled, average) in saved["orders"].items():
@@ -141,18 +158,45 @@ class PaperBroker:
         return self._killed
 
     def kill(self, actor: str, reason: str) -> list[str]:
-        """Block new orders and cancel working ones. Positions stay open, stops stay active."""
+        """Atomically latch the kill switch and cancel working orders."""
+        previous_states = {key: order.state for key, order in self.orders.items()}
+        cancelled = [key for key, order in self.orders.items() if order.state in WORKING]
         self._killed = True
-        self._save()
-        cancelled = [k for k, o in self.orders.items() if o.state in WORKING]
         for key in cancelled:
-            self.cancel(key, actor)
+            self.orders[key].state = OrderState.CANCELLED
+        try:
+            event_time = self._clock()
+            self._save_lifecycle_event(
+                f"paper-kill:{event_time.isoformat()}",
+                {
+                    "type": "paper_kill_switch_activated",
+                    "actor": actor,
+                    "reason": reason,
+                    "cancelled_order_ids": cancelled,
+                    "positions_preserved": sorted(self.positions),
+                },
+            )
+        except BaseException:
+            # A failed kill must remain fail-closed in this process even though
+            # the rolled-back SQLite snapshot cannot make the latch restart-durable.
+            self._killed = True
+            for key, state in previous_states.items():
+                self.orders[key].state = state
+            raise
+        for key in cancelled:
+            self.audit.record("cancelled", key, actor, filled=self.orders[key].filled)
         self.audit.record("kill", "global", actor, reason=reason, cancelled=cancelled)
         return cancelled
 
     def resume(self, actor: str) -> None:
+        was_killed = self._killed
         self._killed = False
-        self._save()
+        try:
+            self._save()
+        except BaseException:
+            # A failed or interrupted durable resume must not open the in-memory gate.
+            self._killed = was_killed
+            raise
         self.audit.record("resume", "global", actor)
 
     def _today(self) -> date:
@@ -254,10 +298,35 @@ class PaperBroker:
                         consumed_at=self._clock(),
                     )
                     self._store.save_in_transaction(self._state_payload(order))
+                    if self._audit_outbox is not None:
+                        self._audit_outbox.enqueue_in_transaction(
+                            f"paper-order-submitted:{order.key}",
+                            {
+                                "type": "paper_order_submitted",
+                                "proposal_id": order.key,
+                                "proposal_hash": proposal.digest,
+                                "guardian_id": verified.guardian_id,
+                            },
+                            created_at=self._clock(),
+                        )
             except GuardianNonceLedgerError as exc:
                 raise GateError(f"Risk Guardian nonce rejected: {exc}") from exc
         elif self._store:
-            self._store.save(self._state_payload(order))
+            if self._audit_outbox is None:
+                self._store.save(self._state_payload(order))
+            else:
+                with self._store.transaction():
+                    self._store.save_in_transaction(self._state_payload(order))
+                    self._audit_outbox.enqueue_in_transaction(
+                        f"paper-order-submitted:{order.key}",
+                        {
+                            "type": "paper_order_submitted",
+                            "proposal_id": order.key,
+                            "proposal_hash": proposal.digest,
+                            "guardian_id": None,
+                        },
+                        created_at=self._clock(),
+                    )
 
         self.orders[order.key] = order
         self.audit.record(
@@ -277,6 +346,10 @@ class PaperBroker:
             long = pos.proposal.side is Side.BUY
             if (bid <= pos.stop) if long else (ask >= pos.stop):
                 self._close(key, bid if long else ask, "stop")
+        # A kill latch blocks new/working entry fills, while the stop checks above
+        # remain active so existing positions can still reduce risk.
+        if self._killed:
+            return
         for order in self.orders.values():
             p = order.proposal
             if p.instrument != instrument or order.state not in WORKING:
@@ -307,8 +380,20 @@ class PaperBroker:
             stop = previous_position.stop if previous_position else p.stop_price
             self.positions[order.key] = Position(p, order.filled, order.average, stop)
             try:
-                self._save()
-            except Exception:
+                self._save_lifecycle_event(
+                    f"paper-order-fill:{order.key}:{order.filled:.17g}",
+                    {
+                        "type": "paper_order_fill",
+                        "proposal_id": order.key,
+                        "proposal_hash": p.digest,
+                        "fill_units": size,
+                        "cumulative_filled_units": order.filled,
+                        "average_price": order.average,
+                        "order_state": order.state.value,
+                    },
+                )
+            except BaseException:
+                # Interruption must restore memory to the last durable fill state.
                 order.filled, order.average, order.state = (
                     previous_filled, previous_average, previous_state
                 )
@@ -322,8 +407,22 @@ class PaperBroker:
     def cancel(self, key: str, actor: str) -> None:
         order = self.orders[key]
         if order.state in WORKING:
+            previous_state = order.state
             order.state = OrderState.CANCELLED
-            self._save()
+            try:
+                self._save_lifecycle_event(
+                    f"paper-order-cancelled:{key}:{order.filled:.17g}",
+                    {
+                        "type": "paper_order_cancelled",
+                        "proposal_id": key,
+                        "proposal_hash": order.proposal.digest,
+                        "filled_units": order.filled,
+                        "order_state": OrderState.CANCELLED.value,
+                    },
+                )
+            except BaseException:
+                order.state = previous_state
+                raise
             self.audit.record("cancelled", key, actor, filled=order.filled)
 
     # --- exit -------------------------------------------------------------
@@ -337,9 +436,23 @@ class PaperBroker:
         else:
             new = min(pos.stop, close + multiple * atr_value)
         if new != pos.stop:
-            self.audit.record("stop_moved", key, old=pos.stop, new=new)
+            previous_stop = pos.stop
             pos.stop = new
-            self._save()
+            try:
+                self._save_lifecycle_event(
+                    f"paper-order-stop-moved:{key}:{new:.17g}",
+                    {
+                        "type": "paper_order_stop_moved",
+                        "proposal_id": key,
+                        "proposal_hash": pos.proposal.digest,
+                        "previous_stop": previous_stop,
+                        "new_stop": new,
+                    },
+                )
+            except BaseException:
+                pos.stop = previous_stop
+                raise
+            self.audit.record("stop_moved", key, old=previous_stop, new=new)
         return new
 
     def close(self, key: str, price: float, actor: str) -> float:
@@ -348,7 +461,12 @@ class PaperBroker:
 
     def _close(self, key: str, price: float, reason: str, actor: str = "system") -> float:
         self._roll_day()
-        self.cancel(key, actor)  # a partly filled entry must not refill after the exit
+        order = self.orders[key]
+        previous_order_state = order.state
+        if order.state in WORKING:
+            # Prevent a partially filled entry from refilling after the exit. This
+            # state change is committed atomically with the position close below.
+            order.state = OrderState.CANCELLED
         pos = self.positions.pop(key)
         long = pos.proposal.side is Side.BUY
         price *= 1 + (-1 if long else 1) * self.costs.slippage_rate
@@ -358,14 +476,27 @@ class PaperBroker:
         previous_realised = self.realised_today
         self.realised_today += net
         try:
-            self._save()
-        except Exception:
-            # Keep the in-memory portfolio aligned with the last durable snapshot.
-            # The entry cancellation above may already be durable; retaining the
-            # position is fail-closed and prevents an unpersisted exit from vanishing.
+            self._save_lifecycle_event(
+                f"paper-order-closed:{key}:{pos.units:.17g}:{price:.17g}",
+                {
+                    "type": "paper_order_closed",
+                    "proposal_id": key,
+                    "proposal_hash": pos.proposal.digest,
+                    "reason": reason,
+                    "closed_units": pos.units,
+                    "average_entry_price": pos.average,
+                    "exit_price": price,
+                    "net_pnl": net,
+                    "order_state": order.state.value,
+                },
+            )
+        except BaseException:
             self.positions[key] = pos
             self.realised_today = previous_realised
+            order.state = previous_order_state
             raise
+        if previous_order_state in WORKING:
+            self.audit.record("cancelled", key, actor, filled=order.filled)
         self.audit.record("closed", key, actor, reason=reason, price=price, net_pnl=net)
         return net
 
