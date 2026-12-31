@@ -126,3 +126,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - These checks prevent silent cross-instrument mixing and incorrect quote classification when caller input is not chronological. Equal timestamps remain allowed; no provider sequence continuity is inferred.
 - Exact-head CI is pending on the final PR head. No test-pass claim is made.
 - Next: inspect both exact-head workflows; review Dhan adapter's local receive-order assumptions against this common contract; continue canonical PaperBroker/outbox recovery integration.
+
+## 2026-12-31 — Microstructure metric input validation
+
+- Source commit `98b33bb1062fdf14848fa455801c5bff5b8f3dc0`: `depth_imbalance` now rejects boolean, non-integer and non-positive level counts; `trade_intensity` rejects booleans, non-numeric, non-finite and non-positive windows.
+- Test commit `15381e6b1c97cdf473d6385dc7799bb7f06e0ebe`: adds parameterized regressions for invalid depth levels and NaN/infinite/boolean/non-positive trade-intensity windows.
+- This is input-contract hardening only; metrics remain descriptive and are not forecasts or trade signals.
+- Exact-head CI remains pending on the final PR head; no pass claim is made.
+- Next: inspect final CI and Dhan adapter integration. No live data or broker execution.
