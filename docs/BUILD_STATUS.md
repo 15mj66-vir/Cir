@@ -288,3 +288,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `6bd51de385b0e92f936b2f5f115e2f5120a17f21`; test blob: `13f45928700a8c84e094edc31468dd12da8d5011`.
 - Exact-head CI must be checked after the ledger commit; no pass claim is made for this change.
 - Existing recovery remains a two-database recoverable ordering protocol, not a cross-database atomic transaction; no live broker control is claimed.
+
+
+## Concurrent emergency kill CI repair — 2027-01-01 02:42 IST
+- Exact-head Push run 53032257695 and Pull Request run 53032259936 failed on commit 71c78445ec302db6664438e4a3ede00a90309109.
+- Both Python 3.11 and 3.13 jobs failed Ruff F821: `Barrier` was referenced in the new concurrent trip/reset test without a module-level import. Pytest was skipped; CrewAI passed in both workflows.
+- Corrected by importing `Barrier` from `threading` at module scope; removed the redundant function-local import from the migration test.
+- Correction commit: 1e2370482f4dd7850a071d00acd780ab3e19d08d; test blob: a22375964cdcd04aeb0ebfc38bfc58cd178cfa48.
+- Exact-head CI for this correction must be checked; no pass is claimed. The race test still allows either serialization outcome but requires the final latch to be tripped and generation to advance once.
+- Separate latch/PaperBroker recovery remains a cross-database recoverable protocol, not a single transaction. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
