@@ -144,7 +144,7 @@ class AuditLog:
                     raise ValueError("audit log path must be a regular file")
                 with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
                     descriptor = -1
-                    handle.write(json.dumps(entry) + "\\n")
+                    handle.write(json.dumps(entry) + "\n")
                     handle.flush()
                     os.fsync(handle.fileno())
             except OSError as exc:
