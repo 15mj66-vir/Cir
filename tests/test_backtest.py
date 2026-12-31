@@ -185,13 +185,30 @@ def test_walk_forward_first_fold_is_independent_of_later_market_data(costs):
     config = BacktestConfig(capital=2e6, costs=costs)
 
     _, original_folds = walk_forward(
-        bars, library()["liquidity-sweep"], grid, config, 600, 300, embargo=20
+        bars,
+        library()["liquidity-sweep"],
+        grid,
+        config,
+        600,
+        300,
+        embargo=20,
+        label_horizon=10,
     )
     _, altered_folds = walk_forward(
-        altered, library()["liquidity-sweep"], grid, config, 600, 300, embargo=20
+        altered,
+        library()["liquidity-sweep"],
+        grid,
+        config,
+        600,
+        300,
+        embargo=20,
+        label_horizon=10,
     )
 
     assert original_folds[0] == altered_folds[0]
+    assert original_folds[0]["train_end"] == bars[599].time
+    assert original_folds[0]["purged_label_bars"] == 10
+    assert original_folds[0]["embargo_bars"] == 20
 
 
 def test_walk_forward_marks_partial_final_test_window(costs):
