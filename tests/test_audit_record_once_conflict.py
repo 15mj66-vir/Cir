@@ -262,6 +262,7 @@ def test_audit_log_fails_closed_if_existing_file_disappears(tmp_path):
         audit.record("must-not-recreate", "order-3")
 def test_empty_observed_audit_file_cannot_be_deleted_and_recreated(tmp_path):
     path = tmp_path / "empty-audit.jsonl"
+    path.touch()
     audit = AuditLog(path)
     assert path.exists()
     assert path.read_bytes() == b""
