@@ -1336,14 +1336,14 @@ def test_guardian_nonce_is_single_winner_across_concurrent_paper_brokers(
         assert outcomes.count("rejected") == 1
         persisted = first._store.load()
         assert len(persisted["orders"]) == 1
+        persisted_id = next(iter(persisted["orders"]))
+        expected_hash = (
+            first_proposal.digest
+            if persisted_id == first_proposal.proposal_id
+            else second_proposal.digest
+        )
         assert first._guardian_nonce_ledger.contains(
-            "risk-guardian-primary", nonce,
-            persisted["orders"][next(iter(persisted["orders"]))][0]["proposal_id"]
-            and (
-                first_proposal.digest
-                if first_proposal.proposal_id in persisted["orders"]
-                else second_proposal.digest
-            ),
+            "risk-guardian-primary", nonce, expected_hash
         )
         assert not first._store.connection.in_transaction
         assert not second._store.connection.in_transaction
