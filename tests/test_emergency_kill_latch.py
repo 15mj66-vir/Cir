@@ -255,3 +255,23 @@ def test_legacy_latch_schema_migrates_generation_without_clearing_trip(tmp_path)
         assert latch.tripped is True
     finally:
         latch.close()
+
+def test_stale_reset_from_independent_connection_cannot_clear_new_trip(tmp_path):
+    path = tmp_path / "independent-generation-fence.sqlite3"
+    first = EmergencyKillLatch.provision(path)
+    second = EmergencyKillLatch(path)
+    try:
+        first.trip("operator-a", "initial emergency")
+        stale_generation = first.generation
+
+        second.trip("operator-b", "newer emergency")
+        assert second.generation == stale_generation + 1
+
+        with pytest.raises(RuntimeError, match="generation changed"):
+            first.reset("operator-a", expected_generation=stale_generation)
+
+        assert first.tripped is True
+        assert second.tripped is True
+    finally:
+        second.close()
+        first.close()
