@@ -79,6 +79,24 @@ def compute_features(
     ):
         raise ValueError("two-sided books are required")
     first, last = books[0], books[-1]
+    identity = (first.metadata.instrument_id, first.metadata.venue)
+    if any((book.metadata.instrument_id, book.metadata.venue) != identity for book in books):
+        raise ValueError("books must use the same instrument and venue")
+    if any(
+        current.metadata.event_time < previous.metadata.event_time
+        for previous, current in zip(books, books[1:], strict=False)
+    ):
+        raise ValueError("books must be ordered by event_time")
+    if any(
+        (trade.metadata.instrument_id, trade.metadata.venue) != identity
+        for trade in trades
+    ):
+        raise ValueError("trades must match the book instrument and venue")
+    if any(
+        current.metadata.event_time < previous.metadata.event_time
+        for previous, current in zip(trades, trades[1:], strict=False)
+    ):
+        raise ValueError("trades must be ordered by event_time")
     bid, ask = last.bids[0], last.asks[0]
     mid = (bid.price + ask.price) / 2
     bids, asks = (
