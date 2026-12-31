@@ -130,14 +130,35 @@ class AuditLog:
 
     def _append_locked(self, entry: dict[str, Any]) -> None:
         if self._path:
+            descriptor = -1
             try:
-                with self._path.open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(entry) + "\n")
+                flags = (
+                    os.O_WRONLY
+                    | os.O_APPEND
+                    | os.O_CREAT
+                    | getattr(os, "O_NOFOLLOW", 0)
+                )
+                descriptor = os.open(self._path, flags, 0o600)
+                metadata = os.fstat(descriptor)
+                if not stat.S_ISREG(metadata.st_mode):
+                    raise ValueError("audit log path must be a regular file")
+                with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
+                    descriptor = -1
+                    handle.write(json.dumps(entry) + "\\n")
                     handle.flush()
                     os.fsync(handle.fileno())
+            except OSError as exc:
+                if exc.errno == errno.ELOOP:
+                    self._write_failed = True
+                    raise ValueError("audit log path must be a regular file") from exc
+                self._write_failed = True
+                raise
             except BaseException:
                 self._write_failed = True
                 raise
+            finally:
+                if descriptor >= 0:
+                    os.close(descriptor)
 
     def _ensure_writable(self) -> None:
         if self._write_failed:
