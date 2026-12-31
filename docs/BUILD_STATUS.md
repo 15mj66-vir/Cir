@@ -106,3 +106,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+## 2026-12-31 — SQLite usage-budget initializer connection lifecycle
+
+- Fresh-main branch `chatgpt/sqlite-usage-budget-init-close-2026-12-31`, based on main SHA `c3be25191128c9ba0010236bf3401f06fdd0c7f2`.
+- Source commit `bab2dd7645c3ff479bbbd08da8866131aad9cd89`: use `contextlib.closing` around the SQLiteUsageBudget constructor's schema connection. The sqlite3 connection context manager commits/rolls back but does not close the connection; explicit closing removes the leaked initializer handle.
+- Regression test commit `17807588fd9b479376b0dc2f2fcf3245bf73212c`: monkeypatches sqlite3.connect to retain the created handle and verifies executing on it after initialization raises `ProgrammingError: Cannot operate on a closed database`.
+- Exact-head CI is pending; no test-pass claim is made. This does not change usage budget policy or provider dispatch behavior.
+- Next: verify Ruff/pytest on both Python versions and inspect for other connection context-manager leaks in SQLite modules.
