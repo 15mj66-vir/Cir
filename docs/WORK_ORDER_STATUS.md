@@ -270,3 +270,14 @@
 - Exact-head CI for the new source/test commits has not yet been observed. Do not claim tests passed until Push and Pull Request workflows complete on the final head.
 - Limitation: an external deletion before any event has been loaded remains indistinguishable from a never-created empty log; protected directory ownership and deployment filesystem controls remain required.
 - Next: update this ledger, verify the resulting head and exact-head CI, then inspect PR #118 lease/ack state transitions and crash-after-append-before-ack recovery. Keep paper-only and Draft/open.
+
+ 
+## 2026-12-31 14:45 IST — reject deletion of an observed empty audit log
+
+- Closed a gap in missing-file detection: an empty JSONL file successfully opened during initialization is now tracked as observed, so deleting it before the first event is still an integrity failure rather than indistinguishable from a never-created file.
+- Source commit: b61b9e4984a08f91066fb01c8c24dfada19f1369; source blob: affb4695293d865f4b1d63ed812523c1369a223f.
+- Regression commit: f2aa0f3697f8f3c6110ee200e12ad492fa414d8a; test blob: 18ecf4cb565ad6a5e44651c87305de07d14a59c5.
+- The regression initializes an empty file, deletes it, verifies record_once raises and latches read-only, then confirms record cannot recreate the path.
+- Exact-head CI must be checked on the final ledger head; no test-pass claim is made for this increment.
+- Next: inspect exact-head Push and Pull Request runs; then review crash-after-JSONL-append-before-SQLite-ack in PR #118 and design canonical outbox API migration without changing PaperBroker's transaction contract.
+- Paper-only. No live orders, credentials, deployment, merge or risk-policy change.
