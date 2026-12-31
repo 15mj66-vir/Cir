@@ -197,3 +197,24 @@ def test_audit_log_rejects_symlink_path(tmp_path):
         AuditLog(link)
 
     assert target.read_text(encoding="utf-8") == ""
+
+
+@pytest.mark.skipif(
+    os.name != "posix" or not hasattr(os, "O_NOFOLLOW"),
+    reason="requires POSIX O_NOFOLLOW semantics",
+)
+def test_audit_append_refuses_symlink_substitution(tmp_path, monkeypatch):
+    target = tmp_path / "target.jsonl"
+    target.write_text("", encoding="utf-8")
+    link = tmp_path / "audit.jsonl"
+    audit = AuditLog(tmp_path / "initial.jsonl")
+    link.symlink_to(target)
+    audit._path = link
+    # Model a path substitution after the reload check but before append.
+    monkeypatch.setattr(audit, "_reload_locked", lambda: None)
+
+    with pytest.raises(ValueError, match="regular file"):
+        audit.record_once("event-symlink-race", "fill", "order-1")
+
+    assert target.read_text(encoding="utf-8") == ""
+    assert audit._write_failed is True
