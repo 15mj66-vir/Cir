@@ -260,3 +260,19 @@ def test_audit_log_fails_closed_if_existing_file_disappears(tmp_path):
     assert audit._write_failed is True
     with pytest.raises(RuntimeError, match="reopen and verify"):
         audit.record("must-not-recreate", "order-3")
+def test_empty_observed_audit_file_cannot_be_deleted_and_recreated(tmp_path):
+    path = tmp_path / "empty-audit.jsonl"
+    audit = AuditLog(path)
+    assert path.exists()
+    assert path.read_bytes() == b""
+
+    path.unlink()
+
+    with pytest.raises(ValueError, match="disappeared after initialization"):
+        audit.record_once("after-empty-delete", "fill", "order-1")
+
+    assert not path.exists()
+    assert audit._write_failed is True
+    with pytest.raises(RuntimeError, match="reopen and verify"):
+        audit.record("another", "order")
+    assert not path.exists()
