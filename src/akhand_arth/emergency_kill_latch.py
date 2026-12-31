@@ -53,18 +53,27 @@ class EmergencyKillLatch:
             ).fetchone()
             if existing is None:
                 raise RuntimeError("emergency kill latch schema is missing")
-            columns = {
-                row[1]
-                for row in self._db.execute(
-                    "PRAGMA table_info(emergency_kill_latch)"
-                ).fetchall()
-            }
-            if "generation" not in columns:
-                self._db.execute(
-                    "ALTER TABLE emergency_kill_latch "
-                    "ADD COLUMN generation INTEGER NOT NULL DEFAULT 0 "
-                    "CHECK (generation >= 0)"
-                )
+            # Serialize legacy-schema migration across independent connections.
+            # Re-read the schema only after acquiring the write reservation so a
+            # second opener cannot race into a duplicate-column ALTER TABLE.
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                columns = {
+                    row[1]
+                    for row in self._db.execute(
+                        "PRAGMA table_info(emergency_kill_latch)"
+                    ).fetchall()
+                }
+                if "generation" not in columns:
+                    self._db.execute(
+                        "ALTER TABLE emergency_kill_latch "
+                        "ADD COLUMN generation INTEGER NOT NULL DEFAULT 0 "
+                        "CHECK (generation >= 0)"
+                    )
+                self._db.commit()
+            except BaseException:
+                self._db.rollback()
+                raise
         except BaseException:
             self._db.close()
             raise
