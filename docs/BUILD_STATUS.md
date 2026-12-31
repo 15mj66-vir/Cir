@@ -297,3 +297,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Correction commit: 1e2370482f4dd7850a071d00acd780ab3e19d08d; test blob: a22375964cdcd04aeb0ebfc38bfc58cd178cfa48.
 - Exact-head CI for this correction must be checked; no pass is claimed. The race test still allows either serialization outcome but requires the final latch to be tripped and generation to advance once.
 - Separate latch/PaperBroker recovery remains a cross-database recoverable protocol, not a single transaction. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
+
+
+## Emergency latch concurrent migration repair — 2027-01-01 03:44 IST
+- PR #182 exact-head Push run 53039154642 succeeded, but Pull Request run 53039161342 failed on merge head 1618e1060057b68ef2a12274f9bd39cb6e7ff780. Python 3.11 failed; Python 3.13 and CrewAI passed.
+- Failure log identifies sqlite3.OperationalError: database is locked at runtime `PRAGMA journal_mode=WAL` in EmergencyKillLatch.__init__, before the existing BEGIN IMMEDIATE migration serialization. Two concurrent legacy-schema openers raced while changing journal mode.
+- Removed runtime journal-mode mutation. Explicit provisioning continues to initialize new databases in WAL mode; runtime open now preserves the existing mode and serializes schema migration with BEGIN IMMEDIATE. This avoids the unsafe concurrent journal-mode transition rather than weakening the migration test.
+- Source commit: b57bdc2daf17eb99a00b8ee07083fd35178275da; verified source blob: ac98e2113abc91bc8bf897353de15db389807128.
+- Exact-head Push/PR CI for this source correction is pending/not yet observed. No test-pass claim.
+- Next: inspect both exact-head workflows; then add/retain a regression assertion for concurrent legacy openers and review cross-process trip/reset fencing. Separate latch and PaperBroker databases remain a recoverable protocol, not one transaction.
+- Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
