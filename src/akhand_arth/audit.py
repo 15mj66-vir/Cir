@@ -28,6 +28,7 @@ class AuditLog:
         self.entries: list[dict[str, Any]] = []
         self._event_entries: dict[str, dict[str, Any]] = {}
         self._write_failed = False
+        self._file_observed = False
         if self._path:
             with self._process_lock():
                 self._reload_locked()
@@ -85,7 +86,7 @@ class AuditLog:
             # A file that disappears after this instance has observed entries is
             # an integrity failure, not a fresh empty log. Never recreate it and
             # silently reset the audit sequence after external deletion.
-            if self.entries or self._event_entries:
+            if self._file_observed or self.entries or self._event_entries:
                 self._write_failed = True
                 raise ValueError(
                     "audit log disappeared after initialization; reopen and verify"
@@ -104,6 +105,7 @@ class AuditLog:
             with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
                 descriptor = -1
                 lines = handle.read().splitlines()
+            self._file_observed = True
         finally:
             if descriptor >= 0:
                 os.close(descriptor)
@@ -155,6 +157,7 @@ class AuditLog:
                     handle.write(json.dumps(entry) + "\n")
                     handle.flush()
                     os.fsync(handle.fileno())
+                self._file_observed = True
             except OSError as exc:
                 if exc.errno == errno.ELOOP:
                     self._write_failed = True
