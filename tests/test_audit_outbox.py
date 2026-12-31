@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from akhand_arth.audit import AuditLog
 from akhand_arth.audit_outbox import AuditOutboxError, SqliteAuditOutbox
 
 
