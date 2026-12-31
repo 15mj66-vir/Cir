@@ -168,3 +168,15 @@
 - The change is test-only and documents the existing fail-closed recovery contract; it does not implement automatic repair, inter-process writer fencing, or distributed exactly-once delivery.
 - Exact-head Push and Pull Request CI for the new branch head must complete before claiming this regression passes.
 - Paper-only; no live orders, credentials, deployment, merge or risk-policy change.
+
+
+## 2026-12-31 — cross-process audit writer serialization
+
+- Added a sidecar lock file and OS-level exclusive locking for file-backed AuditLog operations; POSIX uses `flock`, Windows uses `msvcrt.locking`.
+- Both `record` and `record_once` now reload and verify the JSONL chain while holding the process lock before assigning the next sequence/hash and appending. This prevents independent process-local indexes from appending the same event ID or stale sequence concurrently.
+- Source commit: `8159ab0ed9d0d3be0b890cb4d42185a43f893dcb`; source blob: `181db8d7cafc1d2c3f6456d25445468b62f46ba1`.
+- Added a ProcessPoolExecutor regression where 16 independently constructed AuditLog instances race to append the same event ID; expected exactly one append and 15 idempotent duplicates.
+- Test commit: `f28bc2d00dc953430cf0d26ab9c689b0ac289adc`; test blob: `6c625c0b2132909d9e2dbe7ff2eaeaf5ea6ac819`.
+- Exact-head CI is not yet available for these commits. Do not claim tests passed until Push and Pull Request workflows both complete on the final head.
+- Limits: file-backed operations require a filesystem with working advisory locks and a shared sidecar path. This is not a distributed lock for network filesystems whose locking semantics are unreliable. The sidecar file must be protected by the same directory permissions as the audit log. SQLite outbox and JSONL remain separate durability domains; no cross-database exactly-once claim.
+- Next: run exact-head CI, inspect any process-spawn/locking failures, then add crash/partial-append recovery tests and reconcile the outbox worker's acknowledgement protocol.
