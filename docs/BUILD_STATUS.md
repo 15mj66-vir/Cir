@@ -241,3 +241,16 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - This test demonstrates recovery only when the sink uses event-ID idempotency. It does not create a distributed transaction between SQLite and JSONL, nor guarantee delivery on unreliable filesystems.
 - PR #118 remains Draft/open and stacked on `chatgpt/paperbroker-audit-failure-state-recovery`; no wholesale merge or fresh-main port was performed.
 - Next: verify exact-head CI, inspect PR #118/#181 API/schema compatibility against main, and port only cohesive, dependency-complete pieces to a fresh main-based branch. Paper-only; preserve mandatory human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs. No live orders, credentials, deployment, risk-policy change or merge.
+
+
+## 2026-12-31 17:45 IST — rollback corrupt outbox claims before lease commit
+
+- Reviewed current PR #118 head and exact-head CI. Push run `52955100682` completed successfully; no Pull Request event run was returned for the stacked non-main base. Existing CI evidence applies to the pre-change head only.
+- Found a failure-state gap in `SqliteAuditOutbox.claim()`: lease updates were committed before persisted payload JSON was decoded. A malformed or duplicate-key payload therefore raised an error after incrementing attempts and persisting a lease, unnecessarily mutating queue state on a rejected claim.
+- Changed claim processing to decode/validate every claimed payload inside the owned `BEGIN IMMEDIATE` transaction and commit only after validation succeeds. Corrupt payload exceptions now roll back the lease updates; interruption still rolls back via the `BaseException` handler.
+- Source commit: `6ea6ff3cdcd3e60eabed62b88e4e19f56d35b109`; source blob: `99f12c7d950bf66cedda50a30d5d758c41d7a6b1`.
+- Regression commit: `a1a0049720db66e40af91fd2a8bd9ff38c0fcef0`; test blob: `a2265d84b54b45adf49bf6b2afe9292b52e76b82`. The duplicate-key corruption test now asserts attempts remain zero and lease fields remain NULL after failed claim.
+- Latest code/test head: `a1a0049720db66e40af91fd2a8bd9ff38c0fcef0`. Exact-head Push and Pull Request workflows must be checked; no pass claim for these commits.
+- PR #118 remains stacked on PR #116, not a fresh-main integration. Preserve the shared-connection transaction contract and reconcile the canonical schema before mainline porting.
+- Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
+- Next: verify exact-head CI; then continue Dhan selective fresh-main port and strategy walk-forward evidence work without duplicate branches/PRs.
