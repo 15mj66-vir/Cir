@@ -252,3 +252,12 @@
 - Next: verify exact-head CI; then inspect PR #118 outbox claim/ack transitions and test crash-after-JSONL-append-before-SQLite-ack idempotent recovery.
 - Paper-only. No live orders, credentials, deployment, merge or risk-policy change. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs.
 
+## 2026-12-31 12:58 IST — mixed-process audit CI verified
+
+- Current PR #179 head before this ledger-only checkpoint: `b01eda929b466a989511b5247fa934aa42b6e559`.
+- Exact-head Push run `52922481450`: CrewAI, Python 3.11 and Python 3.13 all completed successfully.
+- Exact-head Pull Request run `52922487963`: CrewAI, Python 3.11 and Python 3.13 all completed successfully.
+- Mixed multiprocess regression test commit `3a672698577920357d26622ccf62705a1195ddf8`; test blob `4763ef639a6bbad8fe54c2535029e6c60a49f8b3`.
+- Ledger records the exact-head evidence; ledger-only commit follows. The next exact head requires its own CI run.
+- Independent review found PR #181 and stacked PR #118 define incompatible `audit_outbox` schemas and different `enqueue_in_transaction` call signatures. Do not combine them as-is. PR #181's PaperBroker calls the event_id-first API; PR #118's API is event-dict-first and adds lease columns. Reconcile to one canonical schema/API before integration.
+
