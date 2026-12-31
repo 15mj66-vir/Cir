@@ -2,6 +2,7 @@ import os
 import sqlite3
 import stat
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
@@ -293,8 +294,6 @@ def test_concurrent_legacy_schema_openers_serialize_generation_migration(tmp_pat
     )
     db.commit()
     db.close()
-
-    from threading import Barrier
 
     barrier = Barrier(2)
 
