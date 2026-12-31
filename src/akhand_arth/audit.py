@@ -73,7 +73,11 @@ class AuditLog:
 
     def _reload_locked(self) -> None:
         """Refresh the in-memory index while holding the inter-process lock."""
-        if self._path is None or not self._path.exists():
+        if self._path is None:
+            # In-memory logs are already authoritative in this instance. Clearing
+            # them here would defeat record_once idempotency and reset hash order.
+            return
+        if not self._path.exists():
             self.entries = []
             self._event_entries = {}
             return
