@@ -434,3 +434,6 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `ea16cf5fc96687dc952c52b2fa1eb6581fbfc5aa`; returned test blob: `4650fe58dcb1439e95e3456ac8a640a8a713582f`.
 - Exact-head CI is pending; this test is not yet claimed passed. The existing single-connection atomicity and ledger-level concurrent-consumption tests remain in place.
 - Next: inspect exact-head CI; if the concurrency test exposes a race, repair transaction ownership/locking rather than weakening the assertion. Then continue fresh-main Dhan WebSocket adapter separation and outbox recovery.
+
+
+- Follow-up test readability correction: derive the winning persisted proposal ID first, then assert the shared nonce is bound to that proposal's digest. No acceptance condition weakened. Commit: `b7f50180489c5595a1414ae8ff252f99f01c7f2d`; returned test blob: `412e1fbf1aa4fc210357cf73f3dc4544021863c6`. Exact-head CI pending.
