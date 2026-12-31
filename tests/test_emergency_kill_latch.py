@@ -275,3 +275,45 @@ def test_stale_reset_from_independent_connection_cannot_clear_new_trip(tmp_path)
     finally:
         second.close()
         first.close()
+
+def test_concurrent_legacy_schema_openers_serialize_generation_migration(tmp_path):
+    path = tmp_path / "concurrent-legacy-latch.sqlite3"
+    db = sqlite3.connect(path)
+    db.execute(
+        "CREATE TABLE emergency_kill_latch ("
+        "id INTEGER PRIMARY KEY CHECK (id=1), "
+        "tripped INTEGER NOT NULL CHECK (tripped IN (0,1)), "
+        "actor TEXT NOT NULL, reason TEXT NOT NULL, "
+        "updated_at TEXT NOT NULL DEFAULT "
+        "(strftime('%Y-%m-%dT%H:%M:%fZ','now')))"
+    )
+    db.execute(
+        "INSERT INTO emergency_kill_latch(id,tripped,actor,reason) "
+        "VALUES(1,1,'legacy-owner','legacy emergency')"
+    )
+    db.commit()
+    db.close()
+
+    from threading import Barrier
+
+    barrier = Barrier(2)
+
+    def open_legacy_latch():
+        barrier.wait(timeout=5)
+        latch = EmergencyKillLatch(path)
+        try:
+            return latch.tripped, latch.generation
+        finally:
+            latch.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(open_legacy_latch) for _ in range(2)]
+        results = [future.result(timeout=10) for future in futures]
+
+    assert results == [(True, 0), (True, 0)]
+    migrated = EmergencyKillLatch(path)
+    try:
+        assert migrated.tripped is True
+        assert migrated.generation == 0
+    finally:
+        migrated.close()
