@@ -207,3 +207,14 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for the new commits is pending/not yet observed; no pass is claimed. Recheck push and pull_request runs for the final ledger commit.
 - Prior exact-head CI: #113 head `a6616de998a49c3d6faa2320effe64da492aa1d6` push `52006740933` and PR `52006675748` successful; #114 head `39ddd636dcbdd98b8eac356092f32630e317931a` push `52143838594` and PR `52143843026` successful; #174 prior head `253d0e0fddbee5432d316043c321d461f21c1944` push `52143744602` and PR `52143750557` successful.
 - Next: verify this checkpoint's exact-head CI, then inspect the full #118/#125 dependency closure and selectively port required audit/kill-latch changes onto a fresh current-main branch. Do not merge or enable live execution.
+
+
+## Walk-forward purge and future-data isolation — 2026-12-31 20:48 IST
+
+- Extended the existing main-based Draft PR #174; no duplicate branch or PR.
+- Strengthened the first-fold future-data isolation regression to run with both `label_horizon=10` and `embargo=20`, then assert the training end and both exclusion counts explicitly.
+- The fixture changes only bars after the first test fold, so the first fold's selected parameters and evidence must remain unchanged under the declared purge/embargo contract.
+- Test commit: `8973da478c8c878bbfed40cf6dcefdfc924d741c`; test blob: `e9698dc31e55da8eb9195a7a75c741f0bc747aed`.
+- Exact-head CI for this new commit is pending; no pass claim. The preceding head `054ddcb3362e440552387e546f8069e9dc9ccafe` had Push run `52151151771` and PR run `52151156856` completed successfully.
+- Limitation: caller-supplied label horizon remains an assumption; this test does not prove strategy-factory/external-feature leakage freedom, statistical edge or profitability.
+- Next: verify exact-head CI; then inspect Dhan fresh-main branch dependency closure and PaperBroker kill-latch integration.
