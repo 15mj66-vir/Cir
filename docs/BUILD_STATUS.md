@@ -218,3 +218,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for this new commit is pending; no pass claim. The preceding head `054ddcb3362e440552387e546f8069e9dc9ccafe` had Push run `52151151771` and PR run `52151156856` completed successfully.
 - Limitation: caller-supplied label horizon remains an assumption; this test does not prove strategy-factory/external-feature leakage freedom, statistical edge or profitability.
 - Next: verify exact-head CI; then inspect Dhan fresh-main branch dependency closure and PaperBroker kill-latch integration.
+
+
+## Walk-forward CI failure and timestamp-preserving fixture repair — 2026-12-31 20:48 IST
+
+- Exact-head PR workflow `52989419400` failed in Python 3.11 and 3.13 at `test_walk_forward_first_fold_is_independent_of_later_market_data`; Ruff and CrewAI passed, coverage remained 90.24%.
+- Root cause: the altered synthetic suffix restarted timestamps at the beginning of its own generated series. The test compared folds with different timestamp axes, so fold end/trade evidence differed despite unchanged first-fold inputs. This was a test-fixture defect, not a discovered strategy implementation failure.
+- Corrected the fixture to preserve original timestamps for every altered suffix bar while changing only synthetic market values after index 919.
+- Test correction commit: `bce582e990448b6a2d1cdea42a7d226bce8198d5`; test blob: `8fdd8e84de8aadbf080146a8513fbbcb61de265f`.
+- New exact-head CI is required; no pass claim. Prior failed PR run: `52989419400`; Push run `52989416337` was still in progress at inspection.
+- Next: inspect corrected exact-head Push and PR CI; repair further failures from logs. This remains a first-fold isolation check under caller-declared label horizon and embargo, not proof of external feature leakage freedom or profitability.
