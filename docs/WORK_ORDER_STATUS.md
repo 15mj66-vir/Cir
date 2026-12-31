@@ -228,3 +228,16 @@
 - Exact-head CI for `bae61b8307c604535a829efe2cfc086ecba1a346` is pending inspection; no pass claim.
 - Remaining limitation: append still uses a path-based open and needs the same descriptor/no-follow treatment. Windows lacks O_NOFOLLOW on common Python builds; the regular-file fstat check still applies but a path substitution race needs platform-specific handling.
 - Next: secure append with O_APPEND/O_CREAT and O_NOFOLLOW where available; preserve file permissions, fsync and uncertain-write latch; add regression tests and inspect exact-head CI.
+
+
+## 2026-12-31 — no-follow audit append and descriptor read
+
+- Exact-head CI for prior head `d6b2c95bc3392f7831fc269343c3632540ead701` passed: Push run `52907103511`, Pull Request run `52907110584`.
+- Replaced path-based audit JSONL read with `os.open(O_RDONLY | O_NOFOLLOW where available)`, `fstat()` regular-file validation, and descriptor-backed reading. Symlink ELOOP is translated to the existing fail-closed ValueError contract.
+- Replaced path-based append with `os.open(O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW where available)`, descriptor-backed regular-file validation, flush and fsync. The uncertain-write latch is preserved for all append failures.
+- Added a regression that substitutes a symlink after reload and proves append refuses it without changing the target.
+- Source commits: `38b8ee5482a3474455038f0f05480c88b1d042a2`, `bae61b8307c604535a829efe2cfc086ecba1a346`, `8aa2e243ea2b4813db50817ffb2ed2495d3c2f0e`, `ea1d5675669ba4136e3a09b13f88f11c36665036`.
+- Regression commit: `81e1669089cb797c5f0ba612af0008e06a9a8b04`.
+- Exact-head CI for the new source/test head is pending inspection. No test-pass claim.
+- Portability limit: on platforms without O_NOFOLLOW, fstat still rejects non-regular descriptors, but an adversarial path replacement race cannot be fully excluded with this implementation. Protected directory ownership remains required.
+- Next: verify current exact-head Push and PR CI; inspect all failure logs; if green, compare PR #118 outbox acknowledgements and SQLite/JSONL crash windows. Keep PR Draft/open.
