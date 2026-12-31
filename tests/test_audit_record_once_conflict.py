@@ -1,8 +1,13 @@
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import pytest
 
 from akhand_arth.audit import AuditLog
+
+
+def _record_once_in_process(args):
+    path, event_id = args
+    return AuditLog(path).record_once(event_id, "fill", "shared-order", "guardian", units=5)
 
 
 def test_record_once_rejects_same_event_id_with_different_payload(tmp_path):
@@ -134,3 +139,22 @@ def test_audit_log_rejects_partial_trailing_jsonl_record_on_restart(tmp_path):
     # A torn final append is ambiguous: do not silently truncate or append past it.
     with pytest.raises(ValueError):
         AuditLog(path)
+
+
+def test_record_once_is_idempotent_across_processes(tmp_path):
+    path = tmp_path / "multiprocess-audit.jsonl"
+    # Each worker constructs its own AuditLog instance and therefore starts with
+    # an independent in-memory event index. The sidecar lock must refresh that
+    # index under the process lock before checking and appending.
+    arguments = [(str(path), "one-shared-event") for _ in range(16)]
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(_record_once_in_process, arguments))
+
+    assert results.count(True) == 1
+    assert results.count(False) == 15
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    reloaded = AuditLog(path)
+    assert len(reloaded.entries) == 1
+    assert reloaded.entries[0]["event_id"] == "one-shared-event"
+    assert reloaded.verify()
