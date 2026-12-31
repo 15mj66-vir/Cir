@@ -266,6 +266,13 @@ def test_persisted_duplicate_json_keys_fail_closed(tmp_path, reader):
         getattr(queue, reader)()
 
     assert queue.pending_count() == 1
+    attempts, lease_until, lease_token = db.execute(
+        "SELECT attempts,lease_until,lease_token FROM audit_outbox WHERE event_id=?",
+        ("evt-corrupt",),
+    ).fetchone()
+    assert attempts == 0
+    assert lease_until is None
+    assert lease_token is None
     db.close()
 
 
