@@ -117,3 +117,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - This is a deterministic input-validation improvement over synthetic data only. It does not establish predictive edge, institutional order flow, or licensed/live market data.
 - Exact-head CI is not yet available; do not claim tests passed until both Push and Pull Request workflows complete on the final head.
 - Next: inspect CI, then extend replay tests for cross-instrument/source sequence isolation and deterministic tie ordering. Separately continue canonical PaperBroker/outbox migration review; no branch merge or live execution.
+
+
+## 2026-12-31 — Microstructure event-window identity and ordering
+
+- Source commit `c6efa19806f3a0b5273a433299eae0b9256c3176`: `compute_features` now rejects mixed instrument/venue books, mixed instrument/venue trades, and out-of-order book or trade event times before computing features.
+- Test commit `d54d79dd07724325e71f241e85da88de58592541`: adds regressions for mixed-instrument books/trades and out-of-order book/trade windows.
+- These checks prevent silent cross-instrument mixing and incorrect quote classification when caller input is not chronological. Equal timestamps remain allowed; no provider sequence continuity is inferred.
+- Exact-head CI is pending on the final PR head. No test-pass claim is made.
+- Next: inspect both exact-head workflows; review Dhan adapter's local receive-order assumptions against this common contract; continue canonical PaperBroker/outbox recovery integration.
