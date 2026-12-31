@@ -281,3 +281,14 @@
 - Exact-head CI must be checked on the final ledger head; no test-pass claim is made for this increment.
 - Next: inspect exact-head Push and Pull Request runs; then review crash-after-JSONL-append-before-SQLite-ack in PR #118 and design canonical outbox API migration without changing PaperBroker's transaction contract.
 - Paper-only. No live orders, credentials, deployment, merge or risk-policy change.
+
+
+## 2026-12-31 15:42 IST — exact-head CI repair: empty-file regression fixture
+
+- Inspected exact-head Push run 52937999693 and Pull Request run 52938007572 for head 82114e1d628b901362ecf18a9838633c6497676f. Both Python jobs failed the new test `test_empty_observed_audit_file_cannot_be_deleted_and_recreated`; CrewAI passed and Ruff passed.
+- Failure evidence: test asserted the path existed immediately after `AuditLog(path)`, but constructor intentionally opens existing paths without creating an empty file. This was a faulty fixture, not a demonstrated production failure.
+- Corrected the test to explicitly `path.touch()` before constructing AuditLog, so the test now exercises deletion of an actually observed empty file.
+- Test commit: `81689d3fe6d861d76d1987d490985988707ba0ca`; verified test blob: `231474e34eb334d37c3905a730ef1c10da3364d9`.
+- Latest head after this test commit: `81689d3fe6d861d76d1987d490985988707ba0ca`. Exact-head Push and Pull Request CI must complete before claiming success.
+- Existing AuditLog constructor semantics remain unchanged: it does not create a missing file until first append. The regression explicitly creates an empty file before observing/deleting it.
+- Next: inspect exact-head CI; if passing, add process-crash recovery coverage around JSONL append and SQLite acknowledgement. Keep PR #179 Draft/open and paper-only.
