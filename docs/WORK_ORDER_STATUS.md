@@ -122,3 +122,13 @@
 - Source fix commit: `6acbcf22b00e911f33f4dfaaded6535241e8227a`; new source blob: `9f6f07be4bdb28549983b1e807df56654b31df28`.
 - Exact-head CI for this new source commit has not yet been returned; do not claim it passed.
 - Next: add deterministic two-connection trip/reset race coverage, then audit PR #179 multi-process JSONL writer serialization. Keep PRs Draft/open and paper-only.
+
+## 2026-12-31 06:51 IST — Exact-head CI reconciliation and independent-connection stale-reset regression
+
+- Re-read live PR #182 metadata: actual head was `7836abd667b478548133579d25d34b86c07c4226`; the previous report's `9535d28d...` was not the live PR head. Corrected the PR description with the actual head and exact workflow evidence.
+- Exact-head Push run `52868635246`: completed/success. Exact-head Pull Request run `52868637882`: completed/success.
+- Added `test_stale_reset_from_independent_connection_cannot_clear_new_trip`: connection A captures a generation, connection B commits a newer trip, and A's stale conditional reset must raise while both connections continue to observe the tripped state.
+- Test commit: `ba5df7d6c9f5eb1f26eb05a44970eae8dbec259d`; test blob verified: `59bcf8ee3e87284323f2e0dde8de0a89ee8bf2ce`.
+- Exact-head CI for this new test commit is pending/not yet queried at ledger authoring; do not claim it passed.
+- Reconfirmed PR #113 exact-head Push `52832221828` and PR `52832228572`, PR #177 `52572495180` / `52572503755`, PR #179 `52799935389` / `52799946626`, and PR #181 `52719090493` / `52719100670`: each event reports completed/success on its recorded PR head.
+- Next: check both workflows on the new PR #182 head; if clean, extend concurrency testing to deterministic simultaneous cross-process trip/reset and migration contention. Separately inspect PR #179 outbox writer and avoid duplicate branches/PRs.
