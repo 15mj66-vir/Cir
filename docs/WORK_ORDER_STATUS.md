@@ -208,3 +208,12 @@
 - Both source and test were fetched again from branch `chatgpt/audit-log-idempotent-event-delivery`; returned blob SHAs match the write results.
 - New exact-head Push and Pull Request CI must complete before claiming the fix/tests pass.
 - Next: verify new CI; inspect process crash boundaries in the audit writer. Keep the branch Draft/open and paper-only; no live orders, credentials, deployment, risk-policy change or merge.
+
+
+## 2026-12-31 — reject non-regular audit log paths
+
+- Hardened file-backed AuditLog startup/reload with `lstat()` and a regular-file check before reading; symlink and non-regular paths fail closed. This narrows path confusion but does not eliminate the lstat/read TOCTOU window; a protected directory remains required.
+- Source commit: `95b045ffb42c8461a5833b0dd7e5fa53ddb573d8`; source blob: `c8ebc8b8cef6b0b90b42e8af08a1fffc1a0187d5`.
+- Added POSIX symlink regression proving construction rejects the link and leaves the target unchanged. Test commit: `36548e922cc2cce9063c4e62072708f3e5f4f789`; test blob: `6e59b73837470c349df9d4c2e1babc11c1e45a01`.
+- Exact-head Push and Pull Request CI must complete on the final head before claiming this test passes.
+- Paper-only; no credentials, live orders, deployment, merge or risk-policy change.
