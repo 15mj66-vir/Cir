@@ -1,3 +1,5 @@
+import os
+import stat
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import pytest
@@ -160,13 +162,11 @@ def test_record_once_is_idempotent_across_processes(tmp_path):
     assert reloaded.verify()
 
 
-@pytest.mark.skipif(__import__("os").name != "posix", reason="POSIX permission bits are platform-specific")
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits are platform-specific")
 def test_audit_process_lock_file_is_owner_only(tmp_path):
     path = tmp_path / "private-audit.jsonl"
     audit = AuditLog(path)
     assert audit.record_once("private-lock-event", "fill", "order-private")
     lock_path = tmp_path / "private-audit.jsonl.lock"
     assert lock_path.is_file()
-    import stat
-
     assert stat.S_IMODE(lock_path.stat().st_mode) == 0o600
