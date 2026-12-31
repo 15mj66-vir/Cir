@@ -65,16 +65,6 @@ class EmergencyKillLatch:
                     "ADD COLUMN generation INTEGER NOT NULL DEFAULT 0 "
                     "CHECK (generation >= 0)"
                 )
-            columns = {
-                row[1] for row in self._db.execute(
-                    "PRAGMA table_info(emergency_kill_latch)"
-                ).fetchall()
-            }
-            if "generation" not in columns:
-                self._db.execute(
-                    "ALTER TABLE emergency_kill_latch ADD COLUMN generation "
-                    "INTEGER NOT NULL DEFAULT 0 CHECK (generation >= 0)"
-                )
         except BaseException:
             self._db.close()
             raise
