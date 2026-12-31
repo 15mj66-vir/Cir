@@ -127,11 +127,15 @@ def test_dhan_feed_rejects_naive_since_timestamp():
 
 
 
-def test_dhan_feed_filters_snapshot_older_than_requested_time():
+def test_dhan_feed_filters_snapshot_without_consuming_local_sequence():
     from datetime import timedelta
 
     source = feed()
     assert list(source.events("NIFTY-DEC-FUT", NOW + timedelta(seconds=1))) == []
+    accepted = list(source.events("NIFTY-DEC-FUT", NOW))
+    assert len(accepted) == 1
+    # This ordinal is local to accepted REST snapshots, not a provider sequence.
+    assert accepted[0].metadata.sequence_id == 1
 
 
 def test_dhan_feed_sequence_increments_per_instrument():
