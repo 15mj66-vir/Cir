@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -36,7 +37,16 @@ class AuditLog:
             yield
             return
         lock_path = self._path.with_name(self._path.name + ".lock")
-        with lock_path.open("a+b") as handle:
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        descriptor = os.open(lock_path, flags, 0o600)
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            os.close(descriptor)
+            raise RuntimeError("audit lock path must be a regular file")
+        if os.name == "posix" and stat.S_IMODE(metadata.st_mode) & 0o077:
+            os.close(descriptor)
+            raise PermissionError("audit lock file must be owner-only")
+        with os.fdopen(descriptor, "r+b") as handle:
             if fcntl is not None:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
             else:  # pragma: no cover - Windows
