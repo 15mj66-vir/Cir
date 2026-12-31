@@ -190,3 +190,8 @@
 - Test commits: `26f983ca87984c154ede0c16bb10774cbfff4466` and `bcfadfd588c2b1759919470a37a230dee1b8cb2d`; final test blob: `805a668aa77090c5e9fb80c16b6e7fe495e36616`.
 - Final exact-head CI must cover the complete sequence; earlier queued run on head `35e7f105...` does not validate these follow-up changes.
 - Next: inspect current exact-head workflows and logs. If passing, add a process crash/partial-append boundary test; if failing, repair before any integration.
+
+
+- Exact-head CI failure on pre-correction head `2e9a6c57e8df744a9367f89755c2df4e08690b91`: Python 3.11 and 3.13 Ruff both reported UP035 (Iterator must be imported from collections.abc); pytest was skipped. Logs: Push run `52892410020`, PR run `52892404388`.
+- Corrected the import in source commit `6eca1aeefe586047dfdbc705668c8a8b0d852ff4`; final source blob `eb61c37727dab60a7f7dd54b71175f1b23f8d0b8`.
+- Re-run exact-head Push and Pull Request CI; the prior failure is not evidence about the corrected head.
