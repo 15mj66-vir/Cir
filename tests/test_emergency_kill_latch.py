@@ -317,3 +317,42 @@ def test_concurrent_legacy_schema_openers_serialize_generation_migration(tmp_pat
         assert migrated.generation == 0
     finally:
         migrated.close()
+
+
+def test_concurrent_trip_wins_against_stale_reset_from_independent_connections(tmp_path):
+    path = tmp_path / "concurrent-trip-reset.sqlite3"
+    first = EmergencyKillLatch.provision(path)
+    second = EmergencyKillLatch(path)
+    try:
+        first.trip("operator-a", "initial emergency")
+        expected_generation = first.generation
+        barrier = Barrier(2)
+
+        def stale_reset():
+            barrier.wait(timeout=5)
+            try:
+                first.reset("operator-a", expected_generation=expected_generation)
+            except RuntimeError:
+                return "fenced"
+            return "reset"
+
+        def newer_trip():
+            barrier.wait(timeout=5)
+            second.trip("operator-b", "concurrent newer emergency")
+            return "tripped"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            reset_future = pool.submit(stale_reset)
+            trip_future = pool.submit(newer_trip)
+            reset_result = reset_future.result(timeout=10)
+            assert trip_future.result(timeout=10) == "tripped"
+
+        # Whether reset serializes immediately before or after the new trip,
+        # the final durable state must remain tripped.
+        assert reset_result in {"fenced", "reset"}
+        assert first.tripped is True
+        assert second.tripped is True
+        assert first.generation == expected_generation + 1
+    finally:
+        second.close()
+        first.close()
