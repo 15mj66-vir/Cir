@@ -99,7 +99,12 @@ class UrllibDhanTransport:
 
 
 class DhanRestQuoteFeed:
-    """One-instrument, read-only REST depth snapshots normalized to DepthSnapshot."""
+    """One-instrument read-only REST snapshots with a local receive ordinal.
+
+    ``sequence_id`` is generated locally for accepted snapshots; it is not a
+    Dhan/exchange sequence number and must not be used to claim upstream gap-free
+    continuity. A snapshot filtered by ``since`` does not consume an ordinal.
+    """
 
     source_id = "dhanhq-rest-quote"
 
