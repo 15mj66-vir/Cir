@@ -271,3 +271,21 @@ def test_mcx_commodity_segment_maps_and_routes_depth_snapshot():
     assert events[0].metadata.venue is Venue.MCX
     assert events[0].metadata.instrument_id == "CRUDEOIL-NEAR-MONTH"
     assert transport.calls[0][2] == {"MCX_COMM": [123456]}
+
+
+@pytest.mark.parametrize("interval", [float("nan"), float("inf"), float("-inf")])
+def test_dhan_feed_rejects_non_finite_request_interval(interval):
+    with pytest.raises(ValueError, match="at least 1 second"):
+        DhanRestQuoteFeed(
+            client_id="client-test",
+            access_token="secret-test-token",
+            instruments={
+                "NIFTY-DEC-FUT": DhanInstrumentRef(
+                    security_id="49081",
+                    exchange_segment="NSE_FNO",
+                    venue=Venue.NSE,
+                )
+            },
+            transport=FakeTransport(),
+            min_request_interval_seconds=interval,
+        )
