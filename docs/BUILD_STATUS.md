@@ -280,3 +280,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Corrected the assertion to expect generation 3 and documented the three transitions. Test commit: c566936575fba4b0e8a0a13cbe9a1aa33fe91a5a; test blob: a3d58ac2e92ef2a56681f79df2ae2eae0b1fad37.
 - Exact-head CI for c566936575fba4b0e8a0a13cbe9a1aa33fe91a5a must be checked; no pass claim until both Push and PR workflows finish successfully.
 - Next: inspect corrected exact-head CI; then add deterministic independent-connection race coverage for trip versus reset, and review Dhan PR #177 freshness/entitlement test status.
+
+
+## Emergency kill concurrent trip/reset regression — 2027-01-01 01:48 IST
+- Added independent-connection race coverage for a stale reset and a newer emergency trip released from a barrier concurrently.
+- Acceptance asserts the durable latch remains tripped and generation advances exactly once regardless of SQLite serialization order.
+- Test commit: `6bd51de385b0e92f936b2f5f115e2f5120a17f21`; test blob: `13f45928700a8c84e094edc31468dd12da8d5011`.
+- Exact-head CI must be checked after the ledger commit; no pass claim is made for this change.
+- Existing recovery remains a two-database recoverable ordering protocol, not a cross-database atomic transaction; no live broker control is claimed.
