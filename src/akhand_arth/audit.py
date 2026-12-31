@@ -81,7 +81,15 @@ class AuditLog:
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
         try:
             descriptor = os.open(self._path, flags)
-        except FileNotFoundError:
+        except FileNotFoundError as exc:
+            # A file that disappears after this instance has observed entries is
+            # an integrity failure, not a fresh empty log. Never recreate it and
+            # silently reset the audit sequence after external deletion.
+            if self.entries or self._event_entries:
+                self._write_failed = True
+                raise ValueError(
+                    "audit log disappeared after initialization; reopen and verify"
+                ) from exc
             self.entries = []
             self._event_entries = {}
             return
