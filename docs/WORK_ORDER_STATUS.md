@@ -113,3 +113,12 @@
 - Corrective coordinator commit: `d8b5e7ffcbb55d9fcc0a53d99adf57bfb8b9bde7`.
 - Corrective test commit: `ec62b9276a3474254cca542fa7d385c50c52d289`.
 - Re-run exact-head Push and Pull Request CI; no pass claim until both succeed.
+
+
+## Automation checkpoint — 2026-12-31 05:43 IST
+
+- Rechecked PR #182 exact head `9535d28d966557c52cd074d766097792ec5027ff`: Push run `52861053479` and Pull Request run `52861060117` both now report completed/success. This supersedes the pending state in the earlier PR body.
+- Reviewed the PR #182 latch source and found a redundant second generation-column introspection/ALTER block immediately after the first migration check. Removed the duplicate block; the first guarded migration remains authoritative.
+- Source fix commit: `6acbcf22b00e911f33f4dfaaded6535241e8227a`; new source blob: `9f6f07be4bdb28549983b1e807df56654b31df28`.
+- Exact-head CI for this new source commit has not yet been returned; do not claim it passed.
+- Next: add deterministic two-connection trip/reset race coverage, then audit PR #179 multi-process JSONL writer serialization. Keep PRs Draft/open and paper-only.
