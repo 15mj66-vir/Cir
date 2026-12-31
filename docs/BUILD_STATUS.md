@@ -127,3 +127,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Source commit: `9ae5cfbcc4396f9d901ceccc98b60d5f6c7bca2b`; source blob: `ad360d7bdce3f06b6d558b3cea5df2ce812cbe7d`.
 - Test commit: `f3f22a8d44459f2a283d43678de61d99db2fb33e`; test blob: `3190e18be4d5a5b9fba0ec18b2a0f0135809d016`.
 - Exact-head CI must be rechecked after these commits; no pass claim.
+
+
+## Dhan REST CI repair — 2026-12-31 23:45 IST
+
+- Exact-head Push run 53007412195 and Pull Request run 53007418805 failed on head 73392a4581d66f596ff10295396974eff89d4f7d because Ruff I001 reported an unsorted import block in src/akhand_arth/dhan_feed.py. Both Python jobs failed at lint; pytest was skipped. CrewAI passed.
+- Corrected import ordering only; no runtime behavior changed.
+- Source correction commit: d5f81eba23e1647a1910295fee65fd12840157f0; new source blob: e286bd9c474be46704ee3b1e10f561f6615ec02d.
+- Re-fetch source and ledger at final branch head, then inspect exact-head Push and PR workflows. No CI pass is claimed for the corrected head until both complete successfully.
+- Next independent task: inspect fresh-main PaperBroker emergency-latch branch and add concurrency regression only after reviewing its current source and exact-head CI. Keep paper-only; no live orders, credentials, deployment or merge.
