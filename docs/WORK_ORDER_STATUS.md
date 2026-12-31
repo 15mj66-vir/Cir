@@ -217,3 +217,14 @@
 - Added POSIX symlink regression proving construction rejects the link and leaves the target unchanged. Test commit: `36548e922cc2cce9063c4e62072708f3e5f4f789`; test blob: `6e59b73837470c349df9d4c2e1babc11c1e45a01`.
 - Exact-head Push and Pull Request CI must complete on the final head before claiming this test passes.
 - Paper-only; no credentials, live orders, deployment, merge or risk-policy change.
+
+
+## 2026-12-31 — descriptor-based audit log read hardening
+
+- Verified prior exact head `d6b2c95bc3392f7831fc269343c3632540ead701`: Push run `52907103511` and Pull Request run `52907110584` both completed successfully.
+- Replaced the audit JSONL read sequence (path `lstat()` followed by path-based `read_text()`) with `os.open(O_RDONLY | O_NOFOLLOW where supported)`, `fstat()` regular-file validation, and reading through the opened descriptor. This closes the prior lstat/read symlink substitution window on platforms supporting O_NOFOLLOW.
+- Preserve missing-file initialization and the existing ValueError contract for symlink paths by translating ELOOP into a fail-closed ValueError.
+- Source commits: `38b8ee5482a3474455038f0f05480c88b1d042a2` and `bae61b8307c604535a829efe2cfc086ecba1a346`.
+- Exact-head CI for `bae61b8307c604535a829efe2cfc086ecba1a346` is pending inspection; no pass claim.
+- Remaining limitation: append still uses a path-based open and needs the same descriptor/no-follow treatment. Windows lacks O_NOFOLLOW on common Python builds; the regular-file fstat check still applies but a path substitution race needs platform-specific handling.
+- Next: secure append with O_APPEND/O_CREAT and O_NOFOLLOW where available; preserve file permissions, fsync and uncertain-write latch; add regression tests and inspect exact-head CI.
