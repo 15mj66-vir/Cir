@@ -292,3 +292,12 @@
 - Latest head after this test commit: `81689d3fe6d861d76d1987d490985988707ba0ca`. Exact-head Push and Pull Request CI must complete before claiming success.
 - Existing AuditLog constructor semantics remain unchanged: it does not create a missing file until first append. The regression explicitly creates an empty file before observing/deleting it.
 - Next: inspect exact-head CI; if passing, add process-crash recovery coverage around JSONL append and SQLite acknowledgement. Keep PR #179 Draft/open and paper-only.
+
+
+## 2026-12-31 16:48 IST — exact-head Audit Outbox CI recheck
+
+- Current PR #179 head observed from GitHub PR metadata: `0d5ad12740d488b92b6663cd2fb30af5c1c60a97`.
+- Exact-head Push workflow run `52945934976`: completed successfully; jobs `test (3.11)`, `test (3.13)`, and `crewai` all passed.
+- Exact-head Pull Request workflow run `52945942248`: completed successfully; jobs `test (3.11)`, `test (3.13)`, and `crewai` all passed.
+- This evidence applies to `0d5ad127...` only; later commits require new exact-head checks.
+- PR #179 remains Draft/open and based on main. No merge or production action.
