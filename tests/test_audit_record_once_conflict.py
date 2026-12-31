@@ -218,3 +218,31 @@ def test_audit_append_refuses_symlink_substitution(tmp_path, monkeypatch):
 
     assert target.read_text(encoding="utf-8") == ""
     assert audit._write_failed is True
+
+def _append_unique_audit_event(args):
+    path, index = args
+    audit = AuditLog(path)
+    if index % 2:
+        audit.record("checkpoint", f"entity-{index}", actor="worker")
+        return ("record", index)
+    audit.record_once(f"unique-event-{index}", "fill", f"entity-{index}", actor="worker")
+    return ("record_once", index)
+
+
+def test_mixed_multiprocess_appends_preserve_one_contiguous_hash_chain(tmp_path):
+    path = tmp_path / "mixed-process-audit.jsonl"
+    arguments = [(str(path), index) for index in range(24)]
+    with ProcessPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(_append_unique_audit_event, arguments))
+
+    assert len(results) == 24
+    reloaded = AuditLog(path)
+    assert len(reloaded.entries) == 24
+    assert [entry["seq"] for entry in reloaded.entries] == list(range(24))
+    assert reloaded.verify()
+    event_ids = [
+        entry["event_id"] for entry in reloaded.entries if "event_id" in entry
+    ]
+    assert len(event_ids) == 12
+    assert len(set(event_ids)) == 12
+
