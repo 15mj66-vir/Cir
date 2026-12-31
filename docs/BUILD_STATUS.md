@@ -229,3 +229,15 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI for this new head has not yet been observed. No test-pass claim.
 - Next: verify exact-head CI, then reconcile outbox and lifecycle work against main without transplanting the divergent branch. SQLite-to-JSONL delivery remains at-least-once; no distributed exactly-once claim.
 - Paper-only. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 simulated capital and 0.5% planned per-trade risk including estimated costs. No live orders, credentials, deployment, risk-policy changes or merge.
+
+
+## 2026-12-31 16:48 IST — JSONL append-before-ack crash recovery regression
+
+- Added a failure-window regression on the existing PR #118 branch: enqueue an event in SQLite, claim it, append it to the hash-chained JSONL sink with `AuditLog.record_once`, simulate process death by intentionally omitting acknowledgement, let the lease expire, reclaim the same event, and verify the sink deduplicates the retry before the current lease is acknowledged.
+- Test commit: `b0c74a3c02d6cfa5ee664bac392971c807216226`; initial test blob: `0ad48e2544476e669f8d9b2c954ae9bd58e33ad4`.
+- Import correction commit: `ed516df047e67446cbe5f6f2a950db9247764d60`; final test blob: `eb79f2f57f0f0f19d271be8a32bc56f34ad4d0c1`.
+- The test asserts one physical sink entry, a valid hash chain after reopen, the same stable event ID on retry, and zero pending outbox rows after the reclaimed lease is acknowledged.
+- Current PR #118 head after these test commits: `ed516df047e67446cbe5f6f2a950db9247764d60`. Exact-head Push and Pull Request CI must complete before any pass claim.
+- This test demonstrates recovery only when the sink uses event-ID idempotency. It does not create a distributed transaction between SQLite and JSONL, nor guarantee delivery on unreliable filesystems.
+- PR #118 remains Draft/open and stacked on `chatgpt/paperbroker-audit-failure-state-recovery`; no wholesale merge or fresh-main port was performed.
+- Next: verify exact-head CI, inspect PR #118/#181 API/schema compatibility against main, and port only cohesive, dependency-complete pieces to a fresh main-based branch. Paper-only; preserve mandatory human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs. No live orders, credentials, deployment, risk-policy change or merge.
