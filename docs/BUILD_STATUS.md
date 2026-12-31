@@ -147,3 +147,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Source commit: 3898823ecf254a20a4b0cfcbe843c0978f4ede17; source blob 7a61eaac45166660a0c8be64d6054cecdfa685b1.
 - Exact-head CI for the new head must be checked; no pass is claimed until both Push and Pull Request workflows complete.
 - REST-only adapter; no provider sequence guarantee, live WebSocket integration, live entitlement check or broker execution.
+
+
+## Dhan REST timeout validation — 2027-01-01 01:48 IST
+- Hardened `DhanRestQuoteFeed` timeout validation to reject booleans, non-numeric values, NaN, positive/negative infinity, zero and values above 30 seconds.
+- Added parameterized regression coverage for all seven invalid classes; no network or credential use.
+- Source commit: `91ba0490a094e6f313483653d4e4367df328ba36`; source blob: `af13b0b3cdcd26a11c3656cd372f74013cbfa081`.
+- Test commit: `ed8f127c9afd85ee0fbc3932e3c0a54fdd678939`; test blob: `85da25920345e0a54e0bffb0ea52a370868b7d74`.
+- Exact-head CI must be checked after the final ledger commit; no test-pass claim is made for this change.
+- Read-only REST adapter only. This does not implement WebSocket provider sequence continuity or establish live Dhan entitlement.
