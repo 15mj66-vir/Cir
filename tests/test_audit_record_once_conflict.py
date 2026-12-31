@@ -170,3 +170,17 @@ def test_audit_process_lock_file_is_owner_only(tmp_path):
     lock_path = tmp_path / "private-audit.jsonl.lock"
     assert lock_path.is_file()
     assert stat.S_IMODE(lock_path.stat().st_mode) == 0o600
+
+
+def test_in_memory_audit_preserves_event_index_and_hash_chain():
+    audit = AuditLog()
+    assert audit.record_once("memory-event", "fill", "order-memory", units=2)
+    audit.record("checkpoint", "order-memory")
+    assert not audit.record_once("memory-event", "fill", "order-memory", units=2)
+
+    with pytest.raises(ValueError, match="different payload"):
+        audit.record_once("memory-event", "cancel", "order-memory", units=2)
+
+    assert [entry["seq"] for entry in audit.entries] == [0, 1]
+    assert audit.entries[0]["event_id"] == "memory-event"
+    assert audit.verify()
