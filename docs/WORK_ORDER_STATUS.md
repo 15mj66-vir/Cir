@@ -195,3 +195,16 @@
 - Exact-head CI failure on pre-correction head `2e9a6c57e8df744a9367f89755c2df4e08690b91`: Python 3.11 and 3.13 Ruff both reported UP035 (Iterator must be imported from collections.abc); pytest was skipped. Logs: Push run `52892410020`, PR run `52892404388`.
 - Corrected the import in source commit `6eca1aeefe586047dfdbc705668c8a8b0d852ff4`; final source blob `eb61c37727dab60a7f7dd54b71175f1b23f8d0b8`.
 - Re-run exact-head Push and Pull Request CI; the prior failure is not evidence about the corrected head.
+
+
+## 2026-12-31 — in-memory AuditLog idempotency repair
+
+- Exact-head Push run 52892497191 and Pull Request run 52892499669 failed on head `9dffc9a5734d4d0a8093b27d2be097faabee1d68`. Ruff passed and CrewAI passed; both Python pytest jobs failed three existing in-memory conflict tests (changed action, entity and actor were not rejected).
+- Root cause: `_reload_locked()` treated `path is None` like a missing file and cleared the authoritative in-memory entries and event index on every operation. This reset caused duplicate event IDs and changed payloads to be accepted.
+- Source fix: for pathless/in-memory AuditLog instances, `_reload_locked()` now returns without clearing the instance-owned entries/index. File-backed missing-file behavior remains unchanged.
+- Source commit: `4f9f16f4e6837921c17a1ccfb1ab907748259d69`; source blob: `44dcec43b6ce4b6b90c536bdb06e7a36fc88e8de`.
+- Added an in-memory mixed record/record_once regression verifying duplicate returns False, changed payload raises, sequence remains contiguous and hash-chain verification succeeds.
+- Test commit: `5135f0aa63379e9a6f34d37a46440156f4a1495c`; test blob: `2e112e1365d7a0ad6a87544aeea27c57b27acb6b`.
+- Both source and test were fetched again from branch `chatgpt/audit-log-idempotent-event-delivery`; returned blob SHAs match the write results.
+- New exact-head Push and Pull Request CI must complete before claiming the fix/tests pass.
+- Next: verify new CI; inspect process crash boundaries in the audit writer. Keep the branch Draft/open and paper-only; no live orders, credentials, deployment, risk-policy change or merge.
