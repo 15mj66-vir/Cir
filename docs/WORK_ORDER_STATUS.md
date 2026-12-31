@@ -261,3 +261,12 @@
 - Ledger records the exact-head evidence; ledger-only commit follows. The next exact head requires its own CI run.
 - Independent review found PR #181 and stacked PR #118 define incompatible `audit_outbox` schemas and different `enqueue_in_transaction` call signatures. Do not combine them as-is. PR #181's PaperBroker calls the event_id-first API; PR #118's API is event-dict-first and adds lease columns. Reconcile to one canonical schema/API before integration.
 
+## 2026-12-31 13:49 IST — fail closed on audit-log disappearance
+
+- Source commit: `65838f375abaf01e2c7f211b1f00dcbd6284163e`; source blob: `eb89ecc81a89be5183afa71b8e765eda88ad482f`.
+- If a file-backed AuditLog instance has already loaded entries and the JSONL path subsequently disappears, reload now latches the instance read-only and raises ValueError rather than treating the missing file as a new empty log. This prevents silent sequence/history reset and accidental recreation.
+- Regression commit: `e42c5b9c1a932190b9ea4b251cc1f15c3ae4001e`; test blob: `f3d9cd5cfbc4249646f2c20cd1d02d41024475fe`. The test records an event, unlinks the file, verifies the next append fails closed, and verifies a later ordinary record cannot recreate it.
+- These two writes are on existing Draft PR #179 branch `chatgpt/audit-log-idempotent-event-delivery`; no duplicate PR created.
+- Exact-head CI for the new source/test commits has not yet been observed. Do not claim tests passed until Push and Pull Request workflows complete on the final head.
+- Limitation: an external deletion before any event has been loaded remains indistinguishable from a never-created empty log; protected directory ownership and deployment filesystem controls remain required.
+- Next: update this ledger, verify the resulting head and exact-head CI, then inspect PR #118 lease/ack state transitions and crash-after-append-before-ack recovery. Keep paper-only and Draft/open.
