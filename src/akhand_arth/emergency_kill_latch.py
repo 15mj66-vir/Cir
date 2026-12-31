@@ -46,7 +46,10 @@ class EmergencyKillLatch:
         try:
             self._db.execute("PRAGMA busy_timeout=5000")
             self._db.execute("PRAGMA synchronous=FULL")
-            self._db.execute("PRAGMA journal_mode=WAL")
+            # Do not change journal mode during runtime open: concurrent legacy
+            # openers can race while SQLite upgrades the journal and fail with
+            # SQLITE_BUSY before the serialized BEGIN IMMEDIATE migration.
+            # Explicit provisioning already configures WAL for newly created DBs.
             existing = self._db.execute(
                 "SELECT 1 FROM sqlite_master "
                 "WHERE type='table' AND name='emergency_kill_latch'"
