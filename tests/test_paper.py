@@ -1280,3 +1280,75 @@ def test_kill_switch_and_working_order_cancellation_are_atomic_with_audit(
     assert len(events) == 1
     assert events[0].payload["cancelled_order_ids"] == [proposal.proposal_id]
     reopened.close()
+
+def test_guardian_nonce_is_single_winner_across_concurrent_paper_brokers(
+    tmp_path, costs, clock, make
+):
+    """Separate broker/store connections cannot both accept one Guardian nonce."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    path = tmp_path / "concurrent-guardian-paper.sqlite3"
+    limits = PortfolioLimits(max_open_risk=10_000, max_open_trades=3, max_daily_loss=5_000)
+    key = b"paper-test-guardian-secret-key-material-32-bytes"
+
+    def build_broker():
+        store = SqliteStore(path)
+        ledger = GuardianNonceLedger(connection=store.connection)
+        verifier = GuardianVerdictVerifier(
+            {"risk-guardian-primary": key}, clock=clock, max_age_seconds=60
+        )
+        return PaperBroker(
+            2_000_000, costs, limits, clock=clock, store=store,
+            guardian_verifier=verifier, guardian_nonce_ledger=ledger,
+        )
+
+    first = build_broker()
+    second = build_broker()
+    first_proposal, first_approval = make("concurrent-a", instrument="X")
+    second_proposal, second_approval = make("concurrent-b", instrument="Y")
+    nonce = "shared-concurrent-guardian-nonce-0001"
+    first_verdict = _guardian_verdict(first_proposal, clock, nonce=nonce)
+    second_verdict = _guardian_verdict(second_proposal, clock, nonce=nonce)
+    barrier = Barrier(2)
+
+    def submit(broker, proposal, approval, verdict):
+        barrier.wait(timeout=5)
+        try:
+            broker.submit(proposal, approval, GOOD, guardian_verdict=verdict)
+            return "accepted"
+        except GateError as exc:
+            if "already consumed" not in str(exc):
+                raise
+            return "rejected"
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(
+                lambda args: submit(*args),
+                [
+                    (first, first_proposal, first_approval, first_verdict),
+                    (second, second_proposal, second_approval, second_verdict),
+                ],
+            ))
+
+        assert outcomes.count("accepted") == 1
+        assert outcomes.count("rejected") == 1
+        persisted = first._store.load()
+        assert len(persisted["orders"]) == 1
+        assert first._guardian_nonce_ledger.contains(
+            "risk-guardian-primary", nonce,
+            persisted["orders"][next(iter(persisted["orders"]))][0]["proposal_id"]
+            and (
+                first_proposal.digest
+                if first_proposal.proposal_id in persisted["orders"]
+                else second_proposal.digest
+            ),
+        )
+        assert not first._store.connection.in_transaction
+        assert not second._store.connection.in_transaction
+    finally:
+        first._guardian_nonce_ledger.close()
+        second._guardian_nonce_ledger.close()
+        first._store.close()
+        second._store.close()
