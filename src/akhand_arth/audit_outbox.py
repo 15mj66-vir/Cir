@@ -122,13 +122,7 @@ class SqliteAuditOutbox:
                 )
                 if cursor.rowcount == 1:
                     claimed.append((event_id, payload, attempts + 1, token))
-            self._db.execute("COMMIT")
-        except BaseException:
-            if self._db.in_transaction:
-                self._db.execute("ROLLBACK")
-            raise
-        try:
-            return [
+            decoded = [
                 {
                     "event_id": event_id,
                     "event": json.loads(payload, object_pairs_hook=_unique_json_object),
@@ -137,8 +131,16 @@ class SqliteAuditOutbox:
                 }
                 for event_id, payload, attempts, token in claimed
             ]
+            self._db.execute("COMMIT")
         except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            if self._db.in_transaction:
+                self._db.execute("ROLLBACK")
             raise AuditOutboxError("stored audit event is corrupt") from exc
+        except BaseException:
+            if self._db.in_transaction:
+                self._db.execute("ROLLBACK")
+            raise
+        return decoded
 
     def acknowledge(
         self, event_id: str, *, lease_token: str,
