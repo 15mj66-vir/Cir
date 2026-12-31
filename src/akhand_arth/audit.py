@@ -5,8 +5,15 @@ import hashlib
 import json
 import os
 import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - exercised on Windows
+    fcntl = None
+    import msvcrt
 
 from .contracts import utc_now
 
@@ -18,25 +25,64 @@ class AuditLog:
         self.entries: list[dict[str, Any]] = []
         self._event_entries: dict[str, dict[str, Any]] = {}
         self._write_failed = False
-        if self._path and self._path.exists():
-            lines = self._path.read_text(encoding="utf-8").splitlines()
-            self.entries = [json.loads(line) for line in lines]
-            if not self.verify():
-                raise ValueError("audit log is corrupted or was modified")
-            self._event_entries = {
-                entry["event_id"]: entry
-                for entry in self.entries
-                if isinstance(entry.get("event_id"), str)
-            }
+        if self._path:
+            with self._process_lock():
+                self._reload_locked()
+
+    @contextmanager
+    def _process_lock(self) -> Iterator[None]:
+        """Serialize file-backed writers across processes using a sidecar lock."""
+        if self._path is None:
+            yield
+            return
+        lock_path = self._path.with_name(self._path.name + ".lock")
+        with lock_path.open("a+b") as handle:
+            if fcntl is not None:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            else:  # pragma: no cover - Windows
+                handle.seek(0, os.SEEK_END)
+                if handle.tell() == 0:
+                    handle.write(b"0")
+                    handle.flush()
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                if fcntl is not None:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                else:  # pragma: no cover - Windows
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 
     @staticmethod
     def _hash(entry: dict[str, Any]) -> str:
         body = {k: v for k, v in entry.items() if k != "hash"}
         return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
+    def _reload_locked(self) -> None:
+        """Refresh the in-memory index while holding the inter-process lock."""
+        if self._path is None or not self._path.exists():
+            self.entries = []
+            self._event_entries = {}
+            return
+        lines = self._path.read_text(encoding="utf-8").splitlines()
+        entries = [json.loads(line) for line in lines]
+        previous = self.entries
+        self.entries = entries
+        if not self.verify():
+            self.entries = previous
+            raise ValueError("audit log is corrupted or was modified")
+        self._event_entries = {
+            entry["event_id"]: entry
+            for entry in entries
+            if isinstance(entry.get("event_id"), str)
+        }
+
     def record(self, action: str, entity: str, actor: str = "system", **detail: Any) -> None:
-        with self._lock:
+        with self._lock, self._process_lock():
             self._ensure_writable()
+            self._reload_locked()
             entry: dict[str, Any] = {
                 "seq": len(self.entries),
                 "time": utc_now().isoformat(),
@@ -47,16 +93,19 @@ class AuditLog:
                 "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
             }
             entry["hash"] = self._hash(entry)
-            if self._path:
-                try:
-                    with self._path.open("a", encoding="utf-8") as handle:
-                        handle.write(json.dumps(entry) + "\n")
-                        handle.flush()
-                        os.fsync(handle.fileno())
-                except BaseException:
-                    self._write_failed = True
-                    raise
+            self._append_locked(entry)
             self.entries.append(entry)
+
+    def _append_locked(self, entry: dict[str, Any]) -> None:
+        if self._path:
+            try:
+                with self._path.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps(entry) + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            except BaseException:
+                self._write_failed = True
+                raise
 
     def _ensure_writable(self) -> None:
         if self._write_failed:
@@ -71,8 +120,9 @@ class AuditLog:
         if not isinstance(event_id, str) or not event_id.strip():
             raise ValueError("audit event_id must be a non-empty string")
         normalized_detail = json.loads(json.dumps(detail, default=str))
-        with self._lock:
+        with self._lock, self._process_lock():
             self._ensure_writable()
+            self._reload_locked()
             if event_id in self._event_entries:
                 existing = self._event_entries[event_id]
                 if (
@@ -96,15 +146,7 @@ class AuditLog:
                 "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
             }
             entry["hash"] = self._hash(entry)
-            if self._path:
-                try:
-                    with self._path.open("a", encoding="utf-8") as handle:
-                        handle.write(json.dumps(entry) + "\n")
-                        handle.flush()
-                        os.fsync(handle.fileno())
-                except BaseException:
-                    self._write_failed = True
-                    raise
+            self._append_locked(entry)
             self.entries.append(entry)
             self._event_entries[event_id] = entry
             return True
@@ -112,11 +154,15 @@ class AuditLog:
     def verify(self) -> bool:
         prev = "0" * 64
         seen_event_ids: set[str] = set()
-        for i, e in enumerate(self.entries):
-            if e["seq"] != i or e["prev"] != prev or e["hash"] != self._hash(e):
+        for i, entry in enumerate(self.entries):
+            if (
+                entry["seq"] != i
+                or entry["prev"] != prev
+                or entry["hash"] != self._hash(entry)
+            ):
                 return False
-            if "event_id" in e:
-                event_id = e["event_id"]
+            if "event_id" in entry:
+                event_id = entry["event_id"]
                 if (
                     not isinstance(event_id, str)
                     or not event_id.strip()
@@ -124,5 +170,5 @@ class AuditLog:
                 ):
                     return False
                 seen_event_ids.add(event_id)
-            prev = e["hash"]
+            prev = entry["hash"]
         return True
