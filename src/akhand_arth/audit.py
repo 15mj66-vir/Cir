@@ -77,10 +77,14 @@ class AuditLog:
             # In-memory logs are already authoritative in this instance. Clearing
             # them here would defeat record_once idempotency and reset hash order.
             return
-        if not self._path.exists():
+        try:
+            metadata = self._path.lstat()
+        except FileNotFoundError:
             self.entries = []
             self._event_entries = {}
             return
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError("audit log path must be a regular file")
         lines = self._path.read_text(encoding="utf-8").splitlines()
         entries = [json.loads(line) for line in lines]
         previous = self.entries
