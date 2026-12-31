@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import time
+from math import isfinite
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -217,10 +218,15 @@ class DhanRestQuoteFeed:
             if not isinstance(item, dict):
                 raise DhanFeedError("Dhan returned a malformed depth level")
             price, quantity = item.get("price"), item.get("quantity")
+            if isinstance(price, bool) or isinstance(quantity, bool):
+                raise DhanFeedError("Dhan returned invalid depth values")
             if price in (None, 0, 0.0):
                 continue
             try:
-                levels.append(DepthLevel(price=float(price), quantity=float(quantity)))
+                numeric_price, numeric_quantity = float(price), float(quantity)
+                if not isfinite(numeric_price) or not isfinite(numeric_quantity):
+                    raise ValueError("depth values must be finite")
+                levels.append(DepthLevel(price=numeric_price, quantity=numeric_quantity))
             except (TypeError, ValueError) as exc:
                 raise DhanFeedError("Dhan returned invalid depth values") from exc
         return levels
