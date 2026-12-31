@@ -180,3 +180,13 @@
 - Exact-head CI is not yet available for these commits. Do not claim tests passed until Push and Pull Request workflows both complete on the final head.
 - Limits: file-backed operations require a filesystem with working advisory locks and a shared sidecar path. This is not a distributed lock for network filesystems whose locking semantics are unreliable. The sidecar file must be protected by the same directory permissions as the audit log. SQLite outbox and JSONL remain separate durability domains; no cross-database exactly-once claim.
 - Next: run exact-head CI, inspect any process-spawn/locking failures, then add crash/partial-append recovery tests and reconcile the outbox worker's acknowledgement protocol.
+
+
+## 2026-12-31 — private audit process-lock file
+
+- Hardened sidecar lock creation with `os.open(O_CREAT | O_RDWR | O_NOFOLLOW where available, 0o600)`; reject non-regular lock paths and POSIX lock files with group/other permissions.
+- Source commit: `28e6ac59866ba3d99ae9c948d8b2cc068dae3d50`; source blob: `9a056d9166289458c1d27fc85d529bd34cd4812d`.
+- Added a POSIX regression asserting the sidecar lock file is exactly mode 0600. Normalized imports in the test.
+- Test commits: `26f983ca87984c154ede0c16bb10774cbfff4466` and `bcfadfd588c2b1759919470a37a230dee1b8cb2d`; final test blob: `805a668aa77090c5e9fb80c16b6e7fe495e36616`.
+- Final exact-head CI must cover the complete sequence; earlier queued run on head `35e7f105...` does not validate these follow-up changes.
+- Next: inspect current exact-head workflows and logs. If passing, add a process crash/partial-append boundary test; if failing, repair before any integration.
