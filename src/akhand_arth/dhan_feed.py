@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import json
 import time
-from math import isfinite
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from math import isfinite
 from threading import Lock
 from typing import Protocol
 from urllib.error import HTTPError, URLError
