@@ -130,8 +130,13 @@ class DhanRestQuoteFeed:
             or min_request_interval_seconds < 1.0
         ):
             raise ValueError("Dhan quote REST requests must be spaced at least 1 second apart")
-        if not 0 < timeout_seconds <= 30:
-            raise ValueError("timeout_seconds must be in (0, 30]")
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not isfinite(timeout_seconds)
+            or not 0 < timeout_seconds <= 30
+        ):
+            raise ValueError("timeout_seconds must be a finite number in (0, 30]")
         if not instruments:
             raise ValueError("at least one Dhan instrument mapping is required")
         self._client_id = client_id
