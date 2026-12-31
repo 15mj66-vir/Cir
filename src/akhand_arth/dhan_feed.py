@@ -123,7 +123,12 @@ class DhanRestQuoteFeed:
     ) -> None:
         if not client_id.strip() or not access_token.strip():
             raise ValueError("Dhan client_id and access_token are required")
-        if min_request_interval_seconds < 1.0:
+        if (
+            isinstance(min_request_interval_seconds, bool)
+            or not isinstance(min_request_interval_seconds, (int, float))
+            or not isfinite(min_request_interval_seconds)
+            or min_request_interval_seconds < 1.0
+        ):
             raise ValueError("Dhan quote REST requests must be spaced at least 1 second apart")
         if not 0 < timeout_seconds <= 30:
             raise ValueError("timeout_seconds must be in (0, 30]")
