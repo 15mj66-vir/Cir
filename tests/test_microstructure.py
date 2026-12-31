@@ -46,3 +46,36 @@ def test_compute_features_rejects_invalid_absorption_ratio(ratio):
 def test_compute_features_rejects_invalid_absorption_move(move):
     with pytest.raises(ValueError, match="absorption_move_bps"):
         compute_features([book(1)], [], absorption_move_bps=move)
+
+
+def test_compute_features_rejects_mixed_instrument_books():
+    other = book(2).model_copy(
+        update={
+            "metadata": book(2).metadata.model_copy(update={"instrument_id": "BANKNIFTY"})
+        }
+    )
+    with pytest.raises(ValueError, match="same instrument and venue"):
+        compute_features([book(1), other], [])
+
+
+def test_compute_features_rejects_out_of_order_books():
+    with pytest.raises(ValueError, match="books must be ordered by event_time"):
+        compute_features([book(2, 1), book(1, 0)], [])
+
+
+def test_compute_features_rejects_mixed_instrument_trade():
+    from akhand_arth.market_data import TradeEvent
+
+    trade_meta = book(1).metadata.model_copy(update={"instrument_id": "BANKNIFTY"})
+    trade = TradeEvent(metadata=trade_meta, price=100, quantity=1)
+    with pytest.raises(ValueError, match="trades must match the book instrument and venue"):
+        compute_features([book(1)], [trade])
+
+
+def test_compute_features_rejects_out_of_order_trades():
+    from akhand_arth.market_data import TradeEvent
+
+    later = TradeEvent(metadata=book(1, 2).metadata, price=100, quantity=1, aggressor_side="buy")
+    earlier = TradeEvent(metadata=book(1, 1).metadata, price=100, quantity=1, aggressor_side="buy")
+    with pytest.raises(ValueError, match="trades must be ordered by event_time"):
+        compute_features([book(1)], [later, earlier])
