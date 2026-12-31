@@ -1,6 +1,7 @@
 """Append-only, hash-chained audit log. Tampering is detectable, not impossible."""
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -84,6 +85,10 @@ class AuditLog:
             self.entries = []
             self._event_entries = {}
             return
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError("audit log path must be a regular file") from exc
+            raise
         try:
             metadata = os.fstat(descriptor)
             if not stat.S_ISREG(metadata.st_mode):
