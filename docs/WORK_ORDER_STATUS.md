@@ -241,3 +241,14 @@
 - Exact-head CI for the new source/test head is pending inspection. No test-pass claim.
 - Portability limit: on platforms without O_NOFOLLOW, fstat still rejects non-regular descriptors, but an adversarial path replacement race cannot be fully excluded with this implementation. Protected directory ownership remains required.
 - Next: verify current exact-head Push and PR CI; inspect all failure logs; if green, compare PR #118 outbox acknowledgements and SQLite/JSONL crash windows. Keep PR Draft/open.
+
+## 2026-12-31 12:48 IST — mixed multiprocess audit append regression
+
+- Rechecked PR #179 head `03f2c456a993d519b8640cee2df54cfbc9a0089d`: Push run `52915231646` and Pull Request run `52915236965` both completed successfully.
+- Added a mixed-operation process regression: 24 independent processes/instances interleave `record()` and `record_once()` against one JSONL file; the test asserts 24 contiguous sequence numbers, 12 unique event IDs and a valid reloaded hash chain.
+- Test commit: `3a672698577920357d26622ccf62705a1195ddf8`; test blob: `4763ef639a6bbad8fe54c2535029e6c60a49f8b3`.
+- Exact-head Push and Pull Request CI for the new commit must complete before claiming this test passes.
+- This tests advisory-lock serialization on the current runner filesystem; it does not prove semantics on unreliable network filesystems or provide a transaction spanning SQLite outbox and JSONL.
+- Next: verify exact-head CI; then inspect PR #118 outbox claim/ack transitions and test crash-after-JSONL-append-before-SQLite-ack idempotent recovery.
+- Paper-only. No live orders, credentials, deployment, merge or risk-policy change. Preserve human YES/NO, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs.
+
