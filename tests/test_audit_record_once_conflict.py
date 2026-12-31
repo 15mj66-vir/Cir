@@ -246,3 +246,17 @@ def test_mixed_multiprocess_appends_preserve_one_contiguous_hash_chain(tmp_path)
     assert len(event_ids) == 12
     assert len(set(event_ids)) == 12
 
+def test_audit_log_fails_closed_if_existing_file_disappears(tmp_path):
+    path = tmp_path / "disappearing-audit.jsonl"
+    audit = AuditLog(path)
+    assert audit.record_once("before-delete", "fill", "order-1")
+
+    path.unlink()
+
+    with pytest.raises(ValueError, match="disappeared after initialization"):
+        audit.record_once("after-delete", "fill", "order-2")
+
+    assert not path.exists()
+    assert audit._write_failed is True
+    with pytest.raises(RuntimeError, match="reopen and verify"):
+        audit.record("must-not-recreate", "order-3")
