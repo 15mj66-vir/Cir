@@ -333,3 +333,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test update commit: d3702688425bdd4339e8c84212e149d973e17745; test blob: b2f75e968358d6241789e5a368cb0280229a6fb1.
 - Exact-head Push and Pull Request CI must be checked for the final ledger commit; no pass claim until both workflows complete.
 - Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
+
+
+## Independent-process stale-reset fencing regression — 2027-01-01 09:50 IST
+
+- Added a spawned child-process trip regression while a parent process holds an independent latch connection and has captured the prior generation.
+- The child commits a new trip; the parent then attempts reset with its stale generation and must receive the stale-resume rejection. The parent connection must continue to observe TRIPPED state and the committed generation.
+- Test commit/current test blob: `3ec4908b4dc1428ebb93fd1641962f78febdd2f1`; blob `5b3b8312c16cb18d4c992a2e0347449babc927a6`.
+- Exact-head Push and Pull Request CI must be checked after the final ledger commit; no pass claim until both complete.
+- This tests local SQLite process coordination only; it is not hardware or broker-side kill control. The PaperBroker/latch cross-database protocol remains recoverable ordering, not a single transaction. Paper-only; no merge.
