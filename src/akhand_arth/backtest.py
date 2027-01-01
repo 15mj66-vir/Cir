@@ -159,7 +159,12 @@ def walk_forward(
             s = run_backtest(bars[begin - train : begin], factory(**params), config).summary()
             if s["trades"] >= min_trades:
                 scored.append((s["expectancy_r"], params))
-        fold: dict[str, Any] = {"test_start": bars[begin].time, "params": None, "trades": 0}
+        fold: dict[str, Any] = {
+            "test_start": bars[begin].time,
+            "params": None,
+            "trades": 0,
+            "status": "blocked_insufficient_training_trades",
+        }
         if scored:
             best, params = max(scored, key=lambda x: x[0])
             strategy = factory(**params)
@@ -167,7 +172,12 @@ def walk_forward(
             out = run_backtest(bars[first:end], strategy, config, start=begin - first)
             combined.trades += out.trades
             combined.skipped_by_risk += out.skipped_by_risk
-            fold |= {"params": params, "train_r": best, "trades": len(out.trades)}
+            fold |= {
+                "params": params,
+                "train_r": best,
+                "trades": len(out.trades),
+                "status": "selected_for_unseen_test",
+            }
             fold["test_r"] = out.summary()["expectancy_r"]
         folds.append(fold)
         begin = end
