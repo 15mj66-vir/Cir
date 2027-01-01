@@ -124,3 +124,13 @@
 - Exact-head CI is pending; prior green CI on d72b12a13d09078986cc8a255fea2b0d1703d30f does not certify these changes.
 - Next: inspect exact-head Push and Pull Request workflows, then resume issue #107 nonce/order atomicity review. Keep PR #188 Draft/open.
 - Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## 2027-01-01 21:44 IST — CI failure correction
+
+- Exact-head Push run `53164402056` and PR run `53164407020` failed on Python 3.11 and 3.13 with the same assertion: an empty file was expected to be corrupt, but existing AuditLog semantics intentionally treat a zero-byte file as an empty log.
+- Truncated JSON and whitespace-only lines are malformed and remain covered. Removed only the incorrect empty-file rejection expectation and added a positive-control regression that a zero-byte file opens as a valid empty log.
+- The production JSONDecodeError normalization remains unchanged.
+- Corrective test commit: `19a6b5754951dcba34cc9a1b1a2900b1d0eda214`; test blob: `e9f848922f68f87f9ba1b954737d725bfafe3af2`.
+- New exact-head CI must be inspected; the failed prior head is not green. No pass claim until both workflow events complete.
+- Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
