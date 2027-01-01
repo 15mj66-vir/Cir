@@ -33,3 +33,14 @@
 - This branch is the existing fresh-main PR #188 branch; no duplicate PR created. Exact-head CI for the new commits must be checked; no pass claim.
 - Previous exact-head PR #188 head `e873cdd2327b92c1a2b3afa6606a393ea0aad9e5` passed Push run `53186236848` and Pull Request run `53186241313`, each with Python 3.11, Python 3.13 and CrewAI successful. These runs do not certify the new commits.
 - Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## 2027-01-02 02:43 IST — AuditLog invalid field-type verification
+
+- Added eight parameterized cases to `tests/test_audit_malformed_record.py`: non-integer sequence, non-string time/actor/action/entity/prev/hash, and non-object detail.
+- Tests call `AuditLog.verify()` directly with a syntactically valid record whose canonical field type is malformed; expected result is False, not an exception.
+- Test commit: `4203ec093437edce54f369cfcdae5eb6ab7a0797`.
+- Exact-head CI for this new commit must be checked; no pass claim until Push and Pull Request workflows complete on the final head.
+- PR #113 remains exact-head CI green at `0edeb5e8e63785901724bc5560b8923d9af2adaa` (Push `52832221828`, PR `52832228572`, three jobs each).
+- PR #179 remains unsafe for wholesale integration: its branch compare is 74 ahead / 0 behind but deletes dozens of main files. The reported in-memory `record_once()` defect must be selectively ported to a fresh-main branch, not fixed by advancing that deletion-heavy branch.
+- Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
