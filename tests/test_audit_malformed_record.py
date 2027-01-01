@@ -24,3 +24,25 @@ def test_audit_log_rejects_malformed_json_record_without_leaking_type_error(
 
     with pytest.raises(ValueError, match="audit log is corrupted or was modified"):
         AuditLog(path)
+
+
+def test_audit_log_rejects_non_standard_json_constant_without_rewriting_file(tmp_path):
+    path = tmp_path / "non-standard-audit.jsonl"
+    original = b'{"seq":0,"prev":"' + b"0" * 64 + b'","hash":"' + b"0" * 64 + b'","detail":{"value":NaN}}\n'
+    path.write_bytes(original)
+
+    with pytest.raises(ValueError, match="non-standard JSON constant"):
+        AuditLog(path)
+
+    assert path.read_bytes() == original
+
+
+def test_audit_log_record_rejects_non_finite_detail_without_appending(tmp_path):
+    path = tmp_path / "audit.jsonl"
+    audit = AuditLog(path)
+
+    with pytest.raises(ValueError, match="Out of range float values"):
+        audit.record("test", "entity", value=float("nan"))
+
+    assert audit.entries == []
+    assert not path.exists()
