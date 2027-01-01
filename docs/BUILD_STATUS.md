@@ -314,3 +314,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - This guards against reintroducing runtime journal-mode mutation, which previously caused concurrent legacy openers to fail with database-locked before BEGIN IMMEDIATE migration serialization.
 - Exact-head Push and Pull Request CI must be checked for the final commit; no test-pass claim until both workflows complete successfully.
 - Provisioning behavior for newly created databases is unchanged. Paper-only; no live broker control, credentials, deployment, risk-policy change or merge.
+
+
+## Emergency latch generation-input validation — 2027-01-01 07:50 IST
+
+- Hardened EmergencyKillLatch.reset: an explicit expected_generation must be an exact non-negative int; booleans, negative values, floats and strings are rejected before SQLite execution.
+- Added parameterized regressions proving invalid generation values cannot clear the tripped latch or advance its generation.
+- Source and test commits are written sequentially on chatgpt/emergency-kill-latch-main-2026-12-30; final head and blobs must be fetched again before reporting.
+- Exact-head Push and Pull Request CI must be checked for the final ledger commit; no pass claim until both workflows complete.
+- This validates caller input only; the latch/PaperBroker coordination remains a recoverable two-database protocol, not a single transaction. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
