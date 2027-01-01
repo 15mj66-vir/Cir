@@ -455,3 +455,42 @@ def test_independent_process_trips_are_serialized_and_durable(tmp_path):
                 process.join(timeout=5)
         result_queue.close()
         result_queue.join_thread()
+
+
+
+def test_independent_process_trip_rejects_stale_parent_reset(tmp_path):
+    context = multiprocessing.get_context("spawn")
+    path = tmp_path / "process-stale-reset-latch.sqlite3"
+    provisioned = EmergencyKillLatch.provision(path)
+    provisioned.close()
+
+    stale_parent = EmergencyKillLatch(path)
+    captured_generation = stale_parent.generation
+    start_event = context.Event()
+    result_queue = context.Queue()
+    process = context.Process(
+        target=_trip_latch_in_process,
+        args=(str(path), "child-process", start_event, result_queue),
+    )
+    try:
+        process.start()
+        start_event.set()
+        status, committed_generation = result_queue.get(timeout=15)
+        process.join(timeout=15)
+        assert not process.is_alive()
+        assert process.exitcode == 0
+        assert status == "ok"
+        assert committed_generation == captured_generation + 1
+
+        with pytest.raises(RuntimeError, match="generation changed; stale resume rejected"):
+            stale_parent.reset("stale-parent", expected_generation=captured_generation)
+
+        assert stale_parent.tripped is True
+        assert stale_parent.generation == committed_generation
+    finally:
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=5)
+        stale_parent.close()
+        result_queue.close()
+        result_queue.join_thread()
