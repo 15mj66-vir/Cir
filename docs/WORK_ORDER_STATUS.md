@@ -85,3 +85,16 @@
 - Separate finding: PR #179 exact head `9dffc9a5734d4d0a8093b27d2be097faabee1d68` Push run `52892497191` and PR run `52892499669` both failed in three in-memory `record_once` conflict tests. Root cause: `_reload_locked()` clears in-memory entries whenever `self._path is None`, so each call loses the event index. This requires a targeted fix on PR #179's actual branch after confirming its head branch name; do not transplant the PR wholesale because its diff is heavily diverged from main.
 - Next: verify the fresh-main malformed-record branch's final file SHAs and exact-head CI; then fix the in-memory `record_once` state-loss bug on the existing PR #179 branch and re-run both workflows.
 - Paper-only. No credentials, live orders, deployment, risk-policy changes or merges.
+
+
+## 2027-01-01 19:44 IST — strict JSON numeric audit validation
+
+- Extended AuditLog parsing to reject non-standard JSON constants (NaN/Infinity) through a strict `parse_constant` handler.
+- Canonical hash serialization and record writes now use `allow_nan=False`; non-finite detail values fail before append.
+- `verify()` also treats recursion errors during canonical serialization as invalid persisted evidence.
+- Added regressions proving malformed non-standard numeric JSON is rejected without modifying original file bytes, and non-finite new details do not append or create a file.
+- Source commit: `e725c8837f8ae49bb1b1a8721e68a57110ec5ad8`.
+- Test commit: `5a7961389b65eb29b4fe0695da8a912ddc78fedb`.
+- Exact-head CI not yet observed for this update; no pass claim.
+- Next: fetch final source/test/ledger blobs, record exact head, inspect CI; separately fix PR #179 only after its massive unrelated deletion diff is safely isolated from main.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merges.
