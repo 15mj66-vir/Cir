@@ -301,3 +301,12 @@
 - Exact-head Pull Request workflow run `52945942248`: completed successfully; jobs `test (3.11)`, `test (3.13)`, and `crewai` all passed.
 - This evidence applies to `0d5ad127...` only; later commits require new exact-head checks.
 - PR #179 remains Draft/open and based on main. No merge or production action.
+
+
+## 2027-01-01 15:42 IST — reject symlinked audit process-lock path
+
+- Added POSIX/O_NOFOLLOW regression `test_audit_process_lock_refuses_symlink_substitution`: create a protected target, replace the expected sidecar lock path with a symlink, and assert AuditLog construction fails with ELOOP before creating or modifying the audit JSONL file.
+- Test commit: `02343393af0b856f95e501c907bcaab4758f4e38`; test blob: `f5abd4ae6baa946d8790f42cfa8a80bc76c9d523`.
+- This covers the existing `O_NOFOLLOW` lock-file open behavior; it does not change the production lock protocol. The test is POSIX-specific and skipped where `O_NOFOLLOW` is unavailable.
+- Exact-head Push and Pull Request CI for the final ledger head must be checked before claiming success.
+- Next: inspect CI and PR #179 association, then continue with outbox acknowledgement/crash-window recovery. SQLite and JSONL remain separate durability domains; no distributed exactly-once claim. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
