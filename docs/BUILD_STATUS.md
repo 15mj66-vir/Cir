@@ -115,3 +115,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `8dc6b75d5d0443f9d1ffc94cd5bed6e8fb8e38e7`; test blob: `6fd1abf6aaa946084f08133ea4c001988644b85a`.
 - Exact-head CI has not yet been queried for this commit; no test-pass claim.
 - Seeded and newly discovered candidates remain unvalidated until reproducible, leakage-aware out-of-sample evidence exists.
+
+## Strategy evidence numeric-integrity regression — 2027-01-01 05:48 IST
+
+- Added parameterized tests proving nested and top-level NaN and positive/negative Infinity evidence metrics are rejected by strict JSON serialization with allow_nan=False.
+- The regression also verifies rejected metrics do not create an evidence row.
+- Test file: tests/test_strategy_registry.py; implementation already uses strict JSON serialization, so no production behavior change was needed.
+- Exact-head Push and Pull Request CI must be checked after this commit; no test-pass claim is made until both workflows complete on the final head.
+- Open-ended registry semantics are unchanged; no total catalogue or evidence-history ceiling was introduced.
+- Paper/research only. No broker credentials, live orders, deployment, risk-policy change or merge.
