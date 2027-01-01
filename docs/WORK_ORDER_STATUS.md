@@ -73,3 +73,15 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2027-01-01 18:46 IST — malformed persisted audit record validation
+
+- Fresh-main branch: `chatgpt/audit-verify-malformed-records-2027-01-01`.
+- Hardened `AuditLog.verify()` to return False for non-object entries, missing required chain fields, non-integer sequence values (including booleans), invalid prev/hash types, and hash serialization errors. Constructor continues to fail closed with its documented ValueError.
+- Source commit: `39687beb4312834fbce109e553292627944f573e`; source blob: `4492732bff4f98c95ec4e28937a063f2180ce0b0`.
+- Added parameterized persisted-record regression cases: missing fields, boolean sequence, invalid prev type, absent hash, list and string records.
+- Test commit: `6b0d9d8e38f65ef3a63dcc00e9cb7fab2c16bde1`.
+- Exact-head CI not yet checked; do not claim tests passed.
+- Separate finding: PR #179 exact head `9dffc9a5734d4d0a8093b27d2be097faabee1d68` Push run `52892497191` and PR run `52892499669` both failed in three in-memory `record_once` conflict tests. Root cause: `_reload_locked()` clears in-memory entries whenever `self._path is None`, so each call loses the event index. This requires a targeted fix on PR #179's actual branch after confirming its head branch name; do not transplant the PR wholesale because its diff is heavily diverged from main.
+- Next: verify the fresh-main malformed-record branch's final file SHAs and exact-head CI; then fix the in-memory `record_once` state-loss bug on the existing PR #179 branch and re-run both workflows.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merges.
