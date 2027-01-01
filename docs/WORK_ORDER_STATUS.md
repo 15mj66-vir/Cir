@@ -21,3 +21,15 @@
 - Prior exact-head CI on `4086dfd8abe1bd2226c52aaf25471d1b5865f76a` passed both Push and Pull Request workflows (runs `53178918025`, `53178924230`). Those runs do not certify this new commit.
 - Next: verify both workflow events for the new exact head; inspect job-level results. Then inspect PR #181 current head and continue nonce/order rollback coverage or PR #118 stale-lease recovery without importing stacked history.
 - Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## 2027-01-02 01:47 IST — complete AuditLog record schema validation
+
+- Extended `AuditLog.verify()` to require all canonical record fields: seq, time, actor, action, entity, detail, prev and hash.
+- Validate the six string fields and require detail to be an object before canonical hash computation.
+- Added parameterized regressions for missing time, actor, action, entity and detail.
+- Source commit: `539bfea6c2e16e414a4064c8fa5c03e9a923c105`.
+- Test commit: `976528287ef0751595939c5939e876b9d2f2d0e1`.
+- This branch is the existing fresh-main PR #188 branch; no duplicate PR created. Exact-head CI for the new commits must be checked; no pass claim.
+- Previous exact-head PR #188 head `e873cdd2327b92c1a2b3afa6606a393ea0aad9e5` passed Push run `53186236848` and Pull Request run `53186241313`, each with Python 3.11, Python 3.13 and CrewAI successful. These runs do not certify the new commits.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
