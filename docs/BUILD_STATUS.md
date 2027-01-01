@@ -124,3 +124,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Push and Pull Request CI must be checked after this commit; no test-pass claim is made until both workflows complete on the final head.
 - Open-ended registry semantics are unchanged; no total catalogue or evidence-history ceiling was introduced.
 - Paper/research only. No broker credentials, live orders, deployment, risk-policy change or merge.
+
+## Evidence keyset cursor tie-order regression — 2027-01-01 06:44 IST
+
+- Added a deterministic regression that forces five evidence records to share the exact same created_at timestamp, then pages with a limit of two using the public (created_at, run_id) cursor.
+- Asserts lexicographic run-ID tie-breaking returns every row exactly once across page boundaries; this guards against duplicate/omitted evidence when timestamps collide.
+- Test commit: `816c4fada7a284210b36ff3aab059f2378607ff0`; test blob: `46b30d64635706c6fc8a334d311303de1570e0e9`.
+- Exact-head Push and Pull Request CI are pending; no pass claim until both workflows complete on the final ledger head.
+- No strategy performance inference. Registry remains open-ended with a per-request page-size bound only. Paper/research only; no merge.
