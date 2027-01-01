@@ -160,7 +160,10 @@ def walk_forward(
             if s["trades"] >= min_trades:
                 scored.append((s["expectancy_r"], params))
         fold: dict[str, Any] = {
+            "train_start": bars[begin - train].time,
+            "train_end": bars[begin - 1].time,
             "test_start": bars[begin].time,
+            "test_end": bars[end - 1].time,
             "params": None,
             "trades": 0,
             "status": "blocked_insufficient_training_trades",
