@@ -145,3 +145,13 @@
 - Exact-head Push and Pull Request CI for this correction must be rechecked; no pass claim yet.
 - Next: verify the exact new head CI; then continue issue #107 atomic nonce/order acceptance review and PR #118 outbox crash-recovery tests.
 - Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
+
+
+## 2027-01-01 23:42 IST — invalid UTF-8 audit record handling
+- Normalized UnicodeDecodeError from persisted JSONL reads to the documented fail-closed AuditLog corruption ValueError.
+- Added a regression with invalid UTF-8 bytes and verified the test asserts byte-for-byte preservation of the original file.
+- Source commit: 3095212d393ae8b383c29b59b93a0d471177ce9d; source blob: c0503f9c08d3db2a89da1643257020c8574a68eb.
+- Test commit: f2d45ddddabdb40e51ee29fab2b2b822524e2f94; test blob: 0f4e6657cbaa40ebfe103b3133e46d086656c968.
+- Exact-head Push and Pull Request CI for the resulting branch head must be checked before claiming success.
+- Valid empty-file semantics and non-standard JSON constant rejection remain unchanged.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
