@@ -399,7 +399,9 @@ def test_list_evidence_keyset_cursor_is_stable_when_timestamps_tie(tmp_path):
 def test_record_evidence_duplicate_run_id_preserves_original_record(tmp_path):
     with StrategyRegistry(tmp_path / "registry.db") as registry:
         first_entity = registry.register(candidate(name="Evidence Owner One"))
-        second_entity = registry.register(candidate(name="Evidence Owner Two"))
+        second_entity = registry.register(
+            candidate(name="Evidence Owner Two", aliases=("evidence-owner-two",))
+        )
         registry.record_evidence(
             first_entity,
             "globally-unique-run",
