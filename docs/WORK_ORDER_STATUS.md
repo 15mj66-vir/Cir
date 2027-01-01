@@ -59,3 +59,17 @@
 - PR #179 current head is `675a7ce9261bfa74140a9e67b6bb4541064cb734`; its source includes the in-memory `_reload_locked()` preservation fix, but no exact-head workflows were returned. Its 74-commit / 114-file diff deletes 28,911 lines and dozens of core files, so it remains unsuitable for wholesale integration.
 - PR #118 remains stacked on `chatgpt/paperbroker-audit-failure-state-recovery`; its current head and base are not a clean mainline port. JSONL delivery remains at-least-once with event-ID deduplication, not a distributed exactly-once transaction.
 - Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## 2027-01-02 04:45 IST — reject duplicate JSON keys in persisted AuditLog
+
+- Hardened JSONL loading with an `object_pairs_hook` that rejects duplicate keys at every object depth; ambiguous records no longer silently use Python's last-key-wins behavior.
+- Normalized duplicate-key `ValueError` to the existing fail-closed AuditLog corruption error. No file repair or rewrite occurs.
+- Added top-level and nested-detail duplicate-key regression cases; both assert the original bytes remain unchanged. Corrected the fixture to use a real JSONL newline before committing.
+- Source commit: `275707d046383b36ea497492d90b44a2e7148108`; source blob: `a01fa444288918b5a66896726d85b533bd7213a9`.
+- Test commits: `4f2de94da4ab18bc7e1b3a3478f796abb412fd73` and newline fixture correction `53fe314c61c7210c7ff5d43bfdff4a75a84c9fb7`; final test blob to be re-fetched and verified.
+- Exact-head Push and Pull Request CI for the final head must be checked. No pass claim until both complete with all jobs successful.
+- Current PR #118 head `f3ad4aa9ddf828183c2a22dce1e2f49f486a102a`: exact-head Push run `53207731635` completed successfully; exact-head Pull Request lookup returned no run. This does not establish PR-event CI success.
+- PR #113 exact-head Push `52832221828` and Pull Request `52832228572` remain successful on `0edeb5e8e63785901724bc5560b8923d9af2adaa`; branch base is older than current main and requires reconciliation.
+- PR #181 exact-head Pull Request run `53053779917` passed; current branch remains Draft and unmerged.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
