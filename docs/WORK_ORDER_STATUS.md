@@ -73,3 +73,8 @@
 - PR #113 exact-head Push `52832221828` and Pull Request `52832228572` remain successful on `0edeb5e8e63785901724bc5560b8923d9af2adaa`; branch base is older than current main and requires reconciliation.
 - PR #181 exact-head Pull Request run `53053779917` passed; current branch remains Draft and unmerged.
 - Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
+
+
+- CI repair follow-up: exact-head runs 53214971937 (Push) and 53214975450 (Pull Request) exposed Ruff E501 on two long duplicate-key JSON fixture lines in Python 3.11 and 3.13. Rewrote the fixtures as adjacent string literals with a real newline terminator; no production logic change.
+- Lint-fix test commit: 829f41d6907a0dc3fc1c2fa5a3e349841cea4791; final test blob: 2a19e6be24e5d95795b13c446a3154eecda87071.
+- Re-run exact-head Push and Pull Request CI after this correction. The previous failed runs do not certify the corrected head.
