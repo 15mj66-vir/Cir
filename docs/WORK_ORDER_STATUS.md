@@ -310,3 +310,13 @@
 - This covers the existing `O_NOFOLLOW` lock-file open behavior; it does not change the production lock protocol. The test is POSIX-specific and skipped where `O_NOFOLLOW` is unavailable.
 - Exact-head Push and Pull Request CI for the final ledger head must be checked before claiming success.
 - Next: inspect CI and PR #179 association, then continue with outbox acknowledgement/crash-window recovery. SQLite and JSONL remain separate durability domains; no distributed exactly-once claim. Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
+
+## 2027-01-01 17:44 IST — conflicting cross-process audit retry regression
+
+- Added `test_record_once_conflicting_cross_process_payload_fails_closed` to the existing AuditLog PR branch.
+- Two independent processes race to append the same event ID with different immutable entity payloads. The process lock and reload-under-lock protocol must permit exactly one append and reject the conflicting retry with `ValueError`.
+- The reloaded JSONL chain must contain exactly one record for that event ID and verify successfully.
+- Test-only change; no production behavior or audit protocol changed.
+- Exact-head Push and Pull Request CI must complete before claiming the regression passes.
+- Next: inspect both workflow results and failure logs; then reconcile PR #118 outbox append/ack crash windows with AuditLog record_once. SQLite and JSONL remain separate durability domains; no distributed exactly-once claim.
+- Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.

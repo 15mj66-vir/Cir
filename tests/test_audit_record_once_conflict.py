@@ -297,3 +297,32 @@ def test_audit_process_lock_refuses_symlink_substitution(tmp_path):
     assert exc_info.value.errno == errno.ELOOP
     assert target.read_bytes() == b"protected"
     assert not path.exists()
+
+def _record_conflicting_audit_event(args):
+    path, event_id, entity = args
+    try:
+        AuditLog(path).record_once(event_id, "fill", entity, actor="worker", units=1)
+    except ValueError:
+        return "conflict"
+    return "appended"
+
+
+def test_record_once_conflicting_cross_process_payload_fails_closed(tmp_path):
+    path = tmp_path / "conflicting-process-audit.jsonl"
+    event_id = "one-event-two-payloads"
+    arguments = [
+        (str(path), event_id, "order-a"),
+        (str(path), event_id, "order-b"),
+    ]
+
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(_record_conflicting_audit_event, arguments))
+
+    assert results.count("appended") == 1
+    assert results.count("conflict") == 1
+
+    reloaded = AuditLog(path)
+    assert len(reloaded.entries) == 1
+    assert reloaded.entries[0]["event_id"] == event_id
+    assert reloaded.entries[0]["entity"] in {"order-a", "order-b"}
+    assert reloaded.verify()
