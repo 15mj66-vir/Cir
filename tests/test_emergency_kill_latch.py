@@ -1,3 +1,4 @@
+import multiprocessing
 import os
 import sqlite3
 import stat
@@ -401,3 +402,56 @@ def test_latch_reset_rejects_invalid_expected_generation(tmp_path, generation):
         assert latch.generation == before
     finally:
         latch.close()
+
+
+def _trip_latch_in_process(path, actor, start_event, result_queue):
+    if not start_event.wait(timeout=10):
+        raise RuntimeError("process start barrier timed out")
+    latch = EmergencyKillLatch(path)
+    try:
+        latch.trip(actor, "independent process safety trip")
+        result_queue.put(("ok", latch.generation))
+    finally:
+        latch.close()
+
+
+def test_independent_process_trips_are_serialized_and_durable(tmp_path):
+    context = multiprocessing.get_context("spawn")
+    path = tmp_path / "process-concurrent-latch.sqlite3"
+    provisioned = EmergencyKillLatch.provision(path)
+    provisioned.close()
+
+    start_event = context.Event()
+    result_queue = context.Queue()
+    processes = [
+        context.Process(
+            target=_trip_latch_in_process,
+            args=(str(path), f"process-{index}", start_event, result_queue),
+        )
+        for index in range(2)
+    ]
+    try:
+        for process in processes:
+            process.start()
+        start_event.set()
+        results = [result_queue.get(timeout=15) for _ in processes]
+        for process in processes:
+            process.join(timeout=15)
+            assert not process.is_alive()
+            assert process.exitcode == 0
+
+        assert [status for status, _ in results] == ["ok", "ok"]
+        assert sorted(generation for _, generation in results) == [1, 2]
+        reopened = EmergencyKillLatch(path)
+        try:
+            assert reopened.tripped is True
+            assert reopened.generation == 2
+        finally:
+            reopened.close()
+    finally:
+        for process in processes:
+            if process.is_alive():
+                process.terminate()
+                process.join(timeout=5)
+        result_queue.close()
+        result_queue.join_thread()
