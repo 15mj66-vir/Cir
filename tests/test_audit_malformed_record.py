@@ -113,3 +113,14 @@ def test_audit_log_rejects_excessive_json_nesting_without_rewriting_file(tmp_pat
         AuditLog(path)
 
     assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("missing_field", ["time", "actor", "action", "entity", "detail"])
+def test_audit_log_verify_rejects_missing_record_schema_fields(missing_field):
+    audit = AuditLog()
+    audit.record("test", "entity")
+    malformed = dict(audit.entries[0])
+    del malformed[missing_field]
+    audit.entries = [malformed]
+
+    assert audit.verify() is False
