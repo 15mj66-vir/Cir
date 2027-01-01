@@ -80,3 +80,30 @@ def test_realized_volatility_rejects_mixed_instruments():
     ]
     with pytest.raises(ValueError):
         realized_volatility_proxy(trades)
+
+
+def test_realized_volatility_rejects_mixed_venues():
+    other_metadata = meta(2, 1).model_copy(update={"venue": Venue.NSE})
+    trades = [
+        TradeEvent(metadata=meta(1, 0), price=100, quantity=1),
+        TradeEvent(metadata=other_metadata, price=101, quantity=1),
+    ]
+    with pytest.raises(ValueError, match="one instrument and venue"):
+        realized_volatility_proxy(trades)
+
+
+@pytest.mark.parametrize("levels", [0, -1, True, 1.5, "2"])
+def test_depth_imbalance_rejects_non_integer_or_non_positive_levels(levels):
+    book = DepthSnapshot(
+        metadata=meta(3),
+        bids=[DepthLevel(price=100, quantity=10)],
+        asks=[DepthLevel(price=101, quantity=10)],
+    )
+    with pytest.raises(ValueError, match="positive integer or None"):
+        depth_imbalance(book, levels=levels)
+
+
+@pytest.mark.parametrize("window", [0, -1, True, float("nan"), float("inf"), "5"])
+def test_trade_intensity_rejects_non_finite_or_invalid_window(window):
+    with pytest.raises(ValueError, match="finite and positive"):
+        trade_intensity([], window)

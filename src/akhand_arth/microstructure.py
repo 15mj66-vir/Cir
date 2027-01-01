@@ -7,6 +7,7 @@ and absorption is a proxy, not proof of institutional activity.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from math import isfinite
 from statistics import fmean
 
 from .contracts import Contract, Side
@@ -57,11 +58,45 @@ def compute_features(
     absorption_ratio: float = 0.4,
     absorption_move_bps: float = 2.0,
 ) -> FlowFeatures:
+    if isinstance(depth, bool) or not isinstance(depth, int) or depth < 1:
+        raise ValueError("depth must be a positive integer")
+    if (
+        isinstance(absorption_ratio, bool)
+        or not isinstance(absorption_ratio, (int, float))
+        or not isfinite(absorption_ratio)
+        or not 0 <= absorption_ratio <= 1
+    ):
+        raise ValueError("absorption_ratio must be finite and between 0 and 1")
+    if (
+        isinstance(absorption_move_bps, bool)
+        or not isinstance(absorption_move_bps, (int, float))
+        or not isfinite(absorption_move_bps)
+        or absorption_move_bps < 0
+    ):
+        raise ValueError("absorption_move_bps must be finite and non-negative")
     if not books or any(
         not b.bids or not b.asks or not b.bids[0].quantity or not b.asks[0].quantity for b in books
     ):
         raise ValueError("two-sided books are required")
     first, last = books[0], books[-1]
+    identity = (first.metadata.instrument_id, first.metadata.venue)
+    if any((book.metadata.instrument_id, book.metadata.venue) != identity for book in books):
+        raise ValueError("books must use the same instrument and venue")
+    if any(
+        current.metadata.event_time < previous.metadata.event_time
+        for previous, current in zip(books, books[1:], strict=False)
+    ):
+        raise ValueError("books must be ordered by event_time")
+    if any(
+        (trade.metadata.instrument_id, trade.metadata.venue) != identity
+        for trade in trades
+    ):
+        raise ValueError("trades must match the book instrument and venue")
+    if any(
+        current.metadata.event_time < previous.metadata.event_time
+        for previous, current in zip(trades, trades[1:], strict=False)
+    ):
+        raise ValueError("trades must be ordered by event_time")
     bid, ask = last.bids[0], last.asks[0]
     mid = (bid.price + ask.price) / 2
     bids, asks = (

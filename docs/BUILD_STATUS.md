@@ -106,3 +106,43 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+
+
+## 2026-12-31 — Microstructure feature parameter validation
+
+- Fresh-main branch: `chatgpt/microstructure-parameter-validation-2026-12-31`, created from main SHA `c3be25191128c9ba0010236bf3401f06fdd0c7f2`.
+- Source commit `ca4732a6473d4516dc68424d262fdd2adf0bdace`: `compute_features` now rejects non-positive, boolean and non-integer depth values before slicing or computing depth imbalance; validates absorption ratio as finite in [0, 1] and absorption movement threshold as finite and non-negative.
+- Regression test commit `9bb89bb6e85a127726efda8cb638d1947ec900e9`: new `tests/test_microstructure.py` covers valid top-level calculation, invalid depth values, NaN/infinite/out-of-range absorption ratio, and negative/non-finite movement thresholds.
+- This is a deterministic input-validation improvement over synthetic data only. It does not establish predictive edge, institutional order flow, or licensed/live market data.
+- Exact-head CI is not yet available; do not claim tests passed until both Push and Pull Request workflows complete on the final head.
+- Next: inspect CI, then extend replay tests for cross-instrument/source sequence isolation and deterministic tie ordering. Separately continue canonical PaperBroker/outbox migration review; no branch merge or live execution.
+
+
+## 2026-12-31 — Microstructure event-window identity and ordering
+
+- Source commit `c6efa19806f3a0b5273a433299eae0b9256c3176`: `compute_features` now rejects mixed instrument/venue books, mixed instrument/venue trades, and out-of-order book or trade event times before computing features.
+- Test commit `d54d79dd07724325e71f241e85da88de58592541`: adds regressions for mixed-instrument books/trades and out-of-order book/trade windows.
+- These checks prevent silent cross-instrument mixing and incorrect quote classification when caller input is not chronological. Equal timestamps remain allowed; no provider sequence continuity is inferred.
+- Exact-head CI is pending on the final PR head. No test-pass claim is made.
+- Next: inspect both exact-head workflows; review Dhan adapter's local receive-order assumptions against this common contract; continue canonical PaperBroker/outbox recovery integration.
+
+## 2026-12-31 — Microstructure metric input validation
+
+- Source commit `98b33bb1062fdf14848fa455801c5bff5b8f3dc0`: `depth_imbalance` now rejects boolean, non-integer and non-positive level counts; `trade_intensity` rejects booleans, non-numeric, non-finite and non-positive windows.
+- Test commit `15381e6b1c97cdf473d6385dc7799bb7f06e0ebe`: adds parameterized regressions for invalid depth levels and NaN/infinite/boolean/non-positive trade-intensity windows.
+- This is input-contract hardening only; metrics remain descriptive and are not forecasts or trade signals.
+- Exact-head CI remains pending on the final PR head; no pass claim is made.
+- Next: inspect final CI and Dhan adapter integration. No live data or broker execution.
+
+## 2027-01-01 — Realized-volatility venue identity guard
+
+- PR #183 fresh-main branch `chatgpt/microstructure-parameter-validation-2026-12-31` was inspected at head `a79f51ac8948a79da37aeacd151a46d91f1f8a73` (9 ahead, 0 behind main).
+- `realized_volatility_proxy` previously rejected mixed instrument IDs but could combine trades from different venues when the instrument ID matched.
+- Updated the identity contract to require one `(instrument_id, venue)` pair; clarified the docstring.
+- Added a synthetic regression using the same NIFTY instrument ID across SIMULATED and NSE venues.
+- Source commit: `f7a99f0a37755e80f6a62d34fe94778c4829be76`; blob: `1c00907699d4ade5bff395cd658719d2135cb931`.
+- Test commit: `d121f1568b83065de95e8a6436ea56016f7f5213`; blob: `a7e551013fb29237c05e48d2ee148ccdcebe3ae8`.
+- This is descriptive metric input validation only; it does not imply exchange sequence continuity, live data entitlement, prediction or trading edge.
+- Exact-head CI must be checked on the final branch head after the ledger update; no test-pass claim until Push and Pull Request workflows complete.
+- Paper-only controls unchanged. No credentials, live orders, deployment, risk-policy changes or merge.
