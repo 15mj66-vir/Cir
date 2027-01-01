@@ -21,13 +21,13 @@ class AuditLog:
         self._lock = threading.Lock()
         self.entries: list[dict[str, Any]] = []
         if self._path and self._path.exists():
-            lines = self._path.read_text(encoding="utf-8").splitlines()
             try:
+                lines = self._path.read_text(encoding="utf-8").splitlines()
                 self.entries = [
                     json.loads(line, parse_constant=_reject_non_finite_constant)
                     for line in lines
                 ]
-            except json.JSONDecodeError as exc:
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise ValueError("audit log is corrupted or was modified") from exc
             if not self.verify():
                 raise ValueError("audit log is corrupted or was modified")
