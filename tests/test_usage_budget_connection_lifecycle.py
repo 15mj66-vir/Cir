@@ -107,6 +107,8 @@ def test_sqlite_budget_release_persists_across_instances(tmp_path):
 
 
 def test_sqlite_budget_release_is_idempotent_across_instances(tmp_path):
+    from akhand_arth.provider_gateway import ModelTask
+
     database = str(tmp_path / "release-idempotent.sqlite3")
     prices = {
         (ProviderName.OPENAI, "test-model"): ModelPrice(Decimal("1"), Decimal("2"))
@@ -116,9 +118,21 @@ def test_sqlite_budget_release_is_idempotent_across_instances(tmp_path):
         prices=prices,
         daily_total_cap_usd=Decimal("1"),
     )
+    budget.reserve(
+        reservation_id="release-idempotent",
+        provider=ProviderName.OPENAI,
+        model="test-model",
+        task=ModelTask(
+            task_id="release-idempotent-test",
+            purpose="research",
+            user_prompt="reserve then release twice",
+            max_output_tokens=100,
+        ),
+    )
+    assert budget.outstanding_reservations() == 1
 
-    budget.release("already-absent")
-    budget.release("already-absent")
+    budget.release("release-idempotent")
+    budget.release("release-idempotent")
 
     observer = SQLiteUsageBudget(
         database,
