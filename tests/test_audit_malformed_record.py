@@ -46,3 +46,15 @@ def test_audit_log_record_rejects_non_finite_detail_without_appending(tmp_path):
 
     assert audit.entries == []
     assert not path.exists()
+
+
+def test_audit_log_round_trips_finite_numeric_detail(tmp_path):
+    path = tmp_path / "finite-audit.jsonl"
+    audit = AuditLog(path)
+    audit.record("test", "entity", price=123.45, quantity=2)
+
+    reopened = AuditLog(path)
+
+    assert reopened.verify()
+    assert len(reopened.entries) == 1
+    assert reopened.entries[0]["detail"] == {"price": 123.45, "quantity": 2}
