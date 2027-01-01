@@ -348,3 +348,20 @@ def test_resolve_rejects_invalid_kind_and_non_text_alias(tmp_path):
         with pytest.raises(ValueError, match="name_or_alias must be text"):
             registry.resolve(EntityKind.STRATEGY, 7)
 
+@pytest.mark.parametrize(
+    "metrics",
+    [
+        {"value": float("nan")},
+        {"value": float("inf")},
+        {"nested": {"value": float("-inf")}},
+    ],
+)
+def test_record_evidence_rejects_non_finite_metrics_without_inserting(tmp_path, metrics):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        with pytest.raises(ValueError):
+            registry.record_evidence(
+                entity_id, "non-finite-metrics", EvidenceStage.BACKTEST,
+                EvidenceStatus.PASSED, metrics=metrics,
+            )
+        assert registry.list_evidence(entity_id) == []
