@@ -134,3 +134,14 @@
 - Corrective test commit: `19a6b5754951dcba34cc9a1b1a2900b1d0eda214`; test blob: `e9f848922f68f87f9ba1b954737d725bfafe3af2`.
 - New exact-head CI must be inspected; the failed prior head is not green. No pass claim until both workflow events complete.
 - Paper-only; no live orders, credentials, deployment, risk-policy change or merge.
+
+
+## 2027-01-01 22:47 IST — exact-head CI correction follow-up
+
+- Inspected failed Push run 53164641783 and Pull Request run 53164643654 on commit e2ca81ce6ff695be1980423a8d3099f7dd45548e.
+- Both Python 3.11 and 3.13 jobs failed only in `test_audit_log_rejects_invalid_json_without_rewriting_file[]`: the parameter list still contained an empty string, although empty files are intentionally accepted as valid empty logs. CrewAI passed in both workflows; coverage was 90.15%.
+- Corrected the parameter list to retain truncated JSON and an actual whitespace-only line while removing the zero-byte case; the separate empty-file positive-control test remains.
+- Test commit: 2cc506b5103533068e03e570c9235f73ebdc3fad; test blob: f9e48e9f1038aa3819ce1b48e223d65bae71adec.
+- Exact-head Push and Pull Request CI for this correction must be rechecked; no pass claim yet.
+- Next: verify the exact new head CI; then continue issue #107 atomic nonce/order acceptance review and PR #118 outbox crash-recovery tests.
+- Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
