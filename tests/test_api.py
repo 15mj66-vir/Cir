@@ -87,6 +87,20 @@ def test_token_is_required_everywhere_but_health(client):
                 assert reply.status_code == 401, route.path
 
 
+
+def test_model_provider_status_is_authenticated_and_never_exposes_keys(start, monkeypatch):
+    secret = "test-only-provider-secret"
+    monkeypatch.setenv("OPENAI_API_KEY", secret)
+    monkeypatch.setenv("AKHAND_MODEL_OPENAI", "openai/test-model")
+    client = start()
+    response = client.get("/v1/models/providers")
+    assert response.status_code == 200
+    assert response.json() == {
+        "mode": "advisory_only",
+        "providers": [{"provider": "openai", "model": "openai/test-model"}],
+    }
+    assert secret not in response.text
+
 def test_short_token_is_refused(tmp_path, costs):
     limits = {"max_open_risk": 1, "max_open_trades": 1, "max_daily_loss": 1}
     with pytest.raises(ValueError):
