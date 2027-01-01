@@ -60,6 +60,7 @@ class AuditLog:
 
     def verify(self) -> bool:
         prev = "0" * 64
+        seen_event_ids: set[str] = set()
         required = {"seq", "time", "actor", "action", "entity", "detail", "prev", "hash"}
         for i, entry in enumerate(self.entries):
             if not isinstance(entry, dict) or not required.issubset(entry):
@@ -79,5 +80,14 @@ class AuditLog:
                 return False
             if entry["seq"] != i or entry["prev"] != prev or entry["hash"] != calculated_hash:
                 return False
+            if "event_id" in entry:
+                event_id = entry["event_id"]
+                if (
+                    not isinstance(event_id, str)
+                    or not event_id.strip()
+                    or event_id in seen_event_ids
+                ):
+                    return False
+                seen_event_ids.add(event_id)
             prev = entry["hash"]
         return True
