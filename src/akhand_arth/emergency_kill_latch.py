@@ -163,6 +163,10 @@ class EmergencyKillLatch:
     def reset(self, actor: str, expected_generation: int | None = None) -> None:
         if not isinstance(actor, str) or not actor.strip():
             raise ValueError("resume actor is required")
+        if expected_generation is not None and (
+            type(expected_generation) is not int or expected_generation < 0
+        ):
+            raise ValueError("expected_generation must be a non-negative integer")
         with self._lock:
             cursor = self._db.execute(
                 "UPDATE emergency_kill_latch SET tripped=0, actor=?, reason='explicit resume', "
