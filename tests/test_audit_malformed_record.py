@@ -173,3 +173,21 @@ def test_audit_log_verify_rejects_duplicate_event_ids():
         previous = entry["hash"]
 
     assert audit.verify() is False
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"seq":0,"seq":1,"time":"t","actor":"a","action":"x","entity":"e","detail":{},"prev":"' + "0" * 64 + '","hash":"' + "0" * 64 + '"}',
+        '{"seq":0,"time":"t","actor":"a","action":"x","entity":"e","detail":{"price":1,"price":2},"prev":"' + "0" * 64 + '","hash":"' + "0" * 64 + '"}',
+    ],
+)
+def test_audit_log_rejects_duplicate_json_keys_without_rewriting_file(tmp_path, raw):
+    path = tmp_path / "duplicate-key-audit.jsonl"
+    original = (raw + "\\n").encode("utf-8")
+    path.write_bytes(original)
+
+    with pytest.raises(ValueError, match="audit log is corrupted or was modified"):
+        AuditLog(path)
+
+    assert path.read_bytes() == original
