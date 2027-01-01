@@ -44,3 +44,18 @@
 - PR #113 remains exact-head CI green at `0edeb5e8e63785901724bc5560b8923d9af2adaa` (Push `52832221828`, PR `52832228572`, three jobs each).
 - PR #179 remains unsafe for wholesale integration: its branch compare is 74 ahead / 0 behind but deletes dozens of main files. The reported in-memory `record_once()` defect must be selectively ported to a fresh-main branch, not fixed by advancing that deletion-heavy branch.
 - Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## 2027-01-02 03:42 IST — audit event-ID integrity and CI reconciliation
+
+- Reconciled PR #188 metadata: branch `chatgpt/audit-verify-malformed-records-2027-01-01`, actual head before this change `f1251415dca674aaf3fcca1d372f8da5db1ea8e2`; the earlier ledger's intermediate SHA `8692abd...` was not the current PR head.
+- Exact-head Push run `53200654624` and Pull Request run `53200660290` completed successfully on `f1251415dca674aaf3fcca1d372f8da5db1ea8e2`. Each had Python 3.11, Python 3.13 and CrewAI jobs successful.
+- Extended `AuditLog.verify()` to reject optional `event_id` values that are blank, whitespace-only, or non-string, and reject duplicate event IDs in the hash chain.
+- Added regressions for four invalid event-ID values and a duplicate-ID chain whose hashes are recomputed, so the rejection is specifically the uniqueness rule.
+- Source commit: `cd71f0c4d5689d85410b4470b64defdc84478526`; source blob: `b8eec32e586446d4aef78298b583fc35d54a8f6b`.
+- Test commit: `96274bd251398c89d8496d48e82c23b63fb3ca3f`; test blob: `df5c60b7c3f0b4e2cc3f60e9728d60a603bd69cb`.
+- CI for the new final head is pending verification; prior successful runs do not certify these commits.
+- PR #113 exact-head Push `52832221828` and Pull Request `52832228572` each completed with Python 3.11, Python 3.13 and CrewAI successful.
+- PR #179 current head is `675a7ce9261bfa74140a9e67b6bb4541064cb734`; its source includes the in-memory `_reload_locked()` preservation fix, but no exact-head workflows were returned. Its 74-commit / 114-file diff deletes 28,911 lines and dozens of core files, so it remains unsuitable for wholesale integration.
+- PR #118 remains stacked on `chatgpt/paperbroker-audit-failure-state-recovery`; its current head and base are not a clean mainline port. JSONL delivery remains at-least-once with event-ID deduplication, not a distributed exactly-once transaction.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
