@@ -31,3 +31,15 @@
 - Exact-head CI for the resulting commits must be inspected before claiming success.
 - This is corruption handling only; JSONL and SQLite remain separate durability domains. Delivery remains at-least-once with event-ID deduplication.
 - Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
+
+
+## 2027-01-02 03:42 IST — Audit Outbox non-object payload repair
+
+- Reproduced the exact-head Python 3.13 failure from Push run `53186372949`: `claim()` accepted a deeply nested JSON array as an event; `snapshot()` rejected it with a different message than the test contract.
+- Root cause: `claim()` decoded JSON but did not require the decoded payload to be an object. `snapshot()` had a separate object check and inconsistent error wording.
+- Added shared `_decode_event()` validation used by both readers. Invalid JSON, duplicate keys, excessive nesting and non-object JSON now consistently raise `AuditOutboxError` with a corruption message. `claim()` rolls back its lease transaction when the helper rejects a payload.
+- Renamed the regression to describe the actual invariant: persisted non-object JSON is rejected without mutating attempts or lease fields.
+- Source commit: e41017d67abfc312b3921f3f74dbc6c79296e9c6; source blob: a3bb56a81ebd9b62d49fda95149206accd265090.
+- Test commit: bbc9448db40e4353c710261d2bbf1e48288b9481; test blob: 72d40bb227f29c3303cc18fc9142cc1c93730764.
+- Previous exact-head Push run `53186372949` had Python 3.11 and CrewAI pass, Python 3.13 fail (394 passed, 2 failed, 1 skipped; coverage 91.99%). Failure details: claim did not raise; snapshot error did not match `corrupt`. This correction addresses both observed failures. New exact-head CI must be checked before claiming success.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
