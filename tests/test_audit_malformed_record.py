@@ -184,7 +184,7 @@ def test_audit_log_verify_rejects_duplicate_event_ids():
 )
 def test_audit_log_rejects_duplicate_json_keys_without_rewriting_file(tmp_path, raw):
     path = tmp_path / "duplicate-key-audit.jsonl"
-    original = (raw + "\\n").encode("utf-8")
+    original = (raw + "\n").encode("utf-8")
     path.write_bytes(original)
 
     with pytest.raises(ValueError, match="audit log is corrupted or was modified"):
