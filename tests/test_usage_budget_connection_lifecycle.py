@@ -26,3 +26,46 @@ def test_sqlite_budget_initializer_closes_schema_connection(tmp_path, monkeypatc
     assert len(opened) == 1
     with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
         opened[0].execute("SELECT 1")
+
+
+def test_sqlite_budget_initializer_closes_connection_when_schema_setup_fails(
+    tmp_path, monkeypatch
+):
+    original_connect = sqlite3.connect
+    opened = []
+
+    class FailingSchemaConnection:
+        def __init__(self, connection):
+            self.connection = connection
+            self.closed = False
+
+        def execute(self, sql, parameters=()):
+            if sql.lstrip().startswith("CREATE TABLE"):
+                raise sqlite3.OperationalError("injected schema failure")
+            return self.connection.execute(sql, parameters)
+
+        def close(self):
+            self.closed = True
+            self.connection.close()
+
+    def failing_connect(*args, **kwargs):
+        wrapper = FailingSchemaConnection(original_connect(*args, **kwargs))
+        opened.append(wrapper)
+        return wrapper
+
+    monkeypatch.setattr(sqlite3, "connect", failing_connect)
+    with pytest.raises(sqlite3.OperationalError, match="injected schema failure"):
+        SQLiteUsageBudget(
+            str(tmp_path / "failed-init.sqlite3"),
+            prices={
+                (ProviderName.OPENAI, "test-model"): ModelPrice(
+                    Decimal("1"), Decimal("2")
+                )
+            },
+            daily_total_cap_usd=Decimal("1"),
+        )
+
+    assert len(opened) == 1
+    assert opened[0].closed
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        opened[0].connection.execute("SELECT 1")
