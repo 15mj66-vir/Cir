@@ -123,7 +123,6 @@ def test_non_finite_and_naive_timestamps_fail_closed(tmp_path):
     db.close()
 
 
-
 def test_expired_lease_fences_stale_acknowledgement_and_release(tmp_path):
     db = sqlite3.connect(tmp_path / "fence.db", isolation_level=None)
     queue = SqliteAuditOutbox(db)
@@ -161,6 +160,7 @@ def test_existing_outbox_schema_migrates_lease_token_column(tmp_path):
     columns = {row[1] for row in db.execute("PRAGMA table_info(audit_outbox)")}
     assert "lease_token" in columns
     db.close()
+
 
 def test_expired_lease_cannot_acknowledge_or_release_before_reclaim(tmp_path):
     db = sqlite3.connect(tmp_path / "expiry-fence.db", isolation_level=None)
@@ -308,6 +308,7 @@ def test_claim_rolls_back_when_interrupted_during_lease_update(tmp_path):
     assert row["lease_token"] is None
     db.close()
 
+
 def test_crash_after_idempotent_sink_append_before_ack_recovers_without_duplicate(tmp_path):
     db = sqlite3.connect(tmp_path / "crash-window.db", isolation_level=None)
     queue = SqliteAuditOutbox(db)
@@ -355,3 +356,28 @@ def test_crash_after_idempotent_sink_append_before_ack_recovers_without_duplicat
     assert len(reopened_sink.entries) == 1
     assert reopened_sink.entries[0]["event_id"] == "evt-crash-window"
     assert reopened_sink.verify()
+
+
+@pytest.mark.parametrize("reader", ["claim", "snapshot"])
+def test_persisted_excessive_json_nesting_fails_closed_without_mutating_row(tmp_path, reader):
+    db = sqlite3.connect(tmp_path / f"deep-payload-{reader}.db", isolation_level=None)
+    queue = SqliteAuditOutbox(db)
+    payload = "[" * 1500 + "0" + "]" * 1500
+    db.execute(
+        "INSERT INTO audit_outbox(event_id,payload,created_at) VALUES(?,?,?)",
+        ("evt-deep", payload, datetime.now(UTC).isoformat()),
+    )
+
+    with pytest.raises(AuditOutboxError, match="corrupt"):
+        getattr(queue, reader)()
+
+    assert queue.pending_count() == 1
+    attempts, lease_until, lease_token = db.execute(
+        "SELECT attempts,lease_until,lease_token FROM audit_outbox WHERE event_id=?",
+        ("evt-deep",),
+    ).fetchone()
+    assert attempts == 0
+    assert lease_until is None
+    assert lease_token is None
+    assert not db.in_transaction
+    db.close()
