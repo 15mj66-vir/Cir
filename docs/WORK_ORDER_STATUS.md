@@ -98,3 +98,8 @@
 - Exact-head CI not yet observed for this update; no pass claim.
 - Next: fetch final source/test/ledger blobs, record exact head, inspect CI; separately fix PR #179 only after its massive unrelated deletion diff is safely isolated from main.
 - Paper-only. No credentials, live orders, deployment, risk-policy changes or merges.
+
+
+- Additional positive-control regression: finite numeric detail values survive append/reopen and retain hash-chain verification.
+- Positive-control test commit: `b777cb231a0ed6a2c24492fc27a8d2b72ef484ed`.
+- Final exact-head verification and CI are pending at the time of this ledger update.
