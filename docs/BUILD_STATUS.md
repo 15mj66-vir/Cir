@@ -141,3 +141,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: 147b9acd4a6a4dd037109e3ac1627dddc410bb7b; test blob: 2f616dd74d0c19666d65b6baa507a710f00361ef.
 - Exact-head Push and Pull Request CI must be checked for the final ledger commit; no pass claim until both workflows complete.
 - Registry remains open-ended; run-ID uniqueness is an evidence-integrity constraint, not a catalogue count ceiling. CI is not strategy profitability evidence.
+
+
+## Duplicate evidence run-ID regression fixture correction — 2027-01-01 09:50 IST
+
+- Exact-head CI for prior head `be49c4982d5c941f2c22b870b9ca81301210c3d3` failed in Python 3.11 and 3.13. Both logs showed the new duplicate-run-ID test failed during second-entity registration because its default alias `TP` collided with the first entity; the test never reached the evidence uniqueness constraint. Ruff and CrewAI passed.
+- Corrected the fixture to give the second entity a unique alias (`evidence-owner-two`), preserving the intended cross-entity duplicate run-ID assertion.
+- Test-fix commit: `12edcbbeb28f7bb060b4359a5b48527b7f809cf7`; test blob: `25862bdc16fd69f3b38c55f4c6a76678e57ffb8f`.
+- Exact-head Push and Pull Request CI must be rechecked on the final ledger commit; no pass claim until both complete successfully.
+- Evidence run IDs remain globally unique and immutable. Registry remains open-ended; no total strategy-count ceiling. Research/paper only; no merge.
