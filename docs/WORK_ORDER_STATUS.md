@@ -73,3 +73,14 @@
 | AI गलत निष्कर्ष दे | Advisory-only agents; deterministic risk और human approval अंतिम gate। |
 | Process crash/restart | SQLite state restore tests मौजूद; corrupt-state validation और production backup/restore drill बाकी। |
 | Public repository exposure | GitHub visibility और secrets policy की owner-side समीक्षा करें; कोई credential commit न करें। |
+
+## 2027-01-01 — explicit walk-forward fold evidence status
+
+- Added an explicit fold `status` to `walk_forward()`: `selected_for_unseen_test` only when a candidate meets the training-window minimum-trade gate; otherwise `blocked_insufficient_training_trades`.
+- The blocked status is retained in fold output with null parameters and zero test trades; it does not silently disappear or look like a failed strategy.
+- Source commit: `1ebf6aed83cd265cb99e4e5d42a72f8812150ec3`.
+- Regression commit: `27926faf13ad04b376668c2e8fc6db4cb77286cd`.
+- Regression forces an unattainable training trade minimum and asserts every fold is explicitly blocked, has no selected parameters, and contributes no test trades.
+- This is evidence/status plumbing, not evidence of strategy profitability. Existing synthetic no-look-ahead tests do not establish live-market out-of-sample edge.
+- Next: inspect exact-head CI; then add deterministic fold-window provenance (train start/end and test end) and validate the no-overlap invariant. Keep strategy catalogue open-ended with no fixed count ceiling.
+- Paper-only; preserve human YES/NO approval, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs. No credentials, live orders, deployment, risk-policy changes or merge.
