@@ -241,3 +241,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit `17807588fd9b479376b0dc2f2fcf3245bf73212c`: monkeypatches sqlite3.connect to retain the created handle and verifies executing on it after initialization raises `ProgrammingError: Cannot operate on a closed database`.
 - Exact-head CI is pending; no test-pass claim is made. This does not change usage budget policy or provider dispatch behavior.
 - Next: verify Ruff/pytest on both Python versions and inspect for other connection context-manager leaks in SQLite modules.
+ 
+## 2027-01-01 — SQLite usage-budget release transaction durability
+
+- Found a persistence defect in `SQLiteUsageBudget.release`: it used `contextlib.closing` and executed DELETE on a default sqlite3 connection without committing. Closing does not commit the implicit transaction, so the reservation deletion could be rolled back when the handle closed.
+- Added an explicit commit after the DELETE.
+- Added a cross-instance regression: reserve through one SQLiteUsageBudget instance, release, reopen through a second instance, and assert no outstanding reservation remains.
+- Source commit: `778ba5c91a77e6261694891d7e346bb637c2d1c5`; source blob: `41ab656c0b48bec46d899f862fbcebc9152767f9`.
+- Regression commits: `bdcd11c48884b17a10d1c031f03d522d9202c9c6` and formatting correction `a0ab20c8b78db6e3dcab0b5e4a213d157e66ac61`; final test blob: `3e1b120f57c16169a3838225343586bdc7cb845d`.
+- Exact-head CI must complete on the final branch head; no test-pass claim is made until Push and Pull Request workflows finish.
+- Budget policy and provider dispatch are unchanged. Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
