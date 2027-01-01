@@ -90,6 +90,16 @@ class SqliteAuditOutbox:
             raise AuditOutboxError("duplicate audit event_id") from exc
         return identifier
 
+    @staticmethod
+    def _decode_event(payload: str, event_id: str) -> dict[str, Any]:
+        try:
+            event = json.loads(payload, object_pairs_hook=_unique_json_object)
+        except (json.JSONDecodeError, TypeError, ValueError, RecursionError) as exc:
+            raise AuditOutboxError(f"stored audit event is corrupt: {event_id}") from exc
+        if not isinstance(event, dict):
+            raise AuditOutboxError(f"stored audit event is corrupt: {event_id} (not an object)")
+        return event
+
     def claim(self, *, limit: int = 100, now: datetime | None = None,
               lease: timedelta = timedelta(seconds=30)) -> list[dict[str, Any]]:
         """Lease undelivered events with a fresh fencing token for each claim."""
@@ -125,13 +135,17 @@ class SqliteAuditOutbox:
             decoded = [
                 {
                     "event_id": event_id,
-                    "event": json.loads(payload, object_pairs_hook=_unique_json_object),
+                    "event": self._decode_event(payload, event_id),
                     "attempts": attempts,
                     "lease_token": token,
                 }
                 for event_id, payload, attempts, token in claimed
             ]
             self._db.execute("COMMIT")
+        except AuditOutboxError:
+            if self._db.in_transaction:
+                self._db.execute("ROLLBACK")
+            raise
         except (json.JSONDecodeError, TypeError, ValueError, RecursionError) as exc:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
@@ -210,16 +224,7 @@ class SqliteAuditOutbox:
                 event_id, payload, created_at, attempts, lease_until,
                 lease_token, delivered_at, last_error,
             ) = row
-            try:
-                event = json.loads(payload, object_pairs_hook=_unique_json_object)
-            except (json.JSONDecodeError, TypeError, ValueError, RecursionError) as exc:
-                raise AuditOutboxError(
-                    f"stored audit event is corrupt: {event_id}"
-                ) from exc
-            if not isinstance(event, dict):
-                raise AuditOutboxError(
-                    f"stored audit event is not an object: {event_id}"
-                )
+            event = self._decode_event(payload, event_id)
             result.append({
                 "event_id": event_id,
                 "event": event,
