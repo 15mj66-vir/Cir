@@ -91,3 +91,14 @@ def test_audit_log_accepts_empty_file_as_empty_log(tmp_path):
 
     assert audit.entries == []
     assert audit.verify()
+
+
+def test_audit_log_rejects_invalid_utf8_without_rewriting_file(tmp_path):
+    path = tmp_path / "invalid-utf8-audit.jsonl"
+    original = b'{"seq":0,"prev":"\xff","hash":"0000"}\n'
+    path.write_bytes(original)
+
+    with pytest.raises(ValueError, match="audit log is corrupted or was modified"):
+        AuditLog(path)
+
+    assert path.read_bytes() == original
