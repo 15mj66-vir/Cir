@@ -178,8 +178,16 @@ def test_audit_log_verify_rejects_duplicate_event_ids():
 @pytest.mark.parametrize(
     "raw",
     [
-        '{"seq":0,"seq":1,"time":"t","actor":"a","action":"x","entity":"e","detail":{},"prev":"' + "0" * 64 + '","hash":"' + "0" * 64 + '"}',
-        '{"seq":0,"time":"t","actor":"a","action":"x","entity":"e","detail":{"price":1,"price":2},"prev":"' + "0" * 64 + '","hash":"' + "0" * 64 + '"}',
+        (
+            '{"seq":0,"seq":1,'
+            '"time":"t","actor":"a","action":"x","entity":"e","detail":{},'
+            '"prev":"' + "0" * 64 + '","hash":"' + "0" * 64 + '"}'
+        ),
+        (
+            '{"seq":0,"time":"t","actor":"a","action":"x","entity":"e",'
+            '"detail":{"price":1,"price":2},'
+            '"prev":"' + "0" * 64 + '","hash":"' + "0" * 64 + '"}'
+        ),
     ],
 )
 def test_audit_log_rejects_duplicate_json_keys_without_rewriting_file(tmp_path, raw):
