@@ -124,3 +124,26 @@ def test_audit_log_verify_rejects_missing_record_schema_fields(missing_field):
     audit.entries = [malformed]
 
     assert audit.verify() is False
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("seq", 0.0),
+        ("time", 1),
+        ("actor", None),
+        ("action", []),
+        ("entity", {}),
+        ("detail", []),
+        ("prev", 7),
+        ("hash", None),
+    ],
+)
+def test_audit_log_verify_rejects_invalid_record_field_types(field, value):
+    audit = AuditLog()
+    audit.record("test", "entity")
+    malformed = dict(audit.entries[0])
+    malformed[field] = value
+    audit.entries = [malformed]
+
+    assert audit.verify() is False
