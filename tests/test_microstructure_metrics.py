@@ -82,6 +82,16 @@ def test_realized_volatility_rejects_mixed_instruments():
         realized_volatility_proxy(trades)
 
 
+def test_realized_volatility_rejects_mixed_venues():
+    other_metadata = meta(2, 1).model_copy(update={"venue": Venue.NSE})
+    trades = [
+        TradeEvent(metadata=meta(1, 0), price=100, quantity=1),
+        TradeEvent(metadata=other_metadata, price=101, quantity=1),
+    ]
+    with pytest.raises(ValueError, match="one instrument and venue"):
+        realized_volatility_proxy(trades)
+
+
 @pytest.mark.parametrize("levels", [0, -1, True, 1.5, "2"])
 def test_depth_imbalance_rejects_non_integer_or_non_positive_levels(levels):
     book = DepthSnapshot(
