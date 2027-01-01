@@ -1,7 +1,10 @@
 from datetime import date, timedelta
 from math import sin
 
+import pytest
+
 from akhand_arth.costs import CostSchedule
+from akhand_arth.money_making.department import today as department_today
 from akhand_arth.money_making.engine import (
     GuardianLimits,
     Trade,
@@ -14,8 +17,14 @@ from akhand_arth.money_making.features import Series, compute, split_on_jumps
 from akhand_arth.money_making.library import StrategyDef, build_library
 from akhand_arth.money_making.regimes import Trend, trend_at
 from akhand_arth.money_making.scoring import composite_score, passes_gate
-from akhand_arth.money_making.selector import select
-from akhand_arth.money_making.validation import monte_carlo, trade_metrics
+from akhand_arth.money_making.selector import Selection, select
+from akhand_arth.money_making.validation import (
+    by_regime,
+    equity_metrics,
+    monte_carlo,
+    random_benchmark,
+    trade_metrics,
+)
 
 COSTS = CostSchedule(
     source="test",
@@ -153,3 +162,120 @@ def test_standalone_trades_do_not_overlap_per_symbol():
     st = StrategyDef("always", "Test", "long", lambda s, i: True, 2.5, 3, 10)
     tr = standalone([s], st, COSTS, CAP, s.dates[250], s.dates[-1])
     assert all(a.exit_index <= b.entry_index for a, b in zip(tr, tr[1:], strict=False))
+
+
+def test_department_today_emits_only_current_date_allowed_advisory_proposals():
+    s = trend_series(n=600)
+    older = make(s.close[:-1], "OLD")
+    strategy = StrategyDef("always", "Trend", "long", lambda series, i: True, 2.5, 3, 20)
+    selection = Selection(
+        cutoff=s.dates[-1], active={"always": 82.5},
+        regimes={"always": {"strong_bull", "bull"}},
+    )
+    limits = GuardianLimits(capital=CAP, risk_fraction=0.005, max_positions=3)
+    result = department_today([s, older], [strategy], s, selection, COSTS, limits)
+    assert result["as_of"] == str(s.dates[-1])
+    assert result["decision"] == "TRADE"
+    assert len(result["proposals"]) == 1
+    proposal = result["proposals"][0]
+    assert proposal["symbol"] == "UP"
+    assert proposal["quantity"] > 0
+    assert proposal["planned_loss"] <= CAP * 0.005
+    assert proposal["note"].startswith("advisory; paper only")
+    assert result["active_strategies"] == {"always": 82.5}
+
+
+def test_department_today_returns_no_trade_when_selection_blocks_strategy():
+    s = trend_series(n=600)
+    strategy = StrategyDef("always", "Trend", "long", lambda series, i: True)
+    selection = Selection(cutoff=s.dates[-1])
+    result = department_today([s], [strategy], s, selection, COSTS)
+    assert result["decision"] == "NO TRADE"
+    assert result["proposals"] == []
+
+
+def test_department_today_ignores_non_current_symbols_and_catches_rule_errors():
+    s = trend_series(n=600)
+    stale = make(s.close[:-1], "STALE")
+    broken = StrategyDef(
+        "broken", "Test", "long", lambda series, i: 1 / 0, 2.5, 3, 20
+    )
+    selection = Selection(
+        cutoff=s.dates[-1], active={"broken": 90},
+        regimes={"broken": {"strong_bull", "bull"}},
+    )
+    result = department_today([stale, s], [broken], s, selection, COSTS)
+    assert result["decision"] == "NO TRADE"
+    assert result["proposals"] == []
+
+
+def test_equity_metrics_calculates_drawdown_cagr_and_yearly_returns():
+    curve = [
+        (date(2024, 1, 1), 100_000.0),
+        (date(2024, 7, 1), 110_000.0),
+        (date(2025, 1, 1), 99_000.0),
+        (date(2025, 7, 1), 120_000.0),
+    ]
+    result = equity_metrics(curve, 100_000.0)
+    assert result["final_equity"] == 120_000.0
+    assert result["max_drawdown_pct"] == pytest.approx(0.10)
+    assert result["max_drawdown_window"] == ["2024-07-01", "2025-01-01"]
+    assert result["total_return"] == pytest.approx(0.20)
+    assert result["cagr"] is not None
+    assert set(result["yearly_return"]) == {"2024", "2025"}
+
+
+def test_equity_metrics_handles_short_flat_and_nonpositive_final_curves():
+    assert equity_metrics([(date(2024, 1, 1), 100_000.0)], 100_000.0) == {}
+    flat = equity_metrics(
+        [(date(2024, 1, 1), 100_000.0), (date(2024, 2, 1), 100_000.0)],
+        100_000.0,
+    )
+    assert flat["sharpe"] is None and flat["sortino"] is None
+    loss = equity_metrics(
+        [(date(2024, 1, 1), 100_000.0), (date(2025, 1, 1), 0.0)],
+        100_000.0,
+    )
+    assert loss["cagr"] is None and loss["max_drawdown_pct"] == 1.0
+
+
+def test_trade_metrics_handles_empty_all_winning_and_all_losing_samples():
+    assert trade_metrics([]) == {"trades": 0}
+    winners = trade_metrics([_trade(1.0, date(2024, 1, 1))])
+    assert winners["win_rate"] == 1.0
+    assert winners["profit_factor"] is None
+    assert winners["payoff_ratio"] is None
+    losers = trade_metrics([
+        _trade(-1.0, date(2024, 1, 1)),
+        _trade(-0.5, date(2024, 2, 1)),
+    ])
+    assert losers["win_rate"] == 0.0
+    assert losers["profit_factor"] == 0.0
+    assert losers["avg_win_r"] == 0.0
+    assert losers["sortino_monthly"] is not None
+
+
+def test_random_benchmark_is_seeded_and_reports_random_entry_comparison():
+    s = trend_series(n=600)
+    strategy = StrategyDef("always", "Trend", "long", lambda series, i: True, 2.5, 3, 20)
+    actual = walk_trade(s, 300, strategy, COSTS, CAP)
+    assert actual is not None
+    args = ([actual], {"UP": s}, strategy, COSTS, CAP)
+    first = random_benchmark(*args, runs=8, seed=19)
+    second = random_benchmark(*args, runs=8, seed=19)
+    assert first == second
+    assert 0 <= first["beats_random_pct"] <= 100
+    assert "random_mean_r" in first
+    assert random_benchmark([], {"UP": s}, strategy, COSTS, CAP) == {}
+
+
+def test_by_regime_groups_only_classified_trades():
+    trades = [
+        _trade(2.0, date(2024, 1, 1)),
+        _trade(-1.0, date(2024, 1, 2)),
+        _trade(0.5, date(2024, 1, 3)),
+    ]
+    result = by_regime(
+        trades, lambda day: "bull" if day.day < 3 else None
+    )
+    assert result == {"bull": {"trades": 2, "expectancy_r": 0.5}}
