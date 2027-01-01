@@ -113,3 +113,14 @@
 - Exact-head CI for this new commit is pending; prior successful runs on head `8692abdac2aba786b83e46bfec77143c07728324` do not certify this update.
 - Next: inspect both exact-head workflow events and job results; then continue with the in-memory AuditLog idempotency defect on PR #179 only after reconciling its actual current head and branch diff.
 - Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## 2027-01-01 21:44 IST — malformed JSON framing regression
+
+- Normalized JSON syntax failures (truncated and blank JSONL records) to the documented fail-closed AuditLog corruption ValueError.
+- Added regressions asserting the original persisted bytes remain unchanged for truncated object, truncated field, empty line and whitespace-only line.
+- Source commit: e908f56cb24fbc87095c72dc31a0c9c8491a6f23; source blob: 8ea6a38ab060545a66b538762cc511f492ae2d02.
+- Test commit: eef31040f557ed5a7f0e161cc965ccad4e9bdea3; test blob: a50a0a39887a8b5b603fc92e70531f59ea75690d.
+- Exact-head CI is pending; prior green CI on d72b12a13d09078986cc8a255fea2b0d1703d30f does not certify these changes.
+- Next: inspect exact-head Push and Pull Request workflows, then resume issue #107 nonce/order atomicity review. Keep PR #188 Draft/open.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
