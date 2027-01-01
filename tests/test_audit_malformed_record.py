@@ -102,3 +102,14 @@ def test_audit_log_rejects_invalid_utf8_without_rewriting_file(tmp_path):
         AuditLog(path)
 
     assert path.read_bytes() == original
+
+
+def test_audit_log_rejects_excessive_json_nesting_without_rewriting_file(tmp_path):
+    path = tmp_path / "deeply-nested-audit.jsonl"
+    original = ("[" * 1500 + "0" + "]" * 1500 + "\n").encode("ascii")
+    path.write_bytes(original)
+
+    with pytest.raises(ValueError, match="audit log is corrupted or was modified"):
+        AuditLog(path)
+
+    assert path.read_bytes() == original
