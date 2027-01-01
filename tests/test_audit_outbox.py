@@ -359,7 +359,7 @@ def test_crash_after_idempotent_sink_append_before_ack_recovers_without_duplicat
 
 
 @pytest.mark.parametrize("reader", ["claim", "snapshot"])
-def test_persisted_excessive_json_nesting_fails_closed_without_mutating_row(tmp_path, reader):
+def test_persisted_non_object_json_fails_closed_without_mutating_row(tmp_path, reader):
     db = sqlite3.connect(tmp_path / f"deep-payload-{reader}.db", isolation_level=None)
     queue = SqliteAuditOutbox(db)
     payload = "[" * 1500 + "0" + "]" * 1500
