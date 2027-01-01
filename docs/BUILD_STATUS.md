@@ -323,3 +323,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Source and test commits are written sequentially on chatgpt/emergency-kill-latch-main-2026-12-30; final head and blobs must be fetched again before reporting.
 - Exact-head Push and Pull Request CI must be checked for the final ledger commit; no pass claim until both workflows complete.
 - This validates caller input only; the latch/PaperBroker coordination remains a recoverable two-database protocol, not a single transaction. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
+
+
+## Independent-process emergency latch contention — 2027-01-01 08:44 IST
+
+- Added a spawn-based two-process regression. Each process opens its own EmergencyKillLatch SQLite connection after a shared start event and commits a trip.
+- The test requires both processes to exit cleanly, observe distinct monotonic generations 1 and 2, and verifies a newly opened observer sees a durable tripped latch at generation 2.
+- This extends prior thread/independent-connection coverage to actual independent processes; it does not claim host-wide fencing for the PaperBroker's separate database.
+- Test update commit: d3702688425bdd4339e8c84212e149d973e17745; test blob: b2f75e968358d6241789e5a368cb0280229a6fb1.
+- Exact-head Push and Pull Request CI must be checked for the final ledger commit; no pass claim until both workflows complete.
+- Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
