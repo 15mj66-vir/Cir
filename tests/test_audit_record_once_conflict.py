@@ -1,3 +1,4 @@
+import errno
 import os
 import stat
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -276,4 +277,23 @@ def test_empty_observed_audit_file_cannot_be_deleted_and_recreated(tmp_path):
     assert audit._write_failed is True
     with pytest.raises(RuntimeError, match="reopen and verify"):
         audit.record("another", "order")
+    assert not path.exists()
+
+
+@pytest.mark.skipif(
+    os.name != "posix" or not hasattr(os, "O_NOFOLLOW"),
+    reason="requires POSIX O_NOFOLLOW semantics",
+)
+def test_audit_process_lock_refuses_symlink_substitution(tmp_path):
+    target = tmp_path / "lock-target"
+    target.write_bytes(b"protected")
+    path = tmp_path / "audit.jsonl"
+    lock_path = tmp_path / "audit.jsonl.lock"
+    lock_path.symlink_to(target)
+
+    with pytest.raises(OSError) as exc_info:
+        AuditLog(path)
+
+    assert exc_info.value.errno == errno.ELOOP
+    assert target.read_bytes() == b"protected"
     assert not path.exists()
