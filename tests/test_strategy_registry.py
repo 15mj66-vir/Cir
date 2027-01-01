@@ -393,3 +393,35 @@ def test_list_evidence_keyset_cursor_is_stable_when_timestamps_tie(tmp_path):
 
         assert collected == sorted(run_ids)
         assert len(collected) == len(set(collected))
+
+
+
+def test_record_evidence_duplicate_run_id_preserves_original_record(tmp_path):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        first_entity = registry.register(candidate(name="Evidence Owner One"))
+        second_entity = registry.register(candidate(name="Evidence Owner Two"))
+        registry.record_evidence(
+            first_entity,
+            "globally-unique-run",
+            EvidenceStage.BACKTEST,
+            EvidenceStatus.PASSED,
+            metrics={"net_expectancy": 1.25},
+            note="original evidence",
+        )
+
+        with pytest.raises(sqlite3.IntegrityError):
+            registry.record_evidence(
+                second_entity,
+                "globally-unique-run",
+                EvidenceStage.PAPER_FORWARD,
+                EvidenceStatus.FAILED,
+                metrics={"net_expectancy": -9.0},
+                note="conflicting replay must not replace original",
+            )
+
+        original = registry.list_evidence(first_entity)
+        assert len(original) == 1
+        assert original[0]["outcome"] == "passed"
+        assert original[0]["note"] == "original evidence"
+        assert original[0]["metrics"] == {"net_expectancy": 1.25}
+        assert registry.list_evidence(second_entity) == []
