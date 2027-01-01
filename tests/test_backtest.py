@@ -66,7 +66,11 @@ def test_walk_forward_trades_only_unseen_bars(costs):
     grid = [{"atr_mult": 1.5}, {"atr_mult": 3.0}]
     config = BacktestConfig(capital=2e6, costs=costs)
     result, folds = walk_forward(bars, library()["liquidity-sweep"], grid, config, 600, 300)
+    assert [f["train_start"] for f in folds] == [bars[i].time for i in (0, 300, 600)]
+    assert [f["train_end"] for f in folds] == [bars[i].time for i in (599, 899, 1199)]
     assert [f["test_start"] for f in folds] == [bars[i].time for i in (600, 900, 1200)]
+    assert [f["test_end"] for f in folds] == [bars[i].time for i in (899, 1199, 1499)]
+    assert all(f["train_end"] < f["test_start"] for f in folds)
     assert result.trades and all(t.entry_time > bars[600].time for t in result.trades)
     assert len(result.trades) == sum(f["trades"] for f in folds)
 
@@ -76,3 +80,22 @@ def test_regimes():
     assert classify_regime(synthetic.bars(60, 1, -0.02, 0.005)) is Regime.DOWN
     assert classify_regime(flat(60)) is Regime.RANGE
     assert classify_regime(flat(5)) is Regime.UNKNOWN
+
+
+def test_walk_forward_marks_insufficient_training_evidence_as_blocked(costs):
+    bars = synthetic.bars(1500, 2)
+    config = BacktestConfig(capital=2e6, costs=costs)
+    result, folds = walk_forward(
+        bars,
+        library()["liquidity-sweep"],
+        [{"atr_mult": 1.5}, {"atr_mult": 3.0}],
+        config,
+        train=600,
+        test=300,
+        min_trades=10_000,
+    )
+
+    assert folds
+    assert all(fold["status"] == "blocked_insufficient_training_trades" for fold in folds)
+    assert all(fold["params"] is None and fold["trades"] == 0 for fold in folds)
+    assert result.trades == []
