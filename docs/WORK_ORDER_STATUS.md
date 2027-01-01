@@ -84,3 +84,11 @@
 - This is evidence/status plumbing, not evidence of strategy profitability. Existing synthetic no-look-ahead tests do not establish live-market out-of-sample edge.
 - Next: inspect exact-head CI; then add deterministic fold-window provenance (train start/end and test end) and validate the no-overlap invariant. Keep strategy catalogue open-ended with no fixed count ceiling.
 - Paper-only; preserve human YES/NO approval, independent Risk Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk inclusive of estimated costs. No credentials, live orders, deployment, risk-policy changes or merge.
+
+## 2027-01-01 — walk-forward chronological window provenance
+
+- Added explicit `train_start`, `train_end`, `test_start`, and `test_end` timestamps to each walk-forward fold.
+- Extended the benchmark walk-forward regression to assert the exact chronological boundaries and `train_end < test_start` for every fold.
+- Source commit: `17e95285803e747b5439405999977db6ea94320d`.
+- Regression commit: `73c4457513b0de26fb0ca80f9befe0d9261491ab`.
+- This records split provenance; it does not by itself address point-in-time universe construction, corporate actions, timestamp quality, or multiple-testing bias.
