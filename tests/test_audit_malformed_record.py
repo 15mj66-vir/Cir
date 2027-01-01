@@ -147,3 +147,29 @@ def test_audit_log_verify_rejects_invalid_record_field_types(field, value):
     audit.entries = [malformed]
 
     assert audit.verify() is False
+
+
+@pytest.mark.parametrize("event_id", ["", "   ", None, 7])
+def test_audit_log_verify_rejects_invalid_event_id(event_id):
+    audit = AuditLog()
+    audit.record("test", "entity")
+    malformed = dict(audit.entries[0])
+    malformed["event_id"] = event_id
+    malformed["hash"] = AuditLog._hash(malformed)
+    audit.entries = [malformed]
+
+    assert audit.verify() is False
+
+
+def test_audit_log_verify_rejects_duplicate_event_ids():
+    audit = AuditLog()
+    audit.record("first", "entity")
+    audit.record("second", "entity")
+    previous = "0" * 64
+    for entry in audit.entries:
+        entry["event_id"] = "duplicate-event"
+        entry["prev"] = previous
+        entry["hash"] = AuditLog._hash(entry)
+        previous = entry["hash"]
+
+    assert audit.verify() is False
