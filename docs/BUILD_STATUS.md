@@ -261,3 +261,11 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Earlier exact-head CI for PR #184 head `d444962c31155a909d86b2ab3d4efe9918c2a545` passed: Push `52980748239` and Pull Request `52980779196`, with Python 3.11, Python 3.13 and CrewAI jobs successful. These runs do not certify this new commit.
 - Next: inspect exact-head CI for the updated branch and reconcile the PR's current head against this branch before claiming the new test is part of PR #184.
 - Safety: no provider credentials or broker operations; paper-only controls and risk policy unchanged.
+
+
+## SQLite release idempotency strengthening — 2027-01-01 13:51 IST
+- Strengthened `test_sqlite_budget_release_is_idempotent_across_instances`: it now creates a real persisted reservation, verifies one outstanding reservation, releases it twice, then opens an independent instance and verifies zero outstanding reservations and zero daily spend. This replaces the weaker absent-ID-only scenario.
+- Test commit: `21ccb9d8590123965d05bcab23071b044bb8cac7`; test blob: `83e71788e62872cc5f2c524ac3936b30c0def5ca`.
+- Branch: `chatgpt/sqlite-usage-budget-init-close-2026-12-31`; PR #184 association is not yet proven. The branch is 8 commits ahead of PR #184's documented head `d444962c31155a909d86b2ab3d4efe9918c2a545`, but the PR metadata body still names that older head. Do not claim these commits are on the PR until head-branch metadata is reconciled.
+- Earlier exact-head CI for prior branch head `9bef79010add521a1c789f1a932e21f8c795fc92`: Push run `53105306459` and Pull Request run `53105311775` both completed successfully; all Python 3.11, Python 3.13 and CrewAI jobs passed. These results do not certify this new test commit.
+- Next: inspect exact-head Push/PR CI for the new commit and reconcile the PR branch association. Keep paper-only; no provider credentials, broker actions, deployment, risk-policy changes or merge.
