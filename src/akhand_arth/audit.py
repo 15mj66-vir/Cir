@@ -60,14 +60,18 @@ class AuditLog:
 
     def verify(self) -> bool:
         prev = "0" * 64
+        required = {"seq", "time", "actor", "action", "entity", "detail", "prev", "hash"}
         for i, entry in enumerate(self.entries):
-            if not isinstance(entry, dict):
-                return False
-            if not {"seq", "prev", "hash"}.issubset(entry):
+            if not isinstance(entry, dict) or not required.issubset(entry):
                 return False
             if type(entry["seq"]) is not int:
                 return False
-            if not isinstance(entry["prev"], str) or not isinstance(entry["hash"], str):
+            if any(
+                not isinstance(entry[key], str)
+                for key in ("time", "actor", "action", "entity", "prev", "hash")
+            ):
+                return False
+            if not isinstance(entry["detail"], dict):
                 return False
             try:
                 calculated_hash = self._hash(entry)
