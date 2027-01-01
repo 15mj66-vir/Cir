@@ -486,6 +486,7 @@ class SQLiteUsageBudget(UsageBudget):
                 (reservation_id,),
             )
             connection.commit()
+            connection.commit()
         return UsageCharge(
             provider=provider,
             model=model,
