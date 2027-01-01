@@ -78,3 +78,6 @@
 - CI repair follow-up: exact-head runs 53214971937 (Push) and 53214975450 (Pull Request) exposed Ruff E501 on two long duplicate-key JSON fixture lines in Python 3.11 and 3.13. Rewrote the fixtures as adjacent string literals with a real newline terminator; no production logic change.
 - Lint-fix test commit: 829f41d6907a0dc3fc1c2fa5a3e349841cea4791; final test blob: 2a19e6be24e5d95795b13c446a3154eecda87071.
 - Re-run exact-head Push and Pull Request CI after this correction. The previous failed runs do not certify the corrected head.
+
+
+- Final checkpoint after Ruff repair: branch head `84844b3009789bab9eabebcb8bd300152b208659`; source blob `a01fa444288918b5a66896726d85b533bd7213a9`; test blob `2a19e6be24e5d95795b13c446a3154eecda87071`; ledger blob will be recorded by the resulting commit. GitHub PR metadata confirms Draft/open, base main at `c3be25191128c9ba0010236bf3401f06fdd0c7f2`, 37 commits ahead / 0 behind, three changed files, mergeable true. Exact-head CI lookup had not yet returned runs for this final commit; prior failed Ruff runs are not evidence for the corrected head.
