@@ -365,3 +365,31 @@ def test_record_evidence_rejects_non_finite_metrics_without_inserting(tmp_path, 
                 EvidenceStatus.PASSED, metrics=metrics,
             )
         assert registry.list_evidence(entity_id) == []
+
+
+def test_list_evidence_keyset_cursor_is_stable_when_timestamps_tie(tmp_path):
+    with StrategyRegistry(tmp_path / "registry.db") as registry:
+        entity_id = registry.register(candidate())
+        run_ids = ["run-e", "run-a", "run-d", "run-b", "run-c"]
+        for run_id in run_ids:
+            registry.record_evidence(
+                entity_id, run_id, EvidenceStage.BACKTEST, EvidenceStatus.PASSED
+            )
+
+        tied_timestamp = "2027-01-01T00:00:00+00:00"
+        registry._db.execute(
+            "UPDATE strategy_evidence SET created_at=? WHERE entity_id=?",
+            (tied_timestamp, entity_id),
+        )
+
+        collected = []
+        cursor = None
+        while True:
+            page = registry.list_evidence(entity_id, after=cursor, limit=2)
+            if not page:
+                break
+            collected.extend(item["run_id"] for item in page)
+            cursor = (page[-1]["created_at"], page[-1]["run_id"])
+
+        assert collected == sorted(run_ids)
+        assert len(collected) == len(set(collected))
