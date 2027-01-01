@@ -26,6 +26,18 @@ def test_audit_log_rejects_malformed_json_record_without_leaking_type_error(
         AuditLog(path)
 
 
+@pytest.mark.parametrize("raw", ["{", '{"seq":', "", "  \\n"])
+def test_audit_log_rejects_invalid_json_without_rewriting_file(tmp_path, raw):
+    path = tmp_path / "invalid-json-audit.jsonl"
+    original = raw.encode("utf-8")
+    path.write_bytes(original)
+
+    with pytest.raises(ValueError, match="audit log is corrupted or was modified"):
+        AuditLog(path)
+
+    assert path.read_bytes() == original
+
+
 @pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
 def test_audit_log_rejects_non_standard_json_constant_without_rewriting_file(
     tmp_path, constant
