@@ -1,0 +1,23 @@
+{
+  "mode": "advisory_only",
+  "gateway": "LiteLLM",
+  "providers": {
+    "openai": {"enabled_when": ["OPENAI_API_KEY", "AKHAND_MODEL_OPENAI"]},
+    "anthropic": {"enabled_when": ["ANTHROPIC_API_KEY", "AKHAND_MODEL_ANTHROPIC"]},
+    "gemini": {"enabled_when": ["GEMINI_API_KEY", "AKHAND_MODEL_GEMINI"]},
+    "xai": {"enabled_when": ["XAI_API_KEY", "AKHAND_MODEL_XAI"]},
+    "perplexity": {"enabled_when": ["PERPLEXITY_API_KEY", "AKHAND_MODEL_PERPLEXITY"]},
+    "deepseek": {"enabled_when": ["DEEPSEEK_API_KEY", "AKHAND_MODEL_DEEPSEEK"]},
+    "openrouter": {"enabled_when": ["OPENROUTER_API_KEY", "AKHAND_MODEL_OPENROUTER"]},
+    "groq": {"enabled_when": ["GROQ_API_KEY", "AKHAND_MODEL_GROQ"]},
+    "mistral": {"enabled_when": ["MISTRAL_API_KEY", "AKHAND_MODEL_MISTRAL"]},
+    "together": {"enabled_when": ["TOGETHERAI_API_KEY", "AKHAND_MODEL_TOGETHER"]},
+    "ollama": {"enabled_when": ["AKHAND_MODEL_OLLAMA"], "optional_base_url": "AKHAND_BASE_URL_OLLAMA"}
+  },
+  "notes": [
+    "Use LiteLLM model identifiers for the selected provider and model.",
+    "Only providers with a server-side key and explicit model configuration are available.",
+    "Ollama requires a reachable server endpoint in the deployment environment.",
+    "This configuration contains no credentials and does not enable live trading."
+  ]
+}
