@@ -27,7 +27,7 @@ class AuditLog:
                     json.loads(line, parse_constant=_reject_non_finite_constant)
                     for line in lines
                 ]
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
                 raise ValueError("audit log is corrupted or was modified") from exc
             if not self.verify():
                 raise ValueError("audit log is corrupted or was modified")
