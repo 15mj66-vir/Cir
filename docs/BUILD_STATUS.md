@@ -251,3 +251,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression commits: `bdcd11c48884b17a10d1c031f03d522d9202c9c6` and formatting correction `a0ab20c8b78db6e3dcab0b5e4a213d157e66ac61`; final test blob: `3e1b120f57c16169a3838225343586bdc7cb845d`.
 - Exact-head CI must complete on the final branch head; no test-pass claim is made until Push and Pull Request workflows finish.
 - Budget policy and provider dispatch are unchanged. Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+## SQLite usage-budget release idempotency — 2027-01-01 12:42 IST
+
+- Added `test_sqlite_budget_release_is_idempotent_across_instances` to `tests/test_usage_budget_connection_lifecycle.py`.
+- The regression calls release twice for an absent reservation, then opens an independent SQLiteUsageBudget instance and asserts zero outstanding reservations and zero daily spend.
+- Test commit: `ae447dfa2e658c17b9f91bf2a4f4e44a2ef9331f`; test blob: `7098f1648703e8348aa8fb6bf31fe0930a0a4664`.
+- Branch: `chatgpt/sqlite-usage-budget-init-close-2026-12-31`. Existing PR #184 remains Draft/open; no new PR created.
+- Earlier exact-head CI for PR #184 head `d444962c31155a909d86b2ab3d4efe9918c2a545` passed: Push `52980748239` and Pull Request `52980779196`, with Python 3.11, Python 3.13 and CrewAI jobs successful. These runs do not certify this new commit.
+- Next: inspect exact-head CI for the updated branch and reconcile the PR's current head against this branch before claiming the new test is part of PR #184.
+- Safety: no provider credentials or broker operations; paper-only controls and risk policy unchanged.
