@@ -106,3 +106,47 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Regression test commit: `65662aecef9591f13d80f7504ed3224a4dbd7e5c`; test blob verified: `25542cf3b60fdd19af10cd49c3850fa24f6cef27`.
 - CI for this new source/test head is pending. No tests are claimed passed.
 - Limitation: fill state rollback is in-memory compensation around the existing SQLite snapshot write, not yet an immutable lifecycle event outbox. Crash recovery between state persistence and JSONL audit remains a separate protocol gap.
+
+## Open-ended strategy registry scale regression — 2026-12-29 18:43 IST
+
+- Extended `test_registry_has_no_fixed_catalogue_limit` from 250 to 1,205 distinct registered candidates on the existing fresh-main consolidation branch for PR #180.
+- This is a finite regression sample demonstrating that the catalogue can exceed 1,000 entries; it is not a catalogue ceiling, completion quota or strategy-performance claim.
+- Page-size validation remains separately bounded per request (1..1000); keyset pagination is the mechanism for retrieving larger catalogues over multiple pages.
+- Test commit: `8dc6b75d5d0443f9d1ffc94cd5bed6e8fb8e38e7`; test blob: `6fd1abf6aaa946084f08133ea4c001988644b85a`.
+- Exact-head CI has not yet been queried for this commit; no test-pass claim.
+- Seeded and newly discovered candidates remain unvalidated until reproducible, leakage-aware out-of-sample evidence exists.
+
+## Strategy evidence numeric-integrity regression — 2027-01-01 05:48 IST
+
+- Added parameterized tests proving nested and top-level NaN and positive/negative Infinity evidence metrics are rejected by strict JSON serialization with allow_nan=False.
+- The regression also verifies rejected metrics do not create an evidence row.
+- Test file: tests/test_strategy_registry.py; implementation already uses strict JSON serialization, so no production behavior change was needed.
+- Exact-head Push and Pull Request CI must be checked after this commit; no test-pass claim is made until both workflows complete on the final head.
+- Open-ended registry semantics are unchanged; no total catalogue or evidence-history ceiling was introduced.
+- Paper/research only. No broker credentials, live orders, deployment, risk-policy change or merge.
+
+## Evidence keyset cursor tie-order regression — 2027-01-01 06:44 IST
+
+- Added a deterministic regression that forces five evidence records to share the exact same created_at timestamp, then pages with a limit of two using the public (created_at, run_id) cursor.
+- Asserts lexicographic run-ID tie-breaking returns every row exactly once across page boundaries; this guards against duplicate/omitted evidence when timestamps collide.
+- Test commit: `816c4fada7a284210b36ff3aab059f2378607ff0`; test blob: `46b30d64635706c6fc8a334d311303de1570e0e9`.
+- Exact-head Push and Pull Request CI are pending; no pass claim until both workflows complete on the final ledger head.
+- No strategy performance inference. Registry remains open-ended with a per-request page-size bound only. Paper/research only; no merge.
+
+
+## Strategy evidence run-ID immutability — 2027-01-01 08:44 IST
+
+- Added a regression proving a duplicate globally unique evidence run_id raises SQLite IntegrityError and cannot replace the original record, even when the conflicting retry targets another strategy entity with different stage, outcome, metrics and note.
+- The test verifies the original passed evidence payload remains unchanged and the second entity receives no evidence row.
+- Test commit: 147b9acd4a6a4dd037109e3ac1627dddc410bb7b; test blob: 2f616dd74d0c19666d65b6baa507a710f00361ef.
+- Exact-head Push and Pull Request CI must be checked for the final ledger commit; no pass claim until both workflows complete.
+- Registry remains open-ended; run-ID uniqueness is an evidence-integrity constraint, not a catalogue count ceiling. CI is not strategy profitability evidence.
+
+
+## Duplicate evidence run-ID regression fixture correction — 2027-01-01 09:50 IST
+
+- Exact-head CI for prior head `be49c4982d5c941f2c22b870b9ca81301210c3d3` failed in Python 3.11 and 3.13. Both logs showed the new duplicate-run-ID test failed during second-entity registration because its default alias `TP` collided with the first entity; the test never reached the evidence uniqueness constraint. Ruff and CrewAI passed.
+- Corrected the fixture to give the second entity a unique alias (`evidence-owner-two`), preserving the intended cross-entity duplicate run-ID assertion.
+- Test-fix commit: `12edcbbeb28f7bb060b4359a5b48527b7f809cf7`; test blob: `25862bdc16fd69f3b38c55f4c6a76678e57ffb8f`.
+- Exact-head Push and Pull Request CI must be rechecked on the final ledger commit; no pass claim until both complete successfully.
+- Evidence run IDs remain globally unique and immutable. Registry remains open-ended; no total strategy-count ceiling. Research/paper only; no merge.
