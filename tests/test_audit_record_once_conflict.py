@@ -326,3 +326,14 @@ def test_record_once_conflicting_cross_process_payload_fails_closed(tmp_path):
     assert reloaded.entries[0]["event_id"] == event_id
     assert reloaded.entries[0]["entity"] in {"order-a", "order-b"}
     assert reloaded.verify()
+
+
+def test_record_once_in_memory_duplicate_retry_is_idempotent():
+    audit = AuditLog()
+
+    assert audit.record_once("event-memory", "fill", "order-memory", "guardian", units=2)
+    assert not audit.record_once("event-memory", "fill", "order-memory", "guardian", units=2)
+
+    assert len(audit.entries) == 1
+    assert audit.entries[0]["event_id"] == "event-memory"
+    assert audit.verify()
