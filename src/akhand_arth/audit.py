@@ -15,6 +15,15 @@ def _reject_non_finite_constant(value: str) -> None:
     raise ValueError(f"non-standard JSON constant in audit record: {value}")
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key in audit record: {key}")
+        result[key] = value
+    return result
+
+
 class AuditLog:
     def __init__(self, path: str | Path | None = None) -> None:
         self._path = Path(path) if path else None
@@ -24,10 +33,19 @@ class AuditLog:
             try:
                 lines = self._path.read_text(encoding="utf-8").splitlines()
                 self.entries = [
-                    json.loads(line, parse_constant=_reject_non_finite_constant)
+                    json.loads(
+                        line,
+                        parse_constant=_reject_non_finite_constant,
+                        object_pairs_hook=_reject_duplicate_keys,
+                    )
                     for line in lines
                 ]
-            except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+            except (
+                UnicodeDecodeError,
+                json.JSONDecodeError,
+                RecursionError,
+                ValueError,
+            ) as exc:
                 raise ValueError("audit log is corrupted or was modified") from exc
             if not self.verify():
                 raise ValueError("audit log is corrupted or was modified")
