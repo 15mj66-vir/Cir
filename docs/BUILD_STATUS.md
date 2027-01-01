@@ -307,3 +307,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head Push/PR CI for this source correction is pending/not yet observed. No test-pass claim.
 - Next: inspect both exact-head workflows; then add/retain a regression assertion for concurrent legacy openers and review cross-process trip/reset fencing. Separate latch and PaperBroker databases remain a recoverable protocol, not one transaction.
 - Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+## Runtime journal-mode preservation regression — 2027-01-01 05:48 IST
+
+- Added a regression that provisions a legacy-schema SQLite latch database in its existing DELETE journal mode, opens it through EmergencyKillLatch runtime initialization, and verifies an independent observer still sees DELETE mode and the migrated latch remains tripped at generation zero.
+- This guards against reintroducing runtime journal-mode mutation, which previously caused concurrent legacy openers to fail with database-locked before BEGIN IMMEDIATE migration serialization.
+- Exact-head Push and Pull Request CI must be checked for the final commit; no test-pass claim until both workflows complete successfully.
+- Provisioning behavior for newly created databases is unchanged. Paper-only; no live broker control, credentials, deployment, risk-policy change or merge.
