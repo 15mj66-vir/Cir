@@ -40,6 +40,7 @@ from .guardian_nonce_ledger import GuardianNonceLedger
 from .guardian_verifier import GuardianVerdictVerifier
 from .instruments import InstrumentMaster
 from .market_data import QuoteEvent
+from .model_gateway import ModelGateway
 from .options import Greeks, Leg, OptionKind, Payoff, analyse_payoff, black_scholes
 from .paper import GateError, PaperBroker, PortfolioLimits
 from .risk import evaluate_risk
@@ -118,6 +119,7 @@ def create_app(
     clock: Callable[[], datetime] = utc_now,
     guardian_keys: dict[str, bytes] | None = None,
     allow_unguarded_for_tests: bool = False,
+    model_gateway: ModelGateway | None = None,
 ) -> FastAPI:
     if not guardian_keys and not allow_unguarded_for_tests:
         raise ValueError(
@@ -149,6 +151,7 @@ def create_app(
     proposals: dict[str, TradeProposal] = {}
     quotes: dict[str, QuoteEvent] = {}
     age = timedelta(seconds=settings.quote_max_age_seconds)
+    gateway = model_gateway or ModelGateway()
 
     def authorised(
         sent: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
@@ -170,6 +173,11 @@ def create_app(
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "mode": "paper"}
+
+    @app.get("/v1/models/providers", dependencies=secure)
+    def model_providers() -> dict[str, Any]:
+        """Expose configured provider/model IDs only; never return credentials."""
+        return {"mode": "advisory_only", "providers": gateway.available_providers()}
 
     @app.post("/v1/risk", dependencies=secure)
     def risk(body: RiskRequest) -> RiskDecision:
