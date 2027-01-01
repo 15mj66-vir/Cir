@@ -355,3 +355,35 @@ def test_concurrent_trip_wins_against_stale_reset_from_independent_connections(t
     finally:
         second.close()
         first.close()
+
+def test_runtime_open_preserves_existing_legacy_journal_mode(tmp_path):
+    path = tmp_path / "legacy-journal-mode.sqlite3"
+    setup = sqlite3.connect(path)
+    setup.execute(
+        "CREATE TABLE emergency_kill_latch ("
+        "id INTEGER PRIMARY KEY CHECK (id=1), "
+        "tripped INTEGER NOT NULL CHECK (tripped IN (0,1)), "
+        "actor TEXT NOT NULL, reason TEXT NOT NULL, "
+        "updated_at TEXT NOT NULL DEFAULT "
+        "(strftime('%Y-%m-%dT%H:%M:%fZ','now')))"
+    )
+    setup.execute(
+        "INSERT INTO emergency_kill_latch(id,tripped,actor,reason) "
+        "VALUES(1,1,'legacy-owner','legacy emergency')"
+    )
+    setup.commit()
+    before = setup.execute("PRAGMA journal_mode").fetchone()[0]
+    setup.close()
+
+    latch = EmergencyKillLatch(path)
+    try:
+        observer = sqlite3.connect(path)
+        try:
+            after = observer.execute("PRAGMA journal_mode").fetchone()[0]
+        finally:
+            observer.close()
+        assert after == before == "delete"
+        assert latch.tripped is True
+        assert latch.generation == 0
+    finally:
+        latch.close()
