@@ -132,7 +132,7 @@ class SqliteAuditOutbox:
                 for event_id, payload, attempts, token in claimed
             ]
             self._db.execute("COMMIT")
-        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+        except (json.JSONDecodeError, TypeError, ValueError, RecursionError) as exc:
             if self._db.in_transaction:
                 self._db.execute("ROLLBACK")
             raise AuditOutboxError("stored audit event is corrupt") from exc
@@ -198,7 +198,6 @@ class SqliteAuditOutbox:
         if cursor.rowcount != 1:
             raise AuditOutboxError("unknown, expired, or stale audit lease")
 
-
     def snapshot(self) -> list[dict[str, Any]]:
         """Return a read-only, decoded view of every outbox row for reconciliation."""
         rows = self._db.execute(
@@ -213,7 +212,7 @@ class SqliteAuditOutbox:
             ) = row
             try:
                 event = json.loads(payload, object_pairs_hook=_unique_json_object)
-            except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            except (json.JSONDecodeError, TypeError, ValueError, RecursionError) as exc:
                 raise AuditOutboxError(
                     f"stored audit event is corrupt: {event_id}"
                 ) from exc
