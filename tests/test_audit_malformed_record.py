@@ -26,9 +26,20 @@ def test_audit_log_rejects_malformed_json_record_without_leaking_type_error(
         AuditLog(path)
 
 
-def test_audit_log_rejects_non_standard_json_constant_without_rewriting_file(tmp_path):
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_audit_log_rejects_non_standard_json_constant_without_rewriting_file(
+    tmp_path, constant
+):
     path = tmp_path / "non-standard-audit.jsonl"
-    original = b'{"seq":0,"prev":"' + b"0" * 64 + b'","hash":"' + b"0" * 64 + b'","detail":{"value":NaN}}\n'
+    original = (
+        b'{"seq":0,"prev":"'
+        + b"0" * 64
+        + b'","hash":"'
+        + b"0" * 64
+        + b'","detail":{"value":'
+        + constant.encode("ascii")
+        + b"}}\n"
+    )
     path.write_bytes(original)
 
     with pytest.raises(ValueError, match="non-standard JSON constant"):
