@@ -104,3 +104,26 @@ def test_sqlite_budget_release_persists_across_instances(tmp_path):
         daily_total_cap_usd=Decimal("1"),
     )
     assert second.outstanding_reservations() == 0
+
+
+def test_sqlite_budget_release_is_idempotent_across_instances(tmp_path):
+    database = str(tmp_path / "release-idempotent.sqlite3")
+    prices = {
+        (ProviderName.OPENAI, "test-model"): ModelPrice(Decimal("1"), Decimal("2"))
+    }
+    budget = SQLiteUsageBudget(
+        database,
+        prices=prices,
+        daily_total_cap_usd=Decimal("1"),
+    )
+
+    budget.release("already-absent")
+    budget.release("already-absent")
+
+    observer = SQLiteUsageBudget(
+        database,
+        prices=prices,
+        daily_total_cap_usd=Decimal("1"),
+    )
+    assert observer.outstanding_reservations() == 0
+    assert observer.daily_spend() == Decimal("0")
