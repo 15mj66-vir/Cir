@@ -387,3 +387,17 @@ def test_runtime_open_preserves_existing_legacy_journal_mode(tmp_path):
         assert latch.generation == 0
     finally:
         latch.close()
+
+
+@pytest.mark.parametrize("generation", [True, False, -1, 1.5, "1"])
+def test_latch_reset_rejects_invalid_expected_generation(tmp_path, generation):
+    latch = EmergencyKillLatch.provision(tmp_path / "invalid-generation.sqlite3")
+    try:
+        latch.trip("owner", "keep emergency active")
+        before = latch.generation
+        with pytest.raises(ValueError, match="expected_generation must be a non-negative integer"):
+            latch.reset("owner", expected_generation=generation)
+        assert latch.tripped
+        assert latch.generation == before
+    finally:
+        latch.close()
