@@ -103,3 +103,13 @@
 - Additional positive-control regression: finite numeric detail values survive append/reopen and retain hash-chain verification.
 - Positive-control test commit: `b777cb231a0ed6a2c24492fc27a8d2b72ef484ed`.
 - Final exact-head verification and CI are pending at the time of this ledger update.
+
+
+## 2027-01-01 20:47 IST — expanded non-standard JSON constant coverage
+
+- Expanded persisted audit JSON regression from NaN alone to NaN, Infinity and -Infinity; each case asserts rejection and byte-for-byte preservation of the original file.
+- Test commit: `eb7acd633cb996be9675084747e7dee25ecac2d1`.
+- Test blob re-fetched and verified: `d0e9925259dd9b519bf6d9534497dcf89440c737`.
+- Exact-head CI for this new commit is pending; prior successful runs on head `8692abdac2aba786b83e46bfec77143c07728324` do not certify this update.
+- Next: inspect both exact-head workflow events and job results; then continue with the in-memory AuditLog idempotency defect on PR #179 only after reconciling its actual current head and branch diff.
+- Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
