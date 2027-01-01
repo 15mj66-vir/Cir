@@ -48,11 +48,14 @@ def trade_intensity(trades: Sequence[TradeEvent], window_seconds: float) -> floa
 
 
 def realized_volatility_proxy(trades: Sequence[TradeEvent]) -> float | None:
-    """Return non-annualized root-sum-square log returns in event-time order."""
+    """Return non-annualized root-sum-square log returns for one instrument/venue."""
     if len(trades) < 2:
         return None
-    if len({trade.metadata.instrument_id for trade in trades}) != 1:
-        raise ValueError("trades must belong to one instrument")
+    identities = {
+        (trade.metadata.instrument_id, trade.metadata.venue) for trade in trades
+    }
+    if len(identities) != 1:
+        raise ValueError("trades must belong to one instrument and venue")
     ordered = sorted(trades, key=lambda trade: trade.metadata.event_time)
     returns = [
         log(current.price / previous.price)
