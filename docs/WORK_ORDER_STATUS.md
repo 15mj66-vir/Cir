@@ -320,3 +320,14 @@
 - Exact-head Push and Pull Request CI must complete before claiming the regression passes.
 - Next: inspect both workflow results and failure logs; then reconcile PR #118 outbox append/ack crash windows with AuditLog record_once. SQLite and JSONL remain separate durability domains; no distributed exactly-once claim.
 - Paper-only; no credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## 2027-01-01 18:46 IST — in-memory AuditLog idempotency CI repair
+
+- Inspected exact-head Push run `52892497191` and Pull Request run `52892499669` for PR #179 head `9dffc9a5734d4d0a8093b27d2be097faabee1d68`.
+- Both workflows failed the same three tests (changed action/entity/actor); Ruff and CrewAI passed. Root cause: `_reload_locked()` cleared the in-memory event index when `self._path is None`.
+- Source fix: preserve in-memory entries/index for pathless AuditLog; only reset indexes for a missing file-backed path.
+- Source commit: `745f9423575be421fe5bd737670e6ca111192247`; source blob: `5e26fcb70e2263240ec7b90ad2f93f699028b6fd`.
+- Added an explicit in-memory duplicate retry regression.
+- Test commit: `62ad3e03015edf74cca039dda654a38db867708d`; test blob: `5cb59b370df38191ebeb4e35d0dcb754c3f9cded`.
+- Next: append this checkpoint, verify all final blobs, and inspect exact-head Push/PR CI. Do not claim pass until both workflows finish.
