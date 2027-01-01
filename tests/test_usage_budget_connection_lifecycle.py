@@ -69,14 +69,16 @@ def test_sqlite_budget_initializer_closes_connection_when_schema_setup_fails(
     assert opened[0].closed
     with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
         opened[0].connection.execute("SELECT 1")
- 
+
 def test_sqlite_budget_release_persists_across_instances(tmp_path):
     from decimal import Decimal
 
     from akhand_arth.provider_gateway import ModelTask
 
     database = str(tmp_path / "release.sqlite3")
-    prices = {(ProviderName.OPENAI, "test-model"): ModelPrice(Decimal("1"), Decimal("2"))}
+    prices = {
+        (ProviderName.OPENAI, "test-model"): ModelPrice(Decimal("1"), Decimal("2"))
+    }
     first = SQLiteUsageBudget(
         database,
         prices=prices,
