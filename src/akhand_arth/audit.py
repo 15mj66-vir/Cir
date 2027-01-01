@@ -11,6 +11,10 @@ from typing import Any
 from .contracts import utc_now
 
 
+def _reject_non_finite_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON constant in audit record: {value}")
+
+
 class AuditLog:
     def __init__(self, path: str | Path | None = None) -> None:
         self._path = Path(path) if path else None
@@ -18,14 +22,19 @@ class AuditLog:
         self.entries: list[dict[str, Any]] = []
         if self._path and self._path.exists():
             lines = self._path.read_text(encoding="utf-8").splitlines()
-            self.entries = [json.loads(line) for line in lines]
+            self.entries = [
+                json.loads(line, parse_constant=_reject_non_finite_constant)
+                for line in lines
+            ]
             if not self.verify():
                 raise ValueError("audit log is corrupted or was modified")
 
     @staticmethod
     def _hash(entry: dict[str, Any]) -> str:
         body = {k: v for k, v in entry.items() if k != "hash"}
-        return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+        return hashlib.sha256(
+            json.dumps(body, sort_keys=True, allow_nan=False).encode()
+        ).hexdigest()
 
     def record(self, action: str, entity: str, actor: str = "system", **detail: Any) -> None:
         with self._lock:
@@ -35,13 +44,13 @@ class AuditLog:
                 "actor": actor,
                 "action": action,
                 "entity": entity,
-                "detail": json.loads(json.dumps(detail, default=str)),
+                "detail": json.loads(json.dumps(detail, default=str, allow_nan=False)),
                 "prev": self.entries[-1]["hash"] if self.entries else "0" * 64,
             }
             entry["hash"] = self._hash(entry)
             if self._path:
                 with self._path.open("a", encoding="utf-8") as handle:
-                    handle.write(json.dumps(entry) + "\n")
+                    handle.write(json.dumps(entry, allow_nan=False) + "\n")
                     handle.flush()
                     os.fsync(handle.fileno())
             self.entries.append(entry)
@@ -59,7 +68,7 @@ class AuditLog:
                 return False
             try:
                 calculated_hash = self._hash(entry)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, RecursionError):
                 return False
             if entry["seq"] != i or entry["prev"] != prev or entry["hash"] != calculated_hash:
                 return False
