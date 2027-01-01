@@ -132,3 +132,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `816c4fada7a284210b36ff3aab059f2378607ff0`; test blob: `46b30d64635706c6fc8a334d311303de1570e0e9`.
 - Exact-head Push and Pull Request CI are pending; no pass claim until both workflows complete on the final ledger head.
 - No strategy performance inference. Registry remains open-ended with a per-request page-size bound only. Paper/research only; no merge.
+
+
+## Strategy evidence run-ID immutability — 2027-01-01 08:44 IST
+
+- Added a regression proving a duplicate globally unique evidence run_id raises SQLite IntegrityError and cannot replace the original record, even when the conflicting retry targets another strategy entity with different stage, outcome, metrics and note.
+- The test verifies the original passed evidence payload remains unchanged and the second entity receives no evidence row.
+- Test commit: 147b9acd4a6a4dd037109e3ac1627dddc410bb7b; test blob: 2f616dd74d0c19666d65b6baa507a710f00361ef.
+- Exact-head Push and Pull Request CI must be checked for the final ledger commit; no pass claim until both workflows complete.
+- Registry remains open-ended; run-ID uniqueness is an evidence-integrity constraint, not a catalogue count ceiling. CI is not strategy profitability evidence.
