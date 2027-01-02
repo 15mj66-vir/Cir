@@ -331,3 +331,14 @@
 - Added an explicit in-memory duplicate retry regression.
 - Test commit: `62ad3e03015edf74cca039dda654a38db867708d`; test blob: `5cb59b370df38191ebeb4e35d0dcb754c3f9cded`.
 - Next: append this checkpoint, verify all final blobs, and inspect exact-head Push/PR CI. Do not claim pass until both workflows finish.
+
+
+## 2027-01-02 — AuditLog idempotency reconciliation
+- Re-fetched `src/akhand_arth/audit.py` from branch `chatgpt/audit-log-idempotent-event-delivery`; current blob `5e26fcb70e2263240ec7b90ad2f93f699028b6fd`.
+- Source inspection confirms `_reload_locked()` returns without clearing `entries` or `_event_entries` when `self._path is None`; the earlier in-memory idempotency defect is already fixed on this branch. Do not duplicate the source change.
+- Current PR checkpoint recorded as `03f2c456a993d519b8640cee2df54cfbc9a0089d`.
+- Exact-head Push workflow `52915231646`: completed successfully.
+- Exact-head Pull Request workflow `52915236965`: completed successfully.
+- Both workflows are successful on the exact head. This supersedes the stale prior checkpoint claiming that no exact-head runs were available.
+- This PR's branch remains subject to full diff/mainline reconciliation; no wholesale integration. JSONL and SQLite remain separate durability domains; partial trailing JSONL corruption stays fail-closed and is not automatically repaired.
+- Paper-only; no live orders, credentials, deployment, risk-policy changes or merge. Preserve human YES/NO, independent Guardian veto, kill switch, ₹20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs.
