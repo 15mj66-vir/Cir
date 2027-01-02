@@ -248,3 +248,10 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Exact-head CI must be checked on the final branch head; no pass claim is made until both Push and Pull Request workflows complete.
 - This validates chronological input ordering only; it does not establish point-in-time constituent coverage, exchange-calendar correctness, provider data authenticity, or profitable out-of-sample performance.
 - Strategy discovery remains open-ended with no fixed count ceiling; paper-only and human approval/risk controls remain unchanged.
+
+
+## Walk-forward Ruff repair — 2027-01-02
+- Exact-head Push run `53265077010` failed on Python 3.13 Ruff B905 because the adjacent-bar `zip()` omitted an explicit `strict` argument; pytest was skipped in that job.
+- Updated the timestamp-order check to `zip(bars, bars[1:], strict=False)`, matching the intentionally offset adjacent sequences.
+- Fix commit: d24e3fd8ab929f7088597e3c0fcd0e402d998e46; source blob: 0e5f0d785634a965fff04e879b5351dc978ccc45.
+- Recheck both Push and Pull Request CI on the new final head; no pass claim until all required jobs succeed.
