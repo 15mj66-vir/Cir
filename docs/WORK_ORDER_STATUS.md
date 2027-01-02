@@ -190,3 +190,11 @@
 - Prior migration/process regression head `01b8d2299c471c6c1088fd0b028184d452d7c289` has exact-head Push run `53253579550` and Pull Request run `53253584348`; all three jobs (Python 3.11, Python 3.13, CrewAI) passed in each workflow.
 - The new persisted-corruption test is not covered by those prior runs. Check exact-head Push and Pull Request CI for the new commit before claiming success.
 - No production behavior changed. Independent latch/PaperBroker coordination remains a recoverable two-database protocol, not one cross-database transaction; paper-only, no credentials/live orders/deployment/risk-policy changes/merge.
+
+## Corrupt-generation regression CI repair — 2027-01-02 11:50 IST
+- Initial test commit `5f16effed3a5492f54421e2a313a584bdee35934` correctly verified that `generation` rejects a persisted negative integer, but its additional `latch.tripped` assertion expected a valid CHECK-constrained database after deliberately bypassing CHECK constraints. SQLite's `PRAGMA integrity_check` correctly rejected that database, causing the test to fail on Python 3.11 and 3.13.
+- Failure evidence: Push run `53259573533` and Pull Request run `53259575743`; each Python job reported exactly one failure in `test_generation_property_fails_closed_on_corrupt_persisted_value[-1]`. Ruff passed; coverage was 90.17%.
+- Corrected the regression to assert the raw persisted generation remains unchanged through an independent SQLite connection instead of requiring the corrupted database to pass the separate integrity-checking `tripped` property.
+- Test correction commit: `98290e549bb5f59bb3f642551320d4705bd47af8`; test blob: `ff48e4d2032f278469966f1162abdc6408787bb4`.
+- Exact-head Push and Pull Request CI for the correction must be checked; no pass claim until both workflows complete.
+- The source fail-closed behavior is unchanged. The test now checks non-destructive validation without conflating the generation type/range guard with whole-database integrity validation. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
