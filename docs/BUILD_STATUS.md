@@ -351,3 +351,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Pull Request workflow run `53075220103`: completed successfully on this exact head.
 - These workflow runs certify the generation-input validation and its parameterized regressions recorded above; they do not certify later commits.
 - Remaining acceptance: deterministic simultaneous trip-versus-reset race coverage, migration concurrency review, and full PaperBroker restart/failure-injection acceptance. Cross-database coordination remains a recoverable two-database protocol, not one SQLite transaction. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
+
+
+## Process-level trip/reset race regression — 2027-01-02 07:51 IST
+
+- Added `test_independent_process_trip_racing_stale_reset_leaves_latch_tripped` to exercise a spawned process committing a new trip while the parent attempts reset with the prior generation.
+- The test asserts the child trip advances generation, the final state remains tripped, and an independent observer after both operations sees the same durable state/generation.
+- Test commit: `50767533cd56e46349007245066e2a1b44afb176`; test blob: `d1df160b75cbbd258416a98ecfe9e4afe5ee96d1`.
+- Exact-head Push and Pull Request CI for the resulting branch head must be checked; no test-pass claim is made for this new regression.
+- Prior parent head `0bebf26e306dc3cd5bb350b4e66ca653642d1b2c` passed Push `53075217805` and PR `53075220103`; those runs do not certify this test.
+- Paper-only; latch/PaperBroker remain separate SQLite databases coordinated by a recoverable protocol, not one cross-database transaction. No credentials, live orders, deployment, risk-policy change or merge.
