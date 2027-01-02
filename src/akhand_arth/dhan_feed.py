@@ -204,7 +204,17 @@ class DhanRestQuoteFeed:
         asks = self._levels(depth.get("sell"))
         if not bids or not asks:
             raise DhanFeedError("Dhan returned a one-sided or empty order book")
-        received_at = datetime.fromtimestamp(self._clock(), tz=UTC)
+        clock_value = self._clock()
+        if (
+            isinstance(clock_value, bool)
+            or not isinstance(clock_value, (int, float))
+            or not isfinite(clock_value)
+        ):
+            raise DhanFeedError("local receive clock returned an invalid timestamp")
+        try:
+            received_at = datetime.fromtimestamp(clock_value, tz=UTC)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise DhanFeedError("local receive clock returned an invalid timestamp") from exc
         if received_at < since:
             return
         metadata = EventMetadata(
