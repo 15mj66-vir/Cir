@@ -160,3 +160,10 @@
 - This is deterministic ordered cross-process fencing coverage, not proof of every simultaneous filesystem/process interleaving. Child timeout cleanup is explicit.
 - Exact-head Push and Pull Request CI must be checked; no pass is claimed until both workflows complete.
 - Paper-only; independent latch/PaperBroker coordination remains a recoverable two-database protocol, not one cross-database transaction. No live orders, credentials, deployment, risk-policy changes or merge.
+
+
+## 2027-01-02 — Process-test timeout cleanup hardening
+- Hardened the PR #182 spawned-process regression so the child is terminated and joined in a `finally` block if queue delivery or process completion times out; the multiprocessing queue is closed and its feeder thread joined before the parent latch closes.
+- Test commit: `df2665eecfe2c5df6f0dca38bbf0ec41934f4ed3`; test blob: `d24d263e37f8102ca1bdd4dd32c2861a0c4046f7`.
+- Prior process-test head `4a7dc4d49aca4ec66b7e29aaba1d65e2d917885d` had exact-head Push run `53241357231` and Pull Request run `53241361629` complete successfully, each with CrewAI, Python 3.11 and Python 3.13 successful. These runs do not certify this subsequent timeout-cleanup commit.
+- Re-check both exact-head workflows for the new head before claiming CI success. Paper-only; no live orders, credentials, deployment, risk-policy changes or merge.
