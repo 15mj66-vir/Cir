@@ -342,3 +342,12 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit/current test blob: `3ec4908b4dc1428ebb93fd1641962f78febdd2f1`; blob `5b3b8312c16cb18d4c992a2e0347449babc927a6`.
 - Exact-head Push and Pull Request CI must be checked after the final ledger commit; no pass claim until both complete.
 - This tests local SQLite process coordination only; it is not hardware or broker-side kill control. The PaperBroker/latch cross-database protocol remains recoverable ordering, not a single transaction. Paper-only; no merge.
+
+
+## Exact-head CI reconciliation — 2027-01-02 07:51 IST
+
+- Current emergency-latch branch head at this checkpoint: `0bebf26e306dc3cd5bb350b4e66ca653642d1b2c`.
+- Push workflow run `53075217805`: completed successfully on this exact head.
+- Pull Request workflow run `53075220103`: completed successfully on this exact head.
+- These workflow runs certify the generation-input validation and its parameterized regressions recorded above; they do not certify later commits.
+- Remaining acceptance: deterministic simultaneous trip-versus-reset race coverage, migration concurrency review, and full PaperBroker restart/failure-injection acceptance. Cross-database coordination remains a recoverable two-database protocol, not one SQLite transaction. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
