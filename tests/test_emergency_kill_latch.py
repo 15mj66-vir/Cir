@@ -678,6 +678,16 @@ def test_generation_property_fails_closed_on_corrupt_persisted_value(
             RuntimeError, match="emergency kill latch generation is corrupt"
         ):
             _ = latch.generation
-        assert latch.tripped is False
+
+        # Read the raw persisted value through a separate connection. The
+        # generation corruption must not be silently rewritten by validation.
+        observer = sqlite3.connect(path)
+        try:
+            persisted = observer.execute(
+                "SELECT generation FROM emergency_kill_latch WHERE id=1"
+            ).fetchone()[0]
+        finally:
+            observer.close()
+        assert persisted == corrupt_generation
     finally:
         latch.close()
