@@ -1,13 +1,14 @@
 """The setup team (2 Jan 2027, the owner's order: every good setup is to be traded, breakout, breakdown, reversal, retest and compression; a losing trade is cut at once, a winning one is left to run).
 Why: the older engines ask first that the index stands a whole range away from the middle of yesterday. In five years that rule let 1,279 of 1,925 big moves pass untouched. Here nothing is asked about yesterday's range.
 Asked instead: a setup known at the close of a five-minute candle; a candle with strength; not against the day's own move (a reversal may be); CALL and PUT at the money together below 0.75% of the index. Dear premium is where these setups lost in every period. Since 2 Jan 2027 a very good setup (best) is taken at any premium; the others lost in both halves when taken dear.
-Bought: one CALL or PUT at the money, planned loss 5,000, the owner's own limit (2,000 until 2 Jan 2027). Out: as soon as it is in loss, at a tenth of that plan, which is little more than the spread and the tax every trade begins with (the owner's order, 2 Jan 2027, 17:12; at half of the plan the five years gave 6.53 lakh, at a tenth 3.20; the other two teams keep their later cut, so that the two ways can be compared), at the stop behind the setup, when the move breaks (six usual candles back from the best price), or at 15:15. There is no target: a gain is never sold for being a gain. When the first candle after the entry closes back behind the broken level, the trade is let go at once as a false breakout (the owner; run through the app itself over the five years this took 87,000 off 4.77 lakh, for an average loss of 1,104 instead of 1,245). After four usual candles of gain the stop stands at the entry (research/audit2_2027-01-02).
-Tested on real one-minute premiums (research/hunter_2027-01-02), Nov 2021 to Nov 2026, after costs. It wins one trade in five; the wins are four times the losses. The rule was chosen after looking at all the years, so expect less. Paper only, 10 lakh of its own; it can send no order."""
+Bought: one CALL or PUT at the money, planned loss 5,000, only in a very good setup (best).
+Out, the owner's rule of 2 Jan 2027, 17:16: a healthy pullback stays in the trade as long as higher highs and higher lows (or lower lows and lower highs) go on; the minute the newest confirmed swing breaks, the trade is left; when the trend goes on a new setup takes it in again, four times a day at most. Besides: 3,000 rupees of loss, or 15:15. There is no target.
+Tested on real one-minute premiums after costs (research/audit2_2027-01-02, swing.py). It was the best of some hundred ways tried that day and was chosen after looking at all the years, so expect less. Paper only, 10 lakh of its own; it can send no order."""
 import datetime as dt, json, math, os, time
 import numpy as np
 import data as D, index50 as X, decide as Z
 EV = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hunter.json"))); TH = {s: {int(k): v for k, v in t.items()} for s, t in EV["th"].items()}
-FAM = {0: "ब्रेकआउट / ब्रेकडाउन", 1: "कंप्रेशन टूटा", 2: "रीटेस्ट", 3: "रिवर्सल", 4: "EMA Pullback"}; RANK = (1, 0, 2, 3, 4); DEAR, CUT, PLAN, MOST, LAST, TRAIL, SAFE = .75, .1, 5000., 4, 64, 6., 4.; PATIENT = True          # the owner, 2 Jan 2027, 17:06: lie in wait like a hunter, take only the very good setup (best) and put the full limit there
+FAM = {0: "ब्रेकआउट / ब्रेकडाउन", 1: "कंप्रेशन टूटा", 2: "रीटेस्ट", 3: "रिवर्सल", 4: "EMA Pullback"}; RANK = (1, 0, 2, 3, 4); DEAR, PLAN, MOST, LAST, LOSS, SWING, ROOM = .75, 5000., 4, 64, 3000., 3, .1; PATIENT = True          # the owner, 2 Jan 2027, 17:06: lie in wait like a hunter, take only the very good setup (best) and put the full limit there
 PLAIN = "साधारण setup है, बड़ी चाल वाले का इंतज़ार"
 def name(f, d): return ("ब्रेकआउट" if d > 0 else "ब्रेकडाउन") if f == 0 else FAM[f]
 def setups(k, th):
@@ -62,20 +63,28 @@ def best(k, r):
 def size(e, dist, lot, plan=PLAN):
     """(lots, planned loss of one unit) for a premium e at the money and a stop that far away on the index."""
     f = max(X.TICK, X.SLIP * e); per = min(.5 * dist, e) + 2 * f + X.TAX * e; return math.floor(plan / (per * lot + X.FEE / 3)), per
+def turn(h, l, q, d):
+    """Is candle q a swing low (d = 1) or a swing high (d = -1): none of the three on each side goes beyond it."""
+    a, b = q - SWING, q + SWING + 1; return bool(l[q] <= l[a:b].min() if d > 0 else h[q] >= h[a:b].max())
+def shelter(k, b, x, d, dist, a):
+    """Where the structure would break: just behind the newest confirmed swing. With none near enough, the distance the setup itself gives."""
+    h, l = k.h[k.d], k.l[k.d]; q = next((q for q in range(b - SWING, SWING - 1, -1) if turn(h, l, q, d)), None); v = None if q is None else float(l[q] if d > 0 else h[q])
+    if v is None or not 0 < (x - v) * d <= 3.5 * a: v = x - d * min(max(dist, .6 * a), 3.5 * a)
+    return v - d * ROOM * a
 class Hunter(Z.Fast):
     BOOK, TITLE, KEY, TF, PLAN, LV, EV = "HUNT", "Setup शिकारी टीम", "hunt", 5, PLAN, FAM, EV
     def __init__(self, E): super().__init__(E); self.seen = {}; self.R = {}
-    def lost(self, p): return p["px"] - p["e"] <= -CUT * p["per"]
+    def lost(self, p): g = p.get("half", 0.); return (p["px"] - p["e"] + 2 * g) * p["q"] <= -LOSS          # the spread of the entry is not counted
     def follow(self, p, S, k):
-        """Six usual candles behind the best price, as in Fast; and once the move has gone four of them our way the stop stands at the entry at the latest."""
-        d = p["side"]
+        """While higher highs and higher lows (lower lows and lower highs) go on, the stop waits just behind the newest confirmed low (high): a healthy pullback stays in the trade. The minute that low goes, the structure is broken and the trade is left."""
+        d = p["side"]; n = len(S) // 5; o, h, l, c = (x[0] for x in X.bars(np.r_[np.asarray(S, float)[:n * 5], np.full(375 - n * 5, np.nan)][None]))
         for i, y in enumerate(S[p["m"]:], p["m"]):
             y = float(y); p["top"] = max(p["top"], y) if d > 0 else min(p["top"], y)
-            if (y - p["stop"]) * d <= 0: p["hit"] = True; break
-            if i == p["b"] * 5 + 9 and "E" in p and (y - p["E"]) * d < 0: p["hit"] = p["fake"] = True; break          # the owner, 2 Jan 2027, 16:28: a false breakout is left on the very next candle
-            v = p["top"] - d * TRAIL * p["a"]
-            if (p["top"] - p["S"]) * d >= SAFE * p["a"] and (p["S"] - v) * d > 0: v = p["S"]
-            p["stop"] = max(p["stop"], v) if d > 0 else min(p["stop"], v)
+            if (y - p["stop"]) * d < 0: p["hit"] = True; p["hw"] = "structure टूटा: " + ("आख़िरी Higher Low के नीचे गया" if d > 0 else "आख़िरी Lower High के ऊपर गया"); break
+            q = i // 5 - SWING
+            if i % 5 == 4 and q >= max(SWING, p["b"] - 2) and turn(h, l, q, d):
+                v = float(l[q] if d > 0 else h[q]) - d * ROOM * p["a"]
+                if (v - p["stop"]) * d > 0 and (y - v) * d > 0: p["stop"] = v
     def one(self, s, n):
         I = self.E.i50; S = I.S.get(s); O = [p for p in self.P() if p["sym"] == s]; m = n.hour * 60 + n.minute - 555; say = lambda w: self.look.__setitem__(s, w)
         if S is not None and (I.at.get(s, -9) != len(S) - 1 or m - len(S) > 3): S = None          # yesterday's or old minutes
@@ -84,7 +93,7 @@ class Hunter(Z.Fast):
         today = n.date().isoformat(); b = len(S) // 5 - 1; key = f"{today}:{b}"
         if self.R.get(s, (None,))[0] != key: k = self.k[s] = I.book(s, n, S); self.R[s] = (key, setups(k, TH[s]))
         L = self.R[s][1]; F = [r for r in L if r[0] == b]; self.note(s, today, L)
-        if any(p["sym"] == s for p in self.P()): return say("सौदा खुला है: घाटा तुरंत कटेगा, फ़ायदा चाल टूटने तक चलेगा")
+        if any(p["sym"] == s for p in self.P()): return say("सौदा खुला है: pullback में रुका रहेगा, structure टूटते ही बाहर")
         if self.off(): return say("नए सौदे आपने बंद किए हैं")
         if self.E.halted(): return say("नए सौदे अभी रुके हैं")
         if b > LAST: return say("2:45 के बाद नया सौदा नहीं")
@@ -106,10 +115,10 @@ class Hunter(Z.Fast):
         if z["ask"] - z["bid"] > max(.02 * z["ask"], .5): return say("Bid-Ask का फ़र्क बहुत बड़ा")
         t = next((t for t, y, v in __import__("council").held(self.E) if y == s and v * d < 0), None) if hasattr(self.E, "arena") else None
         if t: return done(f"{w} ({C}) छोड़ा: {t} उलटी तरफ़ सौदा रखे है")
-        dist, a = r[3], r[4]; lot = self.lot(s, e); nl, per = size(z["ask"], dist, lot)
+        a = r[4]; st_ = shelter(self.k[s], b, x, d, r[3], a); dist = max((x - st_) * d, .6 * a); lot = self.lot(s, e); nl, per = size(z["ask"], dist, lot)
         if nl < 1: return done(f"{w} ({C}) छोड़ा: एक lot में भी नुकसान योजना से ऊपर जाता")
-        p = dict(sym=s, side=d, K=K, exp=e.isoformat(), label=f"{X.IDX[s]['n']} {K:.0f} {C}", e=z["ask"], px=z["bid"], q=nl * lot, lots=nl, stop=x - d * dist, dist=dist, S=x, last=x, top=x, a=a, per=per, b=b, m=len(S), lv=[r[1]], E=r[7], dear=bool(top), day=today, r0=per * nl * lot + X.FEE, at=time.time()); p["room"] = dict(ok=True, f=0, g=0, why=f"{w}: अपनी जाँच से", kn=None, at=time.time(), talk=[], rg=None)
-        self.s.addpos(p, self.BOOK, "OPEN"); done(p["label"] + f" ख़रीदा: {w}"); t = f"{w}{', बहुत अच्छा setup, इसलिए महँगे premium पर भी' if top else ''}, {r[7]:,.0f} का level। entry {x:,.0f}, stop {p['stop']:,.0f}, घाटा ₹{CUT * per * nl * lot:,.0f} के पास कटेगा"; self.s.log("trade", f"{self.TITLE}: {p['label']} ख़रीदा, ₹{z['ask']:,.2f}, {p['q']} units। {t}"); self.tell(f"{p['label']} ख़रीदा (Paper)", t)
+        p = dict(sym=s, side=d, K=K, exp=e.isoformat(), label=f"{X.IDX[s]['n']} {K:.0f} {C}", e=z["ask"], px=z["bid"], q=nl * lot, lots=nl, stop=st_, half=(z["ask"] - z["bid"]) / 2, dist=dist, S=x, last=x, top=x, a=a, per=per, b=b, m=len(S), lv=[r[1]], E=r[7], dear=bool(top), day=today, r0=per * nl * lot + X.FEE, at=time.time()); p["room"] = dict(ok=True, f=0, g=0, why=f"{w}: अपनी जाँच से", kn=None, at=time.time(), talk=[], rg=None)
+        self.s.addpos(p, self.BOOK, "OPEN"); done(p["label"] + f" ख़रीदा: {w}"); t = f"{w}{', बहुत अच्छा setup, इसलिए महँगे premium पर भी' if top else ''}, {r[7]:,.0f} का level। entry {x:,.0f}, stop {p['stop']:,.0f}, घाटा ₹{min(LOSS, per * nl * lot):,.0f} के पास कटेगा"; self.s.log("trade", f"{self.TITLE}: {p['label']} ख़रीदा, ₹{z['ask']:,.2f}, {p['q']} units। {t}"); self.tell(f"{p['label']} ख़रीदा (Paper)", t)
     # ---------- what formed today, taken or not ----------
     def note(self, s, day, L):
         V = self.seen.get(s)

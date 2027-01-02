@@ -88,7 +88,7 @@ class Decide(X.Index50):
             self.s.put(p); self.look[s] = f"{p['label']}: भाव नहीं आ रहा"
             if over and (not today or m >= OUT + 5): self.sell(p, max(0., (p.get("last", p["S"]) - p["K"]) * d), "दिन ख़त्म, option का भाव नहीं आया; index से निकली कम से कम क़ीमत पर हिसाब")
             return
-        w = self.E.emergency() or ("आपने बंद किया" if p.get("flag") else "झूठा ब्रेकआउट: अगली कैंडल level के पीछे बंद हुई" if p.get("fake") else "stop लगा" if p.get("hit") else "नुकसान की हद पूरी" if self.lost(p) else "मोमेंटम ख़त्म: लगातार 3 कैंडल आगे नहीं बढ़ीं" if p.get("tire") else "3:15, दिन ख़त्म" if over else None); self.sell(p, b, w) if w else self.s.put(p)
+        w = self.E.emergency() or ("आपने बंद किया" if p.get("flag") else p.get("hw") or "stop लगा" if p.get("hit") else "नुकसान की हद पूरी" if self.lost(p) else "मोमेंटम ख़त्म: लगातार 3 कैंडल आगे नहीं बढ़ीं" if p.get("tire") else "3:15, दिन ख़त्म" if over else None); self.sell(p, b, w) if w else self.s.put(p)
     def one(self, s, n):
         I = self.E.i50; S = I.S.get(s); O = [p for p in self.P() if p["sym"] == s]; m = n.hour * 60 + n.minute - 555
         if S is not None and (I.at.get(s, -9) != len(S) - 1 or m - len(S) > 3): S = None          # yesterday's or old minutes
@@ -140,7 +140,7 @@ class Decide(X.Index50):
         return dict(off=self.off(), eq=round(self.eq()), open=[f(p) for p in O], closed=[f(p) for p in C[::-1][:20]], nc=len(C), win=round(100 * sum(p["pnl"] > 0 for p in C) / len(C)) if C else None, look={X.IDX[s]["n"]: w for s, w in self.look.items()}, ev=self.EV)
     def health(self): return dict(off=self.off(), open=len(self.P()), closed=len(self.P("CLOSED")), eq=round(self.eq()), look=self.look)
 class Fast(Decide):
-    BOOK, TITLE, KEY, TF, PLAN, LV, EV = "DEC5", "डिसीजन कैंडल टीम, 5 मिनट", "dec5", 5, 5000., LEVEL5, EV["five"]
+    BOOK, TITLE, KEY, TF, PLAN, LV, EV = "DEC5", "डिसीजन कैंडल टीम, 5 मिनट", "dec5", 5, 2000., LEVEL5, EV["five"]
     def enter(self, k, S, b, d): return (b + 1) * 5 - 1          # the close of the decision candle itself
     def away(self, k, x, b, d): a = float(k.A[b]); return float(np.clip((x - (k.l[b] if d > 0 else k.h[b])) * d + .1 * a, .6 * a, 3.5 * a))
     def follow(self, p, S, k):
