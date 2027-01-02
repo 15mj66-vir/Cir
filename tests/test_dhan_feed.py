@@ -310,3 +310,15 @@ def test_dhan_feed_rejects_invalid_timeout_seconds(timeout_seconds):
             transport=FakeTransport(),
             timeout_seconds=timeout_seconds,
         )
+
+
+@pytest.mark.parametrize(
+    "clock_value",
+    [True, float("nan"), float("inf"), float("-inf"), "invalid", 1e300],
+)
+def test_dhan_feed_rejects_invalid_local_receive_clock(clock_value):
+    source = feed()
+    source._clock = lambda: clock_value
+
+    with pytest.raises(DhanFeedError, match="local receive clock"):
+        list(source.events("NIFTY-DEC-FUT", NOW))
