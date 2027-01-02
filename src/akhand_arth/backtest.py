@@ -146,20 +146,56 @@ def walk_forward(
     train: int,
     test: int,
     min_trades: int = 10,
+    embargo: int = 0,
+    label_horizon: int = 0,
 ) -> tuple[Result, list[dict[str, Any]]]:
     """Choose parameters on each training window, then score them on the unseen window."""
-    if not grid or train <= 0 or test <= 0:
-        raise ValueError("grid, train and test are required")
+    if not isinstance(train, int) or isinstance(train, bool) or train <= 0:
+        raise ValueError("train must be a positive integer")
+    if not isinstance(test, int) or isinstance(test, bool) or test <= 0:
+        raise ValueError("test must be a positive integer")
+    if not isinstance(min_trades, int) or isinstance(min_trades, bool) or min_trades <= 0:
+        raise ValueError("min_trades must be a positive integer")
+    if not isinstance(embargo, int) or isinstance(embargo, bool) or embargo < 0:
+        raise ValueError("embargo must be a non-negative integer")
+    if not isinstance(label_horizon, int) or isinstance(label_horizon, bool) or label_horizon < 0:
+        raise ValueError("label_horizon must be a non-negative integer")
+    if not isinstance(grid, Sequence) or isinstance(grid, (str, bytes)) or not grid:
+        raise ValueError("grid must be a non-empty sequence of parameter mappings")
+    if any(not isinstance(params, dict) for params in grid):
+        raise ValueError("each grid entry must be a parameter mapping")
+    if any(not isinstance(key, str) or not key for params in grid for key in params):
+        raise ValueError("parameter names must be non-empty strings")
+    try:
+        if any(left.time >= right.time for left, right in zip(bars, bars[1:], strict=False)):
+            raise ValueError("bars must be strictly chronological with unique timestamps")
+    except TypeError:
+        raise ValueError("bars must have mutually comparable timestamps") from None
+    begin = train + embargo + label_horizon
+    if len(bars) < begin + test:
+        raise ValueError("bars must contain at least one complete training and test window")
     combined, folds = Result([]), []
-    begin = train
     while begin + 1 < len(bars):
         end = min(begin + test, len(bars))
+        train_end = begin - embargo - label_horizon
+        train_start = train_end - train
         scored = []
         for params in grid:
-            s = run_backtest(bars[begin - train : begin], factory(**params), config).summary()
+            s = run_backtest(bars[train_start:train_end], factory(**params), config).summary()
             if s["trades"] >= min_trades:
                 scored.append((s["expectancy_r"], params))
-        fold: dict[str, Any] = {"test_start": bars[begin].time, "params": None, "trades": 0}
+        fold: dict[str, Any] = {
+            "train_start": bars[train_start].time,
+            "train_end": bars[train_end - 1].time,
+            "embargo_bars": embargo,
+            "purged_label_bars": label_horizon,
+            "test_start": bars[begin].time,
+            "test_end": bars[end - 1].time,
+            "test_bars": end - begin,
+            "test_window_complete": end - begin == test,
+            "params": None,
+            "trades": 0,
+        }
         if scored:
             best, params = max(scored, key=lambda x: x[0])
             strategy = factory(**params)
