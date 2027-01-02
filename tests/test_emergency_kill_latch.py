@@ -558,22 +558,20 @@ def test_independent_process_trip_fences_parent_stale_reset(tmp_path):
 
     path = tmp_path / "process-generation-fence.sqlite3"
     parent = EmergencyKillLatch.provision(path)
+    context = multiprocessing.get_context("spawn")
+    result_queue = context.Queue()
+    child = context.Process(
+        target=_trip_latch_in_child_process,
+        args=(str(path), result_queue),
+    )
     try:
         parent.trip("parent-operator", "initial emergency")
         stale_generation = parent.generation
 
-        context = multiprocessing.get_context("spawn")
-        result_queue = context.Queue()
-        child = context.Process(
-            target=_trip_latch_in_child_process,
-            args=(str(path), result_queue),
-        )
         child.start()
         child_generation = result_queue.get(timeout=10)
         child.join(timeout=10)
-        if child.is_alive():
-            child.terminate()
-            child.join(timeout=5)
+        assert not child.is_alive(), "child process did not exit after committing trip"
         assert child.exitcode == 0
         assert child_generation == stale_generation + 1
 
@@ -588,4 +586,10 @@ def test_independent_process_trip_fences_parent_stale_reset(tmp_path):
         finally:
             observer.close()
     finally:
+        if child.is_alive():
+            child.terminate()
+            child.join(timeout=5)
+        result_queue.close()
+        result_queue.join_thread()
         parent.close()
+
