@@ -1,0 +1,5 @@
+The setup team (hunter.py). Same data as research/index50_2026-12-27 (1,232 + 844 sessions of real one-minute premiums). Needs brk.py of that folder beside it.
+hunt (76,675 signals of five families, 7 ways out): no family earns by itself. cutq: an early cut lowers the average loss from 1,767 to about 950 and hardly moves the mean. qual: 14 readings by fifths in three periods; only dear premium lost in all three.
+port, port2: premium below 0.75% of the index, strong candle, with the day: at the money with a cut at 0.75 of the plan 2,128 trades, 23% won, +4,00,279, deepest fall 68,222, each of the three periods in gain (2025 as a year: -5,933). A cut at 0.35 leaves 84,395: most winners are first a little in loss. Waiting for the next candle to pass the high: 1,64,077.
+ctl: every neighbouring setting stayed in gain (46,065 with one trade a day to 4,23,686). Random time and side in the same filter, 30 draws: median -39,263, best 2,17,061.
+The rule was chosen after looking at all years; day-clustered t about 2.2. Expect less. fin: writes hunter.json and checks hunter.py against the study.

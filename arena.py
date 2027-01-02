@@ -10,6 +10,7 @@ ONE = 5000.          # the owner, 26 Dec 2026: no single trade may plan to lose 
 SLIP = .001; PRIOR = 20
 ys = lambda s: s if s.endswith(".BO") else s + ".NS"
 WHAT = dict(vcp="सिकुड़न के बाद pivot टूटे तो ख़रीद", high52="52 हफ़्ते का ऊँचा टूटे तो ख़रीद", break55="55 दिन का ऊँचा टूटे तो ख़रीद", momentum="6 महीने के सबसे मज़बूत शेयर में नई तेज़ी", pullback="बढ़ते शेयर में औसत तक गिरावट के बाद वापसी", squeeze="बहुत छोटे दायरे से विस्फोट", nr7="7 दिन के सबसे छोटे दिन के बाद breakout", supertrend="Supertrend ऊपर पलटे तो ख़रीद", emacross="20 दिन का औसत 50 के ऊपर जाए तो ख़रीद", choch="गिरते शेयर का ढाँचा ऊपर पलटे तो ख़रीद", gapgo="ख़बर या नतीजे पर 3% gap और भारी volume", meanrev="मज़बूत शेयर में 2 दिन की तेज़ गिरावट पर ख़रीद")
+EARLY = .75          # a trade is closed when it has lost this part of its planned loss
 def roster(M):
     """key: name, department, what it does, prior result (average R, trades) from the tests."""
     R = {k: dict(n=Q.NAMES[k], d="शेयर", w=WHAT[k], p=M["tour"][k]["all"]) for k in Q.NAMES if k in M["tour"]}
@@ -235,7 +236,8 @@ class Arena:
             if p["agent"] == "both": self.two(p, q["p"]); continue
             p["best"] = max(p["best"], q["p"]); x = Q.EXIT[p["mkt"]]; g = (p["best"] - p["e"]) / (p["e"] - p["s0"]) if p["e"] > p["s0"] else 0; p["stop"] = max(p["stop"], p["best"] - x["trail"] * p["atr"], p["e"] * 1.004 if g >= x["be"] else 0)     # live: the stop climbs with the price and never falls
             p["px"] = q["p"]; lo = q["lo"] if p["day"] < d and p["mkt"] == "EQ" else q["p"]
-            if min(lo, q["p"]) <= p["stop"]: self.sell(p, min(p["stop"], q["p"]), "stop लगा" if p["stop"] < p["e"] else "ऊपर खिसका stop लगा, फ़ायदा सुरक्षित")
+            if p.get("r0") and self.pnl(p) <= -EARLY * p["r0"]: self.sell(p, q["p"], "घाटा जल्दी काटा")          # the owner, 2 Jan 2027: a losing trade is not left to run
+            elif min(lo, q["p"]) <= p["stop"]: self.sell(p, min(p["stop"], q["p"]), "stop लगा" if p["stop"] < p["e"] else "ऊपर खिसका stop लगा, फ़ायदा सुरक्षित")
             elif p.get("flag") or self.E.emergency(): self.sell(p, q["p"], p.get("flag") or self.E.emergency())
             else: self.s.put(p)
     def morning(self, n, B):
@@ -383,7 +385,7 @@ class Arena:
                 if (ex - n.date()).days <= 0 and n.time() > dt.time(15, 20): self.sell(p, p["px"] if len(p["legs"]) != 2 or p.get("naked") or not all(x[1] for x in p["legs"]) else 0. if p["e"] >= 0 else -abs(p["legs"][1][2] - p["legs"][0][2]), "expiry पर भाव नहीं मिला, पूरा नुकसान माना")
                 continue
             if p.get("dd") != d: p["dd"] = d; p["dpnl"] = self.pnl(p)
-            p["px"] = v; p["best"] = max(p["best"], v); g = self.pnl(p); p["low"] = min(p.get("low", 0), g); top = (p["best"] - p["e"]) * p["q"]; w = p.get("flag") or self.E.emergency() if p.get("flag") or self.E.emergency() else "नेकेड सौदे का stop लगा" if p.get("naked") and g <= -p["ml"] else "expiry से पहले बंद" if (ex - n.date()).days <= 1 else "नुकसान की सीमा, आगे नहीं रुके" if self.E.train.rule(p["agent"])["cut"] < 100 and g < -self.E.train.rule(p["agent"])["cut"] / 100 * p["ml"] else "लक्ष्य के पास, फ़ायदा ले लिया" if p.get("mg") and g >= .85 * p["mg"] else "setup टूटा" if self.E.train.rule(p["agent"])["brk"] and self.broke(p) else "ट्रेंड पलटा" if p["dir"] and T.get(p["sym"], 0) == -p["dir"] else "ऊपर से 40% फ़ायदा लौटा" if top > .6 * p["ml"] and g < .6 * top and not (p.get("mg") and p["mg"] < 1.5 * p["ml"]) else None
+            p["px"] = v; p["best"] = max(p["best"], v); g = self.pnl(p); p["low"] = min(p.get("low", 0), g); top = (p["best"] - p["e"]) * p["q"]; w = p.get("flag") or self.E.emergency() if p.get("flag") or self.E.emergency() else "नेकेड सौदे का stop लगा" if p.get("naked") and g <= -p["ml"] else "घाटा जल्दी काटा" if g <= -EARLY * p["ml"] else "expiry से पहले बंद" if (ex - n.date()).days <= 1 else "नुकसान की सीमा, आगे नहीं रुके" if self.E.train.rule(p["agent"])["cut"] < 100 and g < -self.E.train.rule(p["agent"])["cut"] / 100 * p["ml"] else "लक्ष्य के पास, फ़ायदा ले लिया" if p.get("mg") and g >= .85 * p["mg"] else "setup टूटा" if self.E.train.rule(p["agent"])["brk"] and self.broke(p) else "ट्रेंड पलटा" if p["dir"] and T.get(p["sym"], 0) == -p["dir"] else "ऊपर से 40% फ़ायदा लौटा" if top > .6 * p["ml"] and g < .6 * top and not (p.get("mg") and p["mg"] < 1.5 * p["ml"]) else None
             if not w and p.get("naked") and n.time() >= dt.time(15, 0): w = self.E.both.night(p, C, n)
             if w:
                 self.sell(p, v, w)

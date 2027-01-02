@@ -191,6 +191,7 @@ class Algo:
         for l, x in zip(p["legs"], v[1]): l["x"] = x
         p["hg"] += p["h"] * (c.F - p["hp"]); p["hp"] = c.F; p["S"] = c.S; L = [dict(q=l["q"], cp=l["cp"], K=l["K"], f=l["f"], p=l["x"]) for l in p["legs"]]; t = v[0] + p["hg"]; p["pnl"] = (t - p["c"] - cost(L, v[1], c.S, p["q"]) - p["hc"]) * p["q"]; p["low"] = min(p["low"], p["pnl"]); g = p["g"] = G.book(L, c, C.get(p["expf"])); w = None; k = len(p["days"]) - 1
         if self.E.emergency() or p.get("flag"): w = self.E.emergency() or "आपने बंद किया"
+        elif not p["watch"] and p["pnl"] <= -.75 * p["ml"] * p["q"]: w = "घाटा जल्दी काटा"          # the paper account only; the practice books keep the rules they were tested with
         elif ex["tp"] and t >= ex["tp"] * (p["mg"] or p["prem"]): w = "तय फ़ायदा मिला"
         elif ex["sl"] and t <= -ex["sl"] * p["ml"]: w = "तय नुकसान लगा"
         elif ex.get("gstop") and t < -p["gs"]: w = "Greeks वाला stop लगा"

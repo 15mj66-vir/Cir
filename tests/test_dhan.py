@@ -53,3 +53,31 @@ def test_chain_of_bse_comes_from_dhan(E, H):
 def test_screen_door(monkeypatch):
     import test_api as T; from fastapi.testclient import TestClient
     c = TestClient(T.app.app); assert c.get("/api/dhan").status_code == 401 and c.post("/api/dhan", json=dict(cid="1", tok="x"), headers=T.H).status_code == 401
+SEC = "JBSWY3DPEHPK3PXPJBSWY3DP"
+class Auth(Http):
+    """Dhan's own sign-in beside the data door."""
+    def __init__(s): super().__init__(); s.ans = (dict(accessToken="d" * 200), 200); s.made = []
+    def request(s, m, u, params=None, **k):
+        if u == DH.AUTH: s.made.append(params); return R(*s.ans)
+        return super().request(m, u, **k)
+@pytest.fixture
+def J(H): H.h = Auth(); H.said = []; H.log = lambda k, t: H.said.append(t); return H
+def test_the_day_key_is_made_by_the_app_itself(J):
+    assert "ख़ुद बनाएगा" in J.auto("1100000000", "1234", SEC) and J.on() and J.k["tok"] == "d" * 200 and J.view()["auto"] and J.h.made[0]["pin"] == "1234" and len(J.h.made[0]["totp"]) == 6
+    shown = json.dumps(J.view(), default=str) + " ".join(J.said); assert SEC not in shown and "1234" not in shown and "d" * 50 not in shown and oct(os.stat(J.p).st_mode)[-3:] == "600"
+    J.renew(); assert len(J.h.made) == 1          # still good for hours
+    J.h.ans = (dict(accessToken="e" * 200), 200); J.k["exp"] = time.time() - 9; J.renew(); assert J.k["tok"] == "e" * 200 and J.on(); J.renew(); assert len(J.h.made) == 2
+    J.err = "token पुराना हो गया या गलत है"; J.stop = time.time() + 300; J.k["try"] = 0; J.renew(); assert J.on() and len(J.h.made) == 3          # refused in the middle of the day: made anew
+def test_a_refused_pin_is_not_tried_for_ever(J):
+    J.auto("1100000000", "1234", SEC); J.h.ans = (dict(status="error"), 200); J.k["exp"] = 0
+    for _ in range(4): J.k["try"] = 0; J.renew()
+    assert len(J.h.made) == 3 and "sec" not in J.k and "pin" not in J.k
+    J.h.ans = (dict(status="error"), 401)
+    with pytest.raises(ValueError) as e: J.auto("1100000000", "9999", SEC)
+    assert "9999" not in str(e.value)
+    with pytest.raises(ValueError): J.auto("1100000000", "12", SEC)
+    with pytest.raises(ValueError): J.auto("1100000000", "1234", "123456")
+def test_a_busy_server_costs_nothing(J):
+    J.auto("1100000000", "1234", SEC); J.h.ans = (dict(), 503); J.k["exp"] = 0
+    for _ in range(4): J.k["try"] = 0; J.renew()
+    assert J.k["sec"] == SEC and "no" not in J.k

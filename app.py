@@ -51,7 +51,7 @@ def lab_results(): return JSONResponse(dict(ride=S.get("ride"), gamma=S.get("gam
 @app.get("/health")
 def health():
     if GONE: return dict(ok=True, moved=True)
-    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), dec=E.dec.health(), dec5=E.dec5.health(), greek=E.greek.health(), algo=E.algo.health(), plays=E.plays.health(), idx50=E.i50.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), obook=E.ob.health(), dept=E.g200.health(), anal=E.anl.health(), foot=E.foot.health(), secs=E.secs.health(), only=E.cfg()["only"], envir=E.env.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
+    ok = time.time() - E.beat < 600; return JSONResponse(dict(ok=ok, beat=int(time.time() - E.beat), day=E.H.days[-1].isoformat() if E.H.days else None, busy=E.busy, plan=bool(S.get("plan")), err={k: str(v)[:60] for k, v in E.err.items()}, train=E.train.health(), school=E.school.health(), team=council.health(E), trio=E.trio.health(), wave=E.wave.health(), momo=E.momo.health(), optcheck=E.oc.health(), omom=E.omom.health(), dec=E.dec.health(), dec5=E.dec5.health(), hunt=E.hunt.health(), greek=E.greek.health(), algo=E.algo.health(), plays=E.plays.health(), idx50=E.i50.health(), pm=E.pm.health(), live=E.dh.view(), angel={k: v for k, v in E.an.view().items() if k in ("on", "live", "ok", "err", "seen", "far", "px")}, both=E.both.health(), hedge=E.hedge.health(), chain=bool(E.optv), micro=E.ml.health(), obook=E.ob.health(), dept=E.g200.health(), anal=E.anl.health(), foot=E.foot.health(), secs=E.secs.health(), only=E.cfg()["only"], envir=E.env.health(), intel=E.ic.health(), cortex=E.cx.health(), real=dict(on=E.real.on(), open=len(E.real.P()), err=bool(E.real.err), names=bool(E.real.n.day))), 200 if ok else 503)
 @app.get("/api/me")
 def me(r: Request):
     try: user(r); a = True
@@ -209,6 +209,8 @@ async def agents_do(r: Request):
     elif a == "greek_close": return dict(ok=True, say=await run_in_threadpool(E.greek.close, j.get("id")))
     elif a == "play_off": S.set("play_off", not j.get("v")); S.log("owner", "रणनीति टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
     elif a == "dec5_off": S.set("dec5_off", not j.get("v")); S.log("owner", "डिसीजन कैंडल टीम, 5 मिनट: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "hunt_off": S.set("hunt_off", not j.get("v")); S.log("owner", "Setup शिकारी टीम: नए सौदे " + ("चालू" if j.get("v") else "बंद"))
+    elif a == "hunt_close": return dict(ok=True, say=await run_in_threadpool(E.hunt.close, j.get("id")))
     elif a == "dec5_close": return dict(ok=True, say=await run_in_threadpool(E.dec5.close, j.get("id")))
     elif a == "dec_off": raise HTTPException(400, "डिसीजन कैंडल अब 5 मिनट की है; 15 मिनट वाली टीम बंद है")
     elif a == "dec_close": return dict(ok=True, say=await run_in_threadpool(E.dec.close, j.get("id")))
@@ -270,7 +272,7 @@ def dhan_put(r: Request, j: dict = Body(...)):
     same(r); user(r)
     if j.get("off"): return dict(ok=True, say=E.dn.drop())
     limited(r)
-    try: return dict(ok=True, say=E.dn.put(j.get("cid", ""), j.get("tok", "")))
+    try: return dict(ok=True, say=E.dn.auto(j.get("cid", ""), j.get("pin", ""), j.get("totp", "")) if j.get("auto") is True else E.dn.put(j.get("cid", ""), j.get("tok", "")))
     except ValueError as e: FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(400, str(e))
 @app.get("/api/real")
 def real_view(r: Request, q: str = ""): user(r); return out(dict(rows=E.real.n.find(q[:60])) if q else E.real.view())

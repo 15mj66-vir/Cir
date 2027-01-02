@@ -149,4 +149,4 @@ class Fast(Decide):
             p["top"] = max(p["top"], float(y)) if d > 0 else min(p["top"], float(y))
             if (y - p["stop"]) * d <= 0: p["hit"] = True; break
             v = p["top"] - d * 6 * p["a"]; p["stop"] = max(p["stop"], v) if d > 0 else min(p["stop"], v)
-    def lost(self, p): return p["px"] - p["e"] <= -1.25 * p["per"]
+    def lost(self, p): return p["px"] - p["e"] <= -.75 * p["per"]          # the owner, 2 Jan 2027: a loss is cut early. In the five years it cost 7% of the gain and took a third off the deepest fall

@@ -1,10 +1,11 @@
 """Dhan's paid data plan as the first source of live prices: shares, indices, MCX futures in rupees, and option chains of NSE and BSE.
 Reading only. The only addresses this file knows are the six below; none of them can place, change or cancel an order.
-The owner enters his client id and token once on the app's own screen. They are kept in their own file, never in the records, the backup, the log or an answer. A token lives 24 hours, so it is renewed before it ends."""
+The owner either enters his client id and a day's token, or once his PIN and the secret of his six-digit code, and the app makes each day's token itself (AUTH below gives a token and nothing else). They are kept in their own file, never in the records, the backup, the log or an answer. A token lives 24 hours, so it is renewed before it ends."""
 import csv, datetime as dt, json, os, threading, time
 import requests
 import data as D
-BASE = "https://api.dhan.co/v2/"; MASTER = "https://images.dhan.co/api-data/api-scrip-master.csv"
+from angel import code, secret
+BASE = "https://api.dhan.co/v2/"; AUTH = "https://auth.dhan.co/app/generateAccessToken"; MASTER = "https://images.dhan.co/api-data/api-scrip-master.csv"
 READ = ("profile", "marketfeed/quote", "optionchain", "optionchain/expirylist", "charts/intraday", "charts/rollingoption")          # RenewToken is called by renew() alone
 IDX = {"^NSEI": 13, "^INDIAVIX": 21, "^NSEBANK": 25, "NIFTY_FIN_SERVICE.NS": 27, "NIFTY_MID_SELECT.NS": 442, "^BSESN": 51, "BSE-BANK.BO": 69}
 UND = dict(NIFTY=13, BANKNIFTY=25, FINNIFTY=27, MIDCPNIFTY=442, SENSEX=51, BANKEX=69)
@@ -36,6 +37,29 @@ class Dhan:
             if str(self.info.get("dhanClientId") or cid) != cid: self.k = old; raise ValueError("Client ID और token अलग-अलग खाते के हैं")
             self.err = None; self.keep()
         self.log("owner", "Dhan का data जुड़ा "); return "Dhan का data जुड़ गया। live भाव इसी से आएँगे।" + ("" if self.plan() else " पर आपके खाते में Data API plan चालू नहीं दिखा।")
+    def auto(self, cid, pin, totp):
+        """The owner's leave to make each day's key without him: his PIN and the secret of his six-digit code are kept in this file's own store, as the key is."""
+        cid, pin = str(cid or "").strip() or self.k.get("cid", ""), str(pin or "").strip()
+        if not cid.isdigit() or not 6 <= len(cid) <= 14: raise ValueError("Client ID सिर्फ़ अंकों का होता है")
+        if not pin.isdigit() or not 4 <= len(pin) <= 6: raise ValueError("PIN सिर्फ़ अंकों का होता है: वही जिससे Dhan ऐप खोलते हैं")
+        s = secret(totp)
+        with self.lock:
+            old, self.k, self.stop = self.k, dict(cid=cid, pin=pin, sec=s), 0
+            try: self._make(); self.info = self.profile()
+            except Bad as e: self.k = old; raise ValueError(f"Dhan ने नहीं माना: {e}")
+            except requests.RequestException: self.k = old; raise ValueError("Dhan का सर्वर अभी जवाब नहीं दे रहा। दो मिनट बाद दोबारा करें") from None          # the address holds the PIN: it must not reach a log
+            self.err = None; self.keep()
+        self.log("owner", "Dhan का data जुड़ा; रोज़ का token ऐप ख़ुद बनाएगा"); return "Dhan जुड़ गया। अब रोज़ का token ऐप ख़ुद बनाएगा, आपको डालना नहीं पड़ेगा।" + ("" if self.plan() else " पर आपके खाते में Data API plan चालू नहीं दिखा।")
+    def _make(self):
+        """A new key from PIN and code. Dhan wants them in the address, so nothing of this call is ever logged."""
+        r = self.h.request("POST", AUTH, params=dict(dhanClientId=self.k["cid"], pin=self.k["pin"], totp=code(self.k["sec"])), headers={"Accept": "application/json"}, timeout=15)
+        try: j = r.json()
+        except ValueError: j = {}
+        t = next((v for v in (j.get("accessToken"), j.get("token")) if isinstance(v, str) and len(v) > 40), None) if isinstance(j, dict) else None
+        if not t:
+            if r.status_code >= 500 or r.status_code == 429: raise requests.ConnectionError("busy")
+            raise Bad("PIN या TOTP की secret key सही नहीं, या TOTP चालू नहीं है")
+        self.k.update(tok=t, exp=time.time() + 82800, at=time.time()); self.stop = 0; self.err = None
     def drop(self):
         with self.lock:
             self.k = {}; self.info = {}; self.err = None
@@ -64,6 +88,7 @@ class Dhan:
     def profile(self): return self.call("profile")
     def renew(self):
         """A token lives a day. From twelve hours before its end it is exchanged for a fresh one, at most once an hour."""
+        if self.k.get("sec"): return self.daily()
         if not self.k.get("tok") or self.k.get("exp", 0) - time.time() > 43200 or time.time() - self.k.get("try", 0) < 3600: return
         with self.lock:
             self.k["try"] = time.time()
@@ -72,6 +97,17 @@ class Dhan:
                 if not t: raise Bad("नया token नहीं मिला, जवाब में: " + ", ".join(sorted(j)[:8]))
                 self.k.update(tok=t, exp=time.time() + 82800, at=time.time()); self.stop = 0; self.log("system", "Dhan का token अगले 24 घंटे के लिए नया हुआ")
             except (Bad, requests.RequestException) as e: self.log("system", f"Dhan का token नया नहीं हुआ: {e if isinstance(e, Bad) else type(e).__name__}")
+            self.keep()
+    def daily(self):
+        """Made anew six hours before its end or when Dhan refuses the old one; at most every ten minutes. Two refusals of PIN or code and the app stops trying, or his account could be locked."""
+        if self.k.get("tok") and self.k.get("exp", 0) - time.time() > 21600 and "token" not in (self.err or "") or time.time() - self.k.get("try", 0) < 590: return
+        with self.lock:
+            self.k["try"] = time.time()
+            try: self._make(); self.k.pop("no", None); self.log("system", "Dhan का आज का token ऐप ने ख़ुद बनाया")
+            except Bad as e:
+                self.k["no"] = self.k.get("no", 0) + 1; self.log("system", "Dhan ने अपने आप token बनाना नहीं माना")
+                if self.k["no"] > 1: self.k.pop("pin", None); self.k.pop("sec", None); self.err = f"token नहीं बना: {e}। PIN और TOTP दोबारा डालें"
+            except requests.RequestException as e: self.log("system", f"Dhan का token अभी नहीं बना ({type(e).__name__}), फिर कोशिश होगी")
             self.keep()
     def dead(self):
         """The key is refused: only the owner can put a new one."""
@@ -165,4 +201,4 @@ class Dhan:
         return float(j["last_price"]), C
     def view(self):
         """For the screen. Never the token, not even a part of it."""
-        t = self.k.get("tok"); c = self.k.get("cid", ""); return dict(on=bool(t), ok=bool(t) and time.time() - self.ok_at < 1800 and not self.err, cid="•" * max(0, len(c) - 3) + c[-3:] if c else None, err=self.err, at=self.ok_at or None, n=self.n, plan=self.plan(), until=self.info.get("dataValidity"), mcx={y: f"{v[0]} {v[1]:%d-%m-%Y}" for y, v in self.com.items() if v})
+        t = self.k.get("tok"); c = self.k.get("cid", ""); return dict(auto=bool(self.k.get("sec")), on=bool(t), ok=bool(t) and time.time() - self.ok_at < 1800 and not self.err, cid="•" * max(0, len(c) - 3) + c[-3:] if c else None, err=self.err, at=self.ok_at or None, n=self.n, plan=self.plan(), until=self.info.get("dataValidity"), mcx={y: f"{v[0]} {v[1]:%d-%m-%Y}" for y, v in self.com.items() if v})
