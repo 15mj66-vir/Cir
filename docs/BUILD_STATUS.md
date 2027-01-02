@@ -238,3 +238,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `195470fd97ad4e1c9a453031408824e72695db7f`; test blob: `bc90f979e7c137771fe9c8e3d0622dc28f1b47d3`.
 - Exact-head Push and PR CI must be checked for this commit; no pass claim until both complete.
 - Next: inspect exact-head CI, then continue independent Risk Guardian/PaperBroker recovery and Dhan fresh-main dependency audits.
+
+
+## Walk-forward timestamp ordering — 2027-01-02
+- `walk_forward()` now rejects duplicate or descending bar timestamps and rejects mutually incomparable timestamps before constructing training/test windows.
+- Added regressions for duplicate timestamps, descending adjacent timestamps and aware/naive timestamp comparison.
+- Source commit: e462646b8db092dcafe481a31e2a8f576ae41e53; source blob: b517f2b04e0b936dfb51c5b64d29391837ad08a7.
+- Test commit: 8db3ae3c752d7bd78ff24667c20d98f74e372957; test blob: 5356fd01b9e4591b0d3779c2bd60bad60a38f253.
+- Exact-head CI must be checked on the final branch head; no pass claim is made until both Push and Pull Request workflows complete.
+- This validates chronological input ordering only; it does not establish point-in-time constituent coverage, exchange-calendar correctness, provider data authenticity, or profitable out-of-sample performance.
+- Strategy discovery remains open-ended with no fixed count ceiling; paper-only and human approval/risk controls remain unchanged.
