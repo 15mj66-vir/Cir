@@ -12,6 +12,7 @@ import time
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from math import isfinite
 from threading import Lock
 from typing import Protocol
 from urllib.error import HTTPError, URLError
@@ -99,7 +100,12 @@ class UrllibDhanTransport:
 
 
 class DhanRestQuoteFeed:
-    """One-instrument, read-only REST depth snapshots normalized to DepthSnapshot."""
+    """One-instrument read-only REST snapshots with a local receive ordinal.
+
+    ``sequence_id`` is generated locally for accepted snapshots; it is not a
+    Dhan/exchange sequence number and must not be used to claim upstream gap-free
+    continuity. A snapshot filtered by ``since`` does not consume an ordinal.
+    """
 
     source_id = "dhanhq-rest-quote"
 
@@ -117,10 +123,20 @@ class DhanRestQuoteFeed:
     ) -> None:
         if not client_id.strip() or not access_token.strip():
             raise ValueError("Dhan client_id and access_token are required")
-        if min_request_interval_seconds < 1.0:
+        if (
+            isinstance(min_request_interval_seconds, bool)
+            or not isinstance(min_request_interval_seconds, (int, float))
+            or not isfinite(min_request_interval_seconds)
+            or min_request_interval_seconds < 1.0
+        ):
             raise ValueError("Dhan quote REST requests must be spaced at least 1 second apart")
-        if not 0 < timeout_seconds <= 30:
-            raise ValueError("timeout_seconds must be in (0, 30]")
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not isfinite(timeout_seconds)
+            or not 0 < timeout_seconds <= 30
+        ):
+            raise ValueError("timeout_seconds must be a finite number in (0, 30]")
         if not instruments:
             raise ValueError("at least one Dhan instrument mapping is required")
         self._client_id = client_id
@@ -188,7 +204,17 @@ class DhanRestQuoteFeed:
         asks = self._levels(depth.get("sell"))
         if not bids or not asks:
             raise DhanFeedError("Dhan returned a one-sided or empty order book")
-        received_at = datetime.fromtimestamp(self._clock(), tz=UTC)
+        clock_value = self._clock()
+        if (
+            isinstance(clock_value, bool)
+            or not isinstance(clock_value, (int, float))
+            or not isfinite(clock_value)
+        ):
+            raise DhanFeedError("local receive clock returned an invalid timestamp")
+        try:
+            received_at = datetime.fromtimestamp(clock_value, tz=UTC)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise DhanFeedError("local receive clock returned an invalid timestamp") from exc
         if received_at < since:
             return
         metadata = EventMetadata(
@@ -212,10 +238,15 @@ class DhanRestQuoteFeed:
             if not isinstance(item, dict):
                 raise DhanFeedError("Dhan returned a malformed depth level")
             price, quantity = item.get("price"), item.get("quantity")
+            if isinstance(price, bool) or isinstance(quantity, bool):
+                raise DhanFeedError("Dhan returned invalid depth values")
             if price in (None, 0, 0.0):
                 continue
             try:
-                levels.append(DepthLevel(price=float(price), quantity=float(quantity)))
+                numeric_price, numeric_quantity = float(price), float(quantity)
+                if not isfinite(numeric_price) or not isfinite(numeric_quantity):
+                    raise ValueError("depth values must be finite")
+                levels.append(DepthLevel(price=numeric_price, quantity=numeric_quantity))
             except (TypeError, ValueError) as exc:
                 raise DhanFeedError("Dhan returned invalid depth values") from exc
         return levels

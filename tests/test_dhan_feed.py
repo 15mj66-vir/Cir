@@ -127,11 +127,15 @@ def test_dhan_feed_rejects_naive_since_timestamp():
 
 
 
-def test_dhan_feed_filters_snapshot_older_than_requested_time():
+def test_dhan_feed_filters_snapshot_without_consuming_local_sequence():
     from datetime import timedelta
 
     source = feed()
     assert list(source.events("NIFTY-DEC-FUT", NOW + timedelta(seconds=1))) == []
+    accepted = list(source.events("NIFTY-DEC-FUT", NOW))
+    assert len(accepted) == 1
+    # This ordinal is local to accepted REST snapshots, not a provider sequence.
+    assert accepted[0].metadata.sequence_id == 1
 
 
 def test_dhan_feed_sequence_increments_per_instrument():
@@ -161,6 +165,22 @@ def test_depth_levels_reject_non_object_entries():
 
 @pytest.mark.parametrize("item", [{"price": "bad", "quantity": 1}, {"price": 1, "quantity": None}])
 def test_depth_levels_reject_non_numeric_values(item):
+    with pytest.raises(DhanFeedError, match="invalid depth values"):
+        DhanRestQuoteFeed._levels([item])
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        {"price": True, "quantity": 1},
+        {"price": 1, "quantity": False},
+        {"price": float("inf"), "quantity": 1},
+        {"price": 1, "quantity": float("inf")},
+        {"price": float("nan"), "quantity": 1},
+        {"price": 1, "quantity": float("nan")},
+    ],
+)
+def test_depth_levels_reject_boolean_and_non_finite_values(item):
     with pytest.raises(DhanFeedError, match="invalid depth values"):
         DhanRestQuoteFeed._levels([item])
 
@@ -251,3 +271,54 @@ def test_mcx_commodity_segment_maps_and_routes_depth_snapshot():
     assert events[0].metadata.venue is Venue.MCX
     assert events[0].metadata.instrument_id == "CRUDEOIL-NEAR-MONTH"
     assert transport.calls[0][2] == {"MCX_COMM": [123456]}
+
+
+@pytest.mark.parametrize("interval", [float("nan"), float("inf"), float("-inf")])
+def test_dhan_feed_rejects_non_finite_request_interval(interval):
+    with pytest.raises(ValueError, match="at least 1 second"):
+        DhanRestQuoteFeed(
+            client_id="client-test",
+            access_token="secret-test-token",
+            instruments={
+                "NIFTY-DEC-FUT": DhanInstrumentRef(
+                    security_id="49081",
+                    exchange_segment="NSE_FNO",
+                    venue=Venue.NSE,
+                )
+            },
+            transport=FakeTransport(),
+            min_request_interval_seconds=interval,
+        )
+
+
+@pytest.mark.parametrize(
+    "timeout_seconds",
+    [True, float("nan"), float("inf"), float("-inf"), 0, 31, "10"],
+)
+def test_dhan_feed_rejects_invalid_timeout_seconds(timeout_seconds):
+    with pytest.raises(ValueError, match="finite number"):
+        DhanRestQuoteFeed(
+            client_id="client-test",
+            access_token="secret-test-token",
+            instruments={
+                "NIFTY-DEC-FUT": DhanInstrumentRef(
+                    security_id="49081",
+                    exchange_segment="NSE_FNO",
+                    venue=Venue.NSE,
+                )
+            },
+            transport=FakeTransport(),
+            timeout_seconds=timeout_seconds,
+        )
+
+
+@pytest.mark.parametrize(
+    "clock_value",
+    [True, float("nan"), float("inf"), float("-inf"), "invalid", 1e300],
+)
+def test_dhan_feed_rejects_invalid_local_receive_clock(clock_value):
+    source = feed()
+    source._clock = lambda: clock_value
+
+    with pytest.raises(DhanFeedError, match="local receive clock"):
+        list(source.events("NIFTY-DEC-FUT", NOW))
