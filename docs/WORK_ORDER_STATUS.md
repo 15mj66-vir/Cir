@@ -177,3 +177,9 @@
 - Test blob verified on branch: `d24d263e37f8102ca1bdd4dd32c2861a0c4046f7`.
 - The independent latch and PaperBroker still use a recoverable two-database ordering protocol, not one cross-database transaction; filesystem directory ownership remains a deployment requirement. This is not a hardware/broker-side kill.
 - Paper-only; mandatory human YES/NO, independent Risk Guardian veto, ₹20,00,000 simulated capital and 0.5% planned per-trade risk including estimated costs remain unchanged. No credentials, live orders, deployment, risk-policy changes or merge.
+
+## Cross-process legacy migration regression — 2027-01-02 10:50 IST
+- Added `test_independent_processes_serialize_legacy_latch_migration` to exercise two spawned processes opening the same legacy schema concurrently. Both must observe the preserved tripped state and generation 0; the final independent observer must see the same durable state.
+- Test commit: `efc4518a14a92580efefd03daa81365392c257ed`; test blob: `4cf6961da6254fcef78beb3a1972f52b31ad82f4`.
+- This extends the existing thread-level migration test with actual independent-process contention; it does not establish safety on unreliable network filesystems.
+- Exact-head CI for the test commit is pending; no pass claim. Next inspect both Push and Pull Request runs, then review #118 partial JSONL append/SQLite acknowledgement recovery. Paper-only; keep Draft/open.
