@@ -183,3 +183,10 @@
 - Test commit: `efc4518a14a92580efefd03daa81365392c257ed`; test blob: `4cf6961da6254fcef78beb3a1972f52b31ad82f4`.
 - This extends the existing thread-level migration test with actual independent-process contention; it does not establish safety on unreliable network filesystems.
 - Exact-head CI for the test commit is pending; no pass claim. Next inspect both Push and Pull Request runs, then review #118 partial JSONL append/SQLite acknowledgement recovery. Paper-only; keep Draft/open.
+
+## Persisted emergency-latch generation corruption regression — 2027-01-02 11:50 IST
+- Added `test_generation_property_fails_closed_on_corrupt_persisted_value` to PR #182. The regression corrupts the stored generation using a separate SQLite connection with CHECK constraints deliberately bypassed, then asserts the public generation property raises the established corruption error and the latch remains untripped.
+- Test commit: `5f16effed3a5492f54421e2a313a584bdee35934`; test blob: `9fb98b55a51d1d8e62f35570f4ea090245636379`.
+- Prior migration/process regression head `01b8d2299c471c6c1088fd0b028184d452d7c289` has exact-head Push run `53253579550` and Pull Request run `53253584348`; all three jobs (Python 3.11, Python 3.13, CrewAI) passed in each workflow.
+- The new persisted-corruption test is not covered by those prior runs. Check exact-head Push and Pull Request CI for the new commit before claiming success.
+- No production behavior changed. Independent latch/PaperBroker coordination remains a recoverable two-database protocol, not one cross-database transaction; paper-only, no credentials/live orders/deployment/risk-policy changes/merge.
