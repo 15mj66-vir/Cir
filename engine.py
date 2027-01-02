@@ -95,7 +95,7 @@ class Engine:
         if self.every("dhan", 600): threading.Thread(target=self.dh.renew, daemon=True).start()
         if self.dn.dead() and D.tday(D.now().date()) and 7 <= D.now().hour < 15 and self.s.get("dhan_told") != D.now().date().isoformat():
             self.s.set("dhan_told", D.now().date().isoformat())
-            try: self.note("Dhan का token ख़त्म हो गया", "Risk Guardian में Dhan का live data खोलकर नया token डालें। तब तक SENSEX के सौदे और सेकंड वाले चार्ट नहीं चलेंगे।")
+            try: self.note("Dhan का token ख़त्म हो गया", "सिस्टम की सेहत में Dhan जोड़ें दबाकर नया token डालें। तब तक SENSEX के सौदे और सेकंड वाले चार्ट नहीं चलेंगे।")
             except Exception: pass
         if self.busy is None and self.need_eod(n) and self.every("eod", 600): self.busy = "eod"; threading.Thread(target=self._bg, args=(self.nightly,), daemon=True).start()
         if self.busy is None and self.every("com", 3600 if self.comf else 300): self.busy = "com"; threading.Thread(target=self._bg, args=(self.commodities,), daemon=True).start()

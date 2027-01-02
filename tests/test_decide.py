@@ -43,7 +43,7 @@ def test_nothing_reads_ahead():
             j = Z.Day(*z); assert j.b == b and [j.decision(i) for i in range(2, b + 1)] == [k.decision(i) for i in range(2, b + 1)] and j.stop(b, 1) == k.stop(b, 1) and j.tired(b, 1) == k.tired(b, 1)
 def test_fast_enters_at_the_close_trails_and_keeps_its_own_account(monkeypatch):
     for up in (False, True):
-        S = day(up, 200); S[-1][200:] = S[-1][199] + (-3 if up else 3) * np.arange(1, 176); E, T, go = team(monkeypatch, S, kind=Z.Fast); go(100, 124); assert not T.P(); go(124, 132); p = T.P(); assert len(p) == 1, T.look; p = p[0]; first = p["stop"]; assert p["r0"] <= 2100 and p["side"] == (1 if up else -1) and p["book"] == "DEC5"
+        S = day(up, 200); S[-1][200:] = S[-1][199] + (-3 if up else 3) * np.arange(1, 176); E, T, go = team(monkeypatch, S, kind=Z.Fast); go(100, 124); assert not T.P(); go(124, 132); p = T.P(); assert len(p) == 1, T.look; p = p[0]; first = p["stop"]; assert p["r0"] <= 5100 and p["side"] == (1 if up else -1) and p["book"] == "DEC5"
         go(132, 195); assert (T.P()[0]["stop"] - first) * p["side"] > 0; go(195, 300); q = T.P("CLOSED")[0]; assert q["xw"] == "stop लगा" and q["pnl"] > 0 and not E.err and json.dumps(T.view()); assert not E.s.pos("DEC", "OPEN") + E.s.pos("DEC", "CLOSED")
 def test_fast_cuts_a_loss_beyond_the_plan(monkeypatch):
     E, T, go = team(monkeypatch, day(False), kind=Z.Fast); assert T.lost(dict(e=100., px=80., per=15.)) and not T.lost(dict(e=100., px=90., per=15.))
