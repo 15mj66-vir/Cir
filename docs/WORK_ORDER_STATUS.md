@@ -198,3 +198,11 @@
 - Test correction commit: `98290e549bb5f59bb3f642551320d4705bd47af8`; test blob: `ff48e4d2032f278469966f1162abdc6408787bb4`.
 - Exact-head Push and Pull Request CI for the correction must be checked; no pass claim until both workflows complete.
 - The source fail-closed behavior is unchanged. The test now checks non-destructive validation without conflating the generation type/range guard with whole-database integrity validation. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
+
+## Corrected persisted-generation regression exact-head CI — 2027-01-02 11:50 IST
+- Final code/test head before this documentation-only entry: `98290e549bb5f59bb3f642551320d4705bd47af8`.
+- Push workflow `53259667283`: completed successfully; CrewAI, Python 3.11 and Python 3.13 all passed.
+- Pull Request workflow `53259673200`: completed successfully; CrewAI, Python 3.11 and Python 3.13 all passed.
+- Both runs are exact-head results for the corrected test commit. The failed prior runs `53259573533` and `53259575743` are superseded; their only failing assertion incorrectly expected the separately integrity-checking `tripped` property to accept a database deliberately corrupted with CHECK constraints bypassed.
+- Re-fetched test blob `ff48e4d2032f278469966f1162abdc6408787bb4`; it asserts the invalid persisted generation remains unchanged after validation.
+- This evidence certifies the code/test head above, not the following documentation-only commit. Keep Draft/open. Paper-only; no credentials, live orders, deployment, risk-policy change or merge.
