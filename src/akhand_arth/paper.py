@@ -21,6 +21,7 @@ from .contracts import (
 )
 from .costs import CostSchedule
 from .data_quality import QualityReport
+from .durable_kill_coordinator import DurableKillCoordinator
 from .guardian_nonce_ledger import GuardianNonceLedger, GuardianNonceLedgerError
 from .guardian_verifier import GuardianVerdictVerifier, GuardianVerificationError
 from .instruments import InstrumentMaster
@@ -83,6 +84,7 @@ class PaperBroker:
         instruments: InstrumentMaster | None = None,
         guardian_verifier: GuardianVerdictVerifier | None = None,
         guardian_nonce_ledger: GuardianNonceLedger | None = None,
+        durable_kill_coordinator: DurableKillCoordinator | None = None,
     ) -> None:
         self.capital, self.costs, self.limits = capital, costs, limits
         self.audit, self._clock, self._max_age = audit or AuditLog(), clock, max_approval_age
@@ -100,9 +102,14 @@ class PaperBroker:
             raise ValueError("Guardian nonce ledger must share the paper store connection")
         self._guardian_verifier = guardian_verifier
         self._guardian_nonce_ledger = guardian_nonce_ledger
+        self._durable_kill_coordinator = durable_kill_coordinator
         saved = store.load() if store else None
         if saved:
             self._restore(saved)
+        # The independent durable latch is authoritative across restarts.
+        # Any storage/integrity error propagates and prevents broker startup.
+        if self._durable_kill_coordinator is not None:
+            self._killed = self._killed or self._durable_kill_coordinator.tripped
 
     # --- storage ----------------------------------------------------------
     def _state_payload(self, extra_order: Order | None = None) -> dict:
@@ -138,21 +145,46 @@ class PaperBroker:
     # --- controls ---------------------------------------------------------
     @property
     def killed(self) -> bool:
+        if self._durable_kill_coordinator is not None:
+            return self._killed or self._durable_kill_coordinator.tripped
         return self._killed
 
     def kill(self, actor: str, reason: str) -> list[str]:
-        """Block new orders and cancel working ones. Positions stay open, stops stay active."""
+        """Durably block entries before cancelling working paper orders."""
         self._killed = True
-        self._save()
         cancelled = [k for k, o in self.orders.items() if o.state in WORKING]
-        for key in cancelled:
-            self.cancel(key, actor)
+
+        def cancel_orders() -> None:
+            self._save()
+            for key in cancelled:
+                self.cancel(key, actor)
+
+        if self._durable_kill_coordinator is not None:
+            self._durable_kill_coordinator.trip_then_cancel(actor, reason, cancel_orders)
+        else:
+            cancel_orders()
         self.audit.record("kill", "global", actor, reason=reason, cancelled=cancelled)
         return cancelled
 
-    def resume(self, actor: str) -> None:
-        self._killed = False
-        self._save()
+    def resume(
+        self, actor: str, reconcile: Callable[[], bool] | None = None
+    ) -> None:
+        if self._durable_kill_coordinator is not None:
+            if reconcile is None:
+                raise GateError("durable kill latch requires explicit reconciliation")
+            self._killed = False
+            try:
+                # Persist the paper snapshot while the independent latch is still
+                # tripped. Only then clear the latch; any interruption stays closed.
+                self._durable_kill_coordinator.reconcile_then_resume(
+                    actor, reconcile, self._save
+                )
+            except BaseException as exc:
+                self._killed = True
+                raise GateError("durable resume failed; kill remains active") from exc
+        else:
+            self._killed = False
+            self._save()
         self.audit.record("resume", "global", actor)
 
     def _today(self) -> date:
@@ -168,7 +200,7 @@ class PaperBroker:
         self, p: TradeProposal, a: ApprovalRecord, quality: QualityReport
     ) -> list[str]:
         now, out = self._clock(), []
-        if self._killed:
+        if self.killed:
             out.append("kill switch is on")
         if a.decision is not ApprovalDecision.YES:
             out.append("human did not approve")
@@ -271,6 +303,10 @@ class PaperBroker:
         if not 0 < bid < ask or available <= 0:
             raise ValueError("invalid quote")
         self._roll_day()
+        # A separately persisted latch is checked immediately before any entry
+        # fill; stop/exit handling remains active while the system is killed.
+        if self._durable_kill_coordinator is not None and self._durable_kill_coordinator.tripped:
+            self._killed = True
         for key, pos in list(self.positions.items()):
             if pos.proposal.instrument != instrument:
                 continue
@@ -279,7 +315,7 @@ class PaperBroker:
                 self._close(key, bid if long else ask, "stop")
         for order in self.orders.values():
             p = order.proposal
-            if p.instrument != instrument or order.state not in WORKING:
+            if self.killed or p.instrument != instrument or order.state not in WORKING:
                 continue
             if self._clock() >= p.expires_at:
                 self.cancel(order.key, "system")
