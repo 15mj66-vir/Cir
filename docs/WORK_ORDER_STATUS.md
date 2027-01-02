@@ -152,3 +152,11 @@
 - These CI runs certify the current PR #182 head only. They do not establish hardware kill-switch behaviour, multi-host fencing, or all PaperBroker restart/race acceptance criteria.
 - Remaining review: deterministic simultaneous trip/reset ordering, process-level contention, migration/filesystem path safety, and recoverable coordination with PaperBroker. The latch and PaperBroker use separate durability domains; no single cross-database transaction is claimed.
 - No merge, deployment, live order, credential access or risk-policy change.
+
+
+## 2027-01-02 — Independent-process emergency latch fencing
+- Added `test_independent_process_trip_fences_parent_stale_reset` to PR #182. A spawned child process opens its own SQLite connection and commits a newer trip after the parent captures generation N; the parent's reset with N must be rejected and an independent observer must still read the child generation as tripped.
+- Test commit: `37656f670619b687fd8d063148f96d2e0174bbd1`; test blob: `8b6c50db68bdf0f49231ce7ccd89cdfc9060ed51`.
+- This is deterministic ordered cross-process fencing coverage, not proof of every simultaneous filesystem/process interleaving. Child timeout cleanup is explicit.
+- Exact-head Push and Pull Request CI must be checked; no pass is claimed until both workflows complete.
+- Paper-only; independent latch/PaperBroker coordination remains a recoverable two-database protocol, not one cross-database transaction. No live orders, credentials, deployment, risk-policy changes or merge.
