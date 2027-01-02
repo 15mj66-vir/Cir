@@ -54,7 +54,7 @@ def test_audit_log_rejects_non_standard_json_constant_without_rewriting_file(
     )
     path.write_bytes(original)
 
-    with pytest.raises(ValueError, match="non-standard JSON constant"):
+    with pytest.raises(ValueError, match="audit log is corrupted or was modified"):
         AuditLog(path)
 
     assert path.read_bytes() == original
