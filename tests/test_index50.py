@@ -18,7 +18,7 @@ def test_a_signal_never_reads_what_comes_later():
 def test_the_rule_needs_all_of_its_parts():
     k = X.Book(*X.bars(falling())); f = [r for r in X.fire(k, TH) if r[1] < 0 and r[0] >= 18 and r[4] / r[5] > 2]; assert f
     b, s, w, stop, dist, a = f[0]; x = k.c[k.d, b]; assert X.passes(k, x, s, dist, a, .8) is None and "महँगा" in X.passes(k, x, s, dist, a, 1.4) and "premium" in X.passes(k, x, s, dist, a, None)
-    assert "दायरे" in X.passes(k, (k.PH + k.PL) / 2, s, dist, a, .8) and "पास" in X.passes(k, x, s, a, a, .8)
+    assert "दायरे" in X.passes(k, (k.PH + k.PL) / 2, s, dist, a, .8) and X.passes(k, x, s, a, a, .8) is None and X.RULE["most"] == 3          # a near stop no longer stops a trade: the owner, 2 Jan 2027
 def test_size_keeps_the_plan():
     for e, d in ((150, 50), (300, 180), (40, 200)):
         N, per = X.size(e, d, 65); assert N * (per * 65 + X.FEE / 3) <= X.RULE["plan"] and per > min(.65 * d, e)

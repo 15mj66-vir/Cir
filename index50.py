@@ -82,7 +82,7 @@ def passes(k, x, s, dist, A, strad):
     if s > 0 and (quiet(k, s)[0] >= RULE["gap"] or quiet(k, s)[1] >= RULE["pd"]): return "CALL के लिए बाज़ार पहले ही ऊपर भाग चुका है"
     if strad is None: return "premium का भाव नहीं मिला"
     if strad >= RULE["sd"]: return f"premium महँगा है: CALL और PUT मिलाकर {strad:.2f}%, सीमा {RULE['sd']:.0f}%"
-    return "stop बहुत पास है, आम हलचल में कट जाएगा" if dist / A <= RULE["ds"] else None
+    return "stop बहुत पास है, आम हलचल में कट जाएगा" if dist / A <= RULE["ds"] else None          # ds 0 since 2 Jan 2027: the trades it stopped were in gain (research/audit_2027-01-02)
 def size(e, dist, lot, plan=RULE["plan"]):
     """(lots, planned loss of one unit) for a premium e and a stop that far away on the index; two strikes in the money move about 65 paise a rupee."""
     f = max(TICK, SLIP * e); per = min(.65 * dist, e) + 2 * f + TAX * e; return math.floor(plan / (per * lot + FEE / 3)), per
@@ -245,7 +245,7 @@ class Index50:
         if m - self.at[s] > 4: self.look[s] = f"{IDX[s]['n']} का भाव {m - self.at[s]} मिनट पुराना है, इसलिए सौदा नहीं"; return
         T = [p for p in self.P() + self.P("CLOSED") if p["day"] == today]
         if sum(p.get("pnl", self.gain(p)) for p in T) - CAP * (1 + len(self.P())) < -DAY * START: self.look[s] = "आज के नुकसान की हद पास है, अब कल"; return
-        if sum(p["sym"] == s for p in T) >= RULE["most"]: self.look[s] = "आज के 2 सौदे हो चुके"; return
+        if sum(p["sym"] == s for p in T) >= RULE["most"]: self.look[s] = f"आज के {RULE['most']} सौदे हो चुके"; return
         F = [r for r in fire(k, EV["th"][s]) if r[0] == k.b]; key = f"{today}:{k.b}"
         if m - (k.b + 1) * 5 > 3 or k.b > LAST or not F: self.look[s] = "2:40 के बाद नया सौदा नहीं" if k.b >= LAST else "setup का इंतज़ार: " + (passes(k, A["x"], A["side"], 9, 1, A["strad"]) or "शर्तें पूरी, अब breakout चाहिए" if A["side"] else "भाव कल के दायरे के पास है"); return
         if self.s.get(f"idx50_{s}") == key: return          # this candle has been talked over
