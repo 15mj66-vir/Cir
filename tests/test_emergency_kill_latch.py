@@ -593,3 +593,65 @@ def test_independent_process_trip_fences_parent_stale_reset(tmp_path):
         result_queue.join_thread()
         parent.close()
 
+def _open_legacy_latch_in_process(path: str, start_event, result_queue) -> None:
+    if not start_event.wait(timeout=10):
+        raise RuntimeError("migration start barrier timed out")
+    latch = EmergencyKillLatch(path)
+    try:
+        result_queue.put((latch.tripped, latch.generation))
+    finally:
+        latch.close()
+
+
+def test_independent_processes_serialize_legacy_latch_migration(tmp_path):
+    context = multiprocessing.get_context("spawn")
+    path = tmp_path / "process-concurrent-legacy-latch.sqlite3"
+    setup = sqlite3.connect(path)
+    setup.execute(
+        "CREATE TABLE emergency_kill_latch ("
+        "id INTEGER PRIMARY KEY CHECK (id=1), "
+        "tripped INTEGER NOT NULL CHECK (tripped IN (0,1)), "
+        "actor TEXT NOT NULL, reason TEXT NOT NULL, "
+        "updated_at TEXT NOT NULL DEFAULT "
+        "(strftime('%Y-%m-%dT%H:%M:%fZ','now')))"
+    )
+    setup.execute(
+        "INSERT INTO emergency_kill_latch(id,tripped,actor,reason) "
+        "VALUES(1,1,'legacy-owner','legacy emergency')"
+    )
+    setup.commit()
+    setup.close()
+
+    start_event = context.Event()
+    result_queue = context.Queue()
+    processes = [
+        context.Process(
+            target=_open_legacy_latch_in_process,
+            args=(str(path), start_event, result_queue),
+        )
+        for _ in range(2)
+    ]
+    try:
+        for process in processes:
+            process.start()
+        start_event.set()
+        results = [result_queue.get(timeout=15) for _ in processes]
+        for process in processes:
+            process.join(timeout=15)
+            assert not process.is_alive(), "migration process did not exit"
+            assert process.exitcode == 0
+
+        assert results == [(True, 0), (True, 0)]
+        observer = EmergencyKillLatch(path)
+        try:
+            assert observer.tripped is True
+            assert observer.generation == 0
+        finally:
+            observer.close()
+    finally:
+        for process in processes:
+            if process.is_alive():
+                process.terminate()
+                process.join(timeout=5)
+        result_queue.close()
+        result_queue.join_thread()
