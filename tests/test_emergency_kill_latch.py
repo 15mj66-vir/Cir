@@ -542,3 +542,50 @@ def test_independent_process_trip_racing_stale_reset_leaves_latch_tripped(tmp_pa
         stale_parent.close()
         result_queue.close()
         result_queue.join_thread()
+
+
+def _trip_latch_in_child_process(path: str, result_queue) -> None:
+    latch = EmergencyKillLatch(path)
+    try:
+        latch.trip("child-operator", "new process emergency")
+        result_queue.put(latch.generation)
+    finally:
+        latch.close()
+
+
+def test_independent_process_trip_fences_parent_stale_reset(tmp_path):
+    import multiprocessing
+
+    path = tmp_path / "process-generation-fence.sqlite3"
+    parent = EmergencyKillLatch.provision(path)
+    try:
+        parent.trip("parent-operator", "initial emergency")
+        stale_generation = parent.generation
+
+        context = multiprocessing.get_context("spawn")
+        result_queue = context.Queue()
+        child = context.Process(
+            target=_trip_latch_in_child_process,
+            args=(str(path), result_queue),
+        )
+        child.start()
+        child_generation = result_queue.get(timeout=10)
+        child.join(timeout=10)
+        if child.is_alive():
+            child.terminate()
+            child.join(timeout=5)
+        assert child.exitcode == 0
+        assert child_generation == stale_generation + 1
+
+        with pytest.raises(RuntimeError, match="generation changed"):
+            parent.reset("parent-operator", expected_generation=stale_generation)
+
+        observer = EmergencyKillLatch(path)
+        try:
+            assert parent.tripped is True
+            assert observer.tripped is True
+            assert observer.generation == child_generation
+        finally:
+            observer.close()
+    finally:
+        parent.close()
