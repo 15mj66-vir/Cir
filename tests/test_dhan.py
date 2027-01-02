@@ -81,3 +81,6 @@ def test_a_busy_server_costs_nothing(J):
     J.auto("1100000000", "1234", SEC); J.h.ans = (dict(), 503); J.k["exp"] = 0
     for _ in range(4): J.k["try"] = 0; J.renew()
     assert J.k["sec"] == SEC and "no" not in J.k
+def test_health_keeps_mcx_and_the_saved_chain(E, monkeypatch):
+    h = lambda: {r["n"]: r for r in E.state()["health"]}; E.optv = None; E.s.set("optv", dict(at=time.time())); r = h(); assert r["NSE option chain"]["ok"] and "MCX भाव" in r
+    monkeypatch.setattr(E.dn, "dead", lambda: True); r = h(); assert not r["MCX भाव"]["ok"] and r["MCX भाव"]["go"] == "dhan"
