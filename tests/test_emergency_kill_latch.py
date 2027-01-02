@@ -494,3 +494,51 @@ def test_independent_process_trip_rejects_stale_parent_reset(tmp_path):
         stale_parent.close()
         result_queue.close()
         result_queue.join_thread()
+
+
+
+def test_independent_process_trip_racing_stale_reset_leaves_latch_tripped(tmp_path):
+    context = multiprocessing.get_context("spawn")
+    path = tmp_path / "process-trip-reset-race.sqlite3"
+    latch = EmergencyKillLatch.provision(path)
+    latch.trip("owner", "initial emergency")
+    expected_generation = latch.generation
+    latch.close()
+
+    start_event = context.Event()
+    result_queue = context.Queue()
+    process = context.Process(
+        target=_trip_latch_in_process,
+        args=(str(path), "racing-child", start_event, result_queue),
+    )
+    stale_parent = EmergencyKillLatch(path)
+    try:
+        process.start()
+        start_event.set()
+        try:
+            stale_parent.reset("stale-parent", expected_generation=expected_generation)
+        except RuntimeError as exc:
+            assert "generation changed" in str(exc)
+
+        status, child_generation = result_queue.get(timeout=15)
+        process.join(timeout=15)
+        assert not process.is_alive()
+        assert process.exitcode == 0
+        assert status == "ok"
+        assert child_generation == expected_generation + 1
+        assert stale_parent.tripped is True
+        assert stale_parent.generation == child_generation
+
+        observer = EmergencyKillLatch(path)
+        try:
+            assert observer.tripped is True
+            assert observer.generation == child_generation
+        finally:
+            observer.close()
+    finally:
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=5)
+        stale_parent.close()
+        result_queue.close()
+        result_queue.join_thread()
