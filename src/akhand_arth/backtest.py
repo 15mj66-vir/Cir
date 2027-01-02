@@ -167,7 +167,7 @@ def walk_forward(
     if any(not isinstance(key, str) or not key for params in grid for key in params):
         raise ValueError("parameter names must be non-empty strings")
     try:
-        if any(left.time >= right.time for left, right in zip(bars, bars[1:])):
+        if any(left.time >= right.time for left, right in zip(bars, bars[1:], strict=False)):
             raise ValueError("bars must be strictly chronological with unique timestamps")
     except TypeError:
         raise ValueError("bars must have mutually comparable timestamps") from None
