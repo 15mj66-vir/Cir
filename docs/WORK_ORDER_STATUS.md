@@ -94,3 +94,16 @@
 - PR #113 exact-head Push and PR workflows remain successful on 0edeb5e8e63785901724bc5560b8923d9af2adaa (three jobs each). Its older base still requires selective reconciliation with PR #180.
 - PR #118 latest branch evidence in the PR body remains stacked on paperbroker recovery; its older successful push run does not establish current-head or PR-event success. JSONL delivery remains at-least-once, not distributed exactly-once.
 - Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## 2027-01-02 06:49 IST — PR #188 exact-head CI reconciliation
+
+- Re-fetched PR #188 metadata: Draft/open, branch `chatgpt/audit-verify-malformed-records-2027-01-01`, base `main`, exact head `e2c33e57cae723010b44f85ff82fb86b6b5cd2d5`, three changed files. This is the authoritative current PR head; earlier narrative checkpoints naming other SHAs were stale.
+- Exact-head Push workflow run `53221943495` completed `success`: Python 3.11, Python 3.13 and CrewAI all succeeded.
+- Exact-head Pull Request workflow run `53221948552` completed `success`: Python 3.11, Python 3.13 and CrewAI all succeeded.
+- This evidence certifies only exact head `e2c33e57...`; any later commit requires fresh Push and Pull Request CI.
+- Rechecked related Draft PRs: #181 exact-head Push `53053777971` and PR `53053779917`, each 3/3 successful; #182 Push `53087815977` and PR `53087821179`, each 3/3 successful; #180 Push `53087787537` and PR `53087788268`, each 3/3 successful; #186 Push `53130655828` and PR `53130657871`, each 3/3 successful.
+- PR #118 remains stacked on `chatgpt/paperbroker-audit-failure-state-recovery`, not directly based on main. Its previously reported Push success is not a current PR-event verification.
+- PR #114 remains non-mergeable and needs fresh-main reconciliation. PR #179 has 114 changed files including broad unrelated deletions; do not integrate wholesale. Selective extraction requires a separately reviewed fresh-main change.
+- Open issues rechecked: #107 Guardian nonce replay protection, #100 SQLite lifecycle audit, #104 open-ended Strategy Discovery, #4 market microstructure, #3 master P0–P12 scope, #7 provider-neutral AI gateway, and #77 independent read-only audit handoff.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
