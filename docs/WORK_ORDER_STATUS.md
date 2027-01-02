@@ -142,3 +142,13 @@
 - Exact-head CI for these new commits must be checked; no pass is claimed until both push and pull_request workflows complete successfully.
 - Limitation: this is same-host SQLite write-reservation contention coverage, not a multi-host distributed lock or a guarantee against filesystem path replacement. The independent latch/PaperBroker coordination remains a recoverable cross-database protocol, not one transaction.
 - Next: inspect exact-head CI and failures; then review PR #179 cross-process audit writer fencing. Paper-only; preserve YES/NO approval, independent Risk Guardian veto, kill switch, INR 20,00,000 paper capital and 0.5% planned per-trade risk including estimated costs. No credentials, live orders, deployment, risk-policy changes or merge.
+
+
+## 2027-01-02 06:49 IST — PR #182 exact-head CI reconciliation
+
+- Re-fetched PR #182: Draft/open, base `main`, head `1279de84377f85386d85ad03ef9400ec8731279e`, eight changed files.
+- Exact-head Push run `53087815977` completed successfully: Python 3.11, Python 3.13 and CrewAI all passed.
+- Exact-head Pull Request run `53087821179` completed successfully: Python 3.11, Python 3.13 and CrewAI all passed.
+- These CI runs certify the current PR #182 head only. They do not establish hardware kill-switch behaviour, multi-host fencing, or all PaperBroker restart/race acceptance criteria.
+- Remaining review: deterministic simultaneous trip/reset ordering, process-level contention, migration/filesystem path safety, and recoverable coordination with PaperBroker. The latch and PaperBroker use separate durability domains; no single cross-database transaction is claimed.
+- No merge, deployment, live order, credential access or risk-policy change.
