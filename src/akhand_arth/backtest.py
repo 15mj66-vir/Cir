@@ -166,6 +166,11 @@ def walk_forward(
         raise ValueError("each grid entry must be a parameter mapping")
     if any(not isinstance(key, str) or not key for params in grid for key in params):
         raise ValueError("parameter names must be non-empty strings")
+    try:
+        if any(left.time >= right.time for left, right in zip(bars, bars[1:])):
+            raise ValueError("bars must be strictly chronological with unique timestamps")
+    except TypeError:
+        raise ValueError("bars must have mutually comparable timestamps") from None
     begin = train + embargo + label_horizon
     if len(bars) < begin + test:
         raise ValueError("bars must contain at least one complete training and test window")
