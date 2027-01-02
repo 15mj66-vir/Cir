@@ -93,7 +93,7 @@ class Hunter(Z.Fast):
         today = n.date().isoformat(); b = len(S) // 5 - 1; key = f"{today}:{b}"
         if self.R.get(s, (None,))[0] != key: k = self.k[s] = I.book(s, n, S); self.R[s] = (key, setups(k, TH[s]))
         L = self.R[s][1]; F = [r for r in L if r[0] == b]; self.note(s, today, L)
-        if any(p["sym"] == s for p in self.P()): return say("सौदा खुला है: pullback में रुका रहेगा, structure टूटते ही बाहर")
+        if any(p["sym"] == s for p in self.P()): return say("सौदा खुला है: trend का पीछा कर रहा हूँ, पलटते ही बाहर")
         if self.off(): return say("नए सौदे आपने बंद किए हैं")
         if self.E.halted(): return say("नए सौदे अभी रुके हैं")
         if b > LAST: return say("2:45 के बाद नया सौदा नहीं")

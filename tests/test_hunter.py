@@ -54,3 +54,11 @@ def test_a_healthy_pullback_stays_and_a_broken_structure_goes():
         up = np.r_[np.full(30, 100.), leg(100, 130, 30), leg(130, 115, 20), leg(115, 145, 30), leg(145, 132, 20), leg(132, 160, 30)]; S = 1000 + d * up; p = dict(side=d, S=float(S[34]), top=float(S[34]), a=5., stop=1000 + d * 95., m=35, b=6)
         T.follow(p, S, None); assert not p.get("hit") and abs((p["stop"] - 1000) * d - 131.5) < 2          # two pullbacks passed, the stop waits behind the second
         S2 = np.r_[S, 1000 + d * leg(160, 125, 20)]; p["m"] = len(S); T.follow(p, S2, None); assert p["hit"] and "structure" in p["hw"]
+def test_the_stop_follows_the_trend_and_never_steps_back():
+    T = H.Hunter.__new__(H.Hunter); r = np.random.default_rng(3)
+    for d in (1, -1):
+        for _ in range(20):
+            S = 1000 + d * np.cumsum(r.normal(.15, 2, 300)); p = dict(side=d, S=float(S[49]), top=float(S[49]), a=5., stop=float(S[49]) - d * 15, m=50, b=9); last = p["stop"]
+            for m in range(50, 300):
+                T.follow(p, S[:m + 1], None); p["m"] = m + 1; assert (p["stop"] - last) * d >= 0; last = p["stop"]
+                if p.get("hit"): break
