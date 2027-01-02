@@ -272,7 +272,7 @@ def dhan_put(r: Request, j: dict = Body(...)):
     same(r); user(r)
     if j.get("off"): return dict(ok=True, say=E.dn.drop())
     limited(r)
-    try: return dict(ok=True, say=E.dn.auto(j.get("cid", ""), j.get("pin", ""), j.get("totp", "")) if j.get("auto") is True else E.dn.put(j.get("cid", ""), j.get("tok", "")))
+    try: say = E.dn.auto(j.get("cid", ""), j.get("pin", ""), j.get("totp", "")) if j.get("auto") is True else E.dn.put(j.get("cid", ""), j.get("tok", "")); E.err.pop("MCX भाव", None); return dict(ok=True, say=say)
     except ValueError as e: FAIL.setdefault(ip(r), []).append(time.time()); raise HTTPException(400, str(e))
 @app.get("/api/real")
 def real_view(r: Request, q: str = ""): user(r); return out(dict(rows=E.real.n.find(q[:60])) if q else E.real.view())
