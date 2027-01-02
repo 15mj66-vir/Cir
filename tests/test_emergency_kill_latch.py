@@ -655,3 +655,29 @@ def test_independent_processes_serialize_legacy_latch_migration(tmp_path):
                 process.join(timeout=5)
         result_queue.close()
         result_queue.join_thread()
+
+@pytest.mark.parametrize("corrupt_generation", [-1, 1.5, "corrupt"])
+def test_generation_property_fails_closed_on_corrupt_persisted_value(
+    tmp_path, corrupt_generation
+):
+    path = tmp_path / "corrupt-generation.sqlite3"
+    latch = EmergencyKillLatch.provision(path)
+    try:
+        connection = sqlite3.connect(path)
+        try:
+            connection.execute("PRAGMA ignore_check_constraints=ON")
+            connection.execute(
+                "UPDATE emergency_kill_latch SET generation=? WHERE id=1",
+                (corrupt_generation,),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        with pytest.raises(
+            RuntimeError, match="emergency kill latch generation is corrupt"
+        ):
+            _ = latch.generation
+        assert latch.tripped is False
+    finally:
+        latch.close()
