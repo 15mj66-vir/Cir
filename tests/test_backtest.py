@@ -229,3 +229,41 @@ def test_walk_forward_marks_partial_final_test_window(costs):
     )
     assert [fold["test_bars"] for fold in folds] == [20, 20, 20, 5]
     assert [fold["test_window_complete"] for fold in folds] == [True, True, True, False]
+
+
+@pytest.mark.parametrize("order", ["duplicate", "descending"])
+def test_walk_forward_rejects_non_chronological_bar_timestamps(costs, order):
+    bars = synthetic.bars(110, 17)
+    if order == "duplicate":
+        bars[70] = bars[69].model_copy()
+    else:
+        bars[70], bars[71] = bars[71], bars[70]
+
+    with pytest.raises(
+        ValueError, match="bars must be strictly chronological with unique timestamps"
+    ):
+        walk_forward(
+            bars,
+            library()["liquidity-sweep"],
+            [{"atr_mult": 2.0}],
+            BacktestConfig(capital=2e6, costs=costs),
+            60,
+            20,
+            min_trades=1,
+        )
+
+
+def test_walk_forward_rejects_incomparable_bar_timestamps(costs):
+    bars = synthetic.bars(110, 17)
+    bars[70] = bars[70].model_copy(update={"time": bars[70].time.replace(tzinfo=None)})
+
+    with pytest.raises(ValueError, match="bars must have mutually comparable timestamps"):
+        walk_forward(
+            bars,
+            library()["liquidity-sweep"],
+            [{"atr_mult": 2.0}],
+            BacktestConfig(capital=2e6, costs=costs),
+            60,
+            20,
+            min_trades=1,
+        )
