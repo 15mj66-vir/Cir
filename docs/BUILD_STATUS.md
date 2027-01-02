@@ -156,3 +156,13 @@ ChatGPT/GitHub first. Floot is deferred until a requirement demonstrably needs i
 - Test commit: `ed8f127c9afd85ee0fbc3932e3c0a54fdd678939`; test blob: `85da25920345e0a54e0bffb0ea52a370868b7d74`.
 - Exact-head CI must be checked after the final ledger commit; no test-pass claim is made for this change.
 - Read-only REST adapter only. This does not implement WebSocket provider sequence continuity or establish live Dhan entitlement.
+
+
+## Dhan REST receive-clock validation — 2027-01-02
+- `DhanRestQuoteFeed.events()` now rejects boolean, non-numeric and non-finite local clock values and converts timestamp overflow/range failures into a sanitized `DhanFeedError`.
+- Added parameterized regression cases for booleans, NaN, positive/negative infinity, a non-numeric string and an out-of-range finite timestamp.
+- Source commit: 828bd2439c7485413fef168ffe0ea7c706e863ee; source blob: 1cadce42237da9459085b71cfb45160e0cc90dd2.
+- Test commit: 2c10a6d05745ef71969459c2808d50fefe05f5fa; test blob: 091f1669f679ecf3f94f91eaf7296dcdf2e48099.
+- Exact-head CI must be checked on the final branch head; no test-pass claim is made until Push and Pull Request workflows both complete.
+- This remains a read-only REST snapshot adapter. The local receive ordinal is not an upstream sequence; WebSocket continuity and live entitlement are not implemented or inferred.
+- No credentials were read, logged or changed; no broker operations or live orders.
