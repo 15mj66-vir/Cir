@@ -167,3 +167,13 @@
 - Test commit: `df2665eecfe2c5df6f0dca38bbf0ec41934f4ed3`; test blob: `d24d263e37f8102ca1bdd4dd32c2861a0c4046f7`.
 - Prior process-test head `4a7dc4d49aca4ec66b7e29aaba1d65e2d917885d` had exact-head Push run `53241357231` and Pull Request run `53241361629` complete successfully, each with CrewAI, Python 3.11 and Python 3.13 successful. These runs do not certify this subsequent timeout-cleanup commit.
 - Re-check both exact-head workflows for the new head before claiming CI success. Paper-only; no live orders, credentials, deployment, risk-policy changes or merge.
+
+
+## 2027-01-02 — Exact-head CI completion for process-test cleanup
+- Final head: `1f613ac736ed996f6994797c945f118a7ded14f2`.
+- Push workflow `53241523419`: completed successfully on this exact head.
+- Pull Request workflow `53241524597`: completed successfully on this exact head.
+- Both workflows report success; the process-level stale-reset regression and timeout/child-process cleanup are covered by these exact-head runs.
+- Test blob verified on branch: `d24d263e37f8102ca1bdd4dd32c2861a0c4046f7`.
+- The independent latch and PaperBroker still use a recoverable two-database ordering protocol, not one cross-database transaction; filesystem directory ownership remains a deployment requirement. This is not a hardware/broker-side kill.
+- Paper-only; mandatory human YES/NO, independent Risk Guardian veto, ₹20,00,000 simulated capital and 0.5% planned per-trade risk including estimated costs remain unchanged. No credentials, live orders, deployment, risk-policy changes or merge.
