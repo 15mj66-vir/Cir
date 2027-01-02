@@ -81,3 +81,16 @@
 
 
 - Final checkpoint after Ruff repair: branch head `84844b3009789bab9eabebcb8bd300152b208659`; source blob `a01fa444288918b5a66896726d85b533bd7213a9`; test blob `2a19e6be24e5d95795b13c446a3154eecda87071`; ledger blob will be recorded by the resulting commit. GitHub PR metadata confirms Draft/open, base main at `c3be25191128c9ba0010236bf3401f06fdd0c7f2`, 37 commits ahead / 0 behind, three changed files, mergeable true. Exact-head CI lookup had not yet returned runs for this final commit; prior failed Ruff runs are not evidence for the corrected head.
+
+
+## 2027-01-02 05:48 IST — PR #188 exact-head CI failure repair
+
+- Rechecked exact-head Push run 53215065324 and Pull Request run 53215068975 for head e6d12cc017d0dc336279994af6bdef09352797c2.
+- Both workflows failed only in three parameterized NaN/Infinity/-Infinity regressions: tests expected the low-level phrase "non-standard JSON constant", while constructor intentionally normalized parser failures to the stable public error "audit log is corrupted or was modified". Ruff passed; coverage was 90.19%; 346 passed, 3 failed, 1 skipped.
+- Corrected the regression expectation to assert the documented normalized error; no production behavior changed.
+- Test commit: 52c95022071589ef93d21f0458fddd1c3ee600b0; test blob: edc24b86ef5a4d7860460eed7d99401a37069d91.
+- New exact-head CI must be checked on this commit; prior failures do not certify the correction.
+- Main currently remains at c3be25191128c9ba0010236bf3401f06fdd0c7f2. PR #188 is a clean main-based branch, 38 ahead / 0 behind at the prior head, with only audit source, its regression test and this ledger changed.
+- PR #113 exact-head Push and PR workflows remain successful on 0edeb5e8e63785901724bc5560b8923d9af2adaa (three jobs each). Its older base still requires selective reconciliation with PR #180.
+- PR #118 latest branch evidence in the PR body remains stacked on paperbroker recovery; its older successful push run does not establish current-head or PR-event success. JSONL delivery remains at-least-once, not distributed exactly-once.
+- Paper-only. No credentials, live orders, deployment, risk-policy changes or merge.
